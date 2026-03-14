@@ -1,4 +1,4 @@
-package com.gotocode.langchain.controller;
+package com.agentcore.controller;
 
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.input.Prompt;
