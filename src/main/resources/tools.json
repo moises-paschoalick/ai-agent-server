@@ -1,0 +1,32 @@
+[
+  {
+    "name": "get_weather",
+    "description": "Get the weather for a city",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string",
+          "description": "City name"
+        }
+      },
+      "required": ["city"]
+    },
+    "strict": false
+  },
+  {
+    "name": "get_stock_price",
+    "description": "Get the stock price for a company",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "description": "Stock symbol"
+        }
+      },
+      "required": ["symbol"]
+    },
+    "strict": false
+  }
+]
