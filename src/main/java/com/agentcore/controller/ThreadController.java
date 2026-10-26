@@ -4,9 +4,7 @@ package com.agentcore.controller;
 import com.agentcore.entity.Message;
 import com.agentcore.services.MemoryService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -35,14 +33,10 @@ public class ThreadController {
         return memorySerice.getHistory(conversationId);
     }
 
-    @DeleteMapping("/{conversationID}")
+    @DeleteMapping("/{conversationId}")
     public Map<String, String> delete(@PathVariable String conversationId) {
 
-        boolean success = memorySerice.deleteThread(conversationId);
-        if(!success) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Thread not found");
-        }
-
+        memorySerice.deleteThread(conversationId);
         return Map.of("message", "Thread deleted");
 
     }
