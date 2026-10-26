@@ -118,7 +118,7 @@ Status: **confirmada** pelo autor ou **proposta** (aguarda confirmação; ver se
 | D-9 | Uma run ativa por thread; um lock por thread serializa worker, submit, cancel e inserção de mensagens | confirmada |
 | D-10 | Workers de run em virtual threads | confirmada |
 | D-11 | Campo `model` aceita alias, `provider:modelo` (prefixo só reconhecido se for um id de provedor declarado) ou nome puro (vai para o provedor padrão). Ver seção 10 | confirmada |
-| D-12 | Autenticação em `/v1/**` e `/ai/**` nesta versão; demais rotas do contrato síncrono sem auth (Q-3) | proposta (`/ai/**` confirmado) |
+| D-12 | Toda rota exige `Authorization: Bearer <chave>` de `agent.api-keys`, exceto `GET /health` e `OPTIONS` (Q-3, decidido em 2026-10-26) | confirmada |
 | D-14 | `/ai/joke` é mantido como health check do LLM e easter egg: não aparece no README nem nas tabelas públicas de endpoints, só neste documento | confirmada |
 | D-13 | Dois formatos de erro: síncrono `{"error":{"message","code"}}` e /v1 `{"error":{"message","type","param","code"}}` | proposta |
 
@@ -185,9 +185,9 @@ Cada requisito só é dado como pronto quando o critério de aceite passa num te
 
 | ID | Requisito | Critério de aceite |
 | --- | --- | --- |
-| RF-S01 | Autenticação por API key com Spring Security | `/v1/**` e `/ai/**` sem `Authorization: Bearer <chave>` válida respondem 401: formato /v1 (seção 12.2) em `/v1/**`, formato síncrono com `code` `invalid_api_key` em `/ai/**` |
+| RF-S01 | Autenticação por API key com Spring Security | Toda rota exceto `GET /health` e `OPTIONS` sem `Authorization: Bearer <chave>` válida responde 401: formato /v1 (seção 12.2) em `/v1/**`, formato síncrono com `code` `invalid_api_key` nas demais |
 | RF-S02 | Comparação em tempo constante | `MessageDigest.isEqual` sobre bytes UTF-8 contra todas as chaves de `agent.api-keys`, sem curto-circuito; chaves separadas das chaves de LLM |
-| RF-S03 | API stateless | Sem sessão HTTP e sem CSRF; rotas fora de `/v1` e `/ai` abertas nesta versão (D-12) |
+| RF-S03 | API stateless | Sem sessão HTTP, cookie ou CSRF; `GET /health` (`{"status":"UP"}`) e `OPTIONS` abertos (D-12) |
 | RF-S04 | Mascaramento | Chave do cliente mascarada em respostas e logs: 5 primeiros + `***` + 3 últimos (só `***` se curta) |
 
 ### Fase 6 — API /v1 (PRD 002)
@@ -223,7 +223,7 @@ Segurança e consistência sob concorrência são as prioridades; desempenho fic
 | RNF-04 | Privacidade | Dados reais de assistants só em memória; `agent.assistants.persist=false` desliga a gravação em disco |
 | RNF-05 | Concorrência | Runs em virtual threads; no máximo uma run ativa por thread de conversa, garantido por lock por thread; mapas `ConcurrentHashMap` |
 | RNF-06 | Concorrência | Transições de estado da run atômicas; leituras concorrentes nunca veem estado intermediário; nenhuma run fica presa em estado ativo após exceção |
-| RNF-07 | Configuração | Inicialização falha se o provedor padrão não tiver chave ou se `agent.api-keys` estiver vazio (fail-fast) |
+| RNF-07 | Configuração | Inicialização falha se o provedor padrão não tiver chave; `agent.api-keys` vazio não impede a subida, mas loga WARN e todas as rotas protegidas respondem 401 (Q-8) |
 | RNF-08 | Configuração | Provedores, modelo padrão, aliases, base URL, temperatura, timeout e retries trocáveis por variável de ambiente, sem recompilar |
 | RNF-09 | Compatibilidade | Contrato /v1 compatível com clientes da OpenAI Assistants API (formato de ids, objetos e erros), qualquer que seja o provedor |
 | RNF-10 | Resiliência | Timeout por chamada ao LLM (padrão 60 s) e retries configuráveis; rate limit e timeout viram `last_error` tipado |
@@ -460,7 +460,7 @@ O assistant e a run guardam o `model` como recebido; a resolução acontece a ca
 
 ## 11. Contrato síncrono (/chat, /tools, /threads)
 
-Usado pelo front-web e pelos testes. Sem auth, exceto `/ai/**` (D-12). JSON em snake_case.
+Usado pelo front-web e pelos testes. Exige `Authorization: Bearer <chave>` em todas as rotas, exceto `GET /health` (D-12). JSON em snake_case.
 
 **Health check do LLM (easter egg, D-14).** Fora do README de propósito.
 
@@ -763,15 +763,15 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 
 **Questões em aberto:**
 
-- [ ] Confirmar as decisões propostas D-12 e D-13 (seção 3)
+- [ ] Confirmar a decisão proposta D-13 (seção 3)
 - [x] Q-1: o front-web fica no contrato síncrono (decidido em 2026-10-26); o /v1 atende clientes da API de Assistants
 - [ ] Q-2: confirmar `agent.assistants.persist=true` como padrão (e `false` para dados reais)
-- [ ] Q-3: rotas fora de /v1 passam a exigir API key?
+- [x] Q-3: sim, toda rota exige API key, exceto `GET /health` e `OPTIONS` (decidido em 2026-10-26)
 - [ ] Q-4: o E2E com Node-RED roda na CI ou só localmente?
 - [ ] Q-5: porta 8080 (Spring) ou 5000 (igual ao backend Python), para que os flows de E2E sejam idênticos?
 - [ ] Q-6: valores definitivos de `max-tool-rounds` (proposto 10) e `expires-after` (proposto 600 s)
 - [ ] Q-7: persistência futura: manter arquivo ou migrar para PostgreSQL
-- [ ] Q-8: fail-fast com `agent.api-keys` vazio (RNF-07) obriga a configurar uma chave até para usar só o `/chat` localmente; manter, ou recusar tudo no /v1 com WARN?
+- [x] Q-8: com `agent.api-keys` vazio a aplicação sobe, loga WARN e responde 401 nas rotas protegidas (decidido em 2026-10-26)
 - [x] Q-10: o contrato síncrono e o /v1 compartilham as mesmas threads, num único `ConversationStore` (decidido em 2026-10-26; lock compartilhado na Fase 6)
 
 ## 19. Rastreabilidade PRD → SPEC

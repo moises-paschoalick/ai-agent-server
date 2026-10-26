@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Contrato HTTP síncrono consumido pelo front-web e pelos testes para criar e gerenciar conversas e conversar com o agente, sem autenticação e em JSON snake_case.
+Contrato HTTP síncrono consumido pelo front-web e pelos testes para criar e gerenciar conversas e conversar com o agente, protegido por API key (ver `api-auth`) e em JSON snake_case.
 
 ## Requirements
 

@@ -2,6 +2,7 @@
 
 **Fase:** 5 · **Depende de:** 001 · **Change OpenSpec sugerida:** `api-key-security`
 **Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-2, D-12), §12.2, RNF-01, RNF-07
+**Status:** concluída (change `archive/2026-10-26-api-key-security`) · Q-3: toda rota exige chave, exceto `GET /health` · Q-8: sem chaves sobe e responde 401
 
 ## Objetivo
 
@@ -11,7 +12,7 @@ Proteger todo o `/v1/**` e o health check `/ai/**` com chaves do próprio backen
 
 **Dentro:** `spring-boot-starter-security`, `SecurityConfig`, `ApiKeyAuthFilter`, entry point 401 no formato /v1, mascaramento de chave.
 
-**Fora:** auth nas demais rotas síncronas (D-12, Q-3), usuários ou papéis.
+**Fora:** usuários, papéis, escopos por chave e CORS para outras origens.
 
 ## Requisitos
 
@@ -20,7 +21,7 @@ Proteger todo o `/v1/**` e o health check `/ai/**` com chaves do próprio backen
 | RF-S01 | API key com Spring Security | `/v1/**` sem `Authorization: Bearer <chave>` válida → 401 no formato /v1 |
 | RF-H04 | Proteger o health check | `/ai/**` sem chave válida → 401 `{"error":{"message","code":"invalid_api_key"}}` (formato síncrono); mesmas chaves de `agent.api-keys` |
 | RF-S02 | Comparação em tempo constante | `MessageDigest.isEqual` sobre bytes UTF-8 contra **todas** as chaves de `agent.api-keys`, sem curto-circuito |
-| RF-S03 | Stateless | Sem sessão HTTP e sem CSRF; rotas fora de `/v1` e `/ai` com `permitAll` |
+| RF-S03 | Stateless | Sem sessão HTTP, cookie ou CSRF; `GET /health` e `OPTIONS` com `permitAll`; demais rotas exigem chave |
 | RF-S04 | Mascaramento | Chave do cliente em respostas e logs: 5 primeiros + `***` + 3 últimos (só `***` se curta) |
 
 ## Detalhes
@@ -34,7 +35,7 @@ Resposta 401:
 
 **Configuração:** `agent.api-keys=${AGENT_API_KEYS}`, separadas por `,`; chaves independentes das chaves de provedor de LLM.
 
-**Fail-fast (RNF-07):** startup falha com `agent.api-keys` vazio. Ver Q-8 antes de implementar.
+**Sem chaves (Q-8):** `agent.api-keys` vazio não impede a subida: WARN no log e 401 em toda rota protegida.
 
 ## Arquivos afetados
 
@@ -51,5 +52,5 @@ Resposta 401:
 
 ## Questões abertas
 
-- Q-3: rotas fora de /v1 passam a exigir chave?
-- Q-8: fail-fast com `agent.api-keys` vazio ou recusar tudo com WARN?
+- Q-3: respondida, toda rota exige chave, exceto `GET /health` e `OPTIONS`.
+- Q-8: respondida, sem chaves a aplicação sobe e responde 401.

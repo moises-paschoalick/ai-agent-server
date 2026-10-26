@@ -37,6 +37,8 @@ cp .env.example .env
 
 ```properties
 OPENAI_API_KEY=sk-...
+# key that clients of this server must send (see Authentication)
+AGENT_API_KEYS=<output of: openssl rand -hex 24>
 # optional, enable more providers:
 OPENROUTER_API_KEY=sk-or-...
 ```
@@ -96,6 +98,19 @@ agent.llm.aliases.fast.temperature=0.2
 
 ---
 
+### Authentication
+
+Every route requires `Authorization: Bearer <key>`, with a key listed in `AGENT_API_KEYS` (comma-separated; independent from the LLM provider keys). Only `GET /health` and CORS preflight (`OPTIONS`) are open.
+
+```bash
+openssl rand -hex 24            # generate a key, put it in AGENT_API_KEYS in .env
+export KEY=<that key>           # used by the curl examples below
+curl -s http://localhost:8080/health                                   # open: {"status":"UP"}
+curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/tools    # protected
+```
+
+Without a valid key the answer is 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (under `/v1/` also `type` and `param`); a wrong key is shown masked (`sk-lo***xyz`). With `AGENT_API_KEYS` empty the server still starts, logs a warning and answers 401 on every protected route. The API is stateless: no session, cookie or CSRF token.
+
 ## ▶️ Running
 
 ```bash
@@ -110,7 +125,7 @@ The server listens on `http://localhost:8080`.
 ./gradlew test
 ```
 
-Tests run without network and without `.env`: `src/test/resources/config/application.properties` routes every call to a stub provider.
+Tests run without network and without `.env`: `src/test/resources/config/application.properties` routes every call to a stub provider and sets a test API key that the test `MockMvc` sends by default.
 
 ---
 
@@ -118,6 +133,7 @@ Tests run without network and without `.env`: `src/test/resources/config/applica
 
 | Method | Path | Description |
 | --- | --- | --- |
+| `GET` | `/health` | open liveness check → `{"status":"UP"}` (no key needed) |
 | `POST` | `/threads` | create a conversation → `{"conversation_id":"thread_..."}` |
 | `GET` | `/threads` | list conversation ids |
 | `GET` | `/threads/{id}/history` | messages of a conversation (404 if unknown) |
@@ -133,11 +149,11 @@ Tests run without network and without `.env`: `src/test/resources/config/applica
 | `DELETE` | `/tools/{name}` | delete a dynamic tool → `{"message":"Tool deleted"}` |
 
 ```bash
-ID=$(curl -s -X POST http://localhost:8080/threads | sed 's/.*"conversation_id":"\([^"]*\)".*/\1/')
-curl -s -X POST http://localhost:8080/chat \
+ID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/threads | sed 's/.*"conversation_id":"\([^"]*\)".*/\1/')
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/chat \
   -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"prompt\":\"hello\"}"
-curl -s http://localhost:8080/threads/$ID/history
+curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/threads/$ID/history
 ```
 
 Responses of `/chat` and `/tools/result`:
@@ -150,10 +166,10 @@ Responses of `/chat` and `/tools/result`:
 Client tool cycle:
 
 ```bash
-curl -s -X POST http://localhost:8080/chat -H "Content-Type: application/json" \
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/chat -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"prompt\":\"What is the status of order A-1001?\"}"
 # -> {"type":"tool_call","tool":"get_order_status","tool_input":{"order_id":"A-1001"},"tool_call_id":"call_..."}
-curl -s -X POST http://localhost:8080/tools/result -H "Content-Type: application/json" \
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools/result -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"tool_name\":\"get_order_status\",\"tool_output\":\"shipped\"}"
 # -> {"type":"message","content":"Your order A-1001 has been shipped.", ...}
 ```
@@ -175,7 +191,7 @@ Rules of `/tools/result`: missing `tool_output` or `tool_name` → 400; `tool_na
 Dynamic tools are executed by the client; system tools (today `get_current_datetime`) run on the server and cannot be changed or removed (409). `parameters` is a JSON Schema object and is stored exactly as sent; `enum`, nested objects, arrays and nullable types (`["string","null"]`) are supported.
 
 ```bash
-curl -s -X POST http://localhost:8080/tools -H "Content-Type: application/json" -d '{
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools -H "Content-Type: application/json" -d '{
   "name": "get_invoice",
   "description": "Get a fictitious invoice",
   "parameters": {
@@ -187,8 +203,8 @@ curl -s -X POST http://localhost:8080/tools -H "Content-Type: application/json" 
     "required": ["invoice_id"]
   }
 }'
-curl -s http://localhost:8080/tools/get_invoice
-curl -s -X DELETE http://localhost:8080/tools/get_invoice
+curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/tools/get_invoice
+curl -s -H "Authorization: Bearer $KEY" -X DELETE http://localhost:8080/tools/get_invoice
 ```
 
 Names: 1–64 letters, digits, `_` or `-`, unique across dynamic and system tools (409 otherwise).
@@ -206,6 +222,7 @@ Every error is JSON, never HTML:
 | Status | `code` |
 | --- | --- |
 | 400 | `invalid_request` |
+| 401 | `invalid_api_key` |
 | 404 | `not_found` |
 | 405 | `method_not_allowed` |
 | 409 | `conflict` |
