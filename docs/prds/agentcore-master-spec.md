@@ -477,10 +477,10 @@ Usado pelo front-web e pelos testes. Sem auth, exceto `/ai/**` (D-12). JSON em s
 | `GET /threads` | 200 `["thread_...", ...]` |
 | `GET /threads/{id}/history` | 200 `[StoredMessage visível + tool_input]` \| 404 |
 | `DELETE /threads/{id}` | 200 `{"message":"Thread deleted"}` \| 404 |
-| `POST /chat {conversation_id, prompt}` | ver abaixo |
+| `POST /chat {conversation_id, prompt}` | ver abaixo (`conversationId` antigo → 400) |
 | `POST /tools/result {conversation_id, tool_name, tool_output, tool_call_id?}` | ver abaixo |
 | `GET /tools`, `POST /tools`, `GET/PUT/DELETE /tools/{name}` | catálogo com `kind`; CRUD de dynamic tools (persistido em `data/tools.json`, seed fictício `get_weather`, `get_order_status`, `list_orders`) |
-| `GET/PUT /system-prompt`, `GET/PUT /model` | configuração global do `/chat` |
+| `GET/PUT /system-prompt` (`{"system_prompt"}`), `GET/PUT /model` (`{"model"}`) | configuração global do `/chat`, em memória até o reinício |
 
 O `/chat` usa o catálogo global `/tools` + system tools, o prompt de `/system-prompt` e o modelo de `/model`. Chamadas síncronas pegam o mesmo lock por thread do /v1 (D-9).
 
@@ -764,7 +764,7 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 **Questões em aberto:**
 
 - [ ] Confirmar as decisões propostas D-12 e D-13 (seção 3)
-- [ ] Q-1: o front-web migra para /v1 ou fica no contrato síncrono?
+- [x] Q-1: o front-web fica no contrato síncrono (decidido em 2026-10-26); o /v1 atende clientes da API de Assistants
 - [ ] Q-2: confirmar `agent.assistants.persist=true` como padrão (e `false` para dados reais)
 - [ ] Q-3: rotas fora de /v1 passam a exigir API key?
 - [ ] Q-4: o E2E com Node-RED roda na CI ou só localmente?
@@ -772,7 +772,7 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 - [ ] Q-6: valores definitivos de `max-tool-rounds` (proposto 10) e `expires-after` (proposto 600 s)
 - [ ] Q-7: persistência futura: manter arquivo ou migrar para PostgreSQL
 - [ ] Q-8: fail-fast com `agent.api-keys` vazio (RNF-07) obriga a configurar uma chave até para usar só o `/chat` localmente; manter, ou recusar tudo no /v1 com WARN?
-- [ ] Q-10: o contrato síncrono e o /v1 compartilham as mesmas threads (um `/chat` numa thread criada pelo /v1)?
+- [x] Q-10: o contrato síncrono e o /v1 compartilham as mesmas threads, num único `ConversationStore` (decidido em 2026-10-26; lock compartilhado na Fase 6)
 
 ## 19. Rastreabilidade PRD → SPEC
 

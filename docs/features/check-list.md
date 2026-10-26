@@ -25,8 +25,8 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 002 | [Provedores de LLM](002-provedores-llm.md) | `multi-provider-llm` | 001 | 3 d | ✅ arquivada em 2026-10-26 |
 | 003 | [Tools](003-tools.md) | `tool-schema-crud` | 001 | 2 d | ✅ arquivada em 2026-10-26 |
 | 004 | [Motor do agente](004-motor-agente.md) | `agent-engine` | 002, 003 | 4 d | ✅ arquivada em 2026-10-26 |
-| 005 | [Contrato síncrono](005-contrato-sincrono.md) | `sync-chat-api` | 004 | 2 d | ⬜ próxima |
-| 006 | [Segurança do /v1](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ⬜ |
+| 005 | [Contrato síncrono](005-contrato-sincrono.md) | `sync-chat-api` | 004 | 2 d | ✅ arquivada em 2026-10-26 |
+| 006 | [Segurança do /v1](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ⬜ próxima |
 | 007 | [/v1 assistants, threads, messages](007-v1-assistants-threads-messages.md) | `v1-assistants-threads` | 002, 004, 006 | 3 d | ⬜ |
 | 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ⬜ |
 | 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ⬜ |
@@ -185,22 +185,24 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [x] `/opsx:archive`
 - [ ] Commit
 
-### 005 — Contrato síncrono
+### 005 — Contrato síncrono ✅
 
 - **Feature:** [005-contrato-sincrono.md](005-contrato-sincrono.md) · **Master:** §11, CA-11
-- **Change:** `sync-chat-api` (a criar) · **Specs:** `sync-api` (modificada)
-- **Código atual afetado:** [`ChatController`](../../src/main/java/com/agentcore/controller/ChatController.java) · [`ThreadController`](../../src/main/java/com/agentcore/controller/ThreadController.java) · [`ChatRequestDTO`](../../src/main/java/com/agentcore/dto/ChatRequestDTO.java) · [`ChatResponseDTO`](../../src/main/java/com/agentcore/dto/ChatResponseDTO.java) · [`ChatService`](../../src/main/java/com/agentcore/services/ChatService.java)
-- **Código novo:** `api/sync/{ToolResultController,SystemController,ModelController}`
+- **Change:** [`archive/2026-10-26-sync-chat-api`](../../openspec/changes/archive/2026-10-26-sync-chat-api/) · branch `feat/sync-chat-api` · **Spec:** [`sync-api`](../../openspec/specs/sync-api/spec.md) (modificada)
+- **Código alterado:** [`ChatController`](../../src/main/java/com/agentcore/controller/ChatController.java) · [`ChatService`](../../src/main/java/com/agentcore/services/ChatService.java) · `ChatRequestDTO`/`ChatResponseDTO` (removidos)
+- **Código novo:** [`ToolResultController`](../../src/main/java/com/agentcore/controller/ToolResultController.java) · [`SystemController`](../../src/main/java/com/agentcore/controller/SystemController.java) · [`ModelController`](../../src/main/java/com/agentcore/controller/ModelController.java) · [`ChatSettings`](../../src/main/java/com/agentcore/services/ChatSettings.java) · [`dto/`](../../src/main/java/com/agentcore/dto/)
+- **Testes:** [`ChatControllerTest`](../../src/test/java/com/agentcore/controller/ChatControllerTest.java) · [`ToolResultControllerTest`](../../src/test/java/com/agentcore/controller/ToolResultControllerTest.java) · [`ChatSettingsControllerTest`](../../src/test/java/com/agentcore/controller/ChatSettingsControllerTest.java)
 
-- [ ] `/opsx:propose sync-chat-api`
-- [ ] Responder Q-1 (front-web fica no síncrono?) e Q-10 (threads compartilhadas com /v1?)
-- [ ] Trocar `conversationId` → `conversation_id` (MODIFIED na spec `sync-api`)
-- [ ] RF-C01 `/chat` usando o motor → `message` (feito na 004) / `tool_call` (falta)
-- [ ] RF-C02 `/tools/result` (regras de `tool_call_id` e `tool_output`)
-- [ ] RF-C03 `/system-prompt` e `/model`
-- [ ] T-13 ciclo completo · T-08 (parte síncrona)
-- [ ] README: novos endpoints
-- [ ] `/opsx:archive` + commit
+- [x] `/opsx:propose sync-chat-api`
+- [x] Responder Q-1 (front fica no síncrono) e Q-10 (threads compartilhadas)
+- [x] Trocar `conversationId` → `conversation_id` (MODIFIED na spec `sync-api`)
+- [x] RF-C01 `/chat` usando o motor → `message` / `tool_call`
+- [x] RF-C02 `/tools/result` (regras de `tool_call_id` e `tool_output`)
+- [x] RF-C03 `/system-prompt` e `/model`
+- [x] T-13 ciclo completo · T-08 (parte síncrona)
+- [x] README: novos endpoints
+- [x] `/opsx:archive`
+- [ ] Commit
 
 ### 006 — Segurança do /v1
 
@@ -289,7 +291,7 @@ Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 - [x] D-11 formato do campo `model` → confirmada (prefixo + alias)
 - [ ] D-12 auth só em `/v1` → antes da 006
 - [ ] D-13 dois formatos de erro → antes da 007
-- [ ] Q-1 front-web migra para /v1? → antes da 005
+- [x] Q-1 front-web → fica no síncrono
 - [ ] Q-2 `assistants.persist` padrão → antes da 007
 - [ ] Q-3 rotas fora do /v1 com chave? → antes da 006
 - [ ] Q-4 E2E na CI? → antes da 009
@@ -297,7 +299,7 @@ Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 - [ ] Q-6 `max-tool-rounds` e `expires-after` → antes da 008
 - [ ] Q-7 persistência futura (arquivo ou PostgreSQL) → pós-entrega
 - [ ] Q-8 fail-fast com `agent.api-keys` vazio → antes da 006
-- [ ] Q-10 síncrono e /v1 compartilham threads? → antes da 005
+- [x] Q-10 síncrono e /v1 → compartilham threads
 - [ ] Apagar ou arquivar `docs/prds/SPEC-assistants-api-compat.txt` (já está no histórico do git)
 - [ ] Commitar ou não `.claude/` (comandos e skills do OpenSpec)
 
