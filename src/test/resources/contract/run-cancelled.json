@@ -1,0 +1,1 @@
+{"$extends": "run-queued", "status": "const:cancelled", "started_at": "integer|null", "cancelled_at": "integer", "expires_at": "integer|null", "usage": "ref:usage"}

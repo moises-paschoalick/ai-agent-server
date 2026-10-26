@@ -1,0 +1,2 @@
+{"$extends": "run-queued", "status": "const:incomplete", "started_at": "integer", "completed_at": "integer|null", "expires_at": "integer|null",
+ "incomplete_details": {"reason": "string"}, "usage": "ref:usage"}

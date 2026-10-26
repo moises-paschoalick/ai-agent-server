@@ -1,0 +1,1 @@
+{"object": "const:list", "data": ["ref:$item"], "first_id": "string|null", "last_id": "string|null", "has_more": "boolean"}

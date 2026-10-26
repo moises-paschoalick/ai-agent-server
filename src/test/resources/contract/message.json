@@ -1,0 +1,16 @@
+{
+  "id": "id:msg",
+  "object": "const:thread.message",
+  "created_at": "integer",
+  "thread_id": "id:thread",
+  "status": "const:completed",
+  "incomplete_details": "null",
+  "completed_at": "integer",
+  "incomplete_at": "null",
+  "role": "const:user|const:assistant",
+  "content": [{"type": "const:text", "text": {"value": "string", "annotations": []}}],
+  "assistant_id": "id:asst|null",
+  "run_id": "id:run|null",
+  "attachments": [],
+  "metadata": "map"
+}

@@ -1,0 +1,1 @@
+{"type": "const:function", "function": {"name": "string", "description": "string|null", "parameters": "object|null", "strict": "boolean|null"}}
