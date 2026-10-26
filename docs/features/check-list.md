@@ -1,0 +1,311 @@
+# Check-list — AgentCore
+
+Painel único do que falta fazer: ordem, cronograma, features, specs, código e critérios de aceite.
+Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
+
+**Fonte de verdade**
+
+| O quê | Onde |
+| --- | --- |
+| Plano completo (requisitos, contratos, decisões) | [`docs/prds/agentcore-master-spec.md`](../prds/agentcore-master-spec.md) |
+| Detalhe de cada feature | `docs/features/00X-*.md` (links abaixo) |
+| Comportamento já implementado | [`openspec/specs/`](../../openspec/specs/) |
+| Changes em andamento / arquivadas | [`openspec/changes/`](../../openspec/changes/) · [`archive/`](../../openspec/changes/archive/) |
+
+**Ciclo de cada feature:** `/opsx:propose <change>` → revisar artefatos → `/opsx:apply` → testes verdes → `/opsx:archive` → commit.
+
+---
+
+## 1. Visão geral
+
+| # | Feature | Change OpenSpec | Depende de | Esforço | Status |
+| --- | --- | --- | --- | --- | --- |
+| 001 | [Fundação](001-fundacao.md) | `foundation-fixes` | — | 1 d | ✅ arquivada em 2026-10-25 |
+| 010 | [Health check `/ai/joke` (easter egg)](010-joke-easter-egg.md) | `joke-easter-egg` | 001 | 0,5 d | ✅ arquivada em 2026-10-26 |
+| 002 | [Provedores de LLM](002-provedores-llm.md) | `multi-provider-llm` | 001 | 3 d | ⬜ próxima |
+| 003 | [Tools](003-tools.md) | `tool-schema-crud` | 001 | 2 d | ⬜ |
+| 004 | [Motor do agente](004-motor-agente.md) | `agent-engine` | 002, 003 | 4 d | ⬜ |
+| 005 | [Contrato síncrono](005-contrato-sincrono.md) | `sync-chat-api` | 004 | 2 d | ⬜ |
+| 006 | [Segurança do /v1](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ⬜ |
+| 007 | [/v1 assistants, threads, messages](007-v1-assistants-threads-messages.md) | `v1-assistants-threads` | 002, 004, 006 | 3 d | ⬜ |
+| 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ⬜ |
+| 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ⬜ |
+
+Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
+
+## 2. Ordem e dependências
+
+```
+   001 Fundação (feito)
+    |
+    +--> 010 Health check /ai/joke (antes da 002)
+    |
+    +------------------+------------------+
+    v                  v                  v
+   002 Provedores     003 Tools          006 Segurança
+    |                  |                  |
+    +--------+---------+                  |
+             v                            |
+            004 Motor                     |
+             |                            |
+     +-------+--------+                   |
+     v                v                   |
+    005 Síncrono     007 /v1 assistants <-+
+                      |
+                      v
+                     008 /v1 runs
+                      |
+                      v
+                     009 Testes, E2E, entrega
+```
+
+A 010 é pequena e vem primeiro: vira o teste rápido de que o modelo responde durante a 002.
+
+**Caminho crítico:** 002 → 004 → 007 → 008 → 009 (Provedores → Motor → /v1 → Runs → Entrega).
+**Paralelizáveis:** 003 e 006 podem andar junto com a 002; 005 junto com a 007.
+
+## 3. Cronograma
+
+Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromissos.
+
+| Semana | Período | Feature(s) | Marco |
+| --- | --- | --- | --- |
+| 1 | 26/10 – 30/10 | 010 Health check (0,5 d) · 002 Provedores (3 d) · início da 003 | `/ai/joke` como health check; LLM multi-provedor configurável |
+| 2 | 02/11 – 06/11 | 003 Tools (fim) · 004 Motor (4 d) | Tools com schema completo; agente chama o LLM e executa system tools |
+| 3 | 09/11 – 13/11 | 005 Síncrono (2 d) · 006 Segurança (1,5 d) · início da 007 | Front-web completa o ciclo `/chat` → `tool_call` → `/tools/result` |
+| 4 | 16/11 – 20/11 | 007 /v1 assistants (fim) · início da 008 | Cadastro de assistants por export; threads e messages /v1 |
+| 5 | 23/11 – 27/11 | 008 Runs (fim) | Fluxo C1–C8 completo com polling |
+| 6 | 30/11 – 04/12 | 009 Testes e entrega · folga | E2E Node-RED verde; container pronto para deploy |
+
+20/11 (Consciência Negra) é feriado nacional; a folga da semana 6 absorve esse e outros atrasos.
+
+---
+
+## 4. Features
+
+### 001 — Fundação ✅
+
+- **Feature:** [001-fundacao.md](001-fundacao.md) · **Master:** §2, §4 Fase 1, §14
+- **Change:** [`archive/2026-10-25-foundation-fixes`](../../openspec/changes/archive/2026-10-25-foundation-fixes/)
+- **Specs:** [`sync-api`](../../openspec/specs/sync-api/spec.md) · [`error-handling`](../../openspec/specs/error-handling/spec.md)
+- **Código:** [`errors/`](../../src/main/java/com/agentcore/errors/) · [`common/Ids.java`](../../src/main/java/com/agentcore/common/Ids.java) · [`MemoryService`](../../src/main/java/com/agentcore/services/MemoryService.java) · [`ThreadController`](../../src/main/java/com/agentcore/controller/ThreadController.java)
+- **Testes:** [`SyncErrorAdviceTest`](../../src/test/java/com/agentcore/errors/SyncErrorAdviceTest.java) · [`ThreadControllerTest`](../../src/test/java/com/agentcore/controller/ThreadControllerTest.java) · [`IdsTest`](../../src/test/java/com/agentcore/common/IdsTest.java)
+
+- [x] RF-F01 `.env` e `data/*.json` no `.gitignore`
+- [x] RF-F02 `DELETE /threads/{id}` → 200 / 404
+- [x] RF-F03 conversa inexistente → 404, sem criação implícita
+- [x] RF-F04 exceções de domínio + `SyncErrorAdvice`, whitelabel desligado
+- [x] RF-F05 README atualizado
+- [x] RF-F06 classes vazias removidas
+- [x] RF-F07 ids `thread_` + 24
+- [x] Change arquivada e commits no branch `feat/foundation-fixes`
+- [ ] Merge de `feat/foundation-fixes` no `main`
+- [x] Decidir sobre `/ai/joke`: mantido como health check e easter egg (feature 010)
+
+### 010 — Health check `/ai/joke` (easter egg) ✅
+
+- **Feature:** [010-joke-easter-egg.md](010-joke-easter-egg.md) · **Master:** §3 (D-12, D-14), §4 Fase 1b, §11
+- **Change:** [`archive/2026-10-26-joke-easter-egg`](../../openspec/changes/archive/2026-10-26-joke-easter-egg/) · **Spec:** [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md)
+- **Código atual afetado:** [`PromptController`](../../src/main/java/com/agentcore/controller/PromptController.java) · [`README.md`](../../README.md)
+- **Código novo:** [`jokes/dictionary.json`](../../src/main/resources/jokes/dictionary.json) · [`JokeDictionary`](../../src/main/java/com/agentcore/services/JokeDictionary.java)
+- **Testes:** [`PromptControllerTest`](../../src/test/java/com/agentcore/controller/PromptControllerTest.java) · [`JokeDictionaryTest`](../../src/test/java/com/agentcore/services/JokeDictionaryTest.java) · [`StubChatModel`](../../src/test/java/com/agentcore/support/StubChatModel.java)
+
+- [x] `/opsx:propose joke-easter-egg`
+- [x] RF-H02 dicionário com ≥ 20 adjetivos e ≥ 20 temas fictícios
+- [x] RF-H01 `GET /ai/joke` sorteia e responde `{adjective, content, joke, model, latency_ms}`
+- [x] RF-H02 `POST /ai/joke` com campos opcionais; > 100 caracteres → 400
+- [x] RF-H03 erros do LLM → 429 / 502 / 504 no formato síncrono
+- [x] Remover `/ai/joke` do README (D-14)
+- [x] Testes com `ChatModel` falso
+- [x] `/opsx:archive`
+- [ ] Commit
+- [ ] RF-H04 proteção com API key → feito na 006
+
+### 002 — Provedores de LLM
+
+- **Feature:** [002-provedores-llm.md](002-provedores-llm.md) · **Master:** §3 (D-6, D-11), §6, §10, R-6..R-9
+- **Change:** `multi-provider-llm` (a criar) · **Specs novas:** `llm-providers`
+- **Código atual afetado:** [`LangChainConfig`](../../src/main/java/com/agentcore/configuration/LangChainConfig.java) · [`PromptController`](../../src/main/java/com/agentcore/controller/PromptController.java) · [`application.properties`](../../src/main/resources/application.properties) · [`build.gradle`](../../build.gradle)
+- **Código novo:** `config/AgentProperties` · `llm/ModelRouter` · `llm/ProviderRegistry` · `llm/LlmProvider` · `llm/provider/{OpenAiCompatible,Anthropic,Gemini}Provider`
+
+- [ ] `/opsx:propose multi-provider-llm`
+- [ ] Spike R-9: exceções de rate limit/timeout iguais nos 3 adaptadores
+- [ ] Spike R-8: schema de `list_orders` aceito pelo Gemini
+- [ ] Dependências `langchain4j-anthropic` e `langchain4j-google-ai-gemini`
+- [ ] RF-L01 registro `agent.llm.providers.<id>` (type, api-key, base-url, timeout, max-retries, max-tokens)
+- [ ] RF-L02 adaptadores `openai-compatible`, `anthropic`, `gemini`
+- [ ] RF-L03 roteamento do `model` (alias · `provider:modelo` · nome puro → padrão)
+- [ ] RF-L04 tradução de parâmetros por adaptador
+- [ ] RF-L05 fail-fast sem chave do provedor padrão
+- [ ] RF-V02 aliases `agent.llm.aliases.<nome>`
+- [ ] Teste T-15 roteamento · T-16 tradução · isolamento de fornecedor (CA-10)
+- [ ] README: variáveis por provedor
+- [ ] `/opsx:archive` + commit
+
+### 003 — Tools
+
+- **Feature:** [003-tools.md](003-tools.md) · **Master:** §4 Fase 3, §8.3, §9.5, RNF-12
+- **Change:** `tool-schema-crud` (a criar) · **Specs:** `tool-registry` (nova) · `sync-api` (modificada: `/tools`)
+- **Código atual afetado:** [`ToolConverter`](../../src/main/java/com/agentcore/agent/tool/ToolConverter.java) (NPE com `required` nulo) · [`ToolDefinition`](../../src/main/java/com/agentcore/entity/ToolDefinition.java) · [`ToolParameters`](../../src/main/java/com/agentcore/entity/ToolParameters.java) · [`ToolProperty`](../../src/main/java/com/agentcore/entity/ToolProperty.java) · [`ToolRepository`](../../src/main/java/com/agentcore/repository/ToolRepository.java) · [`ToolRegistryService`](../../src/main/java/com/agentcore/services/ToolRegistryService.java) · [`ToolController`](../../src/main/java/com/agentcore/controller/ToolController.java) · [`tools.json`](../../src/main/resources/tools.json)
+- **Código novo:** `tools/*` · `engine/SchemaConverter` · `engine/SystemToolExecutor`
+
+- [ ] `/opsx:propose tool-schema-crud`
+- [ ] RF-T01 `parameters` como JSON Schema bruto + `SchemaConverter` (enum, array, aninhado, nullable)
+- [ ] RF-T02 CRUD `GET/POST/PUT/DELETE /tools`; 409 para nome repetido ou de system tool
+- [ ] RF-T03 `data/tools.json` com escrita atômica; seed a partir do classpath
+- [ ] RF-T04 system tool `obter_data_hora_atual`
+- [ ] Testes do `SchemaConverter` com mocks `orders-support`, `weather`, `flaky` · T-14 persistência
+- [ ] `/opsx:archive` + commit
+
+### 004 — Motor do agente
+
+- **Feature:** [004-motor-agente.md](004-motor-agente.md) · **Master:** §3 (D-7, D-8), §8, §9
+- **Change:** `agent-engine` (a criar) · **Specs:** `agent-engine` (nova)
+- **Código atual afetado:** [`MemoryService`](../../src/main/java/com/agentcore/services/MemoryService.java) · [`Message`](../../src/main/java/com/agentcore/entity/Message.java) · [`ChatService`](../../src/main/java/com/agentcore/services/ChatService.java)
+- **Código novo:** `memory/{ConversationStore,StoredMessage}` · `engine/{AgentRunner,RunConfig,RunContext,RunOutcome,MessageMapper}` · teste `FakeChatModel`
+
+- [ ] `/opsx:propose agent-engine`
+- [ ] Confirmar D-8 (`StoredMessage` próprio)
+- [ ] RF-Q01 `FakeChatModel` (entra primeiro, guia os testes do motor)
+- [ ] RF-M02 `StoredMessage` + `ConversationStore` + `MessageMapper`
+- [ ] RF-M01 chamada real com parâmetros do adaptador
+- [ ] RF-M03 loop: system tool repete · dynamic tool para · texto termina
+- [ ] RF-M04 `max-tool-rounds` → `IncompleteOutcome`
+- [ ] RF-M05 uso de tokens acumulado
+- [ ] RF-M06 vários tool calls no mesmo turno
+- [ ] RF-M07 erros do LLM → `FailedOutcome` sem vazar chave
+- [ ] T-17 tool call sem id recebe `call_`
+- [ ] `/opsx:archive` + commit
+
+### 005 — Contrato síncrono
+
+- **Feature:** [005-contrato-sincrono.md](005-contrato-sincrono.md) · **Master:** §11, CA-11
+- **Change:** `sync-chat-api` (a criar) · **Specs:** `sync-api` (modificada)
+- **Código atual afetado:** [`ChatController`](../../src/main/java/com/agentcore/controller/ChatController.java) · [`ThreadController`](../../src/main/java/com/agentcore/controller/ThreadController.java) · [`ChatRequestDTO`](../../src/main/java/com/agentcore/dto/ChatRequestDTO.java) · [`ChatResponseDTO`](../../src/main/java/com/agentcore/dto/ChatResponseDTO.java) · [`ChatService`](../../src/main/java/com/agentcore/services/ChatService.java)
+- **Código novo:** `api/sync/{ToolResultController,SystemController,ModelController}`
+
+- [ ] `/opsx:propose sync-chat-api`
+- [ ] Responder Q-1 (front-web fica no síncrono?) e Q-10 (threads compartilhadas com /v1?)
+- [ ] Trocar `conversationId` → `conversation_id` (MODIFIED na spec `sync-api`)
+- [ ] RF-C01 `/chat` usando o motor → `message` / `tool_call`
+- [ ] RF-C02 `/tools/result` (regras de `tool_call_id` e `tool_output`)
+- [ ] RF-C03 `/system-prompt` e `/model`
+- [ ] T-13 ciclo completo · T-08 (parte síncrona)
+- [ ] README: novos endpoints
+- [ ] `/opsx:archive` + commit
+
+### 006 — Segurança do /v1
+
+- **Feature:** [006-seguranca.md](006-seguranca.md) · **Master:** §3 (D-2, D-12), §12.2
+- **Change:** `api-key-security` (a criar) · **Specs:** `api-auth` (nova)
+- **Código novo:** `security/{SecurityConfig,ApiKeyAuthFilter}` · entry point 401
+
+- [ ] `/opsx:propose api-key-security`
+- [ ] Responder Q-3 (rotas fora do /v1 com chave?) e Q-8 (fail-fast com `agent.api-keys` vazio?)
+- [ ] RF-S01 Bearer em `/v1/**` → 401 no formato /v1
+- [ ] RF-S02 comparação em tempo constante contra todas as chaves
+- [ ] RF-S03 stateless, sem CSRF, rotas síncronas abertas
+- [ ] RF-S04 chave mascarada em respostas e logs
+- [ ] RF-H04 `/ai/**` protegido (401 no formato síncrono)
+- [ ] T-05 auth · CA-08 headers extras
+- [ ] `/opsx:archive` + commit
+
+### 007 — /v1 assistants, threads, messages
+
+- **Feature:** [007-v1-assistants-threads-messages.md](007-v1-assistants-threads-messages.md) · **Master:** §12.1–12.5, §14
+- **Change:** `v1-assistants-threads` (a criar) · **Specs:** `v1-assistants`, `v1-threads-messages` (novas) · `error-handling` (modificada: formato /v1)
+- **Código novo:** `api/v1/*` · `api/v1/dto/*` · `assistants/*` · `errors/V1ErrorAdvice`
+
+- [ ] `/opsx:propose v1-assistants-threads`
+- [ ] Responder Q-2 (`assistants.persist` padrão `true`?)
+- [ ] `V1ErrorAdvice` `{"error":{message,type,param,code}}`
+- [ ] RF-V01 CRUD de assistants a partir de export
+- [ ] RF-V03 threads e messages com paginação
+- [ ] T-10 export · T-11 tools não suportadas · T-12 (404 JSON)
+- [ ] Fixtures de contrato: assistant, thread, message, list, error
+- [ ] `/opsx:archive` + commit
+
+### 008 — /v1 runs
+
+- **Feature:** [008-v1-runs.md](008-v1-runs.md) · **Master:** §12.6, §13, D-9, D-10
+- **Change:** `v1-runs` (a criar) · **Specs:** `v1-runs` (nova)
+- **Código novo:** `runs/*` · `config/{ExecutorConfig,SchedulingConfig}` · `api/v1/RunsController`
+
+- [ ] `/opsx:propose v1-runs`
+- [ ] Responder Q-6 (`max-tool-rounds` = 10? `expires-after` = 600 s?)
+- [ ] RF-V04 máquina de estados completa
+- [ ] RF-V05 `submit_tool_outputs`
+- [ ] RF-V06 cancel e expiração (`RunExpirationJob`)
+- [ ] RF-V07 `POST /v1/threads/runs`
+- [ ] RNF-05/06 `ThreadLocks` + teste de concorrência
+- [ ] T-01, T-02, T-03, T-04, T-06, T-07, T-08, T-09, T-12
+- [ ] `/opsx:archive` + commit
+
+### 009 — Testes, E2E e entrega
+
+- **Feature:** [009-testes-e-entrega.md](009-testes-e-entrega.md) · **Master:** §15.4, §15.5, §16, §17
+- **Change:** `contract-e2e-delivery` (a criar)
+- **Código novo:** `src/test/resources/contract/*` · `e2e/node-red/*` · `docker-compose.e2e.yml` · `Dockerfile` · `docker-compose.yml`
+
+- [ ] `/opsx:propose contract-e2e-delivery`
+- [ ] Responder Q-4 (E2E na CI?) e Q-5 (porta 8080 ou 5000?)
+- [ ] RF-Q02 testes de contrato campo a campo
+- [ ] RF-Q03 E2E Node-RED com flows fictícios
+- [ ] RF-Q04 Dockerfile + compose (Railway)
+- [ ] README final com guia de migração em 4 passos
+- [ ] Smoke multi-provedor (CA-12)
+- [ ] `/opsx:archive` + commit
+
+---
+
+## 5. Specs do OpenSpec
+
+| Capability | Criada/alterada por | Status |
+| --- | --- | --- |
+| [`sync-api`](../../openspec/specs/sync-api/spec.md) | 001 (criada) · 003, 005 (modificam) | ✅ existe |
+| [`error-handling`](../../openspec/specs/error-handling/spec.md) | 001 (criada) · 007 (formato /v1) | ✅ existe |
+| [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md) | 010 (criada) · 006 (proteção) | ✅ existe |
+| `llm-providers` | 002 | ⬜ |
+| `tool-registry` | 003 | ⬜ |
+| `agent-engine` | 004 | ⬜ |
+| `api-auth` | 006 | ⬜ |
+| `v1-assistants` | 007 | ⬜ |
+| `v1-threads-messages` | 007 | ⬜ |
+| `v1-runs` | 008 | ⬜ |
+
+## 6. Decisões e questões em aberto
+
+Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
+
+- [ ] D-8 `StoredMessage` próprio → antes da 004
+- [ ] D-11 formato do campo `model` → antes da 002
+- [ ] D-12 auth só em `/v1` → antes da 006
+- [ ] D-13 dois formatos de erro → antes da 007
+- [ ] Q-1 front-web migra para /v1? → antes da 005
+- [ ] Q-2 `assistants.persist` padrão → antes da 007
+- [ ] Q-3 rotas fora do /v1 com chave? → antes da 006
+- [ ] Q-4 E2E na CI? → antes da 009
+- [ ] Q-5 porta 8080 ou 5000? → antes da 009
+- [ ] Q-6 `max-tool-rounds` e `expires-after` → antes da 008
+- [ ] Q-7 persistência futura (arquivo ou PostgreSQL) → pós-entrega
+- [ ] Q-8 fail-fast com `agent.api-keys` vazio → antes da 006
+- [ ] Q-10 síncrono e /v1 compartilham threads? → antes da 005
+- [ ] Apagar ou arquivar `docs/prds/SPEC-assistants-api-compat.txt` (já está no histórico do git)
+- [ ] Commitar ou não `.claude/` (comandos e skills do OpenSpec)
+
+## 7. Critérios de aceite globais
+
+Fecham o projeto (master §16).
+
+- [ ] CA-01 flow /v1 roda trocando só base URL, chave e `assistant_id` → 009
+- [ ] CA-02 assistant de export recebe id novo `asst_` → 007
+- [ ] CA-03 `arguments` string; `text.value`; `first_id` e `thread_id` em `GET /runs` → 008
+- [ ] CA-04 mensagem com run ativa 400; cancel; retry 200 → 008
+- [ ] CA-05 401 `invalid_api_key`; chaves de provedor fora de respostas e logs → 006
+- [ ] CA-06 `requires_action` além do prazo → `expired` → 008
+- [ ] CA-07 chave de provedor inválida → run `failed`; GETs 200 → 008
+- [ ] CA-08 headers extras não alteram o resultado → 006
+- [ ] CA-09 `./gradlew test` sem rede; E2E com docker compose → 009
+- [ ] CA-10 isolamento de fornecedor → 002
+- [ ] CA-11 ciclo síncrono pelo front-web → 005
+- [ ] CA-12 mesmo assistant em 3 tipos de provedor → 009

@@ -22,7 +22,7 @@ Deixar a base limpa e segura antes de qualquer funcionalidade nova: segredo fora
 | RF-F03 | Conversa inexistente responde 404 | `GET /threads/{id}/history` com id desconhecido → 404 no formato síncrono; `addMessage` não cria conversa implicitamente |
 | RF-F04 | Tratamento global de erros | Exceções de domínio + `SyncErrorAdvice`; JSON inválido → 400, validação → 400, método → 405, rota inexistente → 404, tudo em `{"error":{"message","code"}}`; whitelabel desligado |
 | RF-F05 | README atualizado | Gradle, versões atuais, variáveis do `.env` e passos para rodar |
-| RF-F06 | Limpeza de classes vazias | `AgentTools`, `AiAgentFactory`, `ModelController`, `SystemController`, `DynamicToolController`, `ChatRequest`, `ThreadResponse` removidas (serão recriadas nas features que as usam); `/ai/joke` removido ou mantido |
+| RF-F06 | Limpeza de classes vazias | `AgentTools`, `AiAgentFactory`, `ModelController`, `SystemController`, `DynamicToolController`, `ChatRequest`, `ThreadResponse` removidas (serão recriadas nas features que as usam); `/ai/joke` mantido como health check (feature 010) |
 | RF-F07 | Geração de ids | `Ids.newId("thread_")` gera prefixo + 24 alfanuméricos com `SecureRandom`; `POST /threads` devolve `thread_...` |
 
 ## Detalhes
@@ -56,6 +56,6 @@ Deixar a base limpa e segura antes de qualquer funcionalidade nova: segredo fora
 - MockMvc: DELETE existente/inexistente; history 404; JSON inválido 400; rota inexistente 404 JSON; método 405 JSON.
 - Unitário: `Ids` (prefixo, tamanho 24, alfabeto).
 
-## Questões abertas
+## Decisões
 
-- Manter ou remover `/ai/joke`?
+- `/ai/joke` mantido como health check do LLM e easter egg (feature [010](010-joke-easter-egg.md)).

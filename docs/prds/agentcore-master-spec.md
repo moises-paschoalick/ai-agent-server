@@ -118,7 +118,8 @@ Status: **confirmada** pelo autor ou **proposta** (aguarda confirmação; ver se
 | D-9 | Uma run ativa por thread; um lock por thread serializa worker, submit, cancel e inserção de mensagens | confirmada |
 | D-10 | Workers de run em virtual threads | confirmada |
 | D-11 | Campo `model` aceita alias, `provider:modelo` (prefixo só reconhecido se for um id de provedor declarado) ou nome puro (vai para o provedor padrão). Ver seção 10 | proposta |
-| D-12 | Autenticação só em `/v1/**` nesta versão; contrato síncrono sem auth (Q-3) | proposta |
+| D-12 | Autenticação em `/v1/**` e `/ai/**` nesta versão; demais rotas do contrato síncrono sem auth (Q-3) | proposta (`/ai/**` confirmado) |
+| D-14 | `/ai/joke` é mantido como health check do LLM e easter egg: não aparece no README nem nas tabelas públicas de endpoints, só neste documento | confirmada |
 | D-13 | Dois formatos de erro: síncrono `{"error":{"message","code"}}` e /v1 `{"error":{"message","type","param","code"}}` | proposta |
 
 ## 4. Requisitos funcionais
@@ -134,8 +135,17 @@ Cada requisito só é dado como pronto quando o critério de aceite passa num te
 | RF-F03 | Conversa inexistente responde 404 | `GET /threads/{id}/history` com id desconhecido devolve 404 no formato de erro síncrono; `addMessage` não cria conversa implicitamente |
 | RF-F04 | Tratamento global de erros | Exceções de domínio (14.1) e `SyncErrorAdvice` (14.2); JSON inválido, validação, 404 de rota e 405 sempre em JSON; whitelabel desligado. O `V1ErrorAdvice` entra na Fase 6 |
 | RF-F05 | README atualizado | Gradle, versões atuais, variáveis do `.env`, provedores suportados e passos para rodar |
-| RF-F06 | Limpeza de classes vazias | Classes vazias implementadas conforme a seção 7 ou removidas; `/ai/joke` removido ou mantido usando o bean |
+| RF-F06 | Limpeza de classes vazias | Classes vazias implementadas conforme a seção 7 ou removidas; `/ai/joke` mantido (RF-H01) |
 | RF-F07 | Geração de ids | `Ids` gera prefixo + 24 alfanuméricos com `SecureRandom`; `POST /threads` passa a devolver `thread_...` em vez de UUID |
+
+### Fase 1b — Health check do LLM (easter egg)
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| RF-H01 | Health check do modelo | `GET /ai/joke` sorteia `adjective` e `content` do dicionário, chama o LLM e responde 200 `{"adjective","content","joke","model","latency_ms"}` |
+| RF-H02 | Dicionário de piadas | Arquivo de recursos com pelo menos 20 adjetivos e 20 temas, todos fictícios e genéricos (D-4); `POST /ai/joke` aceita `adjective`/`content` opcionais, sorteando os ausentes ou vazios |
+| RF-H03 | Falha visível | Erro do LLM vira 429 / 502 / 504 no formato síncrono, para o health check acusar a falha |
+| RF-H04 | Rota protegida | `/ai/**` exige API key (entra com a Fase 5, RF-S01) |
 
 ### Fase 2 — Provedores de LLM
 
@@ -175,9 +185,9 @@ Cada requisito só é dado como pronto quando o critério de aceite passa num te
 
 | ID | Requisito | Critério de aceite |
 | --- | --- | --- |
-| RF-S01 | Autenticação por API key com Spring Security | `/v1/**` sem `Authorization: Bearer <chave>` válida responde 401 no formato /v1 (seção 12.2) |
+| RF-S01 | Autenticação por API key com Spring Security | `/v1/**` e `/ai/**` sem `Authorization: Bearer <chave>` válida respondem 401: formato /v1 (seção 12.2) em `/v1/**`, formato síncrono com `code` `invalid_api_key` em `/ai/**` |
 | RF-S02 | Comparação em tempo constante | `MessageDigest.isEqual` sobre bytes UTF-8 contra todas as chaves de `agent.api-keys`, sem curto-circuito; chaves separadas das chaves de LLM |
-| RF-S03 | API stateless | Sem sessão HTTP e sem CSRF; rotas fora de `/v1` abertas nesta versão (D-12) |
+| RF-S03 | API stateless | Sem sessão HTTP e sem CSRF; rotas fora de `/v1` e `/ai` abertas nesta versão (D-12) |
 | RF-S04 | Mascaramento | Chave do cliente mascarada em respostas e logs: 5 primeiros + `***` + 3 últimos (só `***` se curta) |
 
 ### Fase 6 — API /v1 (PRD 002)
@@ -450,7 +460,16 @@ O assistant e a run guardam o `model` como recebido; a resolução acontece a ca
 
 ## 11. Contrato síncrono (/chat, /tools, /threads)
 
-Usado pelo front-web e pelos testes. Sem auth (D-12). JSON em snake_case.
+Usado pelo front-web e pelos testes. Sem auth, exceto `/ai/**` (D-12). JSON em snake_case.
+
+**Health check do LLM (easter egg, D-14).** Fora do README de propósito.
+
+| Chamada | Resposta |
+| --- | --- |
+| `GET /ai/joke` | 200 `{"adjective","content","joke","model","latency_ms"}` com os dois termos sorteados |
+| `POST /ai/joke {adjective?, content?}` | idem; campos ausentes ou vazios são sorteados; acima de 100 caracteres → 400 |
+
+`model` é o nome devolvido pelo provedor; `latency_ms` mede só a chamada ao LLM. Falha do LLM → 429 / 502 / 504 (seção 14).
 
 | Chamada | Resposta |
 | --- | --- |
@@ -706,11 +725,12 @@ Teste de isolamento de fornecedor (D-6): varre `src/main/java` e falha se algum 
 
 As fases seguem a ordem de dependência: cada uma só começa quando a anterior está com os critérios de aceite passando. Cada fase vira uma change do OpenSpec.
 
-1. **Fundação** (RF-F01 a RF-F06): base limpa, erros padronizados e bugs conhecidos corrigidos.
+1. **Fundação** (RF-F01 a RF-F07): base limpa, erros padronizados e bugs conhecidos corrigidos.
+1b. **Health check do LLM** (RF-H01 a RF-H03): `/ai/joke` como easter egg com dicionário; RF-H04 entra com a Fase 5.
 2. **Provedores de LLM** (RF-L01 a RF-L05): registro, adaptadores, roteamento e tradução de parâmetros.
 3. **Tools** (RF-T01 a RF-T04): o schema completo é pré-requisito do motor.
 4. **Motor do agente e contrato síncrono** (RF-M01 a RF-M07, RF-C01 a RF-C03): equivale ao PRD 001; o `FakeChatModel` (RF-Q01) entra aqui.
-5. **Segurança** (RF-S01 a RF-S04): todo endpoint /v1 já nasce protegido.
+5. **Segurança** (RF-S01 a RF-S04): todo endpoint /v1 já nasce protegido; `/ai/**` também (RF-H04).
 6. **API /v1** (RF-V01 a RF-V07): equivale ao PRD 002; as runs são a parte mais trabalhosa.
 7. **Testes e entrega** (RF-Q02 a RF-Q04): contrato, E2E, container e README final com guia de migração em 4 passos (cadastrar assistant, trocar URL, trocar variável da chave, trocar `assistant_id`).
 

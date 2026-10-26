@@ -5,21 +5,22 @@
 
 ## Objetivo
 
-Proteger todo o `/v1/**` com chaves do próprio backend antes que o primeiro endpoint /v1 exista, para que os testes da feature 007 já nasçam com autenticação.
+Proteger todo o `/v1/**` e o health check `/ai/**` com chaves do próprio backend antes que o primeiro endpoint /v1 exista, para que os testes da feature 007 já nasçam com autenticação.
 
 ## Escopo
 
 **Dentro:** `spring-boot-starter-security`, `SecurityConfig`, `ApiKeyAuthFilter`, entry point 401 no formato /v1, mascaramento de chave.
 
-**Fora:** auth nas rotas síncronas (D-12, Q-3), usuários ou papéis.
+**Fora:** auth nas demais rotas síncronas (D-12, Q-3), usuários ou papéis.
 
 ## Requisitos
 
 | ID | Requisito | Critério de aceite |
 | --- | --- | --- |
 | RF-S01 | API key com Spring Security | `/v1/**` sem `Authorization: Bearer <chave>` válida → 401 no formato /v1 |
+| RF-H04 | Proteger o health check | `/ai/**` sem chave válida → 401 `{"error":{"message","code":"invalid_api_key"}}` (formato síncrono); mesmas chaves de `agent.api-keys` |
 | RF-S02 | Comparação em tempo constante | `MessageDigest.isEqual` sobre bytes UTF-8 contra **todas** as chaves de `agent.api-keys`, sem curto-circuito |
-| RF-S03 | Stateless | Sem sessão HTTP e sem CSRF; rotas fora de `/v1` com `permitAll` |
+| RF-S03 | Stateless | Sem sessão HTTP e sem CSRF; rotas fora de `/v1` e `/ai` com `permitAll` |
 | RF-S04 | Mascaramento | Chave do cliente em respostas e logs: 5 primeiros + `***` + 3 últimos (só `***` se curta) |
 
 ## Detalhes
@@ -43,7 +44,8 @@ Resposta 401:
 ## Testes
 
 - T-05: sem header, chave errada, chave certa.
-- Rotas síncronas continuam abertas.
+- `/ai/joke` sem chave → 401 no formato síncrono; com chave → 200.
+- Demais rotas síncronas continuam abertas.
 - Chave mascarada no corpo e no log.
 - Headers extras não interferem (CA-08).
 
