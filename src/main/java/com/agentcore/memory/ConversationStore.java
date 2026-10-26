@@ -73,6 +73,28 @@ public class ConversationStore {
         }
     }
 
+    /** Records the result of one pending tool call, in the turn that requested it. */
+    public void appendToolResult(String threadId, ToolCall call, String result) {
+        List<StoredMessage> history = require(threadId);
+        synchronized (history) {
+            history.add(StoredMessage.toolResult(threadId, call, result, lastToolCallTurn(history), null));
+        }
+    }
+
+    /** Assistant tool-call turns since the last user message (tool rounds spent on the current input). */
+    public int toolRoundsSinceLastUserMessage(String threadId) {
+        List<StoredMessage> history = require(threadId);
+        synchronized (history) {
+            int rounds = 0;
+            for (int i = history.size() - 1; i >= 0 && history.get(i).role() != StoredMessage.Role.USER; i--) {
+                if (!history.get(i).toolCalls().isEmpty()) {
+                    rounds++;
+                }
+            }
+            return rounds;
+        }
+    }
+
     private static List<ToolCall> pending(List<StoredMessage> history) {
         for (int i = history.size() - 1; i >= 0; i--) {
             StoredMessage message = history.get(i);

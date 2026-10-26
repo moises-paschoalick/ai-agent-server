@@ -45,7 +45,7 @@ class SyncErrorAdviceTest {
 
     @Test
     void missingPromptReturns400() throws Exception {
-        mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON).content("{\"conversationId\":\"x\"}"))
+        mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON).content("{\"conversation_id\":\"x\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("invalid_request"))
                 .andExpect(jsonPath("$.error.message").isNotEmpty());
