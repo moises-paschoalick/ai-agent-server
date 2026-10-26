@@ -120,7 +120,7 @@ Status: **confirmada** pelo autor ou **proposta** (aguarda confirmação; ver se
 | D-11 | Campo `model` aceita alias, `provider:modelo` (prefixo só reconhecido se for um id de provedor declarado) ou nome puro (vai para o provedor padrão). Ver seção 10 | confirmada |
 | D-12 | Toda rota exige `Authorization: Bearer <chave>` de `agent.api-keys`, exceto `GET /health` e `OPTIONS` (Q-3, decidido em 2026-10-26) | confirmada |
 | D-14 | `/ai/joke` é mantido como health check do LLM e easter egg: não aparece no README nem nas tabelas públicas de endpoints, só neste documento | confirmada |
-| D-13 | Dois formatos de erro: síncrono `{"error":{"message","code"}}` e /v1 `{"error":{"message","type","param","code"}}` | proposta |
+| D-13 | Dois formatos de erro, escolhidos pelo caminho: síncrono `{"error":{"message","code"}}` e /v1 `{"error":{"message","type","param","code"}}` (decidido em 2026-10-26) | confirmada |
 
 ## 4. Requisitos funcionais
 
@@ -133,7 +133,7 @@ Cada requisito só é dado como pronto quando o critério de aceite passa num te
 | RF-F01 | `.env` e `data/*.json` fora do controle de versão | `git check-ignore .env data/tools.json data/assistants.json` retorna os arquivos; nenhuma chave no histórico |
 | RF-F02 | Corrigir `DELETE` de thread | `DELETE /threads/{id}` remove a conversa e responde 200 `{"message":"Thread deleted"}`; id desconhecido → 404 |
 | RF-F03 | Conversa inexistente responde 404 | `GET /threads/{id}/history` com id desconhecido devolve 404 no formato de erro síncrono; `addMessage` não cria conversa implicitamente |
-| RF-F04 | Tratamento global de erros | Exceções de domínio (14.1) e `SyncErrorAdvice` (14.2); JSON inválido, validação, 404 de rota e 405 sempre em JSON; whitelabel desligado. O `V1ErrorAdvice` entra na Fase 6 |
+| RF-F04 | Tratamento global de erros | Exceções de domínio (14.1) e `ApiErrorAdvice` (14.2), que escolhe o formato pelo caminho; JSON inválido, validação, 404 de rota e 405 sempre em JSON; whitelabel desligado |
 | RF-F05 | README atualizado | Gradle, versões atuais, variáveis do `.env`, provedores suportados e passos para rodar |
 | RF-F06 | Limpeza de classes vazias | Classes vazias implementadas conforme a seção 7 ou removidas; `/ai/joke` mantido (RF-H01) |
 | RF-F07 | Geração de ids | `Ids` gera prefixo + 24 alfanuméricos com `SecureRandom`; `POST /threads` passa a devolver `thread_...` em vez de UUID |
@@ -320,7 +320,7 @@ O `AgentRunner` é o centro: recebe a run do worker (ou a chamada síncrona), pe
 | `llm.provider` | `OpenAiCompatibleProvider`, `AnthropicProvider`, `GeminiProvider` — **únicos** arquivos com classes de fornecedor |
 | `security` | `SecurityConfig`, `ApiKeyAuthFilter`, entry point de erro 401 no formato /v1 |
 | `common` | `Ids` (prefixo + 24 alfanuméricos, `SecureRandom`) |
-| `errors` | `ApiException` e subclasses, `SyncErrorAdvice`, `V1ErrorAdvice` |
+| `errors` | `ApiException` e subclasses, `ApiErrorAdvice` (formato pelo caminho) |
 | `engine` | `AgentRunner`, `RunConfig`, `RunContext`, `RunOutcome` (sealed), `MessageMapper`, `SchemaConverter`, `SystemToolExecutor` |
 | `memory` | `ConversationStore` (`ConcurrentHashMap`), `StoredMessage` |
 | `tools` | `ToolDefinition`, `ToolRepository` (arquivo, escrita atômica), `ToolService` |
@@ -649,8 +649,8 @@ Todas as transições acontecem sob `ThreadLocks.get(threadId)`.
 
 ### 14.2 Serialização (D-13)
 
-- **/v1** (`V1ErrorAdvice`, `@RestControllerAdvice(basePackages = "com.agentcore.api.v1")`): `{"error":{"message","type","param","code"}}`
-- **demais rotas** (`SyncErrorAdvice`): `{"error":{"message","code"}}`
+- **/v1** (`ApiErrorAdvice`, quando o caminho começa com `/v1/`): `{"error":{"message","type","param","code"}}`
+- **demais rotas** (mesmo `ApiErrorAdvice`): `{"error":{"message","code"}}`
 
 Também tratados: `HttpMessageNotReadableException` → 400; `MethodArgumentNotValidException` → 400; `HttpRequestMethodNotSupportedException` → 405; `NoResourceFoundException` → 404 no formato do prefixo da rota (nunca HTML). O 401 do filtro é escrito no formato /v1. `server.error.whitelabel.enabled=false`.
 
@@ -741,7 +741,7 @@ As fases seguem a ordem de dependência: cada uma só começa quando a anterior 
 - [ ] Colocar `.env` no `.gitignore`
 - [ ] Corrigir o `@DeleteMapping` do `ThreadController`
 - [ ] 404 no `MemoryService.getHistory` e fim da criação implícita em `addMessage`
-- [ ] Criar `SyncErrorAdvice` e desligar o whitelabel
+- [x] Criar o tratador de erros (hoje `ApiErrorAdvice`) e desligar o whitelabel
 - [ ] Atualizar o README
 
 ## 18. Riscos e questões em aberto
@@ -763,9 +763,9 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 
 **Questões em aberto:**
 
-- [ ] Confirmar a decisão proposta D-13 (seção 3)
+- [x] Decisões propostas confirmadas (D-8, D-11, D-12, D-13)
 - [x] Q-1: o front-web fica no contrato síncrono (decidido em 2026-10-26); o /v1 atende clientes da API de Assistants
-- [ ] Q-2: confirmar `agent.assistants.persist=true` como padrão (e `false` para dados reais)
+- [x] Q-2: assistants em disco por padrão (`agent.assistants.persist=true`); `false` para dados reais (decidido em 2026-10-26)
 - [x] Q-3: sim, toda rota exige API key, exceto `GET /health` e `OPTIONS` (decidido em 2026-10-26)
 - [ ] Q-4: o E2E com Node-RED roda na CI ou só localmente?
 - [ ] Q-5: porta 8080 (Spring) ou 5000 (igual ao backend Python), para que os flows de E2E sejam idênticos?
