@@ -4,6 +4,7 @@ import com.agentcore.common.Ids;
 import com.agentcore.errors.ApiException;
 import com.agentcore.llm.CallOptions;
 import com.agentcore.llm.LlmGateway;
+import com.agentcore.llm.LlmResult;
 import com.agentcore.memory.ConversationStore;
 import com.agentcore.memory.StoredMessage;
 import com.agentcore.memory.ToolCall;
@@ -56,6 +57,7 @@ public class AgentRunner {
 
         int rounds = ctx.initialRounds();
         TokenUsage usage = null;
+        String model = null;
         while (true) {
             if (ctx.cancelRequested().getAsBoolean()) {
                 return new RunOutcome.CancelledOutcome(usage);
@@ -63,9 +65,11 @@ public class AgentRunner {
 
             ChatResponse response;
             try {
-                response = gateway.chat(config.model(),
+                LlmResult result = gateway.chat(config.model(),
                         MessageMapper.toChatMessages(config.instructions(), conversations.messages(threadId)),
-                        tools, CallOptions.defaults()).response();
+                        tools, CallOptions.defaults());
+                response = result.response();
+                model = response.modelName() != null ? response.modelName() : result.modelName();
             } catch (ApiException e) {
                 throw e;
             } catch (RuntimeException e) {
@@ -81,7 +85,7 @@ public class AgentRunner {
             if (!ai.hasToolExecutionRequests()) {
                 String text = ai.text() == null ? "" : ai.text();
                 conversations.append(threadId, StoredMessage.assistantText(threadId, text, ctx.runId(), ctx.assistantId()));
-                return new RunOutcome.MessageOutcome(text, usage, rounds);
+                return new RunOutcome.MessageOutcome(text, usage, rounds, model);
             }
 
             String turnId = Ids.newId("turn_");
@@ -107,7 +111,7 @@ public class AgentRunner {
             if (rounds > maxToolRounds) {
                 String notice = "Stopped: the tool round limit (" + maxToolRounds + ") was reached.";
                 conversations.append(threadId, StoredMessage.assistantText(threadId, notice, ctx.runId(), ctx.assistantId()));
-                return new RunOutcome.IncompleteOutcome("max_tool_rounds", notice, usage, rounds);
+                return new RunOutcome.IncompleteOutcome("max_tool_rounds", notice, usage, rounds, model);
             }
         }
     }
