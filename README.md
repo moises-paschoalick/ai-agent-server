@@ -12,7 +12,7 @@ Agent server in Java/Spring with LangChain4j. The goal is an API compatible with
 | --- | --- | --- |
 | Language | Java (Gradle toolchain) | 21 |
 | Framework | Spring Boot (webmvc) | 4.1.2 |
-| LLM | LangChain4j + `langchain4j-open-ai` (via BOM) | 1.21.0 |
+| LLM | LangChain4j (via BOM): `open-ai`, `anthropic`, `google-ai-gemini` | 1.21.0 |
 | Concurrency | Virtual threads | Java 21 |
 | Build | Gradle wrapper | — |
 
@@ -21,7 +21,7 @@ Agent server in Java/Spring with LangChain4j. The goal is an API compatible with
 ## 📋 Prerequisites
 
 - Java 21+
-- An API key for an OpenAI-compatible endpoint
+- An API key for at least one LLM provider (OpenAI by default)
 
 No local Gradle install is needed; use `./gradlew`.
 
@@ -29,20 +29,66 @@ No local Gradle install is needed; use `./gradlew`.
 
 ## ⚙️ Configuration
 
-Create a `.env` file in the project root (it is git-ignored and imported automatically via `spring.config.import`):
+Copy the template and fill in at least one key (`.env` is git-ignored and imported automatically via `spring.config.import`):
+
+```bash
+cp .env.example .env
+```
 
 ```properties
-LLM_API_KEY=sk-...
+OPENAI_API_KEY=sk-...
+# optional, enable more providers:
+OPENROUTER_API_KEY=sk-or-...
 ```
+
+[`.env.example`](.env.example) lists every supported variable.
+
+### Providers
+
+A provider is active when its key is set; without a key it stays declared but inactive. The default provider must be active or the application does not start.
+
+| Provider id | Type | Key variable | Base URL | Live-verified |
+| --- | --- | --- | --- | --- |
+| `openai` | `openai-compatible` | `OPENAI_API_KEY` (or `LLM_API_KEY`) | `AGENT_LLM_BASE_URL`, default `https://api.openai.com/v1` | yes |
+| `openrouter` | `openai-compatible` | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1` | see smoke test |
+| `xai` (Grok) | `openai-compatible` | `XAI_API_KEY` | `https://api.x.ai/v1` | see smoke test |
+| `anthropic` | `anthropic` | `ANTHROPIC_API_KEY` | provider default | not yet |
+| `gemini` | `gemini` | `GEMINI_API_KEY` | provider default | not yet |
+
+Any other OpenAI-compatible API needs only configuration, e.g.:
+
+```properties
+agent.llm.providers.groq.type=openai-compatible
+agent.llm.providers.groq.base-url=https://api.groq.com/openai/v1
+agent.llm.providers.groq.api-key=${GROQ_API_KEY:}
+```
+
+### Choosing a model
+
+Wherever a `model` is accepted, it is resolved in this order:
+
+1. empty → `agent.llm.default`
+2. an alias name → the alias target
+3. `provider:model` when the prefix is a declared provider (split at the first `:`, so `openrouter:meta-llama/llama-3.3-70b-instruct:free` works)
+4. anything else → the default provider with the whole value as model name
+
+Aliases:
+
+```properties
+agent.llm.aliases.fast.model=openrouter:meta-llama/llama-3.3-70b-instruct:free
+agent.llm.aliases.fast.temperature=0.2
+```
+
+### General settings
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `LLM_API_KEY` | (required) | key for the LLM endpoint |
-| `AGENT_LLM_BASE_URL` | `https://api.openai.com/v1` | base URL of an OpenAI-compatible API |
-| `AGENT_LLM_MODEL` | `gpt-5.4-mini` | model name |
-| `AGENT_LLM_TEMPERATURE` | `0.3` | sampling temperature |
+| `AGENT_LLM_DEFAULT` | `openai:${AGENT_LLM_MODEL:gpt-5.4-mini}` | default model (`provider:model`) |
+| `AGENT_LLM_TEMPERATURE` | `0.3` | default temperature (call > alias > this) |
+| `AGENT_LLM_TIMEOUT` | `60s` | timeout per LLM call (overridable per provider) |
+| `AGENT_LLM_MAX_RETRIES` | `2` | client retries (overridable per provider) |
 
-Environment variables work as well as `.env`. Never commit keys.
+`LLM_API_KEY`, `AGENT_LLM_MODEL` and `AGENT_LLM_BASE_URL` from older setups still work. Environment variables work as well as `.env`. Never commit keys.
 
 ---
 
@@ -60,7 +106,7 @@ The server listens on `http://localhost:8080`.
 ./gradlew test
 ```
 
-Tests run without network and without `.env` (`src/test/resources/config/application.properties` supplies a dummy key).
+Tests run without network and without `.env`: `src/test/resources/config/application.properties` routes every call to a stub provider.
 
 ---
 
@@ -111,11 +157,13 @@ src/main/java/com/agentcore/
 ├── LangchainApplication.java
 ├── agent/tool/        ToolConverter (tool definition -> LangChain4j spec)
 ├── common/            Ids (prefix + 24 alphanumerics)
-├── configuration/     LangChainConfig (ChatModel bean)
+├── configuration/     AgentLlmProperties (agent.llm.*)
 ├── controller/        Chat, Thread, Tool controllers
 ├── dto/               request/response DTOs
 ├── entity/            Message, ToolDefinition, ...
 ├── errors/            ApiException hierarchy + SyncErrorAdvice
+├── llm/               ModelRouter, ProviderRegistry, LlmGateway
+│   └── provider/      OpenAI-compatible, Anthropic and Gemini adapters (only place with vendor classes)
 ├── repository/        ToolRepository
 └── services/          ChatService, MemoryService, ToolRegistryService
 ```
