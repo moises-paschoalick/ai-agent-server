@@ -22,8 +22,8 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | --- | --- | --- | --- | --- | --- |
 | 001 | [Fundação](001-fundacao.md) | `foundation-fixes` | — | 1 d | ✅ arquivada em 2026-10-25 |
 | 010 | [Health check `/ai/joke` (easter egg)](010-joke-easter-egg.md) | `joke-easter-egg` | 001 | 0,5 d | ✅ arquivada em 2026-10-26 |
-| 002 | [Provedores de LLM](002-provedores-llm.md) | `multi-provider-llm` | 001 | 3 d | ⬜ próxima |
-| 003 | [Tools](003-tools.md) | `tool-schema-crud` | 001 | 2 d | ⬜ |
+| 002 | [Provedores de LLM](002-provedores-llm.md) | `multi-provider-llm` | 001 | 3 d | ✅ arquivada em 2026-10-26 |
+| 003 | [Tools](003-tools.md) | `tool-schema-crud` | 001 | 2 d | ⬜ próxima |
 | 004 | [Motor do agente](004-motor-agente.md) | `agent-engine` | 002, 003 | 4 d | ⬜ |
 | 005 | [Contrato síncrono](005-contrato-sincrono.md) | `sync-chat-api` | 004 | 2 d | ⬜ |
 | 006 | [Segurança do /v1](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ⬜ |
@@ -121,26 +121,29 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [ ] Commit
 - [ ] RF-H04 proteção com API key → feito na 006
 
-### 002 — Provedores de LLM
+### 002 — Provedores de LLM ✅
 
 - **Feature:** [002-provedores-llm.md](002-provedores-llm.md) · **Master:** §3 (D-6, D-11), §6, §10, R-6..R-9
-- **Change:** `multi-provider-llm` (a criar) · **Specs novas:** `llm-providers`
-- **Código atual afetado:** [`LangChainConfig`](../../src/main/java/com/agentcore/configuration/LangChainConfig.java) · [`PromptController`](../../src/main/java/com/agentcore/controller/PromptController.java) · [`application.properties`](../../src/main/resources/application.properties) · [`build.gradle`](../../build.gradle)
-- **Código novo:** `config/AgentProperties` · `llm/ModelRouter` · `llm/ProviderRegistry` · `llm/LlmProvider` · `llm/provider/{OpenAiCompatible,Anthropic,Gemini}Provider`
+- **Change:** [`archive/2026-10-26-multi-provider-llm`](../../openspec/changes/archive/2026-10-26-multi-provider-llm/) · branch `feat/multi-provider-llm` · **Specs:** [`llm-providers`](../../openspec/specs/llm-providers/spec.md) (nova) · [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md) (modificada)
+- **Código atual afetado:** `LangChainConfig` (removido) · [`PromptController`](../../src/main/java/com/agentcore/controller/PromptController.java) · [`application.properties`](../../src/main/resources/application.properties) · [`build.gradle`](../../build.gradle)
+- **Código novo:** [`AgentLlmProperties`](../../src/main/java/com/agentcore/configuration/AgentLlmProperties.java) · [`llm/`](../../src/main/java/com/agentcore/llm/) (`ModelRouter`, `ProviderRegistry`, `LlmGateway`) · [`llm/provider/`](../../src/main/java/com/agentcore/llm/provider/) (fábricas `OpenAiCompatible`, `Anthropic`, `Gemini`)
+- **Testes:** [`llm/`](../../src/test/java/com/agentcore/llm/) · [`VendorIsolationTest`](../../src/test/java/com/agentcore/VendorIsolationTest.java) · [`StubProviderFactory`](../../src/test/java/com/agentcore/support/StubProviderFactory.java)
 
-- [ ] `/opsx:propose multi-provider-llm`
-- [ ] Spike R-9: exceções de rate limit/timeout iguais nos 3 adaptadores
-- [ ] Spike R-8: schema de `list_orders` aceito pelo Gemini
-- [ ] Dependências `langchain4j-anthropic` e `langchain4j-google-ai-gemini`
-- [ ] RF-L01 registro `agent.llm.providers.<id>` (type, api-key, base-url, timeout, max-retries, max-tokens)
-- [ ] RF-L02 adaptadores `openai-compatible`, `anthropic`, `gemini`
-- [ ] RF-L03 roteamento do `model` (alias · `provider:modelo` · nome puro → padrão)
-- [ ] RF-L04 tradução de parâmetros por adaptador
-- [ ] RF-L05 fail-fast sem chave do provedor padrão
-- [ ] RF-V02 aliases `agent.llm.aliases.<nome>`
-- [ ] Teste T-15 roteamento · T-16 tradução · isolamento de fornecedor (CA-10)
-- [ ] README: variáveis por provedor
-- [ ] `/opsx:archive` + commit
+- [x] `/opsx:propose multi-provider-llm`
+- [ ] Spike R-9: exceções de rate limit/timeout iguais nos 3 adaptadores (OpenAI-compatible no smoke; Anthropic e Gemini sem chave → CA-12)
+- [ ] Spike R-8: schema de `list_orders` aceito pelo Gemini (sem chave → feature 003 / CA-12)
+- [x] Dependências `langchain4j-anthropic` e `langchain4j-google-ai-gemini`
+- [x] RF-L01 registro `agent.llm.providers.<id>` (type, api-key, base-url, timeout, max-retries, max-tokens)
+- [x] RF-L02 adaptadores `openai-compatible`, `anthropic`, `gemini`
+- [x] RF-L03 roteamento do `model` (alias · `provider:modelo` · nome puro → padrão)
+- [x] RF-L04 tradução de parâmetros por adaptador
+- [x] RF-L05 fail-fast sem chave do provedor padrão
+- [x] RF-V02 aliases `agent.llm.aliases.<nome>`
+- [x] Teste T-15 roteamento · T-16 tradução · isolamento de fornecedor (CA-10)
+- [x] README: variáveis por provedor
+- [x] `/opsx:archive`
+- [ ] Commit
+- [ ] Smoke real OpenRouter/Grok (falta a chave no `.env`)
 
 ### 003 — Tools
 
@@ -264,8 +267,8 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 | --- | --- | --- |
 | [`sync-api`](../../openspec/specs/sync-api/spec.md) | 001 (criada) · 003, 005 (modificam) | ✅ existe |
 | [`error-handling`](../../openspec/specs/error-handling/spec.md) | 001 (criada) · 007 (formato /v1) | ✅ existe |
-| [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md) | 010 (criada) · 006 (proteção) | ✅ existe |
-| `llm-providers` | 002 | ⬜ |
+| [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md) | 010 (criada) · 002 (`?model=`) · 006 (proteção) | ✅ existe |
+| [`llm-providers`](../../openspec/specs/llm-providers/spec.md) | 002 | ✅ existe |
 | `tool-registry` | 003 | ⬜ |
 | `agent-engine` | 004 | ⬜ |
 | `api-auth` | 006 | ⬜ |
@@ -278,7 +281,7 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 
 - [ ] D-8 `StoredMessage` próprio → antes da 004
-- [ ] D-11 formato do campo `model` → antes da 002
+- [x] D-11 formato do campo `model` → confirmada (prefixo + alias)
 - [ ] D-12 auth só em `/v1` → antes da 006
 - [ ] D-13 dois formatos de erro → antes da 007
 - [ ] Q-1 front-web migra para /v1? → antes da 005

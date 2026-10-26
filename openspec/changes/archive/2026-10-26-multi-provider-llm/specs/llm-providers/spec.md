@@ -1,0 +1,84 @@
+# Spec Delta
+
+## Purpose
+
+Permite que o servidor use vários provedores de modelo de linguagem ao mesmo tempo, declarados por configuração, e escolha o provedor e o modelo de cada chamada a partir de um único campo `model`.
+
+## ADDED Requirements
+
+### Requirement: Declaração de provedores
+O sistema SHALL ler os provedores de `agent.llm.providers.<id>`, cada um com tipo `openai-compatible`, `anthropic` ou `gemini`, chave de API e, opcionalmente, base URL, timeout, número de retentativas e limite de tokens. Provedor com chave preenchida fica ativo; sem chave, fica declarado e inativo.
+
+#### Scenario: Provedor compatível com OpenAI por configuração
+- **WHEN** a configuração declara o provedor `openrouter` com tipo `openai-compatible`, base URL `https://openrouter.ai/api/v1` e chave preenchida
+- **THEN** chamadas com `model` `openrouter:<modelo>` são enviadas para essa base URL, sem nenhuma mudança de código
+
+#### Scenario: Provedor sem chave
+- **WHEN** o provedor `anthropic` está declarado com chave vazia
+- **THEN** o provedor existe, mas fica inativo
+
+### Requirement: Tipo de provedor inválido
+O sistema SHALL recusar a inicialização quando um provedor declarar um tipo diferente de `openai-compatible`, `anthropic` e `gemini`, informando o id do provedor.
+
+#### Scenario: Tipo desconhecido
+- **WHEN** a configuração declara `agent.llm.providers.x.type=foo`
+- **THEN** a aplicação não sobe e o erro cita o provedor `x`
+
+### Requirement: Resolução do campo model
+O sistema SHALL resolver o campo `model` nesta ordem: vazio usa `agent.llm.default`; nome igual a um alias usa o alvo do alias; prefixo antes do primeiro `:` igual a um provedor declarado usa esse provedor e o restante como nome do modelo; qualquer outro valor usa o provedor padrão com a string inteira como nome do modelo.
+
+#### Scenario: Valor vazio
+- **WHEN** o `model` está vazio e `agent.llm.default` é `openai:gpt-5.4-mini`
+- **THEN** a chamada vai para o provedor `openai` com o modelo `gpt-5.4-mini`
+
+#### Scenario: Alias
+- **WHEN** o alias `fast` aponta para `openrouter:meta-llama/llama-3.3-70b-instruct:free` e o `model` é `fast`
+- **THEN** a chamada vai para o provedor `openrouter` com o modelo `meta-llama/llama-3.3-70b-instruct:free`
+
+#### Scenario: Prefixo de provedor com dois-pontos no nome do modelo
+- **WHEN** o `model` é `openrouter:meta-llama/llama-3.3-70b-instruct:free`
+- **THEN** a chamada vai para o provedor `openrouter` com o modelo `meta-llama/llama-3.3-70b-instruct:free`
+
+#### Scenario: Nome puro
+- **WHEN** o `model` é `gpt-5.4-nano` e o provedor padrão é `openai`
+- **THEN** a chamada vai para o provedor `openai` com o modelo `gpt-5.4-nano`
+
+#### Scenario: Prefixo que não é provedor
+- **WHEN** o `model` é `meta-llama/llama-3:free` e não existe provedor `meta-llama/llama-3`
+- **THEN** a chamada vai para o provedor padrão com o modelo `meta-llama/llama-3:free`
+
+### Requirement: Provedor inativo recusado
+O sistema SHALL recusar com 400, `code` `invalid_request` e a mensagem `Provider '<id>' is not configured.` um `model` que resolve para um provedor declarado e inativo, sem chamar nenhum provedor.
+
+#### Scenario: Provedor sem chave
+- **WHEN** o `model` é `anthropic:claude-sonnet-4-5` e o provedor `anthropic` está sem chave
+- **THEN** a resposta é 400 com a mensagem `Provider 'anthropic' is not configured.`
+
+### Requirement: Validação na inicialização
+O sistema SHALL recusar a inicialização quando `agent.llm.default` não estiver no formato `provider:modelo`, quando o provedor padrão estiver inativo, ou quando um alias apontar para um provedor não declarado.
+
+#### Scenario: Provedor padrão sem chave
+- **WHEN** `agent.llm.default` é `openai:gpt-5.4-mini` e o provedor `openai` está sem chave
+- **THEN** a aplicação não sobe e o erro cita o provedor `openai`
+
+#### Scenario: Alias para provedor inexistente
+- **WHEN** o alias `fast` aponta para `naoexiste:modelo`
+- **THEN** a aplicação não sobe e o erro cita o alias `fast`
+
+### Requirement: Temperatura por chamada
+O sistema SHALL aplicar a temperatura na ordem: valor da chamada, temperatura do alias, `agent.llm.temperature`.
+
+#### Scenario: Temperatura do alias
+- **WHEN** o alias `creative` define temperatura 0.9, `agent.llm.temperature` é 0.3 e a chamada usa `creative` sem temperatura própria
+- **THEN** o provedor recebe temperatura 0.9
+
+### Requirement: Uma tool por vez em cada tipo de provedor
+O sistema SHALL pedir ao provedor uma tool por vez quando a chamada exigir: parâmetro de chamadas paralelas desligado nos provedores `openai-compatible`, uso paralelo de tools desabilitado nos provedores `anthropic`; provedores `gemini` não têm esse controle e recebem a chamada sem ele.
+
+#### Scenario: Provedor compatível com OpenAI
+- **WHEN** uma chamada com uma tool por vez é enviada a um provedor `openai-compatible`
+- **THEN** a requisição ao provedor leva chamadas paralelas de tools desligadas
+
+#### Scenario: Provedor Anthropic
+- **WHEN** uma chamada com uma tool por vez é enviada a um provedor `anthropic`
+- **THEN** a requisição ao provedor leva o uso paralelo de tools desabilitado

@@ -2,6 +2,7 @@
 
 **Fase:** 2 · **Depende de:** 001 · **Change OpenSpec sugerida:** `multi-provider-llm`
 **Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-6, D-11), §6, §10, R-6..R-9
+**Status:** concluída (change `archive/2026-10-26-multi-provider-llm`) · D-11 confirmada
 
 ## Objetivo
 
@@ -20,13 +21,13 @@ Trocar o bean único `ChatModel` por um registro de provedores, para que cada ex
 | RF-L01 | Registro de provedores | `agent.llm.providers.<id>` com `type`, `api-key`, `base-url`, `timeout`, `max-retries`, `max-tokens`; cada provedor com chave vira um `LlmProvider`; provedor sem chave fica declarado mas desativado |
 | RF-L02 | Adaptadores | `openai-compatible` (`OpenAiChatModel` + `baseUrl`), `anthropic` (`AnthropicChatModel`), `gemini` (`GoogleAiGeminiChatModel`); provedor compatível com OpenAI exige só configuração |
 | RF-L03 | Roteamento de modelo | Regras de resolução abaixo; provedor declarado sem chave → `ValidationException` `Provider '<id>' is not configured.` |
-| RF-L04 | Tradução de parâmetros | `LlmProvider.parameters(RunConfig)` devolve `ChatRequestParameters` do adaptador (tabela abaixo) |
+| RF-L04 | Tradução de parâmetros | `LlmProvider.parameters(CallOptions)` devolve `ChatRequestParameters` do adaptador (tabela abaixo) |
 | RF-L05 | Fail-fast | Startup falha se o provedor de `agent.llm.default` não tiver chave |
 | RF-V02 | Aliases | `agent.llm.aliases.<nome>` → `provider:modelo` + temperatura opcional |
 
 ## Detalhes
 
-**Resolução do `model` (D-11):**
+**Resolução do `model` (D-11, confirmada):**
 
 1. vazio → `agent.llm.default`
 2. alias → alvo do alias
