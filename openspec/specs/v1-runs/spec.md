@@ -126,3 +126,10 @@ O sistema SHALL permitir no máximo uma run ativa (`queued`, `in_progress`, `req
 #### Scenario: Thread nova com run
 - **WHEN** o cliente envia `POST /v1/threads/runs` com uma mensagem de usuário
 - **THEN** a resposta é 200 com uma run `queued` cujo `thread_id` contém essa mensagem
+
+### Requirement: Campos sem efeito na run
+Além dos campos do objeto da run, a run SHALL trazer `max_prompt_tokens` e `max_completion_tokens` (`null`), `truncation_strategy` (`{"type":"auto","last_messages":null}`) e `response_format` (`"auto"`), como no objeto `thread.run` da OpenAI. Nesta versão esses campos não têm efeito e os valores enviados pelo cliente são ignorados.
+
+#### Scenario: Campos sem efeito
+- **WHEN** o cliente cria uma run
+- **THEN** a resposta tem `max_prompt_tokens` e `max_completion_tokens` `null`, `truncation_strategy` `{"type":"auto","last_messages":null}` e `response_format` `"auto"`
