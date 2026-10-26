@@ -24,8 +24,8 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 010 | [Health check `/ai/joke` (easter egg)](010-joke-easter-egg.md) | `joke-easter-egg` | 001 | 0,5 d | ✅ arquivada em 2026-10-26 |
 | 002 | [Provedores de LLM](002-provedores-llm.md) | `multi-provider-llm` | 001 | 3 d | ✅ arquivada em 2026-10-26 |
 | 003 | [Tools](003-tools.md) | `tool-schema-crud` | 001 | 2 d | ✅ arquivada em 2026-10-26 |
-| 004 | [Motor do agente](004-motor-agente.md) | `agent-engine` | 002, 003 | 4 d | ⬜ próxima |
-| 005 | [Contrato síncrono](005-contrato-sincrono.md) | `sync-chat-api` | 004 | 2 d | ⬜ |
+| 004 | [Motor do agente](004-motor-agente.md) | `agent-engine` | 002, 003 | 4 d | ✅ arquivada em 2026-10-26 |
+| 005 | [Contrato síncrono](005-contrato-sincrono.md) | `sync-chat-api` | 004 | 2 d | ⬜ próxima |
 | 006 | [Segurança do /v1](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ⬜ |
 | 007 | [/v1 assistants, threads, messages](007-v1-assistants-threads-messages.md) | `v1-assistants-threads` | 002, 004, 006 | 3 d | ⬜ |
 | 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ⬜ |
@@ -88,7 +88,7 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - **Feature:** [001-fundacao.md](001-fundacao.md) · **Master:** §2, §4 Fase 1, §14
 - **Change:** [`archive/2026-10-25-foundation-fixes`](../../openspec/changes/archive/2026-10-25-foundation-fixes/)
 - **Specs:** [`sync-api`](../../openspec/specs/sync-api/spec.md) · [`error-handling`](../../openspec/specs/error-handling/spec.md)
-- **Código:** [`errors/`](../../src/main/java/com/agentcore/errors/) · [`common/Ids.java`](../../src/main/java/com/agentcore/common/Ids.java) · [`MemoryService`](../../src/main/java/com/agentcore/services/MemoryService.java) · [`ThreadController`](../../src/main/java/com/agentcore/controller/ThreadController.java)
+- **Código:** [`errors/`](../../src/main/java/com/agentcore/errors/) · [`common/Ids.java`](../../src/main/java/com/agentcore/common/Ids.java) · `MemoryService` (substituído pelo [`ConversationStore`](../../src/main/java/com/agentcore/memory/ConversationStore.java) na 004) · [`ThreadController`](../../src/main/java/com/agentcore/controller/ThreadController.java)
 - **Testes:** [`SyncErrorAdviceTest`](../../src/test/java/com/agentcore/errors/SyncErrorAdviceTest.java) · [`ThreadControllerTest`](../../src/test/java/com/agentcore/controller/ThreadControllerTest.java) · [`IdsTest`](../../src/test/java/com/agentcore/common/IdsTest.java)
 
 - [x] RF-F01 `.env` e `data/*.json` no `.gitignore`
@@ -163,25 +163,27 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [ ] Commit
 - [ ] Verificar o schema de `list_orders` no Gemini (R-8, sem chave)
 
-### 004 — Motor do agente
+### 004 — Motor do agente ✅
 
 - **Feature:** [004-motor-agente.md](004-motor-agente.md) · **Master:** §3 (D-7, D-8), §8, §9
-- **Change:** `agent-engine` (a criar) · **Specs:** `agent-engine` (nova)
-- **Código atual afetado:** [`MemoryService`](../../src/main/java/com/agentcore/services/MemoryService.java) · [`Message`](../../src/main/java/com/agentcore/entity/Message.java) · [`ChatService`](../../src/main/java/com/agentcore/services/ChatService.java)
-- **Código novo:** `memory/{ConversationStore,StoredMessage}` · `engine/{AgentRunner,RunConfig,RunContext,RunOutcome,MessageMapper}` · teste `FakeChatModel`
+- **Change:** [`archive/2026-10-26-agent-engine`](../../openspec/changes/archive/2026-10-26-agent-engine/) · branch `feat/agent-engine` · **Specs:** [`agent-engine`](../../openspec/specs/agent-engine/spec.md) (nova) · [`sync-api`](../../openspec/specs/sync-api/spec.md) (modificada)
+- **Código removido:** `MemoryService`, `entity/Message` · **Alterado:** [`ChatService`](../../src/main/java/com/agentcore/services/ChatService.java), [`ThreadController`](../../src/main/java/com/agentcore/controller/ThreadController.java), [`LlmGateway`](../../src/main/java/com/agentcore/llm/LlmGateway.java)
+- **Código novo:** [`memory/`](../../src/main/java/com/agentcore/memory/) · [`engine/`](../../src/main/java/com/agentcore/engine/) · [`StubChatModel`](../../src/test/java/com/agentcore/support/StubChatModel.java) com fila roteirizada
+- **Testes:** [`engine/`](../../src/test/java/com/agentcore/engine/) · [`memory/`](../../src/test/java/com/agentcore/memory/) · [`ChatControllerTest`](../../src/test/java/com/agentcore/controller/ChatControllerTest.java)
 
-- [ ] `/opsx:propose agent-engine`
-- [ ] Confirmar D-8 (`StoredMessage` próprio)
-- [ ] RF-Q01 `FakeChatModel` (entra primeiro, guia os testes do motor)
-- [ ] RF-M02 `StoredMessage` + `ConversationStore` + `MessageMapper`
-- [ ] RF-M01 chamada real com parâmetros do adaptador
-- [ ] RF-M03 loop: system tool repete · dynamic tool para · texto termina
-- [ ] RF-M04 `max-tool-rounds` → `IncompleteOutcome`
-- [ ] RF-M05 uso de tokens acumulado
-- [ ] RF-M06 vários tool calls no mesmo turno
-- [ ] RF-M07 erros do LLM → `FailedOutcome` sem vazar chave
-- [ ] T-17 tool call sem id recebe `call_`
-- [ ] `/opsx:archive` + commit
+- [x] `/opsx:propose agent-engine`
+- [x] Confirmar D-8 (`StoredMessage` próprio)
+- [x] RF-Q01 LLM roteirizado (`StubChatModel` com fila)
+- [x] RF-M02 `StoredMessage` + `ConversationStore` + `MessageMapper`
+- [x] RF-M01 chamada real com parâmetros do adaptador
+- [x] RF-M03 loop: system tool repete · dynamic tool para · texto termina
+- [x] RF-M04 `max-tool-rounds` → `IncompleteOutcome`
+- [x] RF-M05 uso de tokens acumulado
+- [x] RF-M06 vários tool calls no mesmo turno
+- [x] RF-M07 erros do LLM → `FailedOutcome` sem vazar chave
+- [x] T-17 tool call sem id recebe `call_`
+- [x] `/opsx:archive`
+- [ ] Commit
 
 ### 005 — Contrato síncrono
 
@@ -193,7 +195,7 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [ ] `/opsx:propose sync-chat-api`
 - [ ] Responder Q-1 (front-web fica no síncrono?) e Q-10 (threads compartilhadas com /v1?)
 - [ ] Trocar `conversationId` → `conversation_id` (MODIFIED na spec `sync-api`)
-- [ ] RF-C01 `/chat` usando o motor → `message` / `tool_call`
+- [ ] RF-C01 `/chat` usando o motor → `message` (feito na 004) / `tool_call` (falta)
 - [ ] RF-C02 `/tools/result` (regras de `tool_call_id` e `tool_output`)
 - [ ] RF-C03 `/system-prompt` e `/model`
 - [ ] T-13 ciclo completo · T-08 (parte síncrona)
@@ -268,12 +270,12 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 | Capability | Criada/alterada por | Status |
 | --- | --- | --- |
-| [`sync-api`](../../openspec/specs/sync-api/spec.md) | 001 (criada) · 005 (modifica) | ✅ existe |
+| [`sync-api`](../../openspec/specs/sync-api/spec.md) | 001 (criada) · 004 (`/chat` com o modelo) · 005 (modifica) | ✅ existe |
 | [`error-handling`](../../openspec/specs/error-handling/spec.md) | 001 (criada) · 007 (formato /v1) | ✅ existe |
 | [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md) | 010 (criada) · 002 (`?model=`) · 006 (proteção) | ✅ existe |
 | [`llm-providers`](../../openspec/specs/llm-providers/spec.md) | 002 | ✅ existe |
 | [`tool-registry`](../../openspec/specs/tool-registry/spec.md) | 003 | ✅ existe |
-| `agent-engine` | 004 | ⬜ |
+| [`agent-engine`](../../openspec/specs/agent-engine/spec.md) | 004 | ✅ existe |
 | `api-auth` | 006 | ⬜ |
 | `v1-assistants` | 007 | ⬜ |
 | `v1-threads-messages` | 007 | ⬜ |
@@ -283,7 +285,7 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 
-- [ ] D-8 `StoredMessage` próprio → antes da 004
+- [x] D-8 `StoredMessage` próprio → confirmada
 - [x] D-11 formato do campo `model` → confirmada (prefixo + alias)
 - [ ] D-12 auth só em `/v1` → antes da 006
 - [ ] D-13 dois formatos de erro → antes da 007
