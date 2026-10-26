@@ -9,7 +9,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 import java.util.List;
 import java.util.Map;
 
-/** OpenAI "assistant" object. */
+/** OpenAI "assistant" object; {@code tool_resources} is always empty (no code_interpreter or file_search). */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record AssistantView(
         String id,
@@ -20,6 +20,7 @@ public record AssistantView(
         String model,
         String instructions,
         List<AssistantTool> tools,
+        Map<String, Object> toolResources,
         Map<String, String> metadata,
         Double temperature,
         Double topP,
@@ -27,6 +28,6 @@ public record AssistantView(
 
     public static AssistantView of(Assistant a) {
         return new AssistantView(a.id(), "assistant", a.createdAt(), a.name(), a.description(), a.model(),
-                a.instructions(), a.tools(), a.metadata(), a.temperature(), a.topP(), a.responseFormat());
+                a.instructions(), a.tools(), Map.of(), a.metadata(), a.temperature(), a.topP(), a.responseFormat());
     }
 }

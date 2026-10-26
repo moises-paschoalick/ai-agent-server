@@ -12,7 +12,10 @@ import tools.jackson.databind.annotation.JsonNaming;
 import java.util.List;
 import java.util.Map;
 
-/** OpenAI "thread.run" object. {@code usage} is null until the run is terminal. */
+/**
+ * OpenAI "thread.run" object. {@code usage} is null until the run is terminal; token limits, truncation and
+ * response format have no effect in this version and are returned with fixed values.
+ */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record RunView(
         String id,
@@ -36,6 +39,10 @@ public record RunView(
         Usage usage,
         Double temperature,
         Double topP,
+        Integer maxPromptTokens,
+        Integer maxCompletionTokens,
+        TruncationStrategy truncationStrategy,
+        String responseFormat,
         JsonNode toolChoice,
         Boolean parallelToolCalls) {
 
@@ -53,6 +60,11 @@ public record RunView(
     public record IncompleteDetails(String reason) {}
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record TruncationStrategy(String type, Integer lastMessages) {
+        static final TruncationStrategy AUTO = new TruncationStrategy("auto", null);
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Usage(int promptTokens, int completionTokens, int totalTokens) {}
 
     public static RunView of(Run r) {
@@ -66,7 +78,7 @@ public record RunView(
                 r.incompleteReason() == null ? null : new IncompleteDetails(r.incompleteReason()),
                 r.model(), r.instructions(), r.tools(), r.metadata(),
                 r.status().isTerminal() ? new Usage(u.promptTokens(), u.completionTokens(), u.totalTokens()) : null,
-                r.temperature(), r.topP(), r.toolChoice(), r.parallelToolCalls());
+                r.temperature(), r.topP(), null, null, TruncationStrategy.AUTO, "auto", r.toolChoice(), r.parallelToolCalls());
     }
 
     private static ToolCallView toolCall(ToolCall call) {
