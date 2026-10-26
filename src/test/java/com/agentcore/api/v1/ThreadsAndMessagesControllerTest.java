@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -51,7 +52,9 @@ class ThreadsAndMessagesControllerTest {
                 .andExpect(jsonPath("$.id").value(matchesPattern("^thread_[A-Za-z0-9]{24}$")))
                 .andExpect(jsonPath("$.object").value("thread"))
                 .andExpect(jsonPath("$.created_at").isNumber())
-                .andExpect(jsonPath("$.metadata").isEmpty());
+                .andExpect(jsonPath("$.metadata").isEmpty())
+                .andExpect(jsonPath("$.tool_resources").isMap())
+                .andExpect(jsonPath("$.tool_resources").isEmpty());
     }
 
     @Test
@@ -106,19 +109,24 @@ class ThreadsAndMessagesControllerTest {
     @Test
     void messageObjectFromString() throws Exception {
         String id = newThread();
-        addMessage(id, "{\"role\":\"user\",\"content\":\"Olá\",\"metadata\":{\"k\":\"v\"}}")
+        String body = addMessage(id, "{\"role\":\"user\",\"content\":\"Olá\",\"metadata\":{\"k\":\"v\"}}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(matchesPattern("^msg_[A-Za-z0-9]{24}$")))
                 .andExpect(jsonPath("$.object").value("thread.message"))
                 .andExpect(jsonPath("$.thread_id").value(id))
                 .andExpect(jsonPath("$.role").value("user"))
+                .andExpect(jsonPath("$.status").value("completed"))
+                .andExpect(jsonPath("$.incomplete_details").isEmpty())
+                .andExpect(jsonPath("$.incomplete_at").isEmpty())
                 .andExpect(jsonPath("$.content[0].type").value("text"))
                 .andExpect(jsonPath("$.content[0].text.value").value("Olá"))
                 .andExpect(jsonPath("$.content[0].text.annotations").isEmpty())
                 .andExpect(jsonPath("$.assistant_id").isEmpty())
                 .andExpect(jsonPath("$.run_id").isEmpty())
                 .andExpect(jsonPath("$.attachments").isEmpty())
-                .andExpect(jsonPath("$.metadata.k").value("v"));
+                .andExpect(jsonPath("$.metadata.k").value("v"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat((Object) JsonPath.read(body, "$.completed_at")).isEqualTo(JsonPath.read(body, "$.created_at"));
     }
 
     @Test

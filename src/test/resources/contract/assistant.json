@@ -1,0 +1,15 @@
+{
+  "id": "id:asst",
+  "object": "const:assistant",
+  "created_at": "integer",
+  "name": "string|null",
+  "description": "string|null",
+  "model": "string",
+  "instructions": "string|null",
+  "tools": ["ref:tool"],
+  "tool_resources": "object",
+  "metadata": "map",
+  "temperature": "number|null",
+  "top_p": "number|null",
+  "response_format": "string|object|null"
+}

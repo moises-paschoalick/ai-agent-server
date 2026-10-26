@@ -72,7 +72,12 @@ class RunsControllerTest {
                 .andExpect(jsonPath("$.status").value("queued"))
                 .andExpect(jsonPath("$.thread_id").value(threadId))
                 .andExpect(jsonPath("$.assistant_id").value(assistantId))
-                .andExpect(jsonPath("$.usage").isEmpty());
+                .andExpect(jsonPath("$.usage").isEmpty())
+                .andExpect(jsonPath("$.max_prompt_tokens").isEmpty())
+                .andExpect(jsonPath("$.max_completion_tokens").isEmpty())
+                .andExpect(jsonPath("$.truncation_strategy.type").value("auto"))
+                .andExpect(jsonPath("$.truncation_strategy.last_messages").isEmpty())
+                .andExpect(jsonPath("$.response_format").value("auto"));
 
         String runId = JsonPath.read(api.body(mvc.perform(get("/v1/threads/{t}/runs", threadId))), "$.first_id");
         String run = api.awaitStatus(threadId, runId, "completed");

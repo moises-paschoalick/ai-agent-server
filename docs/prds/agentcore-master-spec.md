@@ -257,7 +257,7 @@ Todas as propriedades ficam sob `agent.*`, lidas por `@ConfigurationProperties`.
 | `agent.runs.expires-after` | `AGENT_RUN_EXPIRES` | `600s` | expiração de run em `requires_action` |
 | `agent.assistants.persist` | `AGENT_ASSISTANTS_PERSIST` | `true` | `false` = assistants só em memória |
 | `agent.data-dir` | `AGENT_DATA_DIR` | `./data` | `tools.json`, `assistants.json` |
-| `server.port` | `SERVER_PORT` | `8080` | porta HTTP (Q-5) |
+| `server.port` | `PORT` | `8080` | porta HTTP; a Railway injeta `PORT` (Q-5) |
 
 Exemplo:
 
@@ -767,8 +767,8 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 - [x] Q-1: o front-web fica no contrato síncrono (decidido em 2026-10-26); o /v1 atende clientes da API de Assistants
 - [x] Q-2: assistants em disco por padrão (`agent.assistants.persist=true`); `false` para dados reais (decidido em 2026-10-26)
 - [x] Q-3: sim, toda rota exige API key, exceto `GET /health` e `OPTIONS` (decidido em 2026-10-26)
-- [ ] Q-4: o E2E com Node-RED roda na CI ou só localmente?
-- [ ] Q-5: porta 8080 (Spring) ou 5000 (igual ao backend Python), para que os flows de E2E sejam idênticos?
+- [x] Q-4: o CI (GitHub Actions) roda só `./gradlew test`; o E2E com Node-RED roda localmente com `docker compose -f docker-compose.e2e.yml up --build --exit-code-from e2e-runner`, com LLM mock (decidido em 2026-10-26)
+- [x] Q-5: porta 8080, ou a `PORT` injetada pela plataforma (Railway); os flows leem a base URL de variável, então a porta não fica fixa neles (decidido em 2026-10-26)
 - [x] Q-6: `max-tool-rounds` = 10 e `expires-after` = 600 s (10 minutos), configuráveis por `AGENT_MAX_TOOL_ROUNDS` e `AGENT_RUN_EXPIRES` (decidido em 2026-10-26)
 - [ ] Q-7: persistência futura: manter arquivo ou migrar para PostgreSQL
 - [x] Q-8: com `agent.api-keys` vazio a aplicação sobe, loga WARN e responde 401 nas rotas protegidas (decidido em 2026-10-26)

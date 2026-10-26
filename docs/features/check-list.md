@@ -29,7 +29,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 006 | [Segurança da API](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ✅ arquivada em 2026-10-26 |
 | 007 | [/v1 assistants, threads, messages](007-v1-assistants-threads-messages.md) | `v1-assistants-threads` | 002, 004, 006 | 3 d | ✅ arquivada em 2026-10-26 |
 | 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ✅ arquivada em 2026-10-26 |
-| 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ⬜ |
+| 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ✅ arquivada em 2026-10-26 (CA-12 e CI pendentes) |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 
@@ -261,20 +261,22 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [x] `/opsx:archive`
 - [ ] Commit
 
-### 009 — Testes, E2E e entrega
+### 009 — Testes, E2E e entrega ✅
 
 - **Feature:** [009-testes-e-entrega.md](009-testes-e-entrega.md) · **Master:** §15.4, §15.5, §16, §17
-- **Change:** `contract-e2e-delivery` (a criar)
-- **Código novo:** `src/test/resources/contract/*` · `e2e/node-red/*` · `docker-compose.e2e.yml` · `Dockerfile` · `docker-compose.yml`
+- **Change:** [`archive/2026-10-26-contract-e2e-delivery`](../../openspec/changes/archive/2026-10-26-contract-e2e-delivery/) · branch `feat/contract-e2e-delivery` · **Specs:** [`api-contract`](../../openspec/specs/api-contract/spec.md), [`delivery`](../../openspec/specs/delivery/spec.md), [`e2e-node-red`](../../openspec/specs/e2e-node-red/spec.md) (novas) · [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md), [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md), [`v1-runs`](../../openspec/specs/v1-runs/spec.md) (modificadas)
+- **Código novo:** [`contract/`](../../src/test/resources/contract/) · [`ContractTest`](../../src/test/java/com/agentcore/api/v1/ContractTest.java) · [`ContractValidator`](../../src/test/java/com/agentcore/support/ContractValidator.java) · [`e2e/`](../../e2e/) · [`docker-compose.e2e.yml`](../../docker-compose.e2e.yml) · [`Dockerfile`](../../Dockerfile) · [`docker-compose.yml`](../../docker-compose.yml) · [`ci.yml`](../../.github/workflows/ci.yml)
 
-- [ ] `/opsx:propose contract-e2e-delivery`
-- [ ] Responder Q-4 (E2E na CI?) e Q-5 (porta 8080 ou 5000?)
-- [ ] RF-Q02 testes de contrato campo a campo
-- [ ] RF-Q03 E2E Node-RED com flows fictícios
-- [ ] RF-Q04 Dockerfile + compose (Railway)
-- [ ] README final com guia de migração em 4 passos
-- [ ] Smoke multi-provedor (CA-12)
-- [ ] `/opsx:archive` + commit
+- [x] `/opsx:propose contract-e2e-delivery`
+- [x] Responder Q-4 (CI só com `./gradlew test`; E2E local) e Q-5 (8080 ou `PORT`)
+- [x] RF-Q02 testes de contrato campo a campo (fixtures = objetos oficiais da OpenAI; campos faltantes adicionados com valores neutros)
+- [x] RF-Q03 E2E Node-RED com flows fictícios e LLM mock
+- [x] RF-Q04 Dockerfile + compose (Railway) + CI
+- [x] README final com guia de migração em 4 passos
+- [ ] Smoke multi-provedor (CA-12): `e2e/smoke-providers.sh` passa com OpenAI; Anthropic e Gemini sem chave no `.env`
+- [ ] Confirmar o CI verde no primeiro push da branch
+- [x] `/opsx:archive`
+- [ ] Commit
 
 ---
 
@@ -289,9 +291,12 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 | [`tool-registry`](../../openspec/specs/tool-registry/spec.md) | 003 | ✅ existe |
 | [`agent-engine`](../../openspec/specs/agent-engine/spec.md) | 004 | ✅ existe |
 | [`api-auth`](../../openspec/specs/api-auth/spec.md) | 006 | ✅ existe |
-| [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md) | 007 | ✅ existe |
-| [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md) | 007 | ✅ existe |
-| [`v1-runs`](../../openspec/specs/v1-runs/spec.md) | 008 | ✅ existe |
+| [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md) | 007 · 009 (`tool_resources`) | ✅ existe |
+| [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md) | 007 · 008 · 009 (campos neutros) | ✅ existe |
+| [`v1-runs`](../../openspec/specs/v1-runs/spec.md) | 008 · 009 (campos neutros) | ✅ existe |
+| [`api-contract`](../../openspec/specs/api-contract/spec.md) | 009 | ✅ existe |
+| [`delivery`](../../openspec/specs/delivery/spec.md) | 009 | ✅ existe |
+| [`e2e-node-red`](../../openspec/specs/e2e-node-red/spec.md) | 009 | ✅ existe |
 
 ## 6. Decisões e questões em aberto
 
@@ -304,8 +309,8 @@ Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 - [x] Q-1 front-web → fica no síncrono
 - [x] Q-2 `assistants.persist` → `true` por padrão
 - [x] Q-3 rotas fora do /v1 → toda rota com chave, exceto `/health`
-- [ ] Q-4 E2E na CI? → antes da 009
-- [ ] Q-5 porta 8080 ou 5000? → antes da 009
+- [x] Q-4 CI só com `./gradlew test`; E2E local com LLM mock
+- [x] Q-5 porta 8080, ou `PORT` da plataforma
 - [x] Q-6 `max-tool-rounds` = 10 e `expires-after` = 600 s
 - [ ] Q-7 persistência futura (arquivo ou PostgreSQL) → pós-entrega
 - [x] Q-8 `agent.api-keys` vazio → sobe e responde 401
@@ -317,7 +322,7 @@ Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 
 Fecham o projeto (master §16).
 
-- [ ] CA-01 flow /v1 roda trocando só base URL, chave e `assistant_id` → 009
+- [x] CA-01 flow /v1 roda trocando só base URL, chave e `assistant_id` → 009
 - [x] CA-02 assistant de export recebe id novo `asst_` → 007
 - [x] CA-03 `arguments` string; `text.value`; `first_id` e `thread_id` em `GET /runs` → 008
 - [x] CA-04 mensagem com run ativa 400; cancel; retry 200 → 008
@@ -325,7 +330,7 @@ Fecham o projeto (master §16).
 - [x] CA-06 `requires_action` além do prazo → `expired` → 008
 - [x] CA-07 chave de provedor inválida → run `failed`; GETs 200 → 008
 - [x] CA-08 headers extras não alteram o resultado → 007
-- [ ] CA-09 `./gradlew test` sem rede; E2E com docker compose → 009
-- [ ] CA-10 isolamento de fornecedor → 002
+- [x] CA-09 `./gradlew test` sem rede; E2E com docker compose → 009
+- [x] CA-10 isolamento de fornecedor → 002 (`VendorIsolationTest`)
 - [ ] CA-11 ciclo síncrono pelo front-web → 005
-- [ ] CA-12 mesmo assistant em 3 tipos de provedor → 009
+- [ ] CA-12 mesmo assistant em 3 tipos de provedor → 009 (OpenAI ✅; Anthropic e Gemini aguardam chaves)

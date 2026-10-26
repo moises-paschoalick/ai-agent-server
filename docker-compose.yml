@@ -1,0 +1,17 @@
+# Runs AgentCore locally from the Dockerfile:  docker compose up --build
+# Settings come from .env (see .env.example); tools and assistants survive restarts in the agentcore-data volume.
+services:
+  agentcore:
+    build: .
+    image: agentcore:local
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "${AGENTCORE_PORT:-8080}:8080"
+    volumes:
+      - agentcore-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  agentcore-data:

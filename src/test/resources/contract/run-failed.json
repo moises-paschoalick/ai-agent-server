@@ -1,0 +1,2 @@
+{"$extends": "run-queued", "status": "const:failed", "started_at": "integer", "failed_at": "integer", "expires_at": "integer|null",
+ "last_error": {"code": "string", "message": "string"}, "usage": "ref:usage"}

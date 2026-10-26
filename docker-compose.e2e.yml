@@ -1,0 +1,72 @@
+# End-to-end suite: Node-RED flows written for the OpenAI Assistants API, run against AgentCore with a mock LLM.
+#   docker compose -f docker-compose.e2e.yml up --build --exit-code-from e2e-runner
+#   docker compose -f docker-compose.e2e.yml down -v
+# No real key and, after the images are pulled, no internet access needed. See e2e/README.md.
+name: agentcore-e2e
+
+x-node: &node
+  image: node:22-alpine
+  working_dir: /e2e
+  volumes:
+    - ./e2e:/e2e:ro
+
+services:
+  mock-llm:
+    <<: *node
+    command: ["node", "mock-llm/server.mjs"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4010/health"]
+      interval: 2s
+      retries: 15
+
+  agentcore:
+    build: .
+    image: agentcore:e2e
+    environment:
+      OPENAI_API_KEY: mock-key
+      AGENT_LLM_BASE_URL: http://mock-llm:4010/v1
+      AGENT_LLM_DEFAULT: openai:mock-model
+      AGENT_API_KEYS: e2e-key
+      AGENT_ASSISTANTS_PERSIST: "false"
+    depends_on:
+      mock-llm:
+        condition: service_healthy
+
+  # Registers the fictitious assistants (setup.mjs), exports their ids and starts Node-RED with the flows.
+  # Setup runs here and not in a one-shot service because --exit-code-from stops everything when any container exits.
+  node-red:
+    image: nodered/node-red:4.0.9
+    entrypoint:
+      - /bin/bash
+      - -c
+      - >-
+        set -e &&
+        node /e2e/scripts/setup.mjs &&
+        set -a && . /tmp/assistants.env && set +a &&
+        node /e2e/scripts/merge-flows.mjs /data/e2e-flows.json /e2e/node-red/orders-flow.json /e2e/node-red/weather-flow.json /e2e/node-red/retry-flow.json &&
+        exec ./entrypoint.sh
+    environment:
+      FLOWS: e2e-flows.json  # the image ships a read-only /data/flows.json
+      OUTPUT: /tmp/assistants.env
+      ASSISTANTS_BASE_URL: http://agentcore:8080/v1
+      ASSISTANTS_API_KEY: e2e-key
+    volumes:
+      - ./e2e:/e2e:ro
+    ports:
+      - "${E2E_NODE_RED_PORT:-1880}:1880"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:1880/"]
+      interval: 2s
+      retries: 30
+    depends_on:
+      agentcore:
+        condition: service_healthy
+
+  e2e-runner:
+    <<: *node
+    command: ["node", "scripts/run.mjs"]
+    environment:
+      NODE_RED_URL: http://node-red:1880
+    depends_on:
+      node-red:
+        condition: service_healthy

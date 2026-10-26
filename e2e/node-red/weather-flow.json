@@ -1,0 +1,428 @@
+[
+  {
+    "id": "4dd83ce6424c5cf0",
+    "type": "tab",
+    "label": "Weather (E2E)",
+    "disabled": false,
+    "info": "E2E: thread -> run -> poll -> get_weather on the client -> submit_tool_outputs -> poll -> answer.\nUses ASSISTANTS_BASE_URL, ASSISTANTS_API_KEY and WEATHER_ASSISTANT_ID."
+  },
+  {
+    "type": "http in",
+    "url": "/e2e/weather",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "wires": [
+      [
+        "bf22263d1311de43"
+      ]
+    ],
+    "id": "3f0acfc7fdd21628",
+    "z": "4dd83ce6424c5cf0",
+    "name": "POST /e2e/weather",
+    "x": 160,
+    "y": 60
+  },
+  {
+    "type": "function",
+    "func": "// The only place with connection settings: point these variables at api.openai.com to run against OpenAI.\nmsg.cfg = {\n    baseUrl: env.get(\"ASSISTANTS_BASE_URL\"),\n    apiKey: env.get(\"ASSISTANTS_API_KEY\"),\n    assistantId: env.get(\"WEATHER_ASSISTANT_ID\")\n};\nmsg.question = \"What is the weather in Lisbon?\";\nmsg.result = { scenario: \"weather\" };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "f03535eade9a51b6"
+      ]
+    ],
+    "id": "bf22263d1311de43",
+    "z": "4dd83ce6424c5cf0",
+    "name": "config",
+    "x": 380,
+    "y": 60
+  },
+  {
+    "type": "function",
+    "func": "function request(msg, method, path, body) {\n    msg.method = method;\n    msg.url = msg.cfg.baseUrl + path;\n    msg.headers = { \"Authorization\": \"Bearer \" + msg.cfg.apiKey, \"Content-Type\": \"application/json\", \"OpenAI-Beta\": \"assistants=v2\" };\n    if (body === undefined) { delete msg.payload; } else { msg.payload = body; }\n    return msg;\n}\n// C1: thread with the user's question\nreturn request(msg, \"POST\", \"/threads\", { messages: [{ role: \"user\", content: msg.question }] });",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "fbecc9211f093fe0"
+      ]
+    ],
+    "id": "f03535eade9a51b6",
+    "z": "4dd83ce6424c5cf0",
+    "name": "C1 create thread",
+    "x": 600,
+    "y": 60
+  },
+  {
+    "type": "http request",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "6b60ad735c0981f4"
+      ]
+    ],
+    "id": "fbecc9211f093fe0",
+    "z": "4dd83ce6424c5cf0",
+    "name": "POST /threads",
+    "x": 820,
+    "y": 60
+  },
+  {
+    "type": "function",
+    "func": "function request(msg, method, path, body) {\n    msg.method = method;\n    msg.url = msg.cfg.baseUrl + path;\n    msg.headers = { \"Authorization\": \"Bearer \" + msg.cfg.apiKey, \"Content-Type\": \"application/json\", \"OpenAI-Beta\": \"assistants=v2\" };\n    if (body === undefined) { delete msg.payload; } else { msg.payload = body; }\n    return msg;\n}\n// C3: start a run of the assistant on the thread\nmsg.threadId = msg.payload.id;\nreturn request(msg, \"POST\", \"/threads/\" + msg.threadId + \"/runs\", { assistant_id: msg.cfg.assistantId });",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "084b653d1b747ef1"
+      ]
+    ],
+    "id": "6b60ad735c0981f4",
+    "z": "4dd83ce6424c5cf0",
+    "name": "C3 create run",
+    "x": 1040,
+    "y": 60
+  },
+  {
+    "type": "http request",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "3e679f7dddb07707"
+      ]
+    ],
+    "id": "084b653d1b747ef1",
+    "z": "4dd83ce6424c5cf0",
+    "name": "POST /runs",
+    "x": 1260,
+    "y": 60
+  },
+  {
+    "type": "function",
+    "func": "function request(msg, method, path, body) {\n    msg.method = method;\n    msg.url = msg.cfg.baseUrl + path;\n    msg.headers = { \"Authorization\": \"Bearer \" + msg.cfg.apiKey, \"Content-Type\": \"application/json\", \"OpenAI-Beta\": \"assistants=v2\" };\n    if (body === undefined) { delete msg.payload; } else { msg.payload = body; }\n    return msg;\n}\n// C4: poll the run (at most 40 times)\nif (msg.payload && msg.payload.object === \"thread.run\") { msg.runId = msg.payload.id; }\nmsg.polls = (msg.polls || 0) + 1;\nif (msg.polls > 40) {\n    msg.payload = Object.assign(msg.result, { status: \"timeout\" });\n    return [null, msg];\n}\nreturn [request(msg, \"GET\", \"/threads/\" + msg.threadId + \"/runs/\" + msg.runId), null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "bf91fff5d508ac8c"
+      ],
+      [
+        "320966996eeef5a8"
+      ]
+    ],
+    "id": "3e679f7dddb07707",
+    "z": "4dd83ce6424c5cf0",
+    "name": "C4 get run",
+    "x": 380,
+    "y": 140
+  },
+  {
+    "type": "http request",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "f228c3c24c6c811a"
+      ]
+    ],
+    "id": "bf91fff5d508ac8c",
+    "z": "4dd83ce6424c5cf0",
+    "name": "GET /runs/{id}",
+    "x": 600,
+    "y": 140
+  },
+  {
+    "type": "switch",
+    "property": "payload.status",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "queued",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "in_progress",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "cancelling",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "requires_action",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "completed",
+        "vt": "str"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 6,
+    "wires": [
+      [
+        "f5f0f33e7b48e517"
+      ],
+      [
+        "f5f0f33e7b48e517"
+      ],
+      [
+        "f5f0f33e7b48e517"
+      ],
+      [
+        "e604f8e016968b07"
+      ],
+      [
+        "9b172fde8c7616e1"
+      ],
+      [
+        "4f4b553574042371"
+      ]
+    ],
+    "id": "f228c3c24c6c811a",
+    "z": "4dd83ce6424c5cf0",
+    "name": "status?",
+    "x": 820,
+    "y": 140
+  },
+  {
+    "type": "delay",
+    "pauseType": "delay",
+    "timeout": "500",
+    "timeoutUnits": "milliseconds",
+    "rate": "1",
+    "nbRateUnits": "1",
+    "rateUnits": "second",
+    "randomFirst": "1",
+    "randomLast": "5",
+    "randomUnits": "seconds",
+    "drop": false,
+    "allowrate": false,
+    "outputs": 1,
+    "wires": [
+      [
+        "3e679f7dddb07707"
+      ]
+    ],
+    "id": "f5f0f33e7b48e517",
+    "z": "4dd83ce6424c5cf0",
+    "name": "wait 500 ms",
+    "x": 820,
+    "y": 220
+  },
+  {
+    "type": "function",
+    "func": "function request(msg, method, path, body) {\n    msg.method = method;\n    msg.url = msg.cfg.baseUrl + path;\n    msg.headers = { \"Authorization\": \"Bearer \" + msg.cfg.apiKey, \"Content-Type\": \"application/json\", \"OpenAI-Beta\": \"assistants=v2\" };\n    if (body === undefined) { delete msg.payload; } else { msg.payload = body; }\n    return msg;\n}\n// C5: the client runs the tool the model asked for and sends the result back\nconst calls = msg.payload.required_action.submit_tool_outputs.tool_calls;\nconst outputs = calls.map(call => {\n    const args = JSON.parse(call.function.arguments);\n    msg.result.tool = call.function.name;\n    msg.result.arguments = args;\n    return { tool_call_id: call.id, output: call.function.name === \"get_weather\" ? \"22 C, sunny\" : \"unknown tool\" };\n});\nreturn request(msg, \"POST\", \"/threads/\" + msg.threadId + \"/runs/\" + msg.runId + \"/submit_tool_outputs\", { tool_outputs: outputs });",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "52017a83791facb7"
+      ]
+    ],
+    "id": "e604f8e016968b07",
+    "z": "4dd83ce6424c5cf0",
+    "name": "C5 run get_weather",
+    "x": 1040,
+    "y": 220
+  },
+  {
+    "type": "http request",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "3e679f7dddb07707"
+      ]
+    ],
+    "id": "52017a83791facb7",
+    "z": "4dd83ce6424c5cf0",
+    "name": "POST submit_tool_outputs",
+    "x": 1260,
+    "y": 220
+  },
+  {
+    "type": "function",
+    "func": "function request(msg, method, path, body) {\n    msg.method = method;\n    msg.url = msg.cfg.baseUrl + path;\n    msg.headers = { \"Authorization\": \"Bearer \" + msg.cfg.apiKey, \"Content-Type\": \"application/json\", \"OpenAI-Beta\": \"assistants=v2\" };\n    if (body === undefined) { delete msg.payload; } else { msg.payload = body; }\n    return msg;\n}\n// C6: the answer is the newest message of the thread\nreturn request(msg, \"GET\", \"/threads/\" + msg.threadId + \"/messages?limit=1\");",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "fecc8026ec012363"
+      ]
+    ],
+    "id": "9b172fde8c7616e1",
+    "z": "4dd83ce6424c5cf0",
+    "name": "C6 read answer",
+    "x": 1040,
+    "y": 140
+  },
+  {
+    "type": "http request",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "666cb3d1f1db9d01"
+      ]
+    ],
+    "id": "fecc8026ec012363",
+    "z": "4dd83ce6424c5cf0",
+    "name": "GET /messages",
+    "x": 1260,
+    "y": 140
+  },
+  {
+    "type": "function",
+    "func": "msg.result.status = \"completed\";\nmsg.result.answer = msg.payload.data[0].content[0].text.value;\nmsg.payload = msg.result;\nmsg.statusCode = 200;\nmsg.headers = { \"Content-Type\": \"application/json\" };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "0894c1c2b43fde86"
+      ]
+    ],
+    "id": "666cb3d1f1db9d01",
+    "z": "4dd83ce6424c5cf0",
+    "name": "respond answer",
+    "x": 1480,
+    "y": 140
+  },
+  {
+    "type": "function",
+    "func": "// Any other final status (failed, incomplete, expired...) is reported as is\nmsg.result.status = msg.payload.status || \"error\";\nmsg.result.lastError = msg.payload.last_error || msg.payload.error || null;\nmsg.payload = msg.result;\nmsg.statusCode = 200;\nmsg.headers = { \"Content-Type\": \"application/json\" };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "0894c1c2b43fde86"
+      ]
+    ],
+    "id": "4f4b553574042371",
+    "z": "4dd83ce6424c5cf0",
+    "name": "respond other status",
+    "x": 1040,
+    "y": 300
+  },
+  {
+    "type": "function",
+    "func": "msg.statusCode = 200;\nmsg.headers = { \"Content-Type\": \"application/json\" };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "0894c1c2b43fde86"
+      ]
+    ],
+    "id": "320966996eeef5a8",
+    "z": "4dd83ce6424c5cf0",
+    "name": "respond timeout",
+    "x": 600,
+    "y": 220
+  },
+  {
+    "type": "http response",
+    "statusCode": "",
+    "headers": {},
+    "wires": [],
+    "id": "0894c1c2b43fde86",
+    "z": "4dd83ce6424c5cf0",
+    "name": "http response",
+    "x": 1700,
+    "y": 220
+  }
+]

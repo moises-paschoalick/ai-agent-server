@@ -7,13 +7,17 @@ import tools.jackson.databind.annotation.JsonNaming;
 import java.util.List;
 import java.util.Map;
 
-/** OpenAI "thread.message" object (text content only). */
+/** OpenAI "thread.message" object (text content only); stored messages are always complete. */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record MessageView(
         String id,
         String object,
         long createdAt,
         String threadId,
+        String status,
+        Object incompleteDetails,
+        long completedAt,
+        Long incompleteAt,
         String role,
         List<ContentPart> content,
         String assistantId,
@@ -26,7 +30,8 @@ public record MessageView(
     public record Text(String value, List<Object> annotations) {}
 
     public static MessageView of(StoredMessage m) {
-        return new MessageView(m.id(), "thread.message", m.createdAt(), m.threadId(), m.role().name().toLowerCase(),
+        return new MessageView(m.id(), "thread.message", m.createdAt(), m.threadId(), "completed", null, m.createdAt(), null,
+                m.role().name().toLowerCase(),
                 List.of(new ContentPart("text", new Text(m.content(), List.of()))),
                 m.assistantId(), m.runId(), List.of(), m.metadata());
     }

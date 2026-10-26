@@ -1,0 +1,11 @@
+{
+  "$extends": "run-queued",
+  "status": "const:requires_action",
+  "started_at": "integer",
+  "required_action": {
+    "type": "const:submit_tool_outputs",
+    "submit_tool_outputs": {
+      "tool_calls": [{"id": "call-id", "type": "const:function", "function": {"name": "string", "arguments": "json-string"}}]
+    }
+  }
+}

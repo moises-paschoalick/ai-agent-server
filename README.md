@@ -1,8 +1,10 @@
 # AgentCore (ia-java-spring-langchain4j)
 
+[![CI](https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml/badge.svg)](https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml)
+
 Agent server in Java/Spring with LangChain4j. The goal is an API compatible with the OpenAI Assistants API (`/v1`), with tools executed both on the server and by the client, routed to multiple LLM providers. The full plan lives in [`docs/prds/agentcore-master-spec.md`](docs/prds/agentcore-master-spec.md) and is split into features under [`docs/features/`](docs/features/).
 
-> **Status:** early stage. The sync API manages threads and returns JSON errors; `/chat` answers with the LLM, runs server-side tools and hands client tools back as `tool_call` (results via `/tools/result`).
+> **Status:** feature complete for the planned scope. The OpenAI-compatible `/v1` API (assistants, threads, messages, runs with polling) and the sync API (`/chat` with client tools) are implemented, checked field by field against contract fixtures and end to end with Node-RED. It ships as a container for Railway or any Docker host. See [Known differences](#known-differences-from-openai) before migrating.
 
 ---
 
@@ -22,6 +24,7 @@ Agent server in Java/Spring with LangChain4j. The goal is an API compatible with
 
 - Java 21+
 - An API key for at least one LLM provider (OpenAI by default)
+- Docker with Compose v2 (optional: container run and E2E tests)
 
 No local Gradle install is needed; use `./gradlew`.
 
@@ -52,10 +55,10 @@ A provider is active when its key is set; without a key it stays declared but in
 | Provider id | Type | Key variable | Base URL | Live-verified |
 | --- | --- | --- | --- | --- |
 | `openai` | `openai-compatible` | `OPENAI_API_KEY` (or `LLM_API_KEY`) | `AGENT_LLM_BASE_URL`, default `https://api.openai.com/v1` | yes |
-| `openrouter` | `openai-compatible` | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1` | see smoke test |
-| `xai` (Grok) | `openai-compatible` | `XAI_API_KEY` | `https://api.x.ai/v1` | see smoke test |
-| `anthropic` | `anthropic` | `ANTHROPIC_API_KEY` | provider default | not yet |
-| `gemini` | `gemini` | `GEMINI_API_KEY` | provider default | not yet |
+| `openrouter` | `openai-compatible` | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1` | see [smoke test](#smoke-test-with-real-providers) |
+| `xai` (Grok) | `openai-compatible` | `XAI_API_KEY` | `https://api.x.ai/v1` | see [smoke test](#smoke-test-with-real-providers) |
+| `anthropic` | `anthropic` | `ANTHROPIC_API_KEY` | provider default | not yet ([smoke test](#smoke-test-with-real-providers)) |
+| `gemini` | `gemini` | `GEMINI_API_KEY` | provider default | not yet ([smoke test](#smoke-test-with-real-providers)) |
 
 Any other OpenAI-compatible API needs only configuration, e.g.:
 
@@ -93,6 +96,7 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_TIMEZONE` | `America/Sao_Paulo` | time zone of the `get_current_datetime` system tool |
 | `AGENT_ASSISTANTS_PERSIST` | `true` | `/v1` assistants saved in `data/assistants.json`; `false` keeps them in memory only (use for real/sensitive data) |
 | `AGENT_MAX_TOOL_ROUNDS` | `10` | server-side tool rounds per user message before stopping |
+| `PORT` | `8080` | HTTP port (platforms such as Railway set it) |
 | `AGENT_RUN_EXPIRES` | `600s` | how long a `/v1` run may wait in `requires_action` before it becomes `expired` |
 | `AGENT_CHAT_SYSTEM_PROMPT` | (empty) | initial system prompt of `/chat` (changeable with `PUT /system-prompt`) |
 
@@ -119,7 +123,31 @@ Without a valid key the answer is 401 `{"error":{"message":"...","code":"invalid
 ./gradlew bootRun
 ```
 
-The server listens on `http://localhost:8080`.
+The server listens on `http://localhost:8080` (or on `PORT` when set).
+
+### Docker
+
+```bash
+docker compose up --build        # reads .env; http://localhost:8080
+```
+
+The image (`Dockerfile`) builds the jar and runs it on a Java 21 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agentcore-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. `AGENTCORE_PORT` changes the host port.
+
+Without Compose:
+
+```bash
+docker build -t agentcore .
+docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agentcore-data:/app/data agentcore
+```
+
+### Railway
+
+1. Create a service from this repository; Railway builds the `Dockerfile` and injects `PORT`, which the server uses.
+2. Set the variables from [`.env.example`](.env.example): at least `AGENT_API_KEYS` and the key of the default provider.
+3. Optional: attach a volume at `/app/data` to keep tools and assistants across deploys.
+4. Optional: set the health check path to `/health`.
+
+Run a **single instance**: threads and runs live in memory, so a second replica would not see them and a restart loses them (clients get 404 and start a new thread).
 
 ## 🧪 Tests
 
@@ -127,7 +155,29 @@ The server listens on `http://localhost:8080`.
 ./gradlew test
 ```
 
-Tests run without network and without `.env`: `src/test/resources/config/application.properties` routes every call to a stub provider and sets a test API key that the test `MockMvc` sends by default.
+Tests run without network and without `.env`: `src/test/resources/config/application.properties` routes every call to a stub provider and sets a test API key that the test `MockMvc` sends by default. GitHub Actions runs them on every push and pull request ([`ci.yml`](.github/workflows/ci.yml)).
+
+- **Contract tests** (`ContractTest`): every `/v1` object, and each run status, is compared field by field with the fixtures in [`src/test/resources/contract/`](src/test/resources/contract/). The comparison checks the field set, the types, `null` only where allowed, id prefixes and length, and `function.arguments` as a JSON string.
+- **End to end with Node-RED**: real OpenAI-style client flows against the server, with a mock LLM (no key needed). See [`e2e/README.md`](e2e/README.md).
+
+```bash
+docker compose -f docker-compose.e2e.yml up --build --exit-code-from e2e-runner
+docker compose -f docker-compose.e2e.yml down -v
+```
+
+### Smoke test with real providers
+
+[`e2e/smoke-providers.sh`](e2e/smoke-providers.sh) checks that the same assistant completes the client tool cycle on several providers, changing only the run's `model`. It registers the fictitious orders assistant, then for each model: thread → run → `requires_action` with `get_order_status` → `submit_tool_outputs` → `completed`. It uses real keys (and costs a few tokens), so it is manual and not part of `./gradlew test`.
+
+```bash
+# server running with the provider keys in .env (e.g. docker compose up --build)
+API_KEY=<a key from AGENT_API_KEYS> e2e/smoke-providers.sh \
+  openai:gpt-5.4-mini anthropic:claude-sonnet-4-5 gemini:gemini-2.5-flash
+# PASS openai:gpt-5.4-mini: get_order_status {"order_id":"A-1001"} -> Order A-1001 is **shipped**. (466 tokens)
+# FAIL anthropic:claude-sonnet-4-5: run not created: {"message":"Provider 'anthropic' is not configured.", ...}
+```
+
+`BASE_URL` defaults to `http://localhost:8080/v1`. The script needs `curl` and `jq` and exits with `1` if any model fails.
 
 ---
 
@@ -233,6 +283,26 @@ Clients of the OpenAI Assistants API can point to this server by changing only t
 | `GET` | `/v1/threads/{id}/runs/{run_id}` | one run (poll this) |
 | `POST` | `/v1/threads/{id}/runs/{run_id}/submit_tool_outputs` | `{"tool_outputs":[{"tool_call_id","output"}]}` for every pending call |
 | `POST` | `/v1/threads/{id}/runs/{run_id}/cancel` | cancel an active run |
+
+### Migrating a client from OpenAI
+
+A client written for the OpenAI Assistants API (an SDK, Node-RED, Postman...) moves over in four steps:
+
+1. **Register the assistant**: send its OpenAI export, or the same JSON used to create it, to `POST /v1/assistants`. The server creates it with a new `asst_` id; set `model` to a model of this server (e.g. `openai:gpt-5.4-mini`).
+2. **Change the base URL**: `https://api.openai.com/v1` → `https://<your-host>/v1`.
+3. **Change the key variable**: send a key from `AGENT_API_KEYS` instead of the OpenAI key (`Authorization: Bearer ...`).
+4. **Change the `assistant_id`**: use the id returned in step 1.
+
+Nothing else changes: the same calls, polling and `submit_tool_outputs`. The [E2E flows](e2e/README.md) are an example: they run against OpenAI or this server by switching only those variables.
+
+### Known differences from OpenAI
+
+- No streaming (`stream: true` → 400) and no run steps.
+- Only `function` tools; `code_interpreter` and `file_search` → 400 (`retrieval` is ignored). `tool_resources` is always `{}`.
+- `tool_choice`, `max_prompt_tokens`, `max_completion_tokens`, `truncation_strategy` and `response_format` on runs are accepted but have no effect (returned as `auto`/`null`).
+- Messages are text only; `attachments` and `annotations` are always empty.
+- Threads and runs are kept in memory (single instance, lost on restart); assistants and tools are saved to `data/`.
+- Errors follow the OpenAI format, but messages and `code` values are this server's own.
 
 Threads are the same conversations as `/threads` (a thread created on either side works on both). Assistant tools of type `function` follow the same name and schema rules as `/tools`.
 
@@ -342,11 +412,15 @@ src/main/java/com/agentcore/
 
 Conversations (threads) and runs are kept in memory and are lost on restart; tools and assistants are saved under `data/`.
 
+Outside `src/`: `Dockerfile`, `docker-compose.yml` (local run), `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, and `src/test/resources/contract/` (contract fixtures).
+
 ---
 
 ## 🗺️ Roadmap
 
-Planned in OpenSpec changes, in order: foundation fixes → multi-provider LLM (OpenAI, Anthropic, Gemini, Grok, OpenRouter) → full tool schema and CRUD → agent engine → sync contract → `/v1` security → `/v1` assistants, threads, messages → `/v1` runs → contract tests, E2E and container. See [`docs/features/`](docs/features/).
+Delivered in OpenSpec changes, in order: foundation fixes → multi-provider LLM (OpenAI, Anthropic, Gemini, Grok, OpenRouter) → full tool schema and CRUD → agent engine → sync contract → `/v1` security → `/v1` assistants, threads, messages → `/v1` runs → contract tests, E2E and container. See [`docs/features/check-list.md`](docs/features/check-list.md).
+
+Next candidates: persistence of threads and runs (file or PostgreSQL), streaming, and running the E2E suite in CI.
 
 ---
 
