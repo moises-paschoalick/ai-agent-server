@@ -28,7 +28,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 005 | [Contrato síncrono](005-contrato-sincrono.md) | `sync-chat-api` | 004 | 2 d | ✅ arquivada em 2026-10-26 |
 | 006 | [Segurança da API](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ✅ arquivada em 2026-10-26 |
 | 007 | [/v1 assistants, threads, messages](007-v1-assistants-threads-messages.md) | `v1-assistants-threads` | 002, 004, 006 | 3 d | ✅ arquivada em 2026-10-26 |
-| 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ⬜ próxima |
+| 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ✅ arquivada em 2026-10-26 |
 | 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ⬜ |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
@@ -242,21 +242,24 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [x] `/opsx:archive`
 - [ ] Commit
 
-### 008 — /v1 runs
+### 008 — /v1 runs ✅
 
 - **Feature:** [008-v1-runs.md](008-v1-runs.md) · **Master:** §12.6, §13, D-9, D-10
-- **Change:** `v1-runs` (a criar) · **Specs:** `v1-runs` (nova)
-- **Código novo:** `runs/*` · `config/{ExecutorConfig,SchedulingConfig}` · `api/v1/RunsController`
+- **Change:** [`archive/2026-10-26-v1-runs`](../../openspec/changes/archive/2026-10-26-v1-runs/) · branch `feat/v1-runs` · **Specs:** [`v1-runs`](../../openspec/specs/v1-runs/spec.md) (nova) · [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md), [`sync-api`](../../openspec/specs/sync-api/spec.md) (modificadas)
+- **Código novo:** [`runs/`](../../src/main/java/com/agentcore/runs/) · [`RunsConfiguration`](../../src/main/java/com/agentcore/configuration/RunsConfiguration.java) · [`RunsController`](../../src/main/java/com/agentcore/api/v1/RunsController.java) · [`RunView`](../../src/main/java/com/agentcore/api/v1/dto/RunView.java)
+- **Testes:** [`RunsControllerTest`](../../src/test/java/com/agentcore/api/v1/RunsControllerTest.java) · [`runs/`](../../src/test/java/com/agentcore/runs/)
 
-- [ ] `/opsx:propose v1-runs`
-- [ ] Responder Q-6 (`max-tool-rounds` = 10? `expires-after` = 600 s?)
-- [ ] RF-V04 máquina de estados completa
-- [ ] RF-V05 `submit_tool_outputs`
-- [ ] RF-V06 cancel e expiração (`RunExpirationJob`)
-- [ ] RF-V07 `POST /v1/threads/runs`
-- [ ] RNF-05/06 `ThreadLocks` + teste de concorrência
-- [ ] T-01, T-02, T-03, T-04, T-06, T-07, T-08, T-09, T-12
-- [ ] `/opsx:archive` + commit
+- [x] `/opsx:propose v1-runs`
+- [x] Responder Q-6 (`max-tool-rounds` = 10, `expires-after` = 600 s)
+- [x] RF-V04 máquina de estados completa
+- [x] RF-V05 `submit_tool_outputs`
+- [x] RF-V06 cancel e expiração (`RunExpirationJob`)
+- [x] RF-V07 `POST /v1/threads/runs`
+- [x] RNF-05/06 `ThreadLocks` + teste de concorrência
+- [x] T-01, T-03, T-04, T-06, T-07, T-08, T-09, T-12 (T-02 coberto pelo motor na 004)
+- [ ] Fixtures de contrato de run → 009 (RF-Q02)
+- [x] `/opsx:archive`
+- [ ] Commit
 
 ### 009 — Testes, E2E e entrega
 
@@ -288,7 +291,7 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 | [`api-auth`](../../openspec/specs/api-auth/spec.md) | 006 | ✅ existe |
 | [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md) | 007 | ✅ existe |
 | [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md) | 007 | ✅ existe |
-| `v1-runs` | 008 | ⬜ |
+| [`v1-runs`](../../openspec/specs/v1-runs/spec.md) | 008 | ✅ existe |
 
 ## 6. Decisões e questões em aberto
 
@@ -303,7 +306,7 @@ Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 - [x] Q-3 rotas fora do /v1 → toda rota com chave, exceto `/health`
 - [ ] Q-4 E2E na CI? → antes da 009
 - [ ] Q-5 porta 8080 ou 5000? → antes da 009
-- [ ] Q-6 `max-tool-rounds` e `expires-after` → antes da 008
+- [x] Q-6 `max-tool-rounds` = 10 e `expires-after` = 600 s
 - [ ] Q-7 persistência futura (arquivo ou PostgreSQL) → pós-entrega
 - [x] Q-8 `agent.api-keys` vazio → sobe e responde 401
 - [x] Q-10 síncrono e /v1 → compartilham threads
@@ -316,11 +319,11 @@ Fecham o projeto (master §16).
 
 - [ ] CA-01 flow /v1 roda trocando só base URL, chave e `assistant_id` → 009
 - [x] CA-02 assistant de export recebe id novo `asst_` → 007
-- [ ] CA-03 `arguments` string; `text.value`; `first_id` e `thread_id` em `GET /runs` → 008
-- [ ] CA-04 mensagem com run ativa 400; cancel; retry 200 → 008
+- [x] CA-03 `arguments` string; `text.value`; `first_id` e `thread_id` em `GET /runs` → 008
+- [x] CA-04 mensagem com run ativa 400; cancel; retry 200 → 008
 - [ ] CA-05 401 `invalid_api_key`; chaves de provedor fora de respostas e logs → 006
-- [ ] CA-06 `requires_action` além do prazo → `expired` → 008
-- [ ] CA-07 chave de provedor inválida → run `failed`; GETs 200 → 008
+- [x] CA-06 `requires_action` além do prazo → `expired` → 008
+- [x] CA-07 chave de provedor inválida → run `failed`; GETs 200 → 008
 - [x] CA-08 headers extras não alteram o resultado → 007
 - [ ] CA-09 `./gradlew test` sem rede; E2E com docker compose → 009
 - [ ] CA-10 isolamento de fornecedor → 002

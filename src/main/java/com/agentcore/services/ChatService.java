@@ -12,6 +12,8 @@ import com.agentcore.errors.ValidationException;
 import com.agentcore.memory.ConversationStore;
 import com.agentcore.memory.StoredMessage;
 import com.agentcore.memory.ToolCall;
+import com.agentcore.runs.RunGuard;
+import com.agentcore.runs.ThreadLocks;
 import com.agentcore.tools.ToolService;
 import dev.langchain4j.model.output.TokenUsage;
 import org.springframework.stereotype.Service;
@@ -32,21 +34,43 @@ public class ChatService {
     private final AgentRunner runner;
     private final ToolService tools;
     private final ChatSettings settings;
+    private final ThreadLocks locks;
+    private final RunGuard guard;
 
-    public ChatService(ConversationStore conversations, AgentRunner runner, ToolService tools, ChatSettings settings) {
+    public ChatService(ConversationStore conversations, AgentRunner runner, ToolService tools, ChatSettings settings,
+                       ThreadLocks locks, RunGuard guard) {
         this.conversations = conversations;
         this.runner = runner;
         this.tools = tools;
         this.settings = settings;
+        this.locks = locks;
+        this.guard = guard;
     }
 
+    /** Holds the thread lock for the whole call and refuses while a /v1 run is active on the thread. */
     public ChatReply chat(String conversationId, String prompt) {
+        conversations.thread(conversationId);
+        return locks.withLock(conversationId, () -> {
+            guard.noActiveRunForMessage(conversationId);
+            return chatLocked(conversationId, prompt);
+        });
+    }
+
+    public ChatReply toolResult(ToolResultRequest request) {
+        conversations.thread(request.conversationId());
+        return locks.withLock(request.conversationId(), () -> {
+            guard.noActiveRunForMessage(request.conversationId());
+            return toolResultLocked(request);
+        });
+    }
+
+    private ChatReply chatLocked(String conversationId, String prompt) {
         conversations.closePendingToolCalls(conversationId, AgentRunner.NOT_EXECUTED);
         conversations.append(conversationId, StoredMessage.user(conversationId, prompt));
         return execute(conversationId, 0);
     }
 
-    public ChatReply toolResult(ToolResultRequest request) {
+    private ChatReply toolResultLocked(ToolResultRequest request) {
         String conversationId = request.conversationId();
         List<ToolCall> pending = conversations.pendingToolCalls(conversationId);
         if (request.toolOutput() == null) {

@@ -2,6 +2,7 @@
 
 **Fase:** 6 · **Depende de:** 004, 007 · **Change OpenSpec sugerida:** `v1-runs`
 **Fonte:** `docs/prds/agentcore-master-spec.md` §8.3 (Run), §12.6, §13, D-9, D-10, RNF-05, RNF-06, RNF-11, R-1, R-4
+**Status:** concluída (change `archive/2026-10-26-v1-runs`) · Q-6: `expires-after` = 600 s · com run ativa, `/chat` e `/tools/result` também respondem 400
 
 ## Objetivo
 
@@ -9,7 +10,7 @@ Executar assistants de forma assíncrona com polling: criar run, expor `requires
 
 ## Escopo
 
-**Dentro:** `Run`, `RunStatus`, `RequiredAction`, `LastError`, `RunService`, `RunWorker`, `RunExpirationJob`, `ThreadLocks`, `ExecutorConfig`, `SchedulingConfig`, `Clock` como bean, `RunsController`.
+**Dentro:** `Run`, `RunStatus`, `RequiredAction`, `LastError`, `RunService`, `RunWorker`, `RunExpirationJob`, `ThreadLocks`, `RunsConfiguration` (executor e `@EnableScheduling`), `Clock` como bean, `RunsController`.
 
 **Fora:** streaming, run steps.
 
@@ -64,7 +65,8 @@ Tabela completa de transições no master §13.
 
 ## Arquivos afetados
 
-- novos: `runs/*`, `config/ExecutorConfig.java`, `config/SchedulingConfig.java`, `api/v1/RunsController.java`
+- novos: `runs/*`, `configuration/RunsConfiguration.java`, `errors/ActiveRunException.java`, `api/v1/RunsController.java`, `api/v1/RunRequests.java`, `api/v1/dto/RunView.java`
+- alterados: `engine/RunConfig` (`CallOptions`), `assistants/AssistantService` (`parseTools` público), `api/v1/MessagesController` e `services/ChatService` (regra de run ativa)
 
 ## Testes
 
