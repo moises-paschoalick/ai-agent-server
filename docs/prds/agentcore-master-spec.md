@@ -769,7 +769,7 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 - [x] Q-3: sim, toda rota exige API key, exceto `GET /health` e `OPTIONS` (decidido em 2026-10-26)
 - [ ] Q-4: o E2E com Node-RED roda na CI ou só localmente?
 - [ ] Q-5: porta 8080 (Spring) ou 5000 (igual ao backend Python), para que os flows de E2E sejam idênticos?
-- [ ] Q-6: valores definitivos de `max-tool-rounds` (proposto 10) e `expires-after` (proposto 600 s)
+- [x] Q-6: `max-tool-rounds` = 10 e `expires-after` = 600 s (10 minutos), configuráveis por `AGENT_MAX_TOOL_ROUNDS` e `AGENT_RUN_EXPIRES` (decidido em 2026-10-26)
 - [ ] Q-7: persistência futura: manter arquivo ou migrar para PostgreSQL
 - [x] Q-8: com `agent.api-keys` vazio a aplicação sobe, loga WARN e responde 401 nas rotas protegidas (decidido em 2026-10-26)
 - [x] Q-10: o contrato síncrono e o /v1 compartilham as mesmas threads, num único `ConversationStore` (decidido em 2026-10-26; lock compartilhado na Fase 6)
