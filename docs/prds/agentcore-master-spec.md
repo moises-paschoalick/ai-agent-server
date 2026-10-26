@@ -50,7 +50,7 @@ Nenhuma lógica do fluxo muda: caminhos, corpos, status HTTP, formatos de erro e
 | Message | Mensagem visível (user/assistant com texto) (`msg_` + 24) |
 | Run | Uma execução do assistant sobre uma thread, com máquina de estados (`run_` + 24) |
 | Tool call | Pedido do LLM para executar uma tool (`call_` + 24, ou o id devolvido pelo LLM) |
-| System tool | Tool executada no próprio servidor (ex.: `obter_data_hora_atual`) |
+| System tool | Tool executada no próprio servidor (ex.: `get_current_datetime`) |
 | Dynamic tool | Tool executada pelo cliente; a run para em `requires_action` e espera `submit_tool_outputs` (ou `/tools/result` no contrato síncrono) |
 | Turn | Uma resposta do LLM; todos os tool calls dela têm o mesmo `turn_id` |
 | Provedor | Entrada configurada em `agent.llm.providers.<id>` com um tipo de adaptador, chave e base URL |
@@ -162,9 +162,9 @@ Cada requisito só é dado como pronto quando o critério de aceite passa num te
 | ID | Requisito | Critério de aceite |
 | --- | --- | --- |
 | RF-T01 | Schema JSON completo nas tools | `parameters` guardado como JSON Schema bruto (`Map<String,Object>`); `SchemaConverter` cobre `enum`, `array`, objetos aninhados e `["string","null"]`; `get_weather` e `list_orders` passam |
-| RF-T02 | CRUD de tools dinâmicas | `GET/POST/PUT/DELETE /tools`; schema validado na criação; nome de system tool → 409 |
+| RF-T02 | CRUD de tools dinâmicas | `POST /tools` (201), `GET /tools`, `GET/PUT/DELETE /tools/{name}`; itens com `kind` (`dynamic`/`system`); schema validado (400 com o caminho); nome repetido ou de system tool → 409; system tool não editável |
 | RF-T03 | Persistência atômica | `data/tools.json` com escrita em arquivo temporário + `Files.move(ATOMIC_MOVE, REPLACE_EXISTING)`; reinício preserva as tools; arquivo inválido no startup não é sobrescrito (log ERROR, inicia vazio) |
-| RF-T04 | System tools | `obter_data_hora_atual()` devolve `ZonedDateTime.now(agent.timezone)` em `ISO_OFFSET_DATE_TIME` (ex.: `2026-10-25T14:05:00-03:00`); sempre disponível |
+| RF-T04 | System tools | `get_current_datetime()` devolve `ZonedDateTime.now(agent.timezone)` em `ISO_OFFSET_DATE_TIME` (ex.: `2026-10-25T14:05:00-03:00`); sempre disponível |
 
 ### Fase 4 — Motor do agente (PRD 001) e contrato síncrono
 
@@ -479,7 +479,7 @@ Usado pelo front-web e pelos testes. Sem auth, exceto `/ai/**` (D-12). JSON em s
 | `DELETE /threads/{id}` | 200 `{"message":"Thread deleted"}` \| 404 |
 | `POST /chat {conversation_id, prompt}` | ver abaixo |
 | `POST /tools/result {conversation_id, tool_name, tool_output, tool_call_id?}` | ver abaixo |
-| `GET/POST/PUT/DELETE /tools` | CRUD de dynamic tools (persistido) |
+| `GET /tools`, `POST /tools`, `GET/PUT/DELETE /tools/{name}` | catálogo com `kind`; CRUD de dynamic tools (persistido em `data/tools.json`, seed fictício `get_weather`, `get_order_status`, `list_orders`) |
 | `GET/PUT /system-prompt`, `GET/PUT /model` | configuração global do `/chat` |
 
 O `/chat` usa o catálogo global `/tools` + system tools, o prompt de `/system-prompt` e o modelo de `/model`. Chamadas síncronas pegam o mesmo lock por thread do /v1 (D-9).
