@@ -4,6 +4,7 @@ import com.agentcore.errors.NotFoundException;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -64,5 +65,26 @@ class ConversationStoreTest {
         store.append(id, StoredMessage.user(id, "oi"));
         store.closePendingToolCalls(id, "x");
         assertThat(store.messages(id)).hasSize(1);
+    }
+
+    @Test
+    void threadInfoKeepsCreationTimeAndMetadata() {
+        String id = store.create(Map.of("user", "u-1"));
+
+        ConversationStore.ThreadInfo info = store.thread(id);
+        assertThat(info.createdAt()).isPositive();
+        assertThat(info.metadata()).containsEntry("user", "u-1");
+
+        assertThat(store.setMetadata(id, Map.of("k", "v")).metadata()).containsOnly(Map.entry("k", "v"));
+        assertThat(store.create()).satisfies(plain -> assertThat(store.thread(plain).metadata()).isEmpty());
+        assertThatThrownBy(() -> store.thread("thread_x")).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void messageMetadataIsKept() {
+        String id = store.create();
+        store.append(id, StoredMessage.user(id, "oi").withMetadata(Map.of("source", "test")));
+        assertThat(store.messages(id).getFirst().metadata()).containsEntry("source", "test");
+        assertThat(StoredMessage.user(id, "x").metadata()).isEmpty();
     }
 }

@@ -4,6 +4,7 @@ import com.agentcore.common.Ids;
 import com.agentcore.errors.NotFoundException;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -12,18 +13,46 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Conversations kept in memory. Each conversation serializes its own reads and writes,
- * so its history is never left half-written.
+ * Conversations kept in memory, shared by the sync contract and /v1 threads. Each conversation
+ * serializes its own reads and writes, so its history is never left half-written.
  */
 @Component
 public class ConversationStore {
 
-    private final Map<String, List<StoredMessage>> conversations = new ConcurrentHashMap<>();
+    /** Thread data shown by /v1 (messages are read separately). */
+    public record ThreadInfo(String id, long createdAt, Map<String, String> metadata) {}
+
+    /** The message list doubles as the lock of the conversation. */
+    private static final class Conversation {
+        final long createdAt = Instant.now().getEpochSecond();
+        volatile Map<String, String> metadata;
+        final List<StoredMessage> messages = new ArrayList<>();
+
+        Conversation(Map<String, String> metadata) {
+            this.metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
+        }
+    }
+
+    private final Map<String, Conversation> conversations = new ConcurrentHashMap<>();
 
     public String create() {
+        return create(Map.of());
+    }
+
+    public String create(Map<String, String> metadata) {
         String id = Ids.newId("thread_");
-        conversations.put(id, new ArrayList<>());
+        conversations.put(id, new Conversation(metadata));
         return id;
+    }
+
+    public ThreadInfo thread(String threadId) {
+        Conversation conversation = conversation(threadId);
+        return new ThreadInfo(threadId, conversation.createdAt, conversation.metadata);
+    }
+
+    public ThreadInfo setMetadata(String threadId, Map<String, String> metadata) {
+        conversation(threadId).metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
+        return thread(threadId);
     }
 
     public boolean exists(String threadId) {
@@ -121,11 +150,15 @@ public class ConversationStore {
     }
 
     private List<StoredMessage> require(String threadId) {
-        List<StoredMessage> history = conversations.get(threadId);
-        if (history == null) {
+        return conversation(threadId).messages;
+    }
+
+    private Conversation conversation(String threadId) {
+        Conversation conversation = conversations.get(threadId);
+        if (conversation == null) {
             throw notFound(threadId);
         }
-        return history;
+        return conversation;
     }
 
     private static NotFoundException notFound(String threadId) {

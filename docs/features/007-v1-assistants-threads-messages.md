@@ -2,6 +2,7 @@
 
 **Fase:** 6 · **Depende de:** 002, 004, 006 · **Change OpenSpec sugerida:** `v1-assistants-threads`
 **Fonte:** `docs/prds/agentcore-master-spec.md` §8.3, §12.1–12.5, §14, PRD 002 RF-02/RF-04/RF-07
+**Status:** concluída (change `archive/2026-10-26-v1-assistants-threads`) · D-13 confirmada · Q-2: assistants em disco por padrão
 
 ## Objetivo
 
@@ -9,7 +10,7 @@ Expor a parte "sem run" da API de Assistants no formato OpenAI: cadastro de assi
 
 ## Escopo
 
-**Dentro:** DTOs v1 (records snake_case), paginação, `V1ErrorAdvice`, `Assistant*`, `ThreadsController`, `MessagesController`.
+**Dentro:** DTOs v1 (records snake_case), paginação, formato de erro /v1 no `ApiErrorAdvice`, `Assistant*`, `ThreadsController`, `MessagesController`.
 
 **Fora:** runs (feature 008). A regra "mensagem com run ativa → 400" é implementada aqui como gancho e coberta na 008.
 
@@ -19,7 +20,7 @@ Expor a parte "sem run" da API de Assistants no formato OpenAI: cadastro de assi
 | --- | --- | --- |
 | RF-V01 | Assistants | CRUD abaixo; aceita export como está; id/object/created_at ignorados; `model` validado pela feature 002 |
 | RF-V03 | Threads e messages | Rotas abaixo; snake_case; paginação; só mensagens visíveis |
-| RF-F04 (v1) | Erros /v1 | `V1ErrorAdvice` com `{"error":{"message","type","param","code"}}`; 404 de rota /v1 em JSON |
+| RF-F04 (v1) | Erros /v1 | `ApiErrorAdvice` (pelo caminho) com `{"error":{"message","type","param","code"}}`; 404 de rota /v1 em JSON |
 
 ## Detalhes
 
@@ -48,7 +49,7 @@ Expor a parte "sem run" da API de Assistants no formato OpenAI: cadastro de assi
 
 ## Arquivos afetados
 
-- novos: `api/v1/*`, `api/v1/dto/*`, `assistants/*`, `errors/V1ErrorAdvice.java`
+- novos: `api/v1/*`, `api/v1/dto/*`, `assistants/*`, `errors/ApiErrorAdvice.java (formato escolhido pelo caminho)`
 
 ## Testes
 
@@ -60,4 +61,4 @@ Expor a parte "sem run" da API de Assistants no formato OpenAI: cadastro de assi
 
 ## Questões abertas
 
-- Q-2: `agent.assistants.persist` padrão `true`?
+- Q-2: respondida, `agent.assistants.persist=true` por padrão; `false` para dados reais.

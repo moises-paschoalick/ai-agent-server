@@ -9,9 +9,9 @@ Deixar a base limpa e segura antes de qualquer funcionalidade nova: segredo fora
 
 ## Escopo
 
-**Dentro:** `.gitignore`, `ThreadController`, `MemoryService`, exceções de domínio, `SyncErrorAdvice`, classe `Ids`, limpeza de classes vazias, README.
+**Dentro:** `.gitignore`, `ThreadController`, `MemoryService`, exceções de domínio, `SyncErrorAdvice` (hoje `ApiErrorAdvice`), classe `Ids`, limpeza de classes vazias, README.
 
-**Fora:** `V1ErrorAdvice` (feature 007), troca do `MemoryService` pelo `ConversationStore` (feature 004), novos endpoints.
+**Fora:** formato de erro /v1 (feature 007), troca do `MemoryService` pelo `ConversationStore` (feature 004), novos endpoints.
 
 ## Requisitos
 
@@ -20,7 +20,7 @@ Deixar a base limpa e segura antes de qualquer funcionalidade nova: segredo fora
 | RF-F01 | `.env` e `data/*.json` fora do controle de versão | `git check-ignore .env data/tools.json data/assistants.json` retorna os arquivos; nenhuma chave no histórico |
 | RF-F02 | Corrigir `DELETE` de thread | `DELETE /threads/{id}` remove a conversa e responde 200 `{"message":"Thread deleted"}`; id desconhecido → 404 |
 | RF-F03 | Conversa inexistente responde 404 | `GET /threads/{id}/history` com id desconhecido → 404 no formato síncrono; `addMessage` não cria conversa implicitamente |
-| RF-F04 | Tratamento global de erros | Exceções de domínio + `SyncErrorAdvice`; JSON inválido → 400, validação → 400, método → 405, rota inexistente → 404, tudo em `{"error":{"message","code"}}`; whitelabel desligado |
+| RF-F04 | Tratamento global de erros | Exceções de domínio + `SyncErrorAdvice` (renomeado `ApiErrorAdvice` na 007); JSON inválido → 400, validação → 400, método → 405, rota inexistente → 404, tudo em `{"error":{"message","code"}}`; whitelabel desligado |
 | RF-F05 | README atualizado | Gradle, versões atuais, variáveis do `.env` e passos para rodar |
 | RF-F06 | Limpeza de classes vazias | `AgentTools`, `AiAgentFactory`, `ModelController`, `SystemController`, `DynamicToolController`, `ChatRequest`, `ThreadResponse` removidas (serão recriadas nas features que as usam); `/ai/joke` mantido como health check (feature 010) |
 | RF-F07 | Geração de ids | `Ids.newId("thread_")` gera prefixo + 24 alfanuméricos com `SecureRandom`; `POST /threads` devolve `thread_...` |

@@ -91,6 +91,7 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_LLM_MAX_RETRIES` | `2` | client retries (overridable per provider) |
 | `AGENT_DATA_DIR` | `./data` | directory of `tools.json` (git-ignored) |
 | `AGENT_TIMEZONE` | `America/Sao_Paulo` | time zone of the `get_current_datetime` system tool |
+| `AGENT_ASSISTANTS_PERSIST` | `true` | `/v1` assistants saved in `data/assistants.json`; `false` keeps them in memory only (use for real/sensitive data) |
 | `AGENT_MAX_TOOL_ROUNDS` | `10` | server-side tool rounds per user message before stopping |
 | `AGENT_CHAT_SYSTEM_PROMPT` | (empty) | initial system prompt of `/chat` (changeable with `PUT /system-prompt`) |
 
@@ -211,12 +212,52 @@ Names: 1–64 letters, digits, `_` or `-`, unique across dynamic and system tool
 
 The catalog is saved in `data/tools.json` (atomic writes). On the first start it is created from a fictitious seed (`get_weather`, `get_order_status`, `list_orders`). To start over, stop the app and delete `data/tools.json`. An unreadable file is kept as `tools.json.invalid-<epoch>` on the next write.
 
+## 🤖 OpenAI-compatible API (`/v1`)
+
+Clients of the OpenAI Assistants API can point to this server by changing only the base URL, the key and the `assistant_id`. Implemented so far: assistants, threads and messages (runs come next). Extra headers such as `OpenAI-Beta: assistants=v2` are accepted and ignored.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/v1/assistants` | create; accepts an OpenAI export as is (new `asst_` id; `code_interpreter`/`file_search` → 400, `retrieval` ignored) |
+| `GET` | `/v1/assistants` | list (`limit`, `order`, `after`, `before`) |
+| `GET` / `POST` / `DELETE` | `/v1/assistants/{id}` | read, partial update, delete (`assistant.deleted`) |
+| `POST` | `/v1/threads` | create, optionally with `messages` and `metadata` |
+| `GET` / `POST` / `DELETE` | `/v1/threads/{id}` | read, update `metadata`, delete (`thread.deleted`) |
+| `POST` | `/v1/threads/{id}/messages` | `{"role":"user"|"assistant","content":"..." or text parts,"metadata"?}` |
+| `GET` | `/v1/threads/{id}/messages` | list visible messages, newest first (`limit`, `order`, `after`, `before`, `run_id`) |
+| `GET` | `/v1/threads/{id}/messages/{msg_id}` | one message |
+
+Threads are the same conversations as `/threads` (a thread created on either side works on both). Assistant tools of type `function` follow the same name and schema rules as `/tools`.
+
+```bash
+# register an assistant from an OpenAI export (fictitious example)
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/v1/assistants \
+  -H "Content-Type: application/json" -d '{
+  "id": "asst_from_openai", "object": "assistant", "created_at": 1700000000,
+  "name": "Orders support", "model": "openai:gpt-5.4-mini",
+  "instructions": "Help customers with their orders.",
+  "tools": [{"type": "function", "function": {"name": "get_order_status",
+    "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]}}}]
+}'
+# thread with a first message, then the latest messages
+TID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/v1/threads \
+  -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hi!"}]}' \
+  | sed 's/.*"id":"\([^"]*\)".*/\1/')
+curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/v1/threads/$TID/messages?limit=2"
+```
+
 ### Errors
 
-Every error is JSON, never HTML:
+Every error is JSON, never HTML. Sync routes:
 
 ```json
 {"error":{"message":"No thread found with id 'thread_x'.","code":"not_found"}}
+```
+
+Routes under `/v1/` use the OpenAI format (`type`: `invalid_request_error`, `rate_limit_error` or `server_error`; `param` names the offending field or is `null`):
+
+```json
+{"error":{"message":"model is required","type":"invalid_request_error","param":"model","code":"invalid_request"}}
 ```
 
 | Status | `code` |
@@ -238,11 +279,13 @@ Every error is JSON, never HTML:
 ```
 src/main/java/com/agentcore/
 ├── LangchainApplication.java
-├── common/            Ids (prefix + 24 alphanumerics)
+├── api/v1/           /v1 controllers (assistants, threads, messages) and DTOs
+├── assistants/        Assistant model, rules and persistence (data/assistants.json)
+├── common/            Ids, pagination (ListQuery/Page), metadata rules, AtomicJsonFile
 ├── configuration/     AgentLlmProperties (agent.llm.*), Clock bean
 ├── controller/        Chat, Thread controllers
 ├── dto/               request/response DTOs
-├── errors/            ApiException hierarchy + SyncErrorAdvice
+├── errors/            ApiException hierarchy + ApiErrorAdvice (format chosen by path)
 ├── llm/               ModelRouter, ProviderRegistry, LlmGateway
 │   └── provider/      OpenAI-compatible, Anthropic and Gemini adapters (only place with vendor classes)
 ├── engine/            AgentRunner (agent loop), RunOutcome, MessageMapper, LlmFailures
@@ -251,7 +294,7 @@ src/main/java/com/agentcore/
 └── tools/             tool catalog: CRUD, schema validation/conversion, persistence, system tools
 ```
 
-Conversations are kept in memory and are lost on restart.
+Conversations (threads) are kept in memory and are lost on restart; tools and assistants are saved under `data/`.
 
 ---
 

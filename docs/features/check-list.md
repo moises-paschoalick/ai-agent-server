@@ -27,8 +27,8 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 004 | [Motor do agente](004-motor-agente.md) | `agent-engine` | 002, 003 | 4 d | ✅ arquivada em 2026-10-26 |
 | 005 | [Contrato síncrono](005-contrato-sincrono.md) | `sync-chat-api` | 004 | 2 d | ✅ arquivada em 2026-10-26 |
 | 006 | [Segurança da API](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ✅ arquivada em 2026-10-26 |
-| 007 | [/v1 assistants, threads, messages](007-v1-assistants-threads-messages.md) | `v1-assistants-threads` | 002, 004, 006 | 3 d | ⬜ próxima |
-| 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ⬜ |
+| 007 | [/v1 assistants, threads, messages](007-v1-assistants-threads-messages.md) | `v1-assistants-threads` | 002, 004, 006 | 3 d | ✅ arquivada em 2026-10-26 |
+| 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ⬜ próxima |
 | 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ⬜ |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
@@ -89,12 +89,12 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - **Change:** [`archive/2026-10-25-foundation-fixes`](../../openspec/changes/archive/2026-10-25-foundation-fixes/)
 - **Specs:** [`sync-api`](../../openspec/specs/sync-api/spec.md) · [`error-handling`](../../openspec/specs/error-handling/spec.md)
 - **Código:** [`errors/`](../../src/main/java/com/agentcore/errors/) · [`common/Ids.java`](../../src/main/java/com/agentcore/common/Ids.java) · `MemoryService` (substituído pelo [`ConversationStore`](../../src/main/java/com/agentcore/memory/ConversationStore.java) na 004) · [`ThreadController`](../../src/main/java/com/agentcore/controller/ThreadController.java)
-- **Testes:** [`SyncErrorAdviceTest`](../../src/test/java/com/agentcore/errors/SyncErrorAdviceTest.java) · [`ThreadControllerTest`](../../src/test/java/com/agentcore/controller/ThreadControllerTest.java) · [`IdsTest`](../../src/test/java/com/agentcore/common/IdsTest.java)
+- **Testes:** [`ApiErrorAdviceTest`](../../src/test/java/com/agentcore/errors/ApiErrorAdviceTest.java) · [`ThreadControllerTest`](../../src/test/java/com/agentcore/controller/ThreadControllerTest.java) · [`IdsTest`](../../src/test/java/com/agentcore/common/IdsTest.java)
 
 - [x] RF-F01 `.env` e `data/*.json` no `.gitignore`
 - [x] RF-F02 `DELETE /threads/{id}` → 200 / 404
 - [x] RF-F03 conversa inexistente → 404, sem criação implícita
-- [x] RF-F04 exceções de domínio + `SyncErrorAdvice`, whitelabel desligado
+- [x] RF-F04 exceções de domínio + tratador de erros (hoje `ApiErrorAdvice`), whitelabel desligado
 - [x] RF-F05 README atualizado
 - [x] RF-F06 classes vazias removidas
 - [x] RF-F07 ids `thread_` + 24
@@ -219,25 +219,28 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [x] RF-S04 chave mascarada em respostas e logs
 - [x] RF-H04 `/ai/**` protegido (401 no formato síncrono)
 - [x] T-05 auth
-- [ ] CA-08 headers extras → movido para a 007 (headers de versão/beta do /v1)
+- [x] CA-08 headers extras → feito na 007
 - [x] `/opsx:archive`
 - [ ] Commit
 - [ ] Definir `AGENT_API_KEYS` na Railway e no front-web/Postman
 
-### 007 — /v1 assistants, threads, messages
+### 007 — /v1 assistants, threads, messages ✅
 
 - **Feature:** [007-v1-assistants-threads-messages.md](007-v1-assistants-threads-messages.md) · **Master:** §12.1–12.5, §14
-- **Change:** `v1-assistants-threads` (a criar) · **Specs:** `v1-assistants`, `v1-threads-messages` (novas) · `error-handling` (modificada: formato /v1)
-- **Código novo:** `api/v1/*` · `api/v1/dto/*` · `assistants/*` · `errors/V1ErrorAdvice`
+- **Change:** [`archive/2026-10-26-v1-assistants-threads`](../../openspec/changes/archive/2026-10-26-v1-assistants-threads/) · branch `feat/v1-assistants-threads` · **Specs:** [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md), [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md) (novas) · [`error-handling`](../../openspec/specs/error-handling/spec.md) (modificada)
+- **Código novo:** [`api/v1/`](../../src/main/java/com/agentcore/api/v1/) · [`assistants/`](../../src/main/java/com/agentcore/assistants/) · [`common/`](../../src/main/java/com/agentcore/common/) (`ListQuery`, `Page`, `MetadataRules`, `AtomicJsonFile`) · [`ApiErrorAdvice`](../../src/main/java/com/agentcore/errors/ApiErrorAdvice.java)
+- **Testes:** [`api/v1/`](../../src/test/java/com/agentcore/api/v1/) · [`assistants/`](../../src/test/java/com/agentcore/assistants/) · [`ApiErrorAdviceTest`](../../src/test/java/com/agentcore/errors/ApiErrorAdviceTest.java)
 
-- [ ] `/opsx:propose v1-assistants-threads`
-- [ ] Responder Q-2 (`assistants.persist` padrão `true`?)
-- [ ] `V1ErrorAdvice` `{"error":{message,type,param,code}}`
-- [ ] RF-V01 CRUD de assistants a partir de export
-- [ ] RF-V03 threads e messages com paginação
-- [ ] T-10 export · T-11 tools não suportadas · T-12 (404 JSON)
-- [ ] Fixtures de contrato: assistant, thread, message, list, error
-- [ ] `/opsx:archive` + commit
+- [x] `/opsx:propose v1-assistants-threads`
+- [x] Responder Q-2 (assistants em disco por padrão)
+- [x] Formato /v1 `{"error":{message,type,param,code}}` (`ApiErrorAdvice`, pelo caminho)
+- [x] RF-V01 CRUD de assistants a partir de export
+- [x] RF-V03 threads e messages com paginação
+- [x] T-10 export · T-11 tools não suportadas · T-12 (404 JSON)
+- [ ] Fixtures de contrato: assistant, thread, message, list, error → 009 (RF-Q02)
+- [x] CA-08 headers extras (`OpenAI-Beta`, `OpenAI-Organization`)
+- [x] `/opsx:archive`
+- [ ] Commit
 
 ### 008 — /v1 runs
 
@@ -277,14 +280,14 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 | Capability | Criada/alterada por | Status |
 | --- | --- | --- |
 | [`sync-api`](../../openspec/specs/sync-api/spec.md) | 001 (criada) · 004 (`/chat` com o modelo) · 005 (modifica) | ✅ existe |
-| [`error-handling`](../../openspec/specs/error-handling/spec.md) | 001 (criada) · 007 (formato /v1) | ✅ existe |
+| [`error-handling`](../../openspec/specs/error-handling/spec.md) | 001 (criada) · 007 (formato /v1, feito) | ✅ existe |
 | [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md) | 010 (criada) · 002 (`?model=`) · 006 (proteção) | ✅ existe |
 | [`llm-providers`](../../openspec/specs/llm-providers/spec.md) | 002 | ✅ existe |
 | [`tool-registry`](../../openspec/specs/tool-registry/spec.md) | 003 | ✅ existe |
 | [`agent-engine`](../../openspec/specs/agent-engine/spec.md) | 004 | ✅ existe |
 | [`api-auth`](../../openspec/specs/api-auth/spec.md) | 006 | ✅ existe |
-| `v1-assistants` | 007 | ⬜ |
-| `v1-threads-messages` | 007 | ⬜ |
+| [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md) | 007 | ✅ existe |
+| [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md) | 007 | ✅ existe |
 | `v1-runs` | 008 | ⬜ |
 
 ## 6. Decisões e questões em aberto
@@ -294,9 +297,9 @@ Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 - [x] D-8 `StoredMessage` próprio → confirmada
 - [x] D-11 formato do campo `model` → confirmada (prefixo + alias)
 - [x] D-12 auth → toda rota, exceto `/health` (confirmada)
-- [ ] D-13 dois formatos de erro → antes da 007
+- [x] D-13 dois formatos de erro → confirmada (pelo caminho)
 - [x] Q-1 front-web → fica no síncrono
-- [ ] Q-2 `assistants.persist` padrão → antes da 007
+- [x] Q-2 `assistants.persist` → `true` por padrão
 - [x] Q-3 rotas fora do /v1 → toda rota com chave, exceto `/health`
 - [ ] Q-4 E2E na CI? → antes da 009
 - [ ] Q-5 porta 8080 ou 5000? → antes da 009
@@ -312,13 +315,13 @@ Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 Fecham o projeto (master §16).
 
 - [ ] CA-01 flow /v1 roda trocando só base URL, chave e `assistant_id` → 009
-- [ ] CA-02 assistant de export recebe id novo `asst_` → 007
+- [x] CA-02 assistant de export recebe id novo `asst_` → 007
 - [ ] CA-03 `arguments` string; `text.value`; `first_id` e `thread_id` em `GET /runs` → 008
 - [ ] CA-04 mensagem com run ativa 400; cancel; retry 200 → 008
 - [ ] CA-05 401 `invalid_api_key`; chaves de provedor fora de respostas e logs → 006
 - [ ] CA-06 `requires_action` além do prazo → `expired` → 008
 - [ ] CA-07 chave de provedor inválida → run `failed`; GETs 200 → 008
-- [ ] CA-08 headers extras não alteram o resultado → 007
+- [x] CA-08 headers extras não alteram o resultado → 007
 - [ ] CA-09 `./gradlew test` sem rede; E2E com docker compose → 009
 - [ ] CA-10 isolamento de fornecedor → 002
 - [ ] CA-11 ciclo síncrono pelo front-web → 005
