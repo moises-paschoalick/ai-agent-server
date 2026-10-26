@@ -1,0 +1,851 @@
+================================================================================
+ SPEC: ESPECIFICAÇÃO DE SOFTWARE
+ API de Assistants compatível (/v1) + motor de tools
+ Projeto : ia-java-spring-langchain4j (Java 21, Spring Boot, LangChain4j)
+ Versão  : 0.1 (rascunho)
+ Data    : 2026-10-25
+ Origem  : PRD 001 (ciclo completo de tools) e PRD 002 (API de Assistants /v1)
+           do projeto ai-langchain-openrouter-agent, adaptados para Java
+================================================================================
+
+SUMÁRIO
+   1. Objetivo e escopo
+   2. Glossário
+   3. Decisões de projeto
+   4. Stack e dependências
+   5. Arquitetura e pacotes
+   6. Configuração (variáveis de ambiente)
+   7. Modelo de dados
+   8. Motor do agent (AgentRunner)
+   9. Contrato síncrono (/chat, /tools, /threads)
+  10. Contrato /v1 (assistants, threads, messages, runs)
+  11. Máquina de estados da run
+  12. Erros
+  13. Requisitos não funcionais
+  14. Testes
+  15. Critérios de aceite
+  16. Plano de implementação
+  17. Riscos e questões em aberto
+  18. Rastreabilidade PRD -> SPEC
+  Apêndice A. Correções no código atual
+
+
+--------------------------------------------------------------------------------
+1. OBJETIVO E ESCOPO
+--------------------------------------------------------------------------------
+
+1.1 Objetivo
+
+  Um cliente HTTP (ex.: fluxo n8n e Node-RED) que hoje usa uma API de Assistants no
+  formato /v1 (assistants, threads, messages, runs) deve funcionar contra este
+  backend trocando SOMENTE três valores:
+
+    1. a base URL dos nós http request       -> http://backend:8080
+    2. a variável da chave                    -> ASSISTANTS_API_KEY
+    3. o assistant_id                         -> id gerado no cadastro
+
+  Nenhuma lógica do fluxo muda: caminhos, corpos, status HTTP, formatos de
+  erro e campos lidos são os mesmos. O LLM roda pelo OpenRouter.
+
+1.2 Contrato de referência (mínimo 100% compatível)
+
+  | #  | Chamada                                                  | Campos lidos pelo cliente                         |
+  |----|----------------------------------------------------------|---------------------------------------------------|
+  | C1 | POST /v1/threads                                         | id                                                |
+  | C2 | POST /v1/threads/{id}/messages                           | status 200 (400 se houver run ativa)              |
+  | C3 | POST /v1/threads/{id}/runs                               | id, status                                        |
+  |    |   {assistant_id, tool_choice, parallel_tool_calls}       |                                                   |
+  | C4 | GET  /v1/threads/{id}/runs/{run_id}                      | status, required_action.submit_tool_outputs.      |
+  |    |                                                          |   tool_calls[0].{id, function.name,               |
+  |    |                                                          |   function.arguments}                             |
+  | C5 | POST /v1/threads/{id}/runs/{run_id}/submit_tool_outputs  | objeto run; error.message em caso de erro         |
+  | C6 | GET  /v1/threads/{id}/messages?limit=2                   | data[0].content[0].text.value                     |
+  | C7 | GET  /v1/threads/{id}/runs                               | first_id, data[0].thread_id                       |
+  | C8 | POST /v1/threads/{id}/runs/{run_id}/cancel               | status 200                                        |
+
+1.3 Dentro do escopo
+
+  - Motor do agent com ciclo completo de tools (equivalente ao PRD 001).
+  - Contrato síncrono existente (/chat, /threads, /tools) usando o motor.
+  - Camada /v1 compatível (PRD 002): auth, assistants, threads, messages,
+    runs assíncronas com polling, submit_tool_outputs, cancel, expiração.
+  - Testes automatizados sem rede e E2E com Node-RED.
+
+1.4 Fora do escopo
+
+  - Streaming (stream: true / SSE), run steps (/runs/{id}/steps).
+  - Files, vector stores, file_search, code_interpreter, imagens.
+  - Importar assistant preservando o id de origem.
+  - Persistência de threads, mensagens e runs (somem num restart).
+  - Múltiplas instâncias / fila externa de runs.
+  - Autenticação nas rotas fora de /v1.
+  - Execução de tools de negócio no servidor (só system tools rodam aqui).
+
+
+--------------------------------------------------------------------------------
+2. GLOSSÁRIO
+--------------------------------------------------------------------------------
+
+  Assistant      Configuração reutilizável: model, instructions, tools,
+                 temperature, top_p, metadata. Id "asst_" + 24 alfanuméricos.
+  Thread         Conversa. Id "thread_" + 24. É o mesmo identificador da
+                 conversa no ConversationStore.
+  Message        Mensagem visível (user/assistant com texto). Id "msg_" + 24.
+  Run            Uma execução do assistant sobre a thread. Id "run_" + 24.
+  Tool call      Pedido do LLM para executar uma tool. Id "call_" + 24
+                 (ou o id devolvido pelo LLM, se houver).
+  System tool    Tool executada pelo próprio backend (obter_data_hora_atual).
+  Dynamic tool   Tool cadastrada; executada pelo CLIENTE, que devolve o
+                 resultado (submit_tool_outputs ou /tools/result).
+  Turn           Uma resposta do LLM. Todos os tool calls dela têm o mesmo
+                 turn_id.
+  Terminal       Status completed, failed, cancelled, incomplete, expired.
+  Ativo          Status queued, in_progress, requires_action, cancelling.
+
+
+--------------------------------------------------------------------------------
+3. DECISÕES DE PROJETO
+--------------------------------------------------------------------------------
+
+  D-1  Compatível por contrato. Migrar um fluxo = trocar valores, nunca lógica.
+  D-2  Auth com chave do backend (API_KEYS). A OPENROUTER_API_KEY fica só no
+       servidor; nunca é aceita do cliente, devolvida ou logada.
+  D-3  Headers extras de versão/beta são aceitos e ignorados. Campos legados
+       (file_ids, tool "retrieval") são aceitos e ignorados.
+  D-4  Mocks fictícios. Nenhum prompt, schema ou dado real de empresa entra
+       no repositório. Um assistant real só pode existir em memória
+       (ASSISTANTS_PERSIST=false) e é cadastrado via API para testes.
+  D-5  Todos os ids são gerados pelo backend, mantendo o formato da string.
+  D-6  Sem nome de fornecedor de LLM em código próprio, variáveis, rotas,
+       mensagens e docs. Exceções: nomes de pacotes/classes de terceiros
+       (seção 4.2), isolados em config/LlmConfig.java.
+  D-7  API de BAIXO NÍVEL do LangChain4j (ChatModel.chat(ChatRequest)).
+       AiServices NÃO é usado, porque executa tools automaticamente e o
+       contrato exige que o cliente execute as tools dinâmicas.
+  D-8  O histórico é guardado em modelo próprio (StoredMessage) e convertido
+       para ChatMessage do LangChain4j a cada chamada. Assim os ids do
+       contrato (msg_, run_, call_) e a visibilidade ficam sob controle.
+  D-9  Uma run ativa por thread; um lock por thread serializa worker, submit,
+       cancel e inserção de mensagens.
+  D-10 Workers de run em virtual threads (Java 21).
+
+
+--------------------------------------------------------------------------------
+4. STACK E DEPENDÊNCIAS
+--------------------------------------------------------------------------------
+
+4.1 Versões
+
+  - Java 21 (toolchain Gradle).
+  - Spring Boot 4.0.x (atual). Alternativa de menor risco: 3.5.x (ver R-3).
+  - LangChain4j 1.x estável (ex.: 1.12.x). SUBSTITUI a 0.35.0 atual.
+      implementation 'dev.langchain4j:langchain4j:<1.x>'
+      implementation 'dev.langchain4j:langchain4j-open-ai:<1.x>'
+  - Lombok (já presente). Bean Validation:
+      implementation 'org.springframework.boot:spring-boot-starter-validation'
+  - Testes: JUnit 5, MockMvc, AssertJ, JSONAssert (vem com o starter de teste).
+
+  Mudanças de API 0.35 -> 1.x que afetam o código atual:
+    ChatLanguageModel        -> ChatModel
+    model.generate(String)   -> model.chat(String) / model.chat(ChatRequest)
+    ToolParameters           -> JsonObjectSchema (dev.langchain4j.model.chat.request.json)
+    exceções genéricas       -> dev.langchain4j.exception.* (RateLimitException,
+                                AuthenticationException, TimeoutException, ...)
+
+4.2 Exceções de nomenclatura (pacotes de terceiros)
+
+  | Identificador                         | Origem              | Onde pode aparecer      |
+  |---------------------------------------|---------------------|-------------------------|
+  | langchain4j-open-ai, OpenAiChatModel, | pacote langchain4j  | config/LlmConfig.java   |
+  | OpenAiChatRequestParameters           | -open-ai            |                         |
+
+  Nenhum outro arquivo importa classes desse pacote.
+
+
+--------------------------------------------------------------------------------
+5. ARQUITETURA E PACOTES
+--------------------------------------------------------------------------------
+
+5.1 Visão geral
+
+  cliente /v1 (Node-RED)                  front-web / testes
+        |  Authorization: Bearer             |
+        v                                    v
+  +-- security.ApiKeyFilter (/v1/**) --+   +-- api.sync (/chat, /tools, /threads) --+
+  |  v1.*Controller -> v1.dto          |   |  ChatController, ToolController, ...   |
+  |  RunService -> RunWorker (VT)      |   |                                        |
+  +----------------+-------------------+   +-------------------+--------------------+
+                   |                                           |
+                   +-------------------+-----------------------+
+                                       v
+                       engine.AgentRunner.run(threadId, RunConfig)
+                         |        |                 |
+                         |        |                 +--> engine.SystemToolExecutor
+                         |        +--> memory.ConversationStore
+                         v
+                   ChatModel (LlmConfig: OpenRouter)  --> OpenRouter
+
+5.2 Pacotes (com.agentcore)
+
+  config/
+    LlmConfig.java             bean ChatModel (único arquivo com OpenAiChatModel)
+    AppProperties.java         @ConfigurationProperties("app") (seção 6)
+    SchedulingConfig.java      @EnableScheduling
+    ExecutorConfig.java        ExecutorService de virtual threads para runs
+  security/
+    ApiKeyFilter.java          OncePerRequestFilter em /v1/**
+  common/
+    Ids.java                   geração de ids (prefixo + 24 alfanuméricos, SecureRandom)
+    Clock.java (ou java.time.Clock como bean, para testes de expiração)
+  errors/
+    ApiException.java          (status, type, code, param, message)
+    NotFoundException, ValidationException, ConflictException,
+    LlmUpstreamException, LlmTimeoutException
+    SyncErrorAdvice.java       formato síncrono, rotas fora de /v1
+    V1ErrorAdvice.java         formato /v1, só controllers de v1
+  engine/
+    AgentRunner.java           loop do agent (seção 8)
+    RunConfig.java             record(instructions, tools, model, temperature, topP,
+                                      parallelToolCalls, toolChoice)
+    RunOutcome.java            sealed: MessageOutcome | ToolCallsOutcome |
+                                       IncompleteOutcome | FailedOutcome
+    MessageMapper.java         StoredMessage <-> ChatMessage do LangChain4j
+    SchemaConverter.java       JSON Schema (Map) -> JsonObjectSchema
+    SystemToolExecutor.java    system tools locais
+  memory/
+    ConversationStore.java     threads e mensagens em memória (ConcurrentHashMap)
+    StoredMessage.java
+  tools/
+    ToolDefinition.java        schema genérico (parameters como Map<String,Object>)
+    ToolRepository.java        CRUD + data/tools.json (escrita atômica)
+    ToolService.java
+  assistants/
+    Assistant.java
+    AssistantRepository.java   memória ou data/assistants.json (ASSISTANTS_PERSIST)
+    AssistantService.java
+  runs/
+    Run.java, RunStatus.java, RequiredAction.java, LastError.java
+    RunService.java            criação, submit, cancel, consulta
+    RunWorker.java             executa uma etapa da run (Runnable)
+    RunExpirationJob.java      @Scheduled a cada 30 s
+    ThreadLocks.java           ConcurrentHashMap<String, ReentrantLock>
+  api/sync/
+    ChatController, ThreadController, ToolController, ToolResultController,
+    ModelController, SystemController
+  api/v1/
+    AssistantsController, ThreadsController, MessagesController, RunsController
+    dto/  (records em snake_case, @JsonNaming(SnakeCaseStrategy))
+
+
+--------------------------------------------------------------------------------
+6. CONFIGURAÇÃO (VARIÁVEIS DE AMBIENTE)
+--------------------------------------------------------------------------------
+
+  | Variável              | Padrão                          | Uso                                        |
+  |-----------------------|---------------------------------|--------------------------------------------|
+  | OPENROUTER_API_KEY    | (obrigatória)                   | chave do LLM; nunca sai do servidor        |
+  | OPENROUTER_BASE_URL   | https://openrouter.ai/api/v1    | base URL do cliente LLM                    |
+  | DEFAULT_MODEL         | (de data/model_config.json)     | modelo quando a run/assistant não define   |
+  | MODEL_ALIASES         | {}                              | JSON {"<nome>": "<id OpenRouter>"}         |
+  | LLM_TIMEOUT_S         | 60                              | timeout da chamada ao LLM                  |
+  | LLM_MAX_RETRIES       | 2                               | retentativas do cliente LLM                |
+  | MAX_TOOL_ROUNDS       | 10                              | teto de rodadas de tool por input do user  |
+  | PARALLEL_TOOL_CALLS   | false                           | padrão do motor                            |
+  | APP_TIMEZONE          | America/Sao_Paulo               | fuso da system tool de data/hora           |
+  | API_KEYS              | (vazio = /v1 recusa tudo)       | chaves aceitas no /v1, separadas por ","   |
+  | RUN_EXPIRES_S         | 600                             | expiração de run em requires_action        |
+  | ASSISTANTS_PERSIST    | true                            | false = assistants só em memória           |
+  | DATA_DIR              | ./data                          | tools.json, assistants.json, model_config  |
+  | SERVER_PORT           | 8080                            | porta HTTP                                 |
+
+  Node-RED (E2E): ASSISTANTS_BASE_URL, ASSISTANTS_API_KEY, ASSISTANT_ID.
+
+  application.properties:
+    app.llm.api-key=${OPENROUTER_API_KEY}
+    app.llm.base-url=${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}
+    ... (uma propriedade app.* por variável acima)
+  A propriedade atual de chave (com nome de fornecedor) é REMOVIDA (D-6).
+  .env entra no .gitignore; data/tools.json e data/assistants.json também.
+
+
+--------------------------------------------------------------------------------
+7. MODELO DE DADOS
+--------------------------------------------------------------------------------
+
+7.1 StoredMessage (interno)
+
+  id            String   "msg_..."
+  threadId      String
+  role          enum     USER | ASSISTANT | TOOL | SYSTEM
+  content       String   texto (pode ser vazio quando há toolCalls)
+  toolCalls     List<ToolCall>   só ASSISTANT; ToolCall = (id, name, argumentsJson)
+  toolCallId    String   só TOOL
+  toolName      String   só TOOL
+  turnId        String   agrupa tool calls da mesma resposta do LLM
+  runId         String   nulo no contrato síncrono
+  assistantId   String
+  createdAt     long     epoch segundos
+  metadata      Map<String,String>
+  visible       boolean  true só para USER/ASSISTANT com texto e sem toolCalls
+
+  argumentsJson é guardado como STRING JSON exatamente como o LLM devolveu
+  (ToolExecutionRequest.arguments()). Isso já é o function.arguments do /v1
+  e o tool_input (desserializado) do contrato síncrono.
+
+7.2 Conversão para LangChain4j (MessageMapper)
+
+  USER                    -> UserMessage.from(content)
+  ASSISTANT sem toolCalls -> AiMessage.from(content)
+  ASSISTANT com toolCalls -> AiMessage.from(List<ToolExecutionRequest>)
+                             (ToolExecutionRequest.builder().id().name().arguments())
+  TOOL                    -> ToolExecutionResultMessage.from(toolCallId, toolName, content)
+  instructions            -> SystemMessage.from(...) sempre na posição 0, não gravada
+
+7.3 Thread
+
+  id, createdAt, metadata, List<StoredMessage> messages, List<Run> runs.
+
+7.4 Assistant
+
+  id ("asst_"+24), object "assistant", createdAt, name, description, model,
+  instructions, tools (List<ToolDef> só type=function), metadata, temperature,
+  topP, responseFormat ("auto" | {type:"text"}).
+
+7.5 ToolDefinition
+
+  name, description, parameters (Map<String,Object> = JSON Schema bruto),
+  strict (boolean). Substitui ToolParameters/ToolProperty atuais, que perdem
+  enum, aninhamento e tipos nullable.
+
+7.6 Run
+
+  id, object "thread.run", createdAt, threadId, assistantId, status,
+  requiredAction, lastError {code, message}, expiresAt, startedAt,
+  cancelledAt, failedAt, completedAt, incompleteDetails {reason}, model,
+  instructions, tools, metadata, usage {prompt_tokens, completion_tokens,
+  total_tokens}, temperature, topP, toolChoice, parallelToolCalls.
+  Internos: pendingToolCallIds (Set), cancelRequested (volatile boolean),
+  requiresActionSince (long), rounds (int).
+
+
+--------------------------------------------------------------------------------
+8. MOTOR DO AGENT (AgentRunner)
+--------------------------------------------------------------------------------
+
+8.1 Assinatura
+
+  RunOutcome run(String threadId, RunConfig config, RunContext ctx)
+    ctx: runId (nulo no síncrono), assistantId, cancelRequested (Supplier<Boolean>)
+
+8.2 Algoritmo
+
+  1. Carregar histórico da thread; se a thread não existe -> NotFoundException.
+  2. Montar messages = [SystemMessage(instructions)] + MessageMapper(histórico).
+  3. Montar tools = config.tools (convertidas por SchemaConverter)
+                    + system tools (sempre disponíveis).
+  4. rounds = 0. Loop:
+     a. Se ctx.cancelRequested -> retornar Cancelled.
+     b. ChatRequest com messages, toolSpecifications, parameters
+        (modelName, temperature, topP, parallelToolCalls, toolChoice).
+     c. response = chatModel.chat(request); acumular response.tokenUsage().
+     d. Se ctx.cancelRequested -> descartar a resposta e retornar Cancelled.
+     e. ai = response.aiMessage().
+        - Sem toolExecutionRequests: gravar ASSISTANT(texto, runId,
+          assistantId) e retornar MessageOutcome.
+        - Com toolExecutionRequests: gravar UM StoredMessage ASSISTANT com
+          todos os tool calls (mesmo turnId); id ausente -> gerar "call_".
+          * Se TODOS são system tools: executar cada uma, gravar TOOL,
+            rounds++, voltar ao passo (a).
+          * Se há dynamic tools: executar as system tools do turno, gravar
+            TOOL; retornar ToolCallsOutcome com os tool calls dinâmicos
+            pendentes.
+     f. rounds > MAX_TOOL_ROUNDS -> gravar ASSISTANT com aviso e retornar
+        IncompleteOutcome("max_tool_rounds").
+  5. Exceções do LLM:
+       RateLimitException                  -> FailedOutcome(rate_limit_exceeded)
+       TimeoutException                    -> FailedOutcome(server_error, "timeout")
+       demais (inclui AuthenticationException) -> FailedOutcome(server_error)
+     A mensagem NUNCA inclui a OPENROUTER_API_KEY.
+
+8.3 Retomada após resultado de tool
+
+  Não há reconstrução especial: o resultado é gravado como TOOL e o runner é
+  chamado de novo; o MessageMapper reproduz [ai(tool_calls)] + [tool(result)]
+  e o LLM continua. Só re-invoca o LLM quando TODOS os tool calls do último
+  turno têm resultado.
+
+8.4 Uma tool por vez
+
+  parallelToolCalls=false é enviado ao LLM. Se mesmo assim vierem N calls:
+    - contrato síncrono: entrega um por resposta, sem re-invocar o LLM,
+      até todos terem resultado;
+    - contrato /v1: expõe os N em required_action e exige os N no submit.
+
+8.5 System tools
+
+  obter_data_hora_atual()  -> ZonedDateTime.now(APP_TIMEZONE) em
+                              ISO_OFFSET_DATE_TIME, ex. 2026-10-25T14:05:00-03:00
+  Dynamic tools não podem usar nome de system tool (409).
+
+8.6 SchemaConverter
+
+  Converte JSON Schema genérico em JsonObjectSchema/JsonSchemaElement:
+    string (+enum) -> JsonStringSchema / JsonEnumSchema
+    integer, number, boolean -> JsonIntegerSchema, JsonNumberSchema, JsonBooleanSchema
+    array (items) -> JsonArraySchema
+    object (properties, required, additionalProperties) -> JsonObjectSchema
+    type ["x","null"] / anyOf com null -> elemento com nullable (ou JsonAnyOfSchema)
+    descrição preservada em todos os níveis.
+  Campo não suportado -> fallback JsonRawSchema do fragmento.
+  "strict" por tool é guardado mas o LLM recebe strictTools global = false
+  (ver R-2).
+
+8.7 Model (RF-03 do PRD 002)
+
+  model contém "/"  -> usado direto.
+  model sem "/"     -> MODEL_ALIASES[model]; se ausente -> DEFAULT_MODEL + WARN.
+  model vazio       -> DEFAULT_MODEL.
+  Um único bean ChatModel; modelo/temperatura vão por requisição em
+  ChatRequestParameters.
+
+
+--------------------------------------------------------------------------------
+9. CONTRATO SÍNCRONO (/chat, /tools, /threads)
+--------------------------------------------------------------------------------
+
+  Usado pelo front-web e testes. Sem auth. JSON em snake_case.
+
+  POST /threads                      -> 200 {"conversation_id": "thread_..."}
+  GET  /threads                      -> 200 ["thread_...", ...]
+  GET  /threads/{id}/history         -> 200 [StoredMessage visível + tool_input]
+  DELETE /threads/{id}               -> 200 {"message": "Thread deleted"} | 404
+
+  POST /chat {conversation_id, prompt}
+  POST /tools/result {conversation_id, tool_name, tool_output, tool_call_id?}
+    - tool_output "" é válido; null/ausente -> 400.
+    - tool_call_id ausente -> usa o pendente mais antigo.
+    - tool_call_id não pendente -> 409.
+    - conversa inexistente -> 404 sem chamar o LLM.
+  Resposta (200), igual nos dois:
+    {"type":"message","content":"...","metadata":{"latency_ms":0,"total_tokens":0,"model":"..."}}
+    {"type":"tool_call","tool":"get_order_status","tool_input":{"order_id":"A-1001"},"tool_call_id":"call_..."}
+
+  GET/POST/PUT/DELETE /tools          CRUD de dynamic tools (persistido)
+  GET/PUT /system-prompt, GET/PUT /model   configuração global do /chat
+
+  Erro: {"error": {"message": "...", "code": "<slug>"}}
+  Status: 400 validação, 404 não encontrado, 409 conflito, 502 erro do LLM,
+          504 timeout, 500 inesperado.
+
+
+--------------------------------------------------------------------------------
+10. CONTRATO /v1
+--------------------------------------------------------------------------------
+
+10.1 Regras gerais
+
+  - Todas as rotas /v1/** passam pelo ApiKeyFilter.
+  - JSON snake_case; campos nulos SÃO serializados como null (o contrato
+    tem campos sempre presentes): @JsonInclude(ALWAYS) nos DTOs v1.
+  - Campos desconhecidos no request: ignorados (FAIL_ON_UNKNOWN_PROPERTIES=false).
+  - Headers extras (versão/beta): ignorados.
+  - Datas: epoch em segundos (long).
+  - Listas: {"object":"list","data":[...],"first_id","last_id","has_more"}
+    Parâmetros: limit (1-100, padrão 20), order (desc padrão | asc),
+    after, before (cursores por id).
+
+10.2 Autenticação (RF-01)
+
+  Header: Authorization: Bearer <key>; key deve estar em API_KEYS.
+  Comparação com MessageDigest.isEqual sobre bytes UTF-8, contra todas as
+  chaves (sem curto-circuito).
+  Falha -> 401:
+    {"error":{"message":"Incorrect API key provided: sk-lo***...xyz",
+              "type":"invalid_request_error","param":null,"code":"invalid_api_key"}}
+  Chave mascarada: 5 primeiros + "***" + 3 últimos (ou só "***" se curta).
+  API_KEYS vazio: recusa tudo e loga WARN no startup.
+
+10.3 Assistants (RF-02)
+
+  POST   /v1/assistants            cria; aceita JSON exportado como está
+  GET    /v1/assistants            lista paginada
+  GET    /v1/assistants/{id}
+  POST   /v1/assistants/{id}       atualiza (merge parcial)
+  DELETE /v1/assistants/{id}       -> {"id","object":"assistant.deleted","deleted":true}
+
+  - id, object, created_at do request são IGNORADOS; novo id gerado.
+  - tools com type code_interpreter ou file_search -> 400
+    "Tool type '<tipo>' is not supported."
+  - tools com type retrieval -> ignorada (D-3).
+  - response_format diferente de "auto"/{type:"text"} -> aceito e ignorado.
+  - Assistant é autocontido: usa SÓ as tools dele + system tools, nunca o
+    catálogo global /tools.
+  - Assistant inexistente -> 404 "No assistant found with id '<id>'."
+
+10.4 Threads (RF-04)
+
+  POST   /v1/threads {messages?, metadata?}
+         -> {"id":"thread_...","object":"thread","created_at":...,"metadata":{}}
+  GET    /v1/threads/{id}
+  POST   /v1/threads/{id} {metadata}
+  DELETE /v1/threads/{id}  -> {"id","object":"thread.deleted","deleted":true}
+  Inexistente -> 404 "No thread found with id '<id>'."
+
+10.5 Messages (RF-04)
+
+  POST /v1/threads/{id}/messages {role:"user"|"assistant", content, metadata?}
+    content: string OU array [{"type":"text","text":"..."}]
+    partes image_* ou attachments não vazios -> 400
+    run ativa -> 400 "Can't add messages to thread_x while a run run_y is active."
+  GET  /v1/threads/{id}/messages?limit&order&after&before&run_id
+  GET  /v1/threads/{id}/messages/{msg_id}
+
+  Objeto:
+    {"id":"msg_...","object":"thread.message","created_at":...,
+     "thread_id":"thread_...","role":"assistant",
+     "content":[{"type":"text","text":{"value":"...","annotations":[]}}],
+     "assistant_id":"asst_..."|null,"run_id":"run_..."|null,
+     "attachments":[],"metadata":{}}
+  Só mensagens visíveis aparecem (7.1).
+
+10.6 Runs (RF-05)
+
+  POST /v1/threads/{id}/runs
+    {assistant_id (obrigatório), model?, instructions?,
+     additional_instructions?, additional_messages?, tools?, tool_choice?,
+     parallel_tool_calls?, temperature?, top_p?, metadata?, stream?}
+    - stream:true -> 400 "Streaming is not supported."
+    - outra run ativa -> 400 "Thread thread_x already has an active run run_y."
+    - instructions efetivas = (instructions ?? assistant.instructions)
+                              + "\n\n" + additional_instructions (se houver)
+    - additional_messages são gravadas na thread antes da run.
+    - responde 200 com status "queued" e agenda o RunWorker.
+  POST /v1/threads/runs {assistant_id, thread:{messages, metadata}, ...}
+    cria thread e run em uma chamada.
+  GET  /v1/threads/{id}/runs                 lista paginada (desc)
+  GET  /v1/threads/{id}/runs/{run_id}
+  POST /v1/threads/{id}/runs/{run_id}/submit_tool_outputs
+    {"tool_outputs":[{"tool_call_id":"call_...","output":"..."}]}
+    - status != requires_action -> 400
+      "Runs in status \"<status>\" do not accept tool outputs."
+    - conjunto de tool_call_id != pendentes -> 400
+      "Expected tool outputs for call ids [..], got [..]."
+    - output null -> 400; "" é válido.
+    - grava TOOL, status -> queued, reagenda worker, responde o run (200).
+  POST /v1/threads/{id}/runs/{run_id}/cancel
+    - não terminal -> cancelling (e cancelled quando o worker parar); 200
+    - se não há worker rodando (queued sem início ou requires_action):
+      vai direto para cancelled.
+    - terminal -> 400 "Cannot cancel run with status '<status>'."
+    - tool calls pendentes recebem TOOL "Tool call cancelled." no histórico.
+  Run inexistente -> 404 "No run found with id '<run_id>'."
+
+  required_action (status requires_action):
+    {"type":"submit_tool_outputs",
+     "submit_tool_outputs":{"tool_calls":[
+        {"id":"call_...","type":"function",
+         "function":{"name":"get_order_status","arguments":"{\"order_id\":\"A-1001\"}"}}]}}
+  arguments é SEMPRE string JSON.
+
+
+--------------------------------------------------------------------------------
+11. MÁQUINA DE ESTADOS DA RUN
+--------------------------------------------------------------------------------
+
+               create / submit_tool_outputs
+                         |
+                         v
+          +---------> queued --worker--> in_progress --+--> completed
+          |                                  |         +--> failed     (last_error)
+          |                                  |         +--> incomplete (max_tool_rounds)
+          |                                  v
+          +---- submit_tool_outputs --- requires_action --(RUN_EXPIRES_S)--> expired
+
+          qualquer ativo --cancel--> cancelling --(worker parou)--> cancelled
+
+  Transições (todas sob ThreadLocks.get(threadId)):
+
+  | De               | Evento                    | Para             | Efeito                              |
+  |------------------|---------------------------|------------------|-------------------------------------|
+  | (novo)           | POST /runs                | queued           | expires_at = now + RUN_EXPIRES_S    |
+  | queued           | worker inicia             | in_progress      | started_at (1ª vez)                 |
+  | in_progress      | MessageOutcome            | completed        | completed_at, usage                 |
+  | in_progress      | ToolCallsOutcome          | requires_action  | required_action, pendentes          |
+  | in_progress      | IncompleteOutcome         | incomplete       | incomplete_details.reason           |
+  | in_progress      | FailedOutcome             | failed           | failed_at, last_error               |
+  | requires_action  | submit válido             | queued           | required_action = null; reagenda    |
+  | requires_action  | job: now > since + exp    | expired          | pendentes recebem TOOL "expired"    |
+  | queued/req_act   | cancel                    | cancelled        | cancelled_at                        |
+  | in_progress      | cancel                    | cancelling       | cancelRequested = true              |
+  | cancelling       | worker retorna            | cancelled        | resposta do LLM descartada          |
+
+  Worker:
+    - Executa em ExecutorService de virtual threads (um Runnable por etapa).
+    - O lock NÃO é segurado durante a chamada ao LLM; o worker pega o lock
+      para ler o estado, solta, chama o AgentRunner, e pega o lock de novo
+      para gravar o resultado (checando cancelRequested).
+    - Exceção não tratada no worker -> failed (server_error), nunca run
+      presa em in_progress.
+
+  RunExpirationJob: @Scheduled(fixedDelay = 30_000) varre runs em
+  requires_action. Clock injetável para teste.
+
+
+--------------------------------------------------------------------------------
+12. ERROS
+--------------------------------------------------------------------------------
+
+12.1 Exceções de domínio (errors/)
+
+  | Exceção               | HTTP | type /v1               | code                     |
+  |-----------------------|------|------------------------|--------------------------|
+  | ValidationException   | 400  | invalid_request_error  | invalid_request          |
+  | ActiveRunException    | 400  | invalid_request_error  | null                     |
+  | NotFoundException     | 404  | invalid_request_error  | not_found                |
+  | ConflictException     | 409  | invalid_request_error  | conflict                 |
+  | AuthException         | 401  | invalid_request_error  | invalid_api_key          |
+  | LlmUpstreamException  | 502  | server_error           | server_error             |
+  | LlmTimeoutException   | 504  | server_error           | timeout                  |
+  | (qualquer outra)      | 500  | server_error           | server_error             |
+
+12.2 Serialização
+
+  /v1   (V1ErrorAdvice, @RestControllerAdvice(basePackages="com.agentcore.api.v1"))
+        {"error":{"message","type","param","code"}}
+  resto (SyncErrorAdvice)
+        {"error":{"message","code"}}
+
+  Também tratados:
+    HttpMessageNotReadableException (JSON inválido) -> 400
+    MethodArgumentNotValidException                 -> 400
+    HttpRequestMethodNotSupportedException          -> 405
+    NoResourceFoundException / NoHandlerFoundException -> 404 no formato do
+      prefixo da rota (nunca HTML nem whitelabel).
+  O 401 do ApiKeyFilter é escrito pelo próprio filtro no formato /v1.
+  Desligar a página whitelabel: server.error.whitelabel.enabled=false.
+
+12.3 Erros do LLM dentro de runs
+
+  Não viram resposta HTTP de erro: a run vai para failed com
+  last_error {code: "server_error"|"rate_limit_exceeded", message} e os GETs
+  continuam 200.
+
+
+--------------------------------------------------------------------------------
+13. REQUISITOS NÃO FUNCIONAIS
+--------------------------------------------------------------------------------
+
+  RNF-01 Segurança: OPENROUTER_API_KEY nunca em resposta ou log; chaves do
+         cliente mascaradas em log; .env e data/*.json fora do git.
+  RNF-02 Concorrência: um lock por thread; mapas ConcurrentHashMap; nenhuma
+         run fica presa em estado ativo após exceção.
+  RNF-03 Desempenho: POST /runs responde em < 50 ms (só agenda o worker).
+  RNF-04 Persistência: tools.json e assistants.json com escrita atômica
+         (arquivo temporário + Files.move(ATOMIC_MOVE, REPLACE_EXISTING));
+         arquivo inválido no startup não é sobrescrito (log ERROR, inicia vazio).
+  RNF-05 Limites: timeout e retries do LLM configuráveis; MAX_TOOL_ROUNDS.
+  RNF-06 Observabilidade: log por run (run_id, thread_id, status, latência,
+         tokens), sem conteúdo das mensagens em nível INFO.
+  RNF-07 Instância única: estado em memória; documentado no README.
+  RNF-08 Nomenclatura: D-6 verificado por teste (seção 14.4).
+
+
+--------------------------------------------------------------------------------
+14. TESTES
+--------------------------------------------------------------------------------
+
+14.1 LLM falso
+
+  FakeChatModel implements ChatModel: fila de respostas roteirizadas
+  (AiMessage texto, AiMessage com ToolExecutionRequest, exceção). Registra os
+  ChatRequest recebidos para asserts. Injetado com @TestConfiguration
+  @Primary. Nenhum teste acessa rede.
+
+14.2 Mocks fictícios (src/test/resources/mocks/)
+
+  | Assistant mock       | Tools                                   | Padrão exercitado                 |
+  |----------------------|-----------------------------------------|-----------------------------------|
+  | orders-support       | get_order_status(order_id)              | arg obrigatório                   |
+  |                      | list_orders(start_time,end_time,status?)| opcional null, encadeado com data |
+  | weather              | get_weather(city, unit?)                | enum + opcional                   |
+  | flaky                | flaky_tool()                            | output vazio / mensagem de erro   |
+
+14.3 Cenários (MockMvc, simulando C1-C8 com polling)
+
+  T-01 caminho feliz com get_order_status até completed + C6.
+  T-02 encadeamento: system tool executada no servidor + list_orders visível.
+  T-03 run ativa -> C2 400 -> C7 -> C8 -> retry C2 200.
+  T-04 submit com tool_call_id errado -> 400.
+  T-05 auth: sem header, chave errada, API_KEYS vazio -> 401.
+  T-06 expired com Clock avançado.
+  T-07 failed por exceção do LLM; GETs continuam 200.
+  T-08 dois tool calls no mesmo turno: /v1 expõe os dois; síncrono entrega
+       um por vez e só re-invoca após o segundo.
+  T-09 MAX_TOOL_ROUNDS -> incomplete.
+  T-10 cadastro a partir de export: id/object/created_at descartados.
+  T-11 code_interpreter / file_search -> 400; retrieval ignorada.
+  T-12 stream:true -> 400; rota /v1 inexistente -> 404 JSON.
+  T-13 contrato síncrono: /chat + /tools/result até message; 404 conversa;
+       tool_output "" aceito; tool_call_id repetido -> 409.
+  T-14 persistência de tools: recria o contexto e GET /tools mantém dados.
+
+14.4 Teste de contrato
+
+  Fixtures JSON versionadas (src/test/resources/contract/): assistant,
+  thread, message, run (cada status), list, error. Cada resposta é validada
+  campo a campo: presença, tipo, prefixo e tamanho de ids, arguments como
+  string. Teste de nomenclatura: varre src/ e docs/ procurando o nome de
+  fornecedor; só são aceitos os identificadores da seção 4.2, em
+  config/LlmConfig.java, build.gradle e na seção 4.2 desta SPEC.
+
+14.5 E2E Node-RED (e2e/node-red/)
+
+  docker-compose.e2e.yml: backend (imagem bootJar) + nodered/node-red.
+  flows fictícios: orders-flow.json, weather-flow.json, retry-flow.json,
+  lendo ASSISTANTS_BASE_URL, ASSISTANTS_API_KEY, ASSISTANT_ID.
+  setup.sh cadastra os assistants mock, captura os ids e injeta no Node-RED.
+  Os flows podem ser os mesmos do projeto Python (contrato idêntico).
+
+
+--------------------------------------------------------------------------------
+15. CRITÉRIOS DE ACEITE
+--------------------------------------------------------------------------------
+
+  CA-01 Um flows.json fictício escrito para /v1 roda contra o backend com
+        diff contendo só: base URL, variável da chave, assistant_id.
+  CA-02 Assistant cadastrado de um export recebe id novo "asst_"+24.
+  CA-03 function.arguments é string JSON; data[0].content[0].text.value traz
+        a resposta final; first_id e data[0].thread_id existem em GET /runs.
+  CA-04 Mensagem com run ativa -> 400; cancel -> cancelled; retry -> 200.
+  CA-05 Sem chave/chave inválida -> 401 invalid_api_key; OPENROUTER_API_KEY
+        ausente de respostas e logs.
+  CA-06 Run em requires_action além de RUN_EXPIRES_S -> expired.
+  CA-07 OPENROUTER_API_KEY inválida -> run failed com last_error; GETs 200.
+  CA-08 Headers extras não alteram o resultado.
+  CA-09 ./gradlew test passa sem rede; E2E passa com
+        docker compose -f docker-compose.e2e.yml up.
+  CA-10 Teste de nomenclatura (14.4) passa.
+  CA-11 Contrato síncrono: ciclo /chat -> tool_call -> /tools/result ->
+        message funciona pelo front-web.
+
+
+--------------------------------------------------------------------------------
+16. PLANO DE IMPLEMENTAÇÃO
+--------------------------------------------------------------------------------
+
+  Fase 0  Fundação
+    0.1 LangChain4j 1.x; renomear ChatLanguageModel -> ChatModel.
+    0.2 LlmConfig com OpenRouter (base URL, key, timeout, retries).
+    0.3 AppProperties + application.properties (seção 6); remover a propriedade antiga da chave.
+    0.4 .env, data/tools.json, data/assistants.json no .gitignore.
+    0.5 errors/ + SyncErrorAdvice; whitelabel desligado.
+    0.6 Correções do Apêndice A.
+    0.7 Remover PromptController (/ai/joke) ou movê-lo para usar o bean.
+
+  Fase 1  Motor (PRD 001)
+    1.1 StoredMessage, ConversationStore, MessageMapper.
+    1.2 ToolDefinition genérica + SchemaConverter + ToolRepository em arquivo.
+    1.3 SystemToolExecutor (obter_data_hora_atual).
+    1.4 AgentRunner + RunOutcome; MAX_TOOL_ROUNDS; erros do LLM.
+    1.5 /chat, /tools/result, /threads, /tools CRUD, /system-prompt, /model.
+    1.6 FakeChatModel + T-13, T-14, T-08 (síncrono).
+
+  Fase 2  Camada /v1 (PRD 002)
+    2.1 Ids, DTOs v1, V1ErrorAdvice, ApiKeyFilter.
+    2.2 Assistants (memória/arquivo).
+    2.3 Threads e messages com paginação.
+    2.4 Run, RunService, RunWorker, ThreadLocks, ExecutorConfig.
+    2.5 submit_tool_outputs, cancel, RunExpirationJob.
+    2.6 Model aliases.
+    2.7 T-01..T-12 + teste de contrato.
+
+  Fase 3  Entrega
+    3.1 Dockerfile (bootJar, JRE 21) + docker-compose.
+    3.2 E2E Node-RED.
+    3.3 README: endpoints, diferenças conhecidas, variáveis, guia de
+        migração em 4 passos (cadastrar assistant, trocar URL, trocar
+        variável da chave, trocar assistant_id).
+
+  Caminho crítico: 0.1 -> 1.1 -> 1.4 -> 2.4 -> 2.5 -> 2.7
+
+
+--------------------------------------------------------------------------------
+17. RISCOS E QUESTÕES EM ABERTO
+--------------------------------------------------------------------------------
+
+  Riscos
+  R-1 Modelos :free podem ignorar parallel_tool_calls ou não suportar tools.
+      Mitigação: fallback 8.4; validar o modelo padrão antes do E2E.
+  R-2 strict é global no cliente LangChain4j, não por tool. Schemas com
+      opcional null (list_orders) precisam ser aceitos com strictTools=false.
+      Validar com o modelo real.
+  R-3 Spring Boot 4 usa Jackson 3 (tools.jackson) e o LangChain4j usa
+      Jackson 2 internamente. Os dois convivem, mas DTOs e ObjectMapper da
+      aplicação devem ser do Jackson 3. Se houver conflito, usar Boot 3.5.x.
+  R-4 Chamada HTTP ao LLM não é interrompível: cancel só tem efeito quando a
+      chamada retorna (resultado descartado). Latência de cancel <= timeout.
+  R-5 Estado em memória: restart perde threads e runs (cliente recebe 404).
+
+  Questões
+  Q-1 O front-web migra para /v1 ou fica no contrato síncrono?
+  Q-2 Assistants persistidos em disco (padrão) ou só em memória?
+  Q-3 Rotas fora de /v1 passam a exigir API_KEYS?
+  Q-4 O E2E com Node-RED roda na CI ou só localmente?
+  Q-5 Porta: manter 8080 (Spring) ou 5000 (igual ao backend Python) para que
+      os flows de E2E sejam idênticos entre os dois projetos?
+
+
+--------------------------------------------------------------------------------
+18. RASTREABILIDADE PRD -> SPEC
+--------------------------------------------------------------------------------
+
+  | PRD     | Requisito                         | SPEC                        |
+  |---------|-----------------------------------|-----------------------------|
+  | 001     | RF-01 re-invocar após resultado   | 8.3, 9                      |
+  | 001     | RF-02 persistir argumentos        | 7.1 (argumentsJson)         |
+  | 001     | RF-03 uma tool por vez            | 8.4                         |
+  | 001     | RF-04 system tools no servidor    | 8.2(e), 8.5                 |
+  | 001     | RF-05 tools persistidas           | 7.5, RNF-04                 |
+  | 001     | RF-06 conversa inexistente 404    | 8.2(1), 9                   |
+  | 001     | RF-07 erros padronizados          | 12                          |
+  | 001     | RF-08 limites                     | 6, 8.2(f), RNF-05           |
+  | 001     | RF-09 mocks genéricos             | D-4, 14.2                   |
+  | 002     | RF-01 autenticação                | 10.2                        |
+  | 002     | RF-02 assistants                  | 7.4, 10.3                   |
+  | 002     | RF-03 model                       | 8.7                         |
+  | 002     | RF-04 threads e mensagens         | 10.4, 10.5                  |
+  | 002     | RF-05 runs                        | 10.6, 11                    |
+  | 002     | RF-06 integração com o motor      | 8.1, 11 (worker)            |
+  | 002     | RF-07 erros /v1                   | 12                          |
+  | 002     | RF-08 testes                      | 14                          |
+  | 002     | RF-09 documentação                | 16 (3.3)                    |
+
+
+--------------------------------------------------------------------------------
+APÊNDICE A. CORREÇÕES NO CÓDIGO ATUAL
+--------------------------------------------------------------------------------
+
+  A-1 ThreadController: @DeleteMapping("/{conversationID}") não casa com
+      @PathVariable String conversationId; o DELETE falha. Usar o mesmo nome.
+  A-2 ToolConverter: required.add(name) dá NPE com required nulo e
+      UnsupportedOperationException com lista imutável. Substituído pelo
+      SchemaConverter (8.6).
+  A-3 ToolProperty/ToolParameters perdem enum, aninhamento e nullable.
+      Substituídos por parameters Map<String,Object> (7.5).
+  A-4 MemoryService.getHistory devolve lista vazia para conversa
+      inexistente; addMessage cria a conversa implicitamente. Devem lançar
+      NotFoundException (9).
+  A-5 ChatService não chama o LLM (resposta fixa "processing: ...").
+  A-6 PromptController cria um cliente LLM por requisição com modelo fixo e
+      lê a chave direto; usar o bean ChatModel ou remover.
+  A-7 LangChainConfig fixa modelo e não define base URL; substituído por
+      LlmConfig (D-6, seção 6).
+  A-8 .env não está no .gitignore.
+  A-9 README desatualizado (Maven, versões, endpoint /ai/joke).
+  A-10 Classes vazias (ModelController, SystemController,
+       DynamicToolController, AgentTools, AiAgentFactory, ChatRequest,
+       ThreadResponse): implementar conforme seção 5 ou remover.
+
+================================================================================
+ FIM
+================================================================================

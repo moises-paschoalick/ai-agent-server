@@ -1,140 +1,136 @@
-# ai-java-spring-langchain4j
+# AgentCore (ia-java-spring-langchain4j)
 
-A simple Spring Boot application demonstrating the integration of LangChain4j with OpenAI's GPT model. It exposes a REST endpoint that receives a JSON payload and uses a prompt template to dynamically generate jokes based on the provided adjective and content parameters.
+Agent server in Java/Spring with LangChain4j. The goal is an API compatible with the OpenAI Assistants API (`/v1`), with tools executed both on the server and by the client, routed to multiple LLM providers. The full plan lives in [`docs/prds/agentcore-master-spec.md`](docs/prds/agentcore-master-spec.md) and is split into features under [`docs/features/`](docs/features/).
+
+> **Status:** early stage. The sync API manages threads and returns JSON errors; `/chat` does not call the LLM yet (it echoes `processing: <prompt>`).
 
 ---
 
 ## 🚀 Tech Stack
 
-- **Java 21**
-- **Spring Boot 3.x**
-- **LangChain4j 0.36.2**
-- **OpenAI GPT-3.5 Turbo**
+| Layer | Choice | Version |
+| --- | --- | --- |
+| Language | Java (Gradle toolchain) | 21 |
+| Framework | Spring Boot (webmvc) | 4.1.2 |
+| LLM | LangChain4j + `langchain4j-open-ai` (via BOM) | 1.21.0 |
+| Concurrency | Virtual threads | Java 21 |
+| Build | Gradle wrapper | — |
 
 ---
 
 ## 📋 Prerequisites
 
 - Java 21+
-- Maven 3.8+
-- OpenAI API Key
+- An API key for an OpenAI-compatible endpoint
+
+No local Gradle install is needed; use `./gradlew`.
 
 ---
 
 ## ⚙️ Configuration
 
-### 1. Set the environment variable
-
-**Linux/Mac**
-```bash
-export OPENAI_API_KEY=sk-...
-```
-
-**Windows**
-```cmd
-set OPENAI_API_KEY=sk-...
-```
-
-**IntelliJ IDEA** → Edit Configurations → Environment Variables → `OPENAI_API_KEY=sk-...`
-
-### 2. application.properties
+Create a `.env` file in the project root (it is git-ignored and imported automatically via `spring.config.import`):
 
 ```properties
-openai.api.key=${OPENAI_API_KEY}
+LLM_API_KEY=sk-...
 ```
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `LLM_API_KEY` | (required) | key for the LLM endpoint |
+| `AGENT_LLM_BASE_URL` | `https://api.openai.com/v1` | base URL of an OpenAI-compatible API |
+| `AGENT_LLM_MODEL` | `gpt-5.4-mini` | model name |
+| `AGENT_LLM_TEMPERATURE` | `0.3` | sampling temperature |
+
+Environment variables work as well as `.env`. Never commit keys.
 
 ---
 
-## 📦 Dependencies
+## ▶️ Running
 
-### Maven
-```xml
-<!-- LangChain4j Core -->
-<dependency>
-    <groupId>dev.langchain4j</groupId>
-    <artifactId>langchain4j</artifactId>
-    <version>0.36.2</version>
-</dependency>
-
-<!-- LangChain4j OpenAI Integration -->
-<dependency>
-    <groupId>dev.langchain4j</groupId>
-    <artifactId>langchain4j-open-ai</artifactId>
-    <version>0.36.2</version>
-</dependency>
+```bash
+./gradlew bootRun
 ```
 
-### Gradle
-```groovy
-implementation 'dev.langchain4j:langchain4j:0.23.0'
-implementation 'dev.langchain4j:langchain4j-open-ai:0.36.2'
+The server listens on `http://localhost:8080`.
+
+## 🧪 Tests
+
+```bash
+./gradlew test
 ```
+
+Tests run without network and without `.env` (`src/test/resources/config/application.properties` supplies a dummy key).
+
+---
+
+## 🔌 Endpoints
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/threads` | create a conversation → `{"conversation_id":"thread_..."}` |
+| `GET` | `/threads` | list conversation ids |
+| `GET` | `/threads/{id}/history` | messages of a conversation (404 if unknown) |
+| `DELETE` | `/threads/{id}` | delete → `{"message":"Thread deleted"}` (404 if unknown) |
+| `POST` | `/chat` | `{"conversationId","prompt"}`; 404 if the conversation does not exist |
+| `GET` | `/tools` | tool catalog loaded from `tools.json` |
+
+```bash
+ID=$(curl -s -X POST http://localhost:8080/threads | sed 's/.*"conversation_id":"\([^"]*\)".*/\1/')
+curl -s -X POST http://localhost:8080/chat \
+  -H "Content-Type: application/json" \
+  -d "{\"conversationId\":\"$ID\",\"prompt\":\"hello\"}"
+curl -s http://localhost:8080/threads/$ID/history
+```
+
+### Errors
+
+Every error is JSON, never HTML:
+
+```json
+{"error":{"message":"No thread found with id 'thread_x'.","code":"not_found"}}
+```
+
+| Status | `code` |
+| --- | --- |
+| 400 | `invalid_request` |
+| 404 | `not_found` |
+| 405 | `method_not_allowed` |
+| 409 | `conflict` |
+| 429 | `rate_limit_exceeded` |
+| 500 | `server_error` |
+| 502 | `server_error` |
+| 504 | `timeout` |
 
 ---
 
 ## 📁 Project Structure
 
 ```
-src/
-└── main/
-    └── java/
-        └── com/example/langchain/
-            ├── LangchainApplication.java
-            ├── controller/
-            │   └── PromptController.java
-            └── dto/
-                └── JokeRequest.java
+src/main/java/com/agentcore/
+├── LangchainApplication.java
+├── agent/tool/        ToolConverter (tool definition -> LangChain4j spec)
+├── common/            Ids (prefix + 24 alphanumerics)
+├── configuration/     LangChainConfig (ChatModel bean)
+├── controller/        Chat, Thread, Tool controllers
+├── dto/               request/response DTOs
+├── entity/            Message, ToolDefinition, ...
+├── errors/            ApiException hierarchy + SyncErrorAdvice
+├── repository/        ToolRepository
+└── services/          ChatService, MemoryService, ToolRegistryService
 ```
+
+Conversations are kept in memory and are lost on restart.
 
 ---
 
-## 🔌 API Endpoint
+## 🗺️ Roadmap
 
-### Generate a Joke
-
-**POST** `/ai/joke`
-
-#### Request Body
-```json
-{
-  "adjective": "funny",
-  "content": "computers"
-}
-```
-
-#### Response
-```
-Why don't computers ever get hungry? Because they already have plenty of bytes!
-```
-
----
-
-## ▶️ Running the Application
-
-```bash
-mvn spring-boot:run
-```
-
----
-
-## 🧪 Testing with cURL
-
-```bash
-curl -X POST http://localhost:8080/ai/joke \
-  -H "Content-Type: application/json" \
-  -d '{"adjective": "funny", "content": "computers"}'
-```
+Planned in OpenSpec changes, in order: foundation fixes → multi-provider LLM (OpenAI, Anthropic, Gemini, Grok, OpenRouter) → full tool schema and CRUD → agent engine → sync contract → `/v1` security → `/v1` assistants, threads, messages → `/v1` runs → contract tests, E2E and container. See [`docs/features/`](docs/features/).
 
 ---
 
 ## 📚 References
 
-- [LangChain4j Basics - Baeldung](https://www.baeldung.com/java-langchain-basics)
-- [LangChain4j Official Docs](https://docs.langchain4j.dev)
-- [OpenAI API Reference](https://platform.openai.com/docs/api-reference)
-
----
-
-## 📄 License
-
-This project is intended for study and demonstration purposes.
+- [LangChain4j docs](https://docs.langchain4j.dev)
+- [Spring Boot docs](https://docs.spring.io/spring-boot/)

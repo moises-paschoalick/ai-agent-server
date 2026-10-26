@@ -1,28 +1,27 @@
 package com.agentcore.configuration;
 
-import dev.langchain4j.model.chat.ChatLanguageModel;
+import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import static dev.langchain4j.model.openai.OpenAiChatModelName.GPT_3_5_TURBO;
 
 @Configuration
 public class LangChainConfig {
 
-    @Value("${openai.api.key}")
-    private String apiKey;
-
     @Bean
-    public ChatLanguageModel chatLanguageModel() {
+    public ChatModel chatModel(
+            @Value("${agent.llm.api-key}") String apiKey,
+            @Value("${agent.llm.base-url}") String baseUrl,
+            @Value("${agent.llm.model}") String model,
+            @Value("${agent.llm.temperature}") Double temperature){
 
         return OpenAiChatModel.builder()
+                .baseUrl(baseUrl)
                 .apiKey(apiKey)
-                .modelName(GPT_3_5_TURBO)
-                .temperature(0.3)
+                .modelName(model)
+                .temperature(temperature)
                 .build();
-
     }
-
 
 }
