@@ -67,7 +67,7 @@ class ThreadControllerTest {
     @Test
     void chatOnUnknownConversationReturns404WithoutCreatingIt() throws Exception {
         mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"conversationId\":\"thread_fantasma\",\"prompt\":\"oi\"}"))
+                        .content("{\"conversation_id\":\"thread_fantasma\",\"prompt\":\"oi\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("not_found"));
 

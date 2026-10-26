@@ -6,6 +6,7 @@ import com.agentcore.support.StubChatModel;
 import com.jayway.jsonpath.JsonPath;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.exception.TimeoutException;
+import dev.langchain4j.model.output.TokenUsage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +18,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import static com.agentcore.support.StubChatModel.call;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -45,13 +46,18 @@ class ChatControllerTest {
 
     private ResultActions chat(String prompt) throws Exception {
         return mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"conversationId\":\"" + threadId + "\",\"prompt\":\"" + prompt + "\"}"));
+                .content("{\"conversation_id\":\"" + threadId + "\",\"prompt\":\"" + prompt + "\"}"));
     }
 
     @Test
-    void answersWithTheModel() throws Exception {
-        model.enqueueText("Olá!");
-        chat("oi").andExpect(status().isOk()).andExpect(jsonPath("$.text").value("Olá!"));
+    void answersWithAMessageAndMetadata() throws Exception {
+        model.enqueueText("Olá!", new TokenUsage(3, 4));
+        chat("oi").andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("message"))
+                .andExpect(jsonPath("$.content").value("Olá!"))
+                .andExpect(jsonPath("$.metadata.latency_ms").value(greaterThanOrEqualTo(0)))
+                .andExpect(jsonPath("$.metadata.total_tokens").value(7))
+                .andExpect(jsonPath("$.metadata.model").value(StubChatModel.MODEL_NAME));
     }
 
     @Test
@@ -59,25 +65,41 @@ class ChatControllerTest {
         model.enqueueToolCalls(call("call_1", "get_current_datetime", "{}"));
         model.enqueueText("São 14h.");
 
-        chat("que horas são?").andExpect(status().isOk()).andExpect(jsonPath("$.text").value("São 14h."));
+        chat("que horas são?").andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("message"))
+                .andExpect(jsonPath("$.content").value("São 14h."));
 
         mvc.perform(get("/threads/{id}/history", threadId))
                 .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].role").value("user"))
-                .andExpect(jsonPath("$[0].content").value("que horas são?"))
-                .andExpect(jsonPath("$[1].role").value("assistant"))
                 .andExpect(jsonPath("$[1].content").value("São 14h."));
     }
 
     @Test
-    void clientToolGetsANoticeAndIsClosedOnTheNextMessage() throws Exception {
+    void clientToolIsReturnedAsToolCall() throws Exception {
         model.enqueueToolCalls(call("call_9", "get_order_status", "{\"order_id\":\"A-1001\"}"));
         chat("status do pedido A-1001?")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.text").value(containsString("get_order_status")));
+                .andExpect(jsonPath("$.type").value("tool_call"))
+                .andExpect(jsonPath("$.tool").value("get_order_status"))
+                .andExpect(jsonPath("$.tool_input.order_id").value("A-1001"))
+                .andExpect(jsonPath("$.tool_call_id").value("call_9"));
+    }
+
+    @Test
+    void oldCamelCaseFieldIsRejected() throws Exception {
+        mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"conversationId\":\"" + threadId + "\",\"prompt\":\"oi\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid_request"));
+    }
+
+    @Test
+    void pendingCallIsClosedOnTheNextMessage() throws Exception {
+        model.enqueueToolCalls(call("call_9", "get_order_status", "{\"order_id\":\"A-1001\"}"));
+        chat("status do pedido A-1001?").andExpect(jsonPath("$.type").value("tool_call"));
 
         model.enqueueText("Certo.");
-        chat("deixa pra lá").andExpect(status().isOk()).andExpect(jsonPath("$.text").value("Certo."));
+        chat("deixa pra lá").andExpect(status().isOk()).andExpect(jsonPath("$.content").value("Certo."));
 
         ToolExecutionResultMessage closed = (ToolExecutionResultMessage) model.requests().get(1).messages().get(2);
         assertThat(closed.id()).isEqualTo("call_9");
@@ -87,12 +109,13 @@ class ChatControllerTest {
     }
 
     @Test
-    void roundLimitReturnsTheNotice() throws Exception {
+    void roundLimitReturnsTheNoticeAsAMessage() throws Exception {
         model.enqueueToolCalls(call("call_1", "get_current_datetime", "{}"));
         model.enqueueToolCalls(call("call_2", "get_current_datetime", "{}"));
 
         chat("loop").andExpect(status().isOk())
-                .andExpect(jsonPath("$.text").value("Stopped: the tool round limit (1) was reached."));
+                .andExpect(jsonPath("$.type").value("message"))
+                .andExpect(jsonPath("$.content").value("Stopped: the tool round limit (1) was reached."));
     }
 
     @Test

@@ -2,6 +2,7 @@
 
 **Fase:** 4 · **Depende de:** 004 · **Change OpenSpec sugerida:** `sync-chat-api`
 **Fonte:** `docs/prds/agentcore-master-spec.md` §11, CA-11
+**Status:** concluída (change `archive/2026-10-26-sync-chat-api`) · Q-1 (front no síncrono) e Q-10 (threads compartilhadas) respondidas
 
 ## Objetivo
 
@@ -57,5 +58,5 @@ Ligar `/chat`, `/tools/result`, `/threads`, `/system-prompt` e `/model` ao motor
 
 ## Questões abertas
 
-- Q-1: o front-web migra para /v1 ou fica aqui?
-- Q-10: `/chat` pode operar numa thread criada pelo /v1?
+- Q-1: respondida, o front-web fica no contrato síncrono.
+- Q-10: respondida, `/chat` e `/v1` compartilham as threads.

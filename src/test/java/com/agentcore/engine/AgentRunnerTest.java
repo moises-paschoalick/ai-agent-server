@@ -75,6 +75,13 @@ class AgentRunnerTest {
     }
 
     @Test
+    void reportsTheModelThatAnswered() {
+        model.enqueueText("Olá!");
+        assertThat(run()).isInstanceOfSatisfying(RunOutcome.MessageOutcome.class,
+                o -> assertThat(o.model()).isEqualTo(StubChatModel.MODEL_NAME));
+    }
+
+    @Test
     void noSystemMessageWithoutInstructions() {
         model.enqueueText("Olá!");
         run();

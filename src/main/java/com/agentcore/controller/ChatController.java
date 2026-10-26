@@ -1,7 +1,7 @@
 package com.agentcore.controller;
 
-import com.agentcore.dto.ChatRequestDTO;
-import com.agentcore.dto.ChatResponseDTO;
+import com.agentcore.dto.ChatPromptRequest;
+import com.agentcore.dto.ChatReply;
 import com.agentcore.errors.ValidationException;
 import com.agentcore.services.ChatService;
 import lombok.RequiredArgsConstructor;
@@ -18,16 +18,13 @@ public class ChatController {
     private final ChatService chatService;
 
     @PostMapping
-    public ChatResponseDTO chat(@RequestBody ChatRequestDTO request) {
+    public ChatReply chat(@RequestBody ChatPromptRequest request) {
 
-        if (request.getConversationId() == null || request.getPrompt() == null) {
-            throw new ValidationException("conversationId and prompt are required");
+        if (request.conversationId() == null || request.prompt() == null) {
+            throw new ValidationException("conversation_id and prompt are required");
         }
 
-        return chatService.processPrompt(
-                request.getConversationId(),
-                request.getPrompt()
-        );
+        return chatService.chat(request.conversationId(), request.prompt());
     }
 
 }
