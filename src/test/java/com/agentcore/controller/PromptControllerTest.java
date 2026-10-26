@@ -2,7 +2,6 @@ package com.agentcore.controller;
 
 import com.agentcore.services.JokeDictionary;
 import com.agentcore.support.StubChatModel;
-import com.agentcore.support.StubChatModelConfig;
 import com.jayway.jsonpath.JsonPath;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.AuthenticationException;
@@ -13,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -30,7 +28,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(StubChatModelConfig.class)
 class PromptControllerTest {
 
     @Autowired
@@ -61,6 +58,7 @@ class PromptControllerTest {
         String body = mvc.perform(get("/ai/joke"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.joke").value("uma piada"))
+                .andExpect(jsonPath("$.provider").value("stub"))
                 .andExpect(jsonPath("$.model").value(StubChatModel.MODEL_NAME))
                 .andExpect(jsonPath("$.latency_ms").value(greaterThanOrEqualTo(0)))
                 .andReturn().getResponse().getContentAsString();
@@ -70,6 +68,39 @@ class PromptControllerTest {
         assertThat(dictionary.adjectives()).contains(adjective);
         assertThat(dictionary.contents()).contains(content);
         assertThat(sentPrompt()).contains(adjective, content);
+    }
+
+    @Test
+    void modelParameterSelectsProviderAndModel() throws Exception {
+        mvc.perform(get("/ai/joke").param("model", "stub:outro-modelo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provider").value("stub"));
+        assertThat(model.lastModelName()).isEqualTo("outro-modelo");
+    }
+
+    @Test
+    void modelParameterWorksOnPost() throws Exception {
+        mvc.perform(post("/ai/joke").param("model", "stub:via-post")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk());
+        assertThat(model.lastModelName()).isEqualTo("via-post");
+    }
+
+    @Test
+    void inactiveProviderReturns400WithoutCallingAnyModel() throws Exception {
+        mvc.perform(get("/ai/joke").param("model", "offline:x"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid_request"))
+                .andExpect(jsonPath("$.error.message").value("Provider 'offline' is not configured."));
+        assertThat(model.calls()).isZero();
+    }
+
+    @Test
+    void modelLongerThan200CharsIsRejected() throws Exception {
+        mvc.perform(get("/ai/joke").param("model", "m".repeat(201)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid_request"));
+        assertThat(model.calls()).isZero();
     }
 
     @Test

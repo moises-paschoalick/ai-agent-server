@@ -5,19 +5,19 @@ import com.agentcore.errors.LlmRateLimitException;
 import com.agentcore.errors.LlmTimeoutException;
 import com.agentcore.errors.LlmUpstreamException;
 import com.agentcore.errors.ValidationException;
+import com.agentcore.llm.CallOptions;
+import com.agentcore.llm.LlmGateway;
+import com.agentcore.llm.LlmResult;
 import com.agentcore.services.JokeDictionary;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.RateLimitException;
 import dev.langchain4j.exception.TimeoutException;
-import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.input.PromptTemplate;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -30,33 +30,34 @@ import java.util.Map;
 public class PromptController {
 
     static final int MAX_TERM_LENGTH = 100;
+    static final int MAX_MODEL_LENGTH = 200;
 
     private static final PromptTemplate JOKE_TEMPLATE =
             PromptTemplate.from("Conte uma piada {{adjective}} sobre {{content}}, em português do Brasil.");
 
-    private final ChatModel chatModel;
+    private final LlmGateway gateway;
     private final JokeDictionary dictionary;
-    private final String configuredModel;
 
-    public PromptController(ChatModel chatModel,
-                            JokeDictionary dictionary,
-                            @Value("${agent.llm.model}") String configuredModel) {
-        this.chatModel = chatModel;
+    public PromptController(LlmGateway gateway, JokeDictionary dictionary) {
+        this.gateway = gateway;
         this.dictionary = dictionary;
-        this.configuredModel = configuredModel;
     }
 
     @GetMapping("/joke")
-    public JokeResponse randomJoke() {
-        return joke(null, null);
+    public JokeResponse randomJoke(@RequestParam(required = false) String model) {
+        return joke(model, null, null);
     }
 
     @PostMapping("/joke")
-    public JokeResponse generateJoke(@RequestBody(required = false) JokeRequest request) {
-        return request == null ? joke(null, null) : joke(request.adjective(), request.content());
+    public JokeResponse generateJoke(@RequestParam(required = false) String model,
+                                     @RequestBody(required = false) JokeRequest request) {
+        return request == null ? joke(model, null, null) : joke(model, request.adjective(), request.content());
     }
 
-    private JokeResponse joke(String adjective, String content) {
+    private JokeResponse joke(String model, String adjective, String content) {
+        if (model != null && model.length() > MAX_MODEL_LENGTH) {
+            throw new ValidationException("model must have at most " + MAX_MODEL_LENGTH + " characters");
+        }
         String chosenAdjective = termOrRandom("adjective", adjective, dictionary::randomAdjective);
         String chosenContent = termOrRandom("content", content, dictionary::randomContent);
 
@@ -65,18 +66,19 @@ public class PromptController {
                 "content", chosenContent)).text();
 
         long start = System.nanoTime();
-        ChatResponse response;
+        LlmResult result;
         try {
-            response = chatModel.chat(ChatRequest.builder()
-                    .messages(UserMessage.from(prompt))
-                    .build());
+            result = gateway.chat(model, List.of(UserMessage.from(prompt)), CallOptions.defaults());
+        } catch (ApiException e) {
+            throw e;
         } catch (RuntimeException e) {
             throw translate(e);
         }
         long latencyMs = (System.nanoTime() - start) / 1_000_000;
 
-        String model = response.modelName() != null ? response.modelName() : configuredModel;
-        return new JokeResponse(chosenAdjective, chosenContent, response.aiMessage().text(), model, latencyMs);
+        String answeredBy = result.response().modelName() != null ? result.response().modelName() : result.modelName();
+        return new JokeResponse(chosenAdjective, chosenContent, result.response().aiMessage().text(),
+                result.providerId(), answeredBy, latencyMs);
     }
 
     private static String termOrRandom(String field, String value, java.util.function.Supplier<String> random) {
@@ -105,6 +107,7 @@ public class PromptController {
     public record JokeResponse(String adjective,
                                String content,
                                String joke,
+                               String provider,
                                String model,
                                @JsonProperty("latency_ms") long latencyMs) {}
 }

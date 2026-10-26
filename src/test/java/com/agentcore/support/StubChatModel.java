@@ -4,13 +4,15 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import org.springframework.stereotype.Component;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * ChatModel for tests: returns a scripted answer or throws a configured exception,
- * and records the last request. No network.
+ * and records the last request and requested model name. No network.
  */
+@Component
 public class StubChatModel implements ChatModel {
 
     public static final String MODEL_NAME = "stub-model";
@@ -18,6 +20,7 @@ public class StubChatModel implements ChatModel {
     private volatile String answer = "stub joke";
     private volatile RuntimeException failure;
     private volatile ChatRequest lastRequest;
+    private volatile String lastModelName;
     private final AtomicInteger calls = new AtomicInteger();
 
     @Override
@@ -46,6 +49,14 @@ public class StubChatModel implements ChatModel {
         return lastRequest;
     }
 
+    public String lastModelName() {
+        return lastModelName;
+    }
+
+    void requestedModel(String modelName) {
+        this.lastModelName = modelName;
+    }
+
     public int calls() {
         return calls.get();
     }
@@ -53,6 +64,7 @@ public class StubChatModel implements ChatModel {
     public void reset() {
         answer("stub joke");
         lastRequest = null;
+        lastModelName = null;
         calls.set(0);
     }
 }
