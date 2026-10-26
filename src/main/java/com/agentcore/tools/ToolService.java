@@ -70,6 +70,11 @@ public class ToolService {
         }
     }
 
+    /** Dynamic (client-executed) tools only, converted for LangChain4j. */
+    public List<ToolSpecification> dynamicSpecifications() {
+        return repository.findAll().stream().map(SchemaConverter::toSpecification).toList();
+    }
+
     /** Every tool the model may call, converted for LangChain4j. */
     public List<ToolSpecification> specifications() {
         return Stream.concat(repository.findAll().stream(), systemTools.definitions().stream())

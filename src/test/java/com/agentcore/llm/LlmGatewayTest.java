@@ -1,6 +1,7 @@
 package com.agentcore.llm;
 
 import com.agentcore.configuration.AgentLlmProperties;
+import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.UserMessage;
 import org.junit.jupiter.api.Test;
 
@@ -49,5 +50,22 @@ class LlmGatewayTest {
 
         call("creative", CallOptions.defaults().withTemperature(0.1));
         assertThat(factory.requests.getLast().parameters().temperature()).isEqualTo(0.1);
+    }
+
+    @Test
+    void toolsReachTheRequestAndAskForOneToolAtATime() {
+        ToolSpecification tool = ToolSpecification.builder().name("get_weather").build();
+        gateway.chat(null, List.of(UserMessage.from("oi")), List.of(tool), CallOptions.defaults());
+
+        assertThat(factory.requests.getLast().toolSpecifications()).containsExactly(tool);
+        assertThat(factory.options.getLast().oneToolAtATime()).isTrue();
+    }
+
+    @Test
+    void withoutToolsNothingIsForced() {
+        call(null, CallOptions.defaults());
+
+        assertThat(factory.requests.getLast().toolSpecifications()).isNullOrEmpty();
+        assertThat(factory.options.getLast().oneToolAtATime()).isFalse();
     }
 }

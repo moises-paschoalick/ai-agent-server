@@ -39,6 +39,7 @@ final class LlmTestFixtures {
 
         final List<String> requestedModels = new ArrayList<>();
         final List<ChatRequest> requests = new ArrayList<>();
+        final List<CallOptions> options = new ArrayList<>();
 
         @Override
         public String type() {
@@ -71,8 +72,9 @@ final class LlmTestFixtures {
                 }
 
                 @Override
-                public ChatRequestParameters parameters(CallOptions options) {
-                    return ChatRequestParameters.builder().temperature(options.temperature()).build();
+                public ChatRequestParameters parameters(CallOptions callOptions) {
+                    options.add(callOptions);
+                    return ChatRequestParameters.builder().temperature(callOptions.temperature()).build();
                 }
             };
         }

@@ -1,6 +1,7 @@
 package com.agentcore.llm;
 
 import com.agentcore.configuration.AgentLlmProperties;
+import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import org.springframework.stereotype.Component;
@@ -25,19 +26,27 @@ public class LlmGateway {
     }
 
     public LlmResult chat(String model, List<ChatMessage> messages, CallOptions options) {
+        return chat(model, messages, List.of(), options);
+    }
+
+    /** Sends {@code tools} too; asks the provider for one tool call at a time when there are tools. */
+    public LlmResult chat(String model, List<ChatMessage> messages, List<ToolSpecification> tools, CallOptions options) {
         ResolvedModel resolved = router.resolve(model);
         LlmProvider provider = registry.provider(resolved.providerId());
 
-        CallOptions effective = options.withTemperature(firstNonNull(
-                options.temperature(), resolved.aliasTemperature(), defaultTemperature));
+        CallOptions effective = new CallOptions(
+                firstNonNull(options.temperature(), resolved.aliasTemperature(), defaultTemperature),
+                options.topP(), options.maxTokens(), options.oneToolAtATime() || !tools.isEmpty());
 
-        ChatRequest request = ChatRequest.builder()
+        ChatRequest.Builder request = ChatRequest.builder()
                 .messages(messages)
-                .parameters(provider.parameters(effective))
-                .build();
+                .parameters(provider.parameters(effective));
+        if (!tools.isEmpty()) {
+            request.toolSpecifications(tools);
+        }
 
         return new LlmResult(resolved.providerId(), resolved.modelName(),
-                provider.chatModel(resolved.modelName()).chat(request));
+                provider.chatModel(resolved.modelName()).chat(request.build()));
     }
 
     private static Double firstNonNull(Double... values) {
