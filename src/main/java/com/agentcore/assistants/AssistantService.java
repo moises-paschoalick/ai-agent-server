@@ -48,7 +48,7 @@ public class AssistantService {
                 text(json, "description"),
                 text(json, "model"),
                 text(json, "instructions"),
-                tools(json),
+                parseTools(json),
                 metadata(json),
                 number(json, "temperature"),
                 number(json, "top_p"),
@@ -68,7 +68,7 @@ public class AssistantService {
                 json.has("description") ? text(json, "description") : current.description(),
                 json.has("model") ? text(json, "model") : current.model(),
                 json.has("instructions") ? text(json, "instructions") : current.instructions(),
-                json.has("tools") ? tools(json) : current.tools(),
+                json.has("tools") ? parseTools(json) : current.tools(),
                 json.has("metadata") ? metadata(json) : current.metadata(),
                 json.has("temperature") ? number(json, "temperature") : current.temperature(),
                 json.has("top_p") ? number(json, "top_p") : current.topP(),
@@ -106,7 +106,8 @@ public class AssistantService {
         return assistant;
     }
 
-    private static List<AssistantTool> tools(JsonNode json) {
+    /** Parses and validates the "tools" field of an assistant or run (same rules as /tools). */
+    public static List<AssistantTool> parseTools(JsonNode json) {
         JsonNode tools = json.get("tools");
         if (tools == null || tools.isNull()) {
             return List.of();
