@@ -117,7 +117,7 @@ Status: **confirmada** pelo autor ou **proposta** (aguarda confirmação; ver se
 | D-8 | Histórico em modelo próprio (`StoredMessage`) convertido para `ChatMessage` do LangChain4j a cada chamada, mantendo sob controle os ids `msg_`/`run_`/`call_` e a visibilidade | proposta |
 | D-9 | Uma run ativa por thread; um lock por thread serializa worker, submit, cancel e inserção de mensagens | confirmada |
 | D-10 | Workers de run em virtual threads | confirmada |
-| D-11 | Campo `model` aceita alias, `provider:modelo` (prefixo só reconhecido se for um id de provedor declarado) ou nome puro (vai para o provedor padrão). Ver seção 10 | proposta |
+| D-11 | Campo `model` aceita alias, `provider:modelo` (prefixo só reconhecido se for um id de provedor declarado) ou nome puro (vai para o provedor padrão). Ver seção 10 | confirmada |
 | D-12 | Autenticação em `/v1/**` e `/ai/**` nesta versão; demais rotas do contrato síncrono sem auth (Q-3) | proposta (`/ai/**` confirmado) |
 | D-14 | `/ai/joke` é mantido como health check do LLM e easter egg: não aparece no README nem nas tabelas públicas de endpoints, só neste documento | confirmada |
 | D-13 | Dois formatos de erro: síncrono `{"error":{"message","code"}}` e /v1 `{"error":{"message","type","param","code"}}` | proposta |
@@ -154,7 +154,7 @@ Cada requisito só é dado como pronto quando o critério de aceite passa num te
 | RF-L01 | Registro de provedores | `agent.llm.providers.<id>` com `type`, `api-key`, `base-url`, `timeout`, `max-retries`; cada provedor com chave vira um `LlmProvider` no `ProviderRegistry` |
 | RF-L02 | Adaptadores | Tipos `openai-compatible` (OpenAI, OpenRouter, Grok, etc.), `anthropic` e `gemini`; adicionar um provedor compatível com OpenAI exige só configuração |
 | RF-L03 | Roteamento de modelo | Regras da seção 10 resolvem qualquer `model` para (provedor, modelo, temperatura); provedor declarado sem chave → 400 `Provider '<id>' is not configured.` |
-| RF-L04 | Tradução de parâmetros | Cada adaptador traduz `RunConfig` para `ChatRequestParameters` próprios (tabela da seção 10.3) |
+| RF-L04 | Tradução de parâmetros | Cada adaptador traduz `CallOptions` (derivado do `RunConfig`) para `ChatRequestParameters` próprios (tabela da seção 10.3) |
 | RF-L05 | Fail-fast | Inicialização falha se o provedor padrão não tiver chave |
 
 ### Fase 3 — Tools
@@ -763,7 +763,7 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 
 **Questões em aberto:**
 
-- [ ] Confirmar as decisões propostas D-8, D-11, D-12 e D-13 (seção 3)
+- [ ] Confirmar as decisões propostas D-8, D-12 e D-13 (seção 3)
 - [ ] Q-1: o front-web migra para /v1 ou fica no contrato síncrono?
 - [ ] Q-2: confirmar `agent.assistants.persist=true` como padrão (e `false` para dados reais)
 - [ ] Q-3: rotas fora de /v1 passam a exigir API key?
