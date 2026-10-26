@@ -12,7 +12,7 @@
 - [x] 2.1 Adicionar `server.port=${PORT:8080}`; verificar com um teste de contexto com `PORT` definido (porta 5123 respondendo `/health`) e outro sem `PORT` (8080 como padrão)
 - [x] 2.2 Criar o `Dockerfile` multi-stage e o `.dockerignore` (design D4); verificar com `docker build`, que a imagem roda como usuário não-root, que `/health` responde com só variáveis de ambiente, que o healthcheck fica `healthy` e que `.env`, `data/` e `build/` não estão na imagem
 - [x] 2.3 Criar o `docker-compose.yml` (porta 8080, `.env` opcional, volume nomeado para `/app/data`); verificar subindo o compose, criando um assistant, reiniciando o container e encontrando o assistant na lista
-- [ ] 2.4 Criar `.github/workflows/ci.yml` (design D8); verificar a sintaxe localmente (`actionlint` ou parse do YAML) e confirmar a execução verde no primeiro push da branch
+- [x] 2.4 Criar `.github/workflows/ci.yml` (design D8); verificar a sintaxe localmente (`actionlint` ou parse do YAML) e confirmar a execução verde no primeiro push da branch
 
 ## 3. E2E com Node-RED
 

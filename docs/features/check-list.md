@@ -29,7 +29,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 006 | [Segurança da API](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ✅ arquivada em 2026-10-26 |
 | 007 | [/v1 assistants, threads, messages](007-v1-assistants-threads-messages.md) | `v1-assistants-threads` | 002, 004, 006 | 3 d | ✅ arquivada em 2026-10-26 |
 | 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ✅ arquivada em 2026-10-26 |
-| 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ✅ arquivada em 2026-10-26 (CA-12 e CI pendentes) |
+| 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ✅ arquivada em 2026-10-26 (CA-12 pendente) |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 
@@ -274,7 +274,7 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [x] RF-Q04 Dockerfile + compose (Railway) + CI
 - [x] README final com guia de migração em 4 passos
 - [ ] Smoke multi-provedor (CA-12): `e2e/smoke-providers.sh` passa com OpenAI; Anthropic e Gemini sem chave no `.env`
-- [ ] Confirmar o CI verde no primeiro push da branch
+- [x] CI verde no primeiro push da branch
 - [x] `/opsx:archive`
 - [ ] Commit
 
