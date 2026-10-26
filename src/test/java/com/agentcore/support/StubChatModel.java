@@ -1,16 +1,22 @@
 package com.agentcore.support;
 
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * ChatModel for tests: returns a scripted answer or throws a configured exception,
- * and records the last request and requested model name. No network.
+ * ChatModel for tests: serves queued (scripted) responses in order, then the default answer
+ * or configured failure; records every request and the requested model name. No network.
  */
 @Component
 public class StubChatModel implements ChatModel {
@@ -22,11 +28,21 @@ public class StubChatModel implements ChatModel {
     private volatile ChatRequest lastRequest;
     private volatile String lastModelName;
     private final AtomicInteger calls = new AtomicInteger();
+    private final Deque<Object> script = new ArrayDeque<>();
+    private final List<ChatRequest> requests = new ArrayList<>();
 
     @Override
-    public ChatResponse doChat(ChatRequest request) {
+    public synchronized ChatResponse doChat(ChatRequest request) {
         calls.incrementAndGet();
         lastRequest = request;
+        requests.add(request);
+        Object next = script.poll();
+        if (next instanceof RuntimeException scripted) {
+            throw scripted;
+        }
+        if (next instanceof ChatResponse scripted) {
+            return scripted;
+        }
         if (failure != null) {
             throw failure;
         }
@@ -45,6 +61,39 @@ public class StubChatModel implements ChatModel {
         this.failure = failure;
     }
 
+    public synchronized void enqueue(ChatResponse response) {
+        script.add(response);
+    }
+
+    public void enqueueText(String text) {
+        enqueueText(text, null);
+    }
+
+    public void enqueueText(String text, TokenUsage usage) {
+        enqueue(ChatResponse.builder().aiMessage(AiMessage.from(text)).modelName(MODEL_NAME).tokenUsage(usage).build());
+    }
+
+    /** One model turn asking for the given tools. */
+    public void enqueueToolCalls(ToolExecutionRequest... calls) {
+        enqueueToolCalls(null, calls);
+    }
+
+    public void enqueueToolCalls(TokenUsage usage, ToolExecutionRequest... calls) {
+        enqueue(ChatResponse.builder().aiMessage(AiMessage.from(List.of(calls))).modelName(MODEL_NAME).tokenUsage(usage).build());
+    }
+
+    public synchronized void enqueueFailure(RuntimeException failure) {
+        script.add(failure);
+    }
+
+    public synchronized List<ChatRequest> requests() {
+        return List.copyOf(requests);
+    }
+
+    public static ToolExecutionRequest call(String id, String name, String argumentsJson) {
+        return ToolExecutionRequest.builder().id(id).name(name).arguments(argumentsJson).build();
+    }
+
     public ChatRequest lastRequest() {
         return lastRequest;
     }
@@ -61,8 +110,10 @@ public class StubChatModel implements ChatModel {
         return calls.get();
     }
 
-    public void reset() {
+    public synchronized void reset() {
         answer("stub joke");
+        script.clear();
+        requests.clear();
         lastRequest = null;
         lastModelName = null;
         calls.set(0);
