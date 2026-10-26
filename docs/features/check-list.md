@@ -26,8 +26,8 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 003 | [Tools](003-tools.md) | `tool-schema-crud` | 001 | 2 d | ✅ arquivada em 2026-10-26 |
 | 004 | [Motor do agente](004-motor-agente.md) | `agent-engine` | 002, 003 | 4 d | ✅ arquivada em 2026-10-26 |
 | 005 | [Contrato síncrono](005-contrato-sincrono.md) | `sync-chat-api` | 004 | 2 d | ✅ arquivada em 2026-10-26 |
-| 006 | [Segurança do /v1](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ⬜ próxima |
-| 007 | [/v1 assistants, threads, messages](007-v1-assistants-threads-messages.md) | `v1-assistants-threads` | 002, 004, 006 | 3 d | ⬜ |
+| 006 | [Segurança da API](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ✅ arquivada em 2026-10-26 |
+| 007 | [/v1 assistants, threads, messages](007-v1-assistants-threads-messages.md) | `v1-assistants-threads` | 002, 004, 006 | 3 d | ⬜ próxima |
 | 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ⬜ |
 | 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ⬜ |
 
@@ -204,21 +204,25 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [x] `/opsx:archive`
 - [ ] Commit
 
-### 006 — Segurança do /v1
+### 006 — Segurança da API ✅
 
 - **Feature:** [006-seguranca.md](006-seguranca.md) · **Master:** §3 (D-2, D-12), §12.2
-- **Change:** `api-key-security` (a criar) · **Specs:** `api-auth` (nova)
-- **Código novo:** `security/{SecurityConfig,ApiKeyAuthFilter}` · entry point 401
+- **Change:** [`archive/2026-10-26-api-key-security`](../../openspec/changes/archive/2026-10-26-api-key-security/) · branch `feat/api-key-security` · **Spec:** [`api-auth`](../../openspec/specs/api-auth/spec.md) (nova)
+- **Código novo:** [`security/`](../../src/main/java/com/agentcore/security/) (`SecurityConfig`, `ApiKeyAuthFilter`, `ApiKeyAuthenticationEntryPoint`, `ApiKeys`) · [`HealthController`](../../src/main/java/com/agentcore/controller/HealthController.java)
+- **Testes:** [`security/`](../../src/test/java/com/agentcore/security/) · [`DefaultApiKeyMockMvc`](../../src/test/java/com/agentcore/support/DefaultApiKeyMockMvc.java)
 
-- [ ] `/opsx:propose api-key-security`
-- [ ] Responder Q-3 (rotas fora do /v1 com chave?) e Q-8 (fail-fast com `agent.api-keys` vazio?)
-- [ ] RF-S01 Bearer em `/v1/**` → 401 no formato /v1
-- [ ] RF-S02 comparação em tempo constante contra todas as chaves
-- [ ] RF-S03 stateless, sem CSRF, rotas síncronas abertas
-- [ ] RF-S04 chave mascarada em respostas e logs
-- [ ] RF-H04 `/ai/**` protegido (401 no formato síncrono)
-- [ ] T-05 auth · CA-08 headers extras
-- [ ] `/opsx:archive` + commit
+- [x] `/opsx:propose api-key-security`
+- [x] Responder Q-3 (toda rota com chave, exceto `/health`) e Q-8 (sem chaves sobe e responde 401)
+- [x] RF-S01 Bearer em toda rota → 401 (formato /v1 em `/v1/**`)
+- [x] RF-S02 comparação em tempo constante contra todas as chaves
+- [x] RF-S03 stateless, sem CSRF, só `/health` e `OPTIONS` abertos
+- [x] RF-S04 chave mascarada em respostas e logs
+- [x] RF-H04 `/ai/**` protegido (401 no formato síncrono)
+- [x] T-05 auth
+- [ ] CA-08 headers extras → movido para a 007 (headers de versão/beta do /v1)
+- [x] `/opsx:archive`
+- [ ] Commit
+- [ ] Definir `AGENT_API_KEYS` na Railway e no front-web/Postman
 
 ### 007 — /v1 assistants, threads, messages
 
@@ -278,7 +282,7 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 | [`llm-providers`](../../openspec/specs/llm-providers/spec.md) | 002 | ✅ existe |
 | [`tool-registry`](../../openspec/specs/tool-registry/spec.md) | 003 | ✅ existe |
 | [`agent-engine`](../../openspec/specs/agent-engine/spec.md) | 004 | ✅ existe |
-| `api-auth` | 006 | ⬜ |
+| [`api-auth`](../../openspec/specs/api-auth/spec.md) | 006 | ✅ existe |
 | `v1-assistants` | 007 | ⬜ |
 | `v1-threads-messages` | 007 | ⬜ |
 | `v1-runs` | 008 | ⬜ |
@@ -289,16 +293,16 @@ Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 
 - [x] D-8 `StoredMessage` próprio → confirmada
 - [x] D-11 formato do campo `model` → confirmada (prefixo + alias)
-- [ ] D-12 auth só em `/v1` → antes da 006
+- [x] D-12 auth → toda rota, exceto `/health` (confirmada)
 - [ ] D-13 dois formatos de erro → antes da 007
 - [x] Q-1 front-web → fica no síncrono
 - [ ] Q-2 `assistants.persist` padrão → antes da 007
-- [ ] Q-3 rotas fora do /v1 com chave? → antes da 006
+- [x] Q-3 rotas fora do /v1 → toda rota com chave, exceto `/health`
 - [ ] Q-4 E2E na CI? → antes da 009
 - [ ] Q-5 porta 8080 ou 5000? → antes da 009
 - [ ] Q-6 `max-tool-rounds` e `expires-after` → antes da 008
 - [ ] Q-7 persistência futura (arquivo ou PostgreSQL) → pós-entrega
-- [ ] Q-8 fail-fast com `agent.api-keys` vazio → antes da 006
+- [x] Q-8 `agent.api-keys` vazio → sobe e responde 401
 - [x] Q-10 síncrono e /v1 → compartilham threads
 - [ ] Apagar ou arquivar `docs/prds/SPEC-assistants-api-compat.txt` (já está no histórico do git)
 - [ ] Commitar ou não `.claude/` (comandos e skills do OpenSpec)
@@ -314,7 +318,7 @@ Fecham o projeto (master §16).
 - [ ] CA-05 401 `invalid_api_key`; chaves de provedor fora de respostas e logs → 006
 - [ ] CA-06 `requires_action` além do prazo → `expired` → 008
 - [ ] CA-07 chave de provedor inválida → run `failed`; GETs 200 → 008
-- [ ] CA-08 headers extras não alteram o resultado → 006
+- [ ] CA-08 headers extras não alteram o resultado → 007
 - [ ] CA-09 `./gradlew test` sem rede; E2E com docker compose → 009
 - [ ] CA-10 isolamento de fornecedor → 002
 - [ ] CA-11 ciclo síncrono pelo front-web → 005
