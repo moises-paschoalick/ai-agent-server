@@ -93,6 +93,7 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_TIMEZONE` | `America/Sao_Paulo` | time zone of the `get_current_datetime` system tool |
 | `AGENT_ASSISTANTS_PERSIST` | `true` | `/v1` assistants saved in `data/assistants.json`; `false` keeps them in memory only (use for real/sensitive data) |
 | `AGENT_MAX_TOOL_ROUNDS` | `10` | server-side tool rounds per user message before stopping |
+| `AGENT_RUN_EXPIRES` | `600s` | how long a `/v1` run may wait in `requires_action` before it becomes `expired` |
 | `AGENT_CHAT_SYSTEM_PROMPT` | (empty) | initial system prompt of `/chat` (changeable with `PUT /system-prompt`) |
 
 `LLM_API_KEY`, `AGENT_LLM_MODEL` and `AGENT_LLM_BASE_URL` from older setups still work. Environment variables work as well as `.env`. Never commit keys.
@@ -214,7 +215,7 @@ The catalog is saved in `data/tools.json` (atomic writes). On the first start it
 
 ## 🤖 OpenAI-compatible API (`/v1`)
 
-Clients of the OpenAI Assistants API can point to this server by changing only the base URL, the key and the `assistant_id`. Implemented so far: assistants, threads and messages (runs come next). Extra headers such as `OpenAI-Beta: assistants=v2` are accepted and ignored.
+Clients of the OpenAI Assistants API can point to this server by changing only the base URL, the key and the `assistant_id`. Assistants, threads, messages and runs (with polling) are implemented; streaming and run steps are not. Extra headers such as `OpenAI-Beta: assistants=v2` are accepted and ignored.
 
 | Method | Path | Description |
 | --- | --- | --- |
@@ -226,6 +227,12 @@ Clients of the OpenAI Assistants API can point to this server by changing only t
 | `POST` | `/v1/threads/{id}/messages` | `{"role":"user"|"assistant","content":"..." or text parts,"metadata"?}` |
 | `GET` | `/v1/threads/{id}/messages` | list visible messages, newest first (`limit`, `order`, `after`, `before`, `run_id`) |
 | `GET` | `/v1/threads/{id}/messages/{msg_id}` | one message |
+| `POST` | `/v1/threads/{id}/runs` | start a run: `assistant_id` plus optional `model`, `instructions`, `additional_instructions`, `additional_messages`, `tools`, `temperature`, `top_p`, `metadata` (`stream:true` → 400) |
+| `POST` | `/v1/threads/runs` | create a thread (`thread.messages`, `thread.metadata`) and start a run on it |
+| `GET` | `/v1/threads/{id}/runs` | list runs, newest first (`limit`, `order`, `after`, `before`) |
+| `GET` | `/v1/threads/{id}/runs/{run_id}` | one run (poll this) |
+| `POST` | `/v1/threads/{id}/runs/{run_id}/submit_tool_outputs` | `{"tool_outputs":[{"tool_call_id","output"}]}` for every pending call |
+| `POST` | `/v1/threads/{id}/runs/{run_id}/cancel` | cancel an active run |
 
 Threads are the same conversations as `/threads` (a thread created on either side works on both). Assistant tools of type `function` follow the same name and schema rules as `/tools`.
 
@@ -244,6 +251,44 @@ TID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/v1/t
   -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hi!"}]}' \
   | sed 's/.*"id":"\([^"]*\)".*/\1/')
 curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/v1/threads/$TID/messages?limit=2"
+```
+
+### Runs
+
+A run executes an assistant on a thread in the background. `POST /runs` answers at once with `status: "queued"`; the client polls `GET /runs/{run_id}` until the status changes:
+
+| Status | Meaning | Client does |
+| --- | --- | --- |
+| `queued`, `in_progress` | waiting or calling the model | keep polling |
+| `requires_action` | the model asked for client tools; `required_action.submit_tool_outputs.tool_calls` lists all of them (`function.arguments` is a JSON string) | run the tools, `POST .../submit_tool_outputs`, keep polling |
+| `cancelling` | cancel requested while the model was answering; the answer is discarded | keep polling |
+| `completed` | done; the answer is the newest message of the thread (with `run_id` and `assistant_id`) | `GET .../messages?limit=1` |
+| `incomplete` | server-side tool rounds hit `AGENT_MAX_TOOL_ROUNDS` (`incomplete_details.reason`) | |
+| `failed` | the model call failed (`last_error.code`, e.g. `rate_limit_exceeded`) | |
+| `cancelled`, `expired` | cancelled, or left in `requires_action` longer than `AGENT_RUN_EXPIRES` (default `600s`); pending calls get `Tool call cancelled.` / `Tool call expired.` | |
+
+The run uses its own `model`, `instructions`, `tools`, `temperature` and `top_p` when given, otherwise the assistant's; `additional_instructions` are appended after a blank line. Only the run's (or assistant's) tools and the system tools reach the model, never the global `/tools` catalog. `usage` sums every model call of the run and is filled once the run ends. `tool_choice` is accepted and returned but not applied.
+
+A thread has at most one active run: creating another run, adding a message (`/v1` or `/chat`, `/tools/result`) while one is active answers 400 until the run ends or is cancelled. Runs are kept in memory and are lost on restart (the client gets 404).
+
+```bash
+AID=asst_...   # from POST /v1/assistants above
+H=(-H "Authorization: Bearer $KEY" -H "Content-Type: application/json")
+TID=$(curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads \
+  -d '{"messages":[{"role":"user","content":"What is the status of order A-1001?"}]}' | jq -r .id)
+RID=$(curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads/$TID/runs \
+  -d "{\"assistant_id\":\"$AID\"}" | jq -r .id)
+# poll until requires_action
+curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq '.status, .required_action'
+# -> "requires_action", {"type":"submit_tool_outputs","submit_tool_outputs":{"tool_calls":[{"id":"call_...",
+#    "type":"function","function":{"name":"get_order_status","arguments":"{\"order_id\":\"A-1001\"}"}}]}}
+CALL=$(curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq -r '.required_action.submit_tool_outputs.tool_calls[0].id')
+curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads/$TID/runs/$RID/submit_tool_outputs \
+  -d "{\"tool_outputs\":[{\"tool_call_id\":\"$CALL\",\"output\":\"shipped\"}]}" | jq .status
+# poll until completed, then read the answer
+curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq '.status, .usage'
+curl -s "${H[@]}" "http://localhost:8080/v1/threads/$TID/messages?limit=1" | jq -r '.data[0].content[0].text.value'
+# cancel instead: POST /v1/threads/$TID/runs/$RID/cancel
 ```
 
 ### Errors
@@ -279,10 +324,10 @@ Routes under `/v1/` use the OpenAI format (`type`: `invalid_request_error`, `rat
 ```
 src/main/java/com/agentcore/
 ├── LangchainApplication.java
-├── api/v1/           /v1 controllers (assistants, threads, messages) and DTOs
+├── api/v1/           /v1 controllers (assistants, threads, messages, runs) and DTOs
 ├── assistants/        Assistant model, rules and persistence (data/assistants.json)
 ├── common/            Ids, pagination (ListQuery/Page), metadata rules, AtomicJsonFile
-├── configuration/     AgentLlmProperties (agent.llm.*), Clock bean
+├── configuration/     AgentLlmProperties (agent.llm.*), Clock bean, run executor and scheduling
 ├── controller/        Chat, Thread controllers
 ├── dto/               request/response DTOs
 ├── errors/            ApiException hierarchy + ApiErrorAdvice (format chosen by path)
@@ -290,11 +335,12 @@ src/main/java/com/agentcore/
 │   └── provider/      OpenAI-compatible, Anthropic and Gemini adapters (only place with vendor classes)
 ├── engine/            AgentRunner (agent loop), RunOutcome, MessageMapper, LlmFailures
 ├── memory/            ConversationStore, StoredMessage (own history model)
+├── runs/              Run state machine: RunService, RunWorker (virtual threads), ThreadLocks, RunExpirationJob
 ├── services/          ChatService, JokeDictionary
 └── tools/             tool catalog: CRUD, schema validation/conversion, persistence, system tools
 ```
 
-Conversations (threads) are kept in memory and are lost on restart; tools and assistants are saved under `data/`.
+Conversations (threads) and runs are kept in memory and are lost on restart; tools and assistants are saved under `data/`.
 
 ---
 
