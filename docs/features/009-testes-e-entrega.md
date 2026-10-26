@@ -2,6 +2,7 @@
 
 **Fase:** 7 · **Depende de:** 008 · **Change OpenSpec sugerida:** `contract-e2e-delivery`
 **Fonte:** `docs/prds/agentcore-master-spec.md` §15.4, §15.5, §16, §17 (fase 7), RNF-14, RNF-16
+**Status:** concluída (change `archive/2026-10-26-contract-e2e-delivery`) · Q-4: CI só com `./gradlew test`, E2E local com LLM mock · Q-5: 8080 ou `PORT` · contrato = objetos oficiais da OpenAI (campos faltantes com valores neutros) · CA-12 pendente de chaves da Anthropic e do Gemini
 
 ## Objetivo
 
@@ -9,9 +10,9 @@ Provar a compatibilidade com clientes reais da API de Assistants e deixar o proj
 
 ## Escopo
 
-**Dentro:** fixtures de contrato, E2E Node-RED, Dockerfile, `docker-compose`, README final, smoke multi-provedor.
+**Dentro:** fixtures de contrato, E2E Node-RED, Dockerfile, `docker-compose`, CI com `./gradlew test`, README final, smoke multi-provedor.
 
-**Fora:** CI do E2E (Q-4).
+**Fora:** E2E no CI (Q-4), deploy automático.
 
 ## Requisitos
 
@@ -34,10 +35,10 @@ CA-01, CA-03, CA-08, CA-09 (`./gradlew test` sem rede; E2E com `docker compose -
 
 ## Arquivos afetados
 
-- novos: `src/test/resources/contract/*`, `e2e/node-red/*`, `docker-compose.e2e.yml`, `Dockerfile`, `docker-compose.yml`
-- `README.md`
+- novos: `src/test/resources/contract/*`, `ContractValidator`, `ContractTest`, `e2e/` (mock LLM, assistants, flows, scripts, `smoke-providers.sh`), `docker-compose.e2e.yml`, `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `.github/workflows/ci.yml`
+- alterados: views do `/v1` (campos da OpenAI com valores neutros), `application.properties` (`server.port=${PORT:8080}`), `README.md`
 
 ## Questões abertas
 
-- Q-4: E2E roda na CI ou só localmente?
-- Q-5: porta 8080 ou 5000, para os flows serem idênticos ao projeto Python?
+- [x] Q-4: CI só com `./gradlew test`; E2E local com LLM mock
+- [x] Q-5: 8080, ou `PORT` da plataforma
