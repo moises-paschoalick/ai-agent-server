@@ -23,8 +23,8 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 001 | [Fundação](001-fundacao.md) | `foundation-fixes` | — | 1 d | ✅ arquivada em 2026-10-25 |
 | 010 | [Health check `/ai/joke` (easter egg)](010-joke-easter-egg.md) | `joke-easter-egg` | 001 | 0,5 d | ✅ arquivada em 2026-10-26 |
 | 002 | [Provedores de LLM](002-provedores-llm.md) | `multi-provider-llm` | 001 | 3 d | ✅ arquivada em 2026-10-26 |
-| 003 | [Tools](003-tools.md) | `tool-schema-crud` | 001 | 2 d | ⬜ próxima |
-| 004 | [Motor do agente](004-motor-agente.md) | `agent-engine` | 002, 003 | 4 d | ⬜ |
+| 003 | [Tools](003-tools.md) | `tool-schema-crud` | 001 | 2 d | ✅ arquivada em 2026-10-26 |
+| 004 | [Motor do agente](004-motor-agente.md) | `agent-engine` | 002, 003 | 4 d | ⬜ próxima |
 | 005 | [Contrato síncrono](005-contrato-sincrono.md) | `sync-chat-api` | 004 | 2 d | ⬜ |
 | 006 | [Segurança do /v1](006-seguranca.md) | `api-key-security` | 001 | 1,5 d | ⬜ |
 | 007 | [/v1 assistants, threads, messages](007-v1-assistants-threads-messages.md) | `v1-assistants-threads` | 002, 004, 006 | 3 d | ⬜ |
@@ -145,20 +145,23 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [ ] Commit
 - [ ] Smoke real OpenRouter/Grok (falta a chave no `.env`)
 
-### 003 — Tools
+### 003 — Tools ✅
 
 - **Feature:** [003-tools.md](003-tools.md) · **Master:** §4 Fase 3, §8.3, §9.5, RNF-12
-- **Change:** `tool-schema-crud` (a criar) · **Specs:** `tool-registry` (nova) · `sync-api` (modificada: `/tools`)
-- **Código atual afetado:** [`ToolConverter`](../../src/main/java/com/agentcore/agent/tool/ToolConverter.java) (NPE com `required` nulo) · [`ToolDefinition`](../../src/main/java/com/agentcore/entity/ToolDefinition.java) · [`ToolParameters`](../../src/main/java/com/agentcore/entity/ToolParameters.java) · [`ToolProperty`](../../src/main/java/com/agentcore/entity/ToolProperty.java) · [`ToolRepository`](../../src/main/java/com/agentcore/repository/ToolRepository.java) · [`ToolRegistryService`](../../src/main/java/com/agentcore/services/ToolRegistryService.java) · [`ToolController`](../../src/main/java/com/agentcore/controller/ToolController.java) · [`tools.json`](../../src/main/resources/tools.json)
-- **Código novo:** `tools/*` · `engine/SchemaConverter` · `engine/SystemToolExecutor`
+- **Change:** [`archive/2026-10-26-tool-schema-crud`](../../openspec/changes/archive/2026-10-26-tool-schema-crud/) · branch `feat/tool-schema-crud` · **Spec:** [`tool-registry`](../../openspec/specs/tool-registry/spec.md) (nova)
+- **Código removido:** `ToolConverter`, `entity/ToolDefinition`, `ToolParameters`, `ToolProperty`, `repository/ToolRepository`, `ToolRegistryService`, `controller/ToolController`
+- **Código novo:** [`tools/`](../../src/main/java/com/agentcore/tools/) (`ToolService`, `ToolController`, `ToolRepository`, `SchemaValidator`, `SchemaConverter`, `SystemToolExecutor`) · seed [`tools.json`](../../src/main/resources/tools.json)
+- **Testes:** [`tools/`](../../src/test/java/com/agentcore/tools/)
 
-- [ ] `/opsx:propose tool-schema-crud`
-- [ ] RF-T01 `parameters` como JSON Schema bruto + `SchemaConverter` (enum, array, aninhado, nullable)
-- [ ] RF-T02 CRUD `GET/POST/PUT/DELETE /tools`; 409 para nome repetido ou de system tool
-- [ ] RF-T03 `data/tools.json` com escrita atômica; seed a partir do classpath
-- [ ] RF-T04 system tool `obter_data_hora_atual`
-- [ ] Testes do `SchemaConverter` com mocks `orders-support`, `weather`, `flaky` · T-14 persistência
-- [ ] `/opsx:archive` + commit
+- [x] `/opsx:propose tool-schema-crud`
+- [x] RF-T01 `parameters` como JSON Schema bruto + `SchemaConverter` (enum, array, aninhado, nullable)
+- [x] RF-T02 CRUD `/tools` e `/tools/{name}` com `kind`; 409 para nome repetido ou de system tool
+- [x] RF-T03 `data/tools.json` com escrita atômica; seed a partir do classpath
+- [x] RF-T04 system tool `get_current_datetime`
+- [x] Testes do `SchemaConverter` com os mocks do seed · T-14 persistência
+- [x] `/opsx:archive`
+- [ ] Commit
+- [ ] Verificar o schema de `list_orders` no Gemini (R-8, sem chave)
 
 ### 004 — Motor do agente
 
@@ -265,11 +268,11 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 | Capability | Criada/alterada por | Status |
 | --- | --- | --- |
-| [`sync-api`](../../openspec/specs/sync-api/spec.md) | 001 (criada) · 003, 005 (modificam) | ✅ existe |
+| [`sync-api`](../../openspec/specs/sync-api/spec.md) | 001 (criada) · 005 (modifica) | ✅ existe |
 | [`error-handling`](../../openspec/specs/error-handling/spec.md) | 001 (criada) · 007 (formato /v1) | ✅ existe |
 | [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md) | 010 (criada) · 002 (`?model=`) · 006 (proteção) | ✅ existe |
 | [`llm-providers`](../../openspec/specs/llm-providers/spec.md) | 002 | ✅ existe |
-| `tool-registry` | 003 | ⬜ |
+| [`tool-registry`](../../openspec/specs/tool-registry/spec.md) | 003 | ✅ existe |
 | `agent-engine` | 004 | ⬜ |
 | `api-auth` | 006 | ⬜ |
 | `v1-assistants` | 007 | ⬜ |

@@ -87,6 +87,8 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_LLM_TEMPERATURE` | `0.3` | default temperature (call > alias > this) |
 | `AGENT_LLM_TIMEOUT` | `60s` | timeout per LLM call (overridable per provider) |
 | `AGENT_LLM_MAX_RETRIES` | `2` | client retries (overridable per provider) |
+| `AGENT_DATA_DIR` | `./data` | directory of `tools.json` (git-ignored) |
+| `AGENT_TIMEZONE` | `America/Sao_Paulo` | time zone of the `get_current_datetime` system tool |
 
 `LLM_API_KEY`, `AGENT_LLM_MODEL` and `AGENT_LLM_BASE_URL` from older setups still work. Environment variables work as well as `.env`. Never commit keys.
 
@@ -119,7 +121,11 @@ Tests run without network and without `.env`: `src/test/resources/config/applica
 | `GET` | `/threads/{id}/history` | messages of a conversation (404 if unknown) |
 | `DELETE` | `/threads/{id}` | delete → `{"message":"Thread deleted"}` (404 if unknown) |
 | `POST` | `/chat` | `{"conversationId","prompt"}`; 404 if the conversation does not exist |
-| `GET` | `/tools` | tool catalog loaded from `tools.json` |
+| `GET` | `/tools` | every tool the model can call, each with `kind` `dynamic` or `system` |
+| `GET` | `/tools/{name}` | one tool (404 if unknown) |
+| `POST` | `/tools` | create a dynamic tool → 201 |
+| `PUT` | `/tools/{name}` | replace a dynamic tool (name cannot change) |
+| `DELETE` | `/tools/{name}` | delete a dynamic tool → `{"message":"Tool deleted"}` |
 
 ```bash
 ID=$(curl -s -X POST http://localhost:8080/threads | sed 's/.*"conversation_id":"\([^"]*\)".*/\1/')
@@ -128,6 +134,31 @@ curl -s -X POST http://localhost:8080/chat \
   -d "{\"conversationId\":\"$ID\",\"prompt\":\"hello\"}"
 curl -s http://localhost:8080/threads/$ID/history
 ```
+
+### Tools
+
+Dynamic tools are executed by the client; system tools (today `get_current_datetime`) run on the server and cannot be changed or removed (409). `parameters` is a JSON Schema object and is stored exactly as sent; `enum`, nested objects, arrays and nullable types (`["string","null"]`) are supported.
+
+```bash
+curl -s -X POST http://localhost:8080/tools -H "Content-Type: application/json" -d '{
+  "name": "get_invoice",
+  "description": "Get a fictitious invoice",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "invoice_id": {"type": "string"},
+      "currency": {"type": ["string", "null"], "enum": ["BRL", "USD", null]}
+    },
+    "required": ["invoice_id"]
+  }
+}'
+curl -s http://localhost:8080/tools/get_invoice
+curl -s -X DELETE http://localhost:8080/tools/get_invoice
+```
+
+Names: 1–64 letters, digits, `_` or `-`, unique across dynamic and system tools (409 otherwise).
+
+The catalog is saved in `data/tools.json` (atomic writes). On the first start it is created from a fictitious seed (`get_weather`, `get_order_status`, `list_orders`). To start over, stop the app and delete `data/tools.json`. An unreadable file is kept as `tools.json.invalid-<epoch>` on the next write.
 
 ### Errors
 
@@ -155,17 +186,16 @@ Every error is JSON, never HTML:
 ```
 src/main/java/com/agentcore/
 ├── LangchainApplication.java
-├── agent/tool/        ToolConverter (tool definition -> LangChain4j spec)
 ├── common/            Ids (prefix + 24 alphanumerics)
-├── configuration/     AgentLlmProperties (agent.llm.*)
-├── controller/        Chat, Thread, Tool controllers
+├── configuration/     AgentLlmProperties (agent.llm.*), Clock bean
+├── controller/        Chat, Thread controllers
 ├── dto/               request/response DTOs
-├── entity/            Message, ToolDefinition, ...
+├── entity/            Message (sync chat history)
 ├── errors/            ApiException hierarchy + SyncErrorAdvice
 ├── llm/               ModelRouter, ProviderRegistry, LlmGateway
 │   └── provider/      OpenAI-compatible, Anthropic and Gemini adapters (only place with vendor classes)
-├── repository/        ToolRepository
-└── services/          ChatService, MemoryService, ToolRegistryService
+├── services/          ChatService, MemoryService, JokeDictionary
+└── tools/             tool catalog: CRUD, schema validation/conversion, persistence, system tools
 ```
 
 Conversations are kept in memory and are lost on restart.
