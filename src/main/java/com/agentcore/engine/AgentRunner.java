@@ -67,7 +67,7 @@ public class AgentRunner {
             try {
                 LlmResult result = gateway.chat(config.model(),
                         MessageMapper.toChatMessages(config.instructions(), conversations.messages(threadId)),
-                        tools, CallOptions.defaults());
+                        tools, config.options());
                 response = result.response();
                 model = response.modelName() != null ? response.modelName() : result.modelName();
             } catch (ApiException e) {

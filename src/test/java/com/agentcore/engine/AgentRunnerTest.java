@@ -1,5 +1,6 @@
 package com.agentcore.engine;
 
+import com.agentcore.llm.CallOptions;
 import com.agentcore.llm.LlmGateway;
 import com.agentcore.memory.ConversationStore;
 import com.agentcore.memory.StoredMessage;
@@ -79,6 +80,16 @@ class AgentRunnerTest {
         model.enqueueText("Olá!");
         assertThat(run()).isInstanceOfSatisfying(RunOutcome.MessageOutcome.class,
                 o -> assertThat(o.model()).isEqualTo(StubChatModel.MODEL_NAME));
+    }
+
+    @Test
+    void callOptionsReachTheModel() {
+        model.enqueueText("ok");
+        runner.run(threadId, new RunConfig(null, null, config.tools(),
+                new CallOptions(0.7, 0.9, null, false)), RunContext.sync());
+
+        assertThat(model.lastRequest().parameters().temperature()).isEqualTo(0.7);
+        assertThat(model.lastRequest().parameters().topP()).isEqualTo(0.9);
     }
 
     @Test
