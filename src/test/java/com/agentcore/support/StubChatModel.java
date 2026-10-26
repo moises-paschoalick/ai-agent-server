@@ -12,6 +12,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -31,12 +33,26 @@ public class StubChatModel implements ChatModel {
     private final Deque<Object> script = new ArrayDeque<>();
     private final List<ChatRequest> requests = new ArrayList<>();
 
+    /** A scripted answer delivered only after {@code release} is counted down. */
+    private record Blocking(CountDownLatch release, ChatResponse response) {}
+
     @Override
-    public synchronized ChatResponse doChat(ChatRequest request) {
-        calls.incrementAndGet();
-        lastRequest = request;
-        requests.add(request);
-        Object next = script.poll();
+    public ChatResponse doChat(ChatRequest request) {
+        Object next;
+        synchronized (this) {
+            calls.incrementAndGet();
+            lastRequest = request;
+            requests.add(request);
+            next = script.poll();
+        }
+        if (next instanceof Blocking blocking) {
+            try {
+                blocking.release().await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return blocking.response();
+        }
         if (next instanceof RuntimeException scripted) {
             throw scripted;
         }
@@ -80,6 +96,11 @@ public class StubChatModel implements ChatModel {
 
     public void enqueueToolCalls(TokenUsage usage, ToolExecutionRequest... calls) {
         enqueue(ChatResponse.builder().aiMessage(AiMessage.from(List.of(calls))).modelName(MODEL_NAME).tokenUsage(usage).build());
+    }
+
+    /** Next answer waits for {@code release} (to test cancellation while the model is running). */
+    public synchronized void enqueueBlockingText(CountDownLatch release, String text) {
+        script.add(new Blocking(release, ChatResponse.builder().aiMessage(AiMessage.from(text)).modelName(MODEL_NAME).build()));
     }
 
     public synchronized void enqueueFailure(RuntimeException failure) {

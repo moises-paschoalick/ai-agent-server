@@ -7,6 +7,8 @@ import com.agentcore.common.Page;
 import com.agentcore.errors.NotFoundException;
 import com.agentcore.memory.ConversationStore;
 import com.agentcore.memory.StoredMessage;
+import com.agentcore.runs.RunGuard;
+import com.agentcore.runs.ThreadLocks;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.JsonNode;
 
@@ -18,16 +20,23 @@ import java.util.List;
 public class MessagesController {
 
     private final ConversationStore conversations;
+    private final ThreadLocks locks;
+    private final RunGuard guard;
 
-    public MessagesController(ConversationStore conversations) {
+    public MessagesController(ConversationStore conversations, ThreadLocks locks, RunGuard guard) {
         this.conversations = conversations;
+        this.locks = locks;
+        this.guard = guard;
     }
 
     @PostMapping
     public MessageView create(@PathVariable String threadId, @RequestBody(required = false) JsonNode body) {
         conversations.thread(threadId);
         StoredMessage message = MessageInput.parse(body).toStored(threadId);
-        conversations.append(threadId, message);
+        locks.withLock(threadId, () -> {
+            guard.noActiveRunForMessage(threadId);
+            conversations.append(threadId, message);
+        });
         return MessageView.of(message);
     }
 
