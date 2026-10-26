@@ -3,11 +3,10 @@ package com.agentcore.agent.tool;
 import com.agentcore.entity.ToolDefinition;
 import com.agentcore.entity.ToolProperty;
 
-import dev.langchain4j.agent.tool.ToolParameters;
 import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.model.chat.request.json.*;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -17,36 +16,34 @@ public class ToolConverter {
 
         Map<String, ToolProperty> parameters = tool.getParameters().getProperties();
 
-        Map<String, Map<String, Object>> schemaProperties = new HashMap<>();
-        List<String> required = tool.getParameters().getRequired();
+        JsonObjectSchema.Builder schema = JsonObjectSchema.builder();
+        List<String> required = new ArrayList<>(tool.getParameters().getRequired());
 
         for (Map.Entry<String, ToolProperty> entry : parameters.entrySet()) {
             String name = entry.getKey();
             ToolProperty property = entry.getValue();
 
-            schemaProperties.put(name, convertProperty(property));
+            schema.addProperty(name, convertProperty(property));
 
             if (property.isRequired()) {
                 required.add(name);
             }
         }
 
-        ToolParameters toolParameters = ToolParameters.builder()
-                .properties(schemaProperties)
-                .required(required)
-                .build();
-
         return ToolSpecification.builder()
                 .name(tool.getName())
                 .description(tool.getDescription())
-                .parameters(toolParameters)
+                .parameters(schema.required(required).build())
                 .build();
     }
 
-    private static Map<String, Object> convertProperty(ToolProperty property) {
-        Map<String, Object> map = new HashMap<>();
-        map.put("type", property.getType());
-        map.put("description", property.getDescription());
-        return map;
+    private static JsonSchemaElement convertProperty(ToolProperty property) {
+        String description = property.getDescription();
+        return switch (property.getType()) {
+            case "integer" -> JsonIntegerSchema.builder().description(description).build();
+            case "number"  -> JsonNumberSchema.builder().description(description).build();
+            case "boolean" -> JsonBooleanSchema.builder().description(description).build();
+            default        -> JsonStringSchema.builder().description(description).build();
+        };
     }
 }
