@@ -1,0 +1,20 @@
+{
+  "name": "Orders support (E2E)",
+  "model": "openai:mock-model",
+  "instructions": "Help customers with their orders. Use get_order_status to look up an order.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_order_status",
+        "description": "Current status of an order",
+        "parameters": {
+          "type": "object",
+          "properties": {"order_id": {"type": "string", "description": "Order id, e.g. A-1001"}},
+          "required": ["order_id"]
+        }
+      }
+    }
+  ],
+  "metadata": {"suite": "e2e"}
+}

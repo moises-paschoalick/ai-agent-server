@@ -1,0 +1,23 @@
+{
+  "name": "Weather (E2E)",
+  "model": "openai:mock-model",
+  "instructions": "Answer questions about the weather. Use get_weather.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Current weather in a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {"type": "string"},
+            "unit": {"type": "string", "enum": ["celsius", "fahrenheit"]}
+          },
+          "required": ["city"]
+        }
+      }
+    }
+  ],
+  "metadata": {"suite": "e2e"}
+}

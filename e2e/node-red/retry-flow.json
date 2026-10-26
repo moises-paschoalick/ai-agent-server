@@ -1,0 +1,456 @@
+[
+  {
+    "id": "37c2d433aae6f515",
+    "type": "tab",
+    "label": "Retry (E2E)",
+    "disabled": false,
+    "info": "E2E: with a run in requires_action a new message is refused (400); after cancel it is accepted (200).\nUses ASSISTANTS_BASE_URL, ASSISTANTS_API_KEY and ORDERS_ASSISTANT_ID."
+  },
+  {
+    "type": "http in",
+    "url": "/e2e/retry",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "wires": [
+      [
+        "6c746d1525365638"
+      ]
+    ],
+    "id": "42c019e9509730e6",
+    "z": "37c2d433aae6f515",
+    "name": "POST /e2e/retry",
+    "x": 160,
+    "y": 60
+  },
+  {
+    "type": "function",
+    "func": "// The only place with connection settings: point these variables at api.openai.com to run against OpenAI.\nmsg.cfg = {\n    baseUrl: env.get(\"ASSISTANTS_BASE_URL\"),\n    apiKey: env.get(\"ASSISTANTS_API_KEY\"),\n    assistantId: env.get(\"ORDERS_ASSISTANT_ID\")\n};\nmsg.question = \"What is the status of order B-2002?\";\nmsg.result = { scenario: \"retry\" };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "d71cf9ddbc975532"
+      ]
+    ],
+    "id": "6c746d1525365638",
+    "z": "37c2d433aae6f515",
+    "name": "config",
+    "x": 380,
+    "y": 60
+  },
+  {
+    "type": "function",
+    "func": "function request(msg, method, path, body) {\n    msg.method = method;\n    msg.url = msg.cfg.baseUrl + path;\n    msg.headers = { \"Authorization\": \"Bearer \" + msg.cfg.apiKey, \"Content-Type\": \"application/json\", \"OpenAI-Beta\": \"assistants=v2\" };\n    if (body === undefined) { delete msg.payload; } else { msg.payload = body; }\n    return msg;\n}\n// C1: thread with the user's question\nreturn request(msg, \"POST\", \"/threads\", { messages: [{ role: \"user\", content: msg.question }] });",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "a40e994cdeece410"
+      ]
+    ],
+    "id": "d71cf9ddbc975532",
+    "z": "37c2d433aae6f515",
+    "name": "C1 create thread",
+    "x": 600,
+    "y": 60
+  },
+  {
+    "type": "http request",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "744c669772c45fdd"
+      ]
+    ],
+    "id": "a40e994cdeece410",
+    "z": "37c2d433aae6f515",
+    "name": "POST /threads",
+    "x": 820,
+    "y": 60
+  },
+  {
+    "type": "function",
+    "func": "function request(msg, method, path, body) {\n    msg.method = method;\n    msg.url = msg.cfg.baseUrl + path;\n    msg.headers = { \"Authorization\": \"Bearer \" + msg.cfg.apiKey, \"Content-Type\": \"application/json\", \"OpenAI-Beta\": \"assistants=v2\" };\n    if (body === undefined) { delete msg.payload; } else { msg.payload = body; }\n    return msg;\n}\n// C3: start a run of the assistant on the thread\nmsg.threadId = msg.payload.id;\nreturn request(msg, \"POST\", \"/threads/\" + msg.threadId + \"/runs\", { assistant_id: msg.cfg.assistantId });",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "f0d43b158b1a40c1"
+      ]
+    ],
+    "id": "744c669772c45fdd",
+    "z": "37c2d433aae6f515",
+    "name": "C3 create run",
+    "x": 1040,
+    "y": 60
+  },
+  {
+    "type": "http request",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "212ac10c7b33efa1"
+      ]
+    ],
+    "id": "f0d43b158b1a40c1",
+    "z": "37c2d433aae6f515",
+    "name": "POST /runs",
+    "x": 1260,
+    "y": 60
+  },
+  {
+    "type": "function",
+    "func": "function request(msg, method, path, body) {\n    msg.method = method;\n    msg.url = msg.cfg.baseUrl + path;\n    msg.headers = { \"Authorization\": \"Bearer \" + msg.cfg.apiKey, \"Content-Type\": \"application/json\", \"OpenAI-Beta\": \"assistants=v2\" };\n    if (body === undefined) { delete msg.payload; } else { msg.payload = body; }\n    return msg;\n}\n// C4: poll the run (at most 40 times)\nif (msg.payload && msg.payload.object === \"thread.run\") { msg.runId = msg.payload.id; }\nmsg.polls = (msg.polls || 0) + 1;\nif (msg.polls > 40) {\n    msg.payload = Object.assign(msg.result, { status: \"timeout\" });\n    return [null, msg];\n}\nreturn [request(msg, \"GET\", \"/threads/\" + msg.threadId + \"/runs/\" + msg.runId), null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "38a5264e6693d084"
+      ],
+      [
+        "cd70192a9127750d"
+      ]
+    ],
+    "id": "212ac10c7b33efa1",
+    "z": "37c2d433aae6f515",
+    "name": "C4 get run",
+    "x": 380,
+    "y": 140
+  },
+  {
+    "type": "http request",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "53109e6d0105e179"
+      ]
+    ],
+    "id": "38a5264e6693d084",
+    "z": "37c2d433aae6f515",
+    "name": "GET /runs/{id}",
+    "x": 600,
+    "y": 140
+  },
+  {
+    "type": "switch",
+    "property": "payload.status",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "queued",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "in_progress",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "requires_action",
+        "vt": "str"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 4,
+    "wires": [
+      [
+        "399c77f34c2292f0"
+      ],
+      [
+        "399c77f34c2292f0"
+      ],
+      [
+        "fbdea55201f67de7"
+      ],
+      [
+        "281766ec273b5ab3"
+      ]
+    ],
+    "id": "53109e6d0105e179",
+    "z": "37c2d433aae6f515",
+    "name": "status?",
+    "x": 820,
+    "y": 140
+  },
+  {
+    "type": "delay",
+    "pauseType": "delay",
+    "timeout": "500",
+    "timeoutUnits": "milliseconds",
+    "rate": "1",
+    "nbRateUnits": "1",
+    "rateUnits": "second",
+    "randomFirst": "1",
+    "randomLast": "5",
+    "randomUnits": "seconds",
+    "drop": false,
+    "allowrate": false,
+    "outputs": 1,
+    "wires": [
+      [
+        "212ac10c7b33efa1"
+      ]
+    ],
+    "id": "399c77f34c2292f0",
+    "z": "37c2d433aae6f515",
+    "name": "wait 500 ms",
+    "x": 820,
+    "y": 220
+  },
+  {
+    "type": "function",
+    "func": "function request(msg, method, path, body) {\n    msg.method = method;\n    msg.url = msg.cfg.baseUrl + path;\n    msg.headers = { \"Authorization\": \"Bearer \" + msg.cfg.apiKey, \"Content-Type\": \"application/json\", \"OpenAI-Beta\": \"assistants=v2\" };\n    if (body === undefined) { delete msg.payload; } else { msg.payload = body; }\n    return msg;\n}\n// C2 while the run waits for tool outputs: must be refused\nreturn request(msg, \"POST\", \"/threads/\" + msg.threadId + \"/messages\", { role: \"user\", content: \"Any news?\" });",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "8be0034d0408302f"
+      ]
+    ],
+    "id": "fbdea55201f67de7",
+    "z": "37c2d433aae6f515",
+    "name": "C2 try a message",
+    "x": 1040,
+    "y": 140
+  },
+  {
+    "type": "http request",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "e678d8dd556bc238"
+      ]
+    ],
+    "id": "8be0034d0408302f",
+    "z": "37c2d433aae6f515",
+    "name": "POST /messages (refused)",
+    "x": 1260,
+    "y": 140
+  },
+  {
+    "type": "function",
+    "func": "function request(msg, method, path, body) {\n    msg.method = method;\n    msg.url = msg.cfg.baseUrl + path;\n    msg.headers = { \"Authorization\": \"Bearer \" + msg.cfg.apiKey, \"Content-Type\": \"application/json\", \"OpenAI-Beta\": \"assistants=v2\" };\n    if (body === undefined) { delete msg.payload; } else { msg.payload = body; }\n    return msg;\n}\nmsg.result.firstMessage = msg.statusCode;\nmsg.result.firstError = msg.payload && msg.payload.error ? msg.payload.error.message : null;\n// C8: cancel the active run\nreturn request(msg, \"POST\", \"/threads/\" + msg.threadId + \"/runs/\" + msg.runId + \"/cancel\", {});",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "74e442cd4fba282e"
+      ]
+    ],
+    "id": "e678d8dd556bc238",
+    "z": "37c2d433aae6f515",
+    "name": "C8 cancel run",
+    "x": 1480,
+    "y": 140
+  },
+  {
+    "type": "http request",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "39a8616f6f709136"
+      ]
+    ],
+    "id": "74e442cd4fba282e",
+    "z": "37c2d433aae6f515",
+    "name": "POST /cancel",
+    "x": 1700,
+    "y": 140
+  },
+  {
+    "type": "function",
+    "func": "function request(msg, method, path, body) {\n    msg.method = method;\n    msg.url = msg.cfg.baseUrl + path;\n    msg.headers = { \"Authorization\": \"Bearer \" + msg.cfg.apiKey, \"Content-Type\": \"application/json\", \"OpenAI-Beta\": \"assistants=v2\" };\n    if (body === undefined) { delete msg.payload; } else { msg.payload = body; }\n    return msg;\n}\nmsg.result.cancel = msg.payload.status;\n// C2 again: with no active run the same message is accepted\nreturn request(msg, \"POST\", \"/threads/\" + msg.threadId + \"/messages\", { role: \"user\", content: \"Any news?\" });",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "3054240c828b9600"
+      ]
+    ],
+    "id": "39a8616f6f709136",
+    "z": "37c2d433aae6f515",
+    "name": "C2 retry the message",
+    "x": 1040,
+    "y": 300
+  },
+  {
+    "type": "http request",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "wires": [
+      [
+        "c3f6ab6f41d3e110"
+      ]
+    ],
+    "id": "3054240c828b9600",
+    "z": "37c2d433aae6f515",
+    "name": "POST /messages (accepted)",
+    "x": 1260,
+    "y": 300
+  },
+  {
+    "type": "function",
+    "func": "msg.result.retryMessage = msg.statusCode;\nmsg.payload = msg.result;\nmsg.statusCode = 200;\nmsg.headers = { \"Content-Type\": \"application/json\" };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "544bf65699e935b1"
+      ]
+    ],
+    "id": "c3f6ab6f41d3e110",
+    "z": "37c2d433aae6f515",
+    "name": "respond result",
+    "x": 1480,
+    "y": 300
+  },
+  {
+    "type": "function",
+    "func": "// Any other final status (failed, incomplete, expired...) is reported as is\nmsg.result.status = msg.payload.status || \"error\";\nmsg.result.lastError = msg.payload.last_error || msg.payload.error || null;\nmsg.payload = msg.result;\nmsg.statusCode = 200;\nmsg.headers = { \"Content-Type\": \"application/json\" };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "544bf65699e935b1"
+      ]
+    ],
+    "id": "281766ec273b5ab3",
+    "z": "37c2d433aae6f515",
+    "name": "respond other status",
+    "x": 1040,
+    "y": 220
+  },
+  {
+    "type": "function",
+    "func": "msg.statusCode = 200;\nmsg.headers = { \"Content-Type\": \"application/json\" };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "wires": [
+      [
+        "544bf65699e935b1"
+      ]
+    ],
+    "id": "cd70192a9127750d",
+    "z": "37c2d433aae6f515",
+    "name": "respond timeout",
+    "x": 600,
+    "y": 220
+  },
+  {
+    "type": "http response",
+    "statusCode": "",
+    "headers": {},
+    "wires": [],
+    "id": "544bf65699e935b1",
+    "z": "37c2d433aae6f515",
+    "name": "http response",
+    "x": 1700,
+    "y": 300
+  }
+]
