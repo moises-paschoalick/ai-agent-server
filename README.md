@@ -2,7 +2,7 @@
 
 Agent server in Java/Spring with LangChain4j. The goal is an API compatible with the OpenAI Assistants API (`/v1`), with tools executed both on the server and by the client, routed to multiple LLM providers. The full plan lives in [`docs/prds/agentcore-master-spec.md`](docs/prds/agentcore-master-spec.md) and is split into features under [`docs/features/`](docs/features/).
 
-> **Status:** early stage. The sync API manages threads and returns JSON errors; `/chat` does not call the LLM yet (it echoes `processing: <prompt>`).
+> **Status:** early stage. The sync API manages threads and returns JSON errors; `/chat` answers with the LLM and runs server-side tools; client tools in `/chat` are not supported yet (feature 005).
 
 ---
 
@@ -89,6 +89,8 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_LLM_MAX_RETRIES` | `2` | client retries (overridable per provider) |
 | `AGENT_DATA_DIR` | `./data` | directory of `tools.json` (git-ignored) |
 | `AGENT_TIMEZONE` | `America/Sao_Paulo` | time zone of the `get_current_datetime` system tool |
+| `AGENT_MAX_TOOL_ROUNDS` | `10` | server-side tool rounds per user message before stopping |
+| `AGENT_CHAT_SYSTEM_PROMPT` | (empty) | system prompt sent by `/chat` |
 
 `LLM_API_KEY`, `AGENT_LLM_MODEL` and `AGENT_LLM_BASE_URL` from older setups still work. Environment variables work as well as `.env`. Never commit keys.
 
@@ -120,7 +122,7 @@ Tests run without network and without `.env`: `src/test/resources/config/applica
 | `GET` | `/threads` | list conversation ids |
 | `GET` | `/threads/{id}/history` | messages of a conversation (404 if unknown) |
 | `DELETE` | `/threads/{id}` | delete → `{"message":"Thread deleted"}` (404 if unknown) |
-| `POST` | `/chat` | `{"conversationId","prompt"}`; 404 if the conversation does not exist |
+| `POST` | `/chat` | `{"conversationId","prompt"}` → `{"text"}` answered by the default model with the tool catalog; 404 if the conversation does not exist; 429/502/504 on LLM errors |
 | `GET` | `/tools` | every tool the model can call, each with `kind` `dynamic` or `system` |
 | `GET` | `/tools/{name}` | one tool (404 if unknown) |
 | `POST` | `/tools` | create a dynamic tool → 201 |
@@ -134,6 +136,15 @@ curl -s -X POST http://localhost:8080/chat \
   -d "{\"conversationId\":\"$ID\",\"prompt\":\"hello\"}"
 curl -s http://localhost:8080/threads/$ID/history
 ```
+
+### How `/chat` works
+
+1. A pending client tool call from the previous turn is closed with `Tool call not executed.`
+2. The user message is stored and the history + every catalog tool go to the default model.
+3. System tools (e.g. `get_current_datetime`) run on the server and the model is called again, up to `AGENT_MAX_TOOL_ROUNDS` rounds.
+4. The text answer is returned. If the model asks for a client tool, `/chat` answers with a notice naming it (the `tool_call` cycle arrives with feature 005).
+
+`/threads/{id}/history` lists only user messages and text answers; tool calls stay internal.
 
 ### Tools
 
@@ -190,11 +201,12 @@ src/main/java/com/agentcore/
 ├── configuration/     AgentLlmProperties (agent.llm.*), Clock bean
 ├── controller/        Chat, Thread controllers
 ├── dto/               request/response DTOs
-├── entity/            Message (sync chat history)
 ├── errors/            ApiException hierarchy + SyncErrorAdvice
 ├── llm/               ModelRouter, ProviderRegistry, LlmGateway
 │   └── provider/      OpenAI-compatible, Anthropic and Gemini adapters (only place with vendor classes)
-├── services/          ChatService, MemoryService, JokeDictionary
+├── engine/            AgentRunner (agent loop), RunOutcome, MessageMapper, LlmFailures
+├── memory/            ConversationStore, StoredMessage (own history model)
+├── services/          ChatService, JokeDictionary
 └── tools/             tool catalog: CRUD, schema validation/conversion, persistence, system tools
 ```
 

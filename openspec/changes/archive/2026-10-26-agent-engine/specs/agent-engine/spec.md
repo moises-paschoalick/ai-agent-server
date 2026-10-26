@@ -1,0 +1,105 @@
+# Spec Delta
+
+## Purpose
+
+Conduz a conversa com o modelo de linguagem: envia o histórico e as tools disponíveis, executa no servidor as system tools que o modelo pedir, para quando o modelo pede uma tool do cliente e grava no histórico tudo o que aconteceu, para que a conversa possa continuar depois.
+
+## ADDED Requirements
+
+### Requirement: Chamada ao modelo com histórico e tools
+A cada passo, o motor SHALL enviar ao modelo as instruções da execução (quando houver) como primeira mensagem, seguidas do histórico da conversa em ordem, e a lista de tools disponíveis (as tools informadas mais as system tools), pedindo uma tool por vez.
+
+#### Scenario: Histórico e tools enviados
+- **WHEN** uma conversa tem uma mensagem do usuário e o motor é executado com instruções e o catálogo de tools
+- **THEN** o modelo recebe a mensagem de sistema com as instruções, depois a mensagem do usuário
+- **AND** recebe as tools do catálogo e `get_current_datetime`
+
+#### Scenario: Sem instruções
+- **WHEN** o motor é executado sem instruções
+- **THEN** o modelo não recebe mensagem de sistema
+
+### Requirement: Resposta em texto encerra a execução
+Quando o modelo responder só com texto, o motor SHALL gravar a resposta no histórico como mensagem do assistente e terminar com resultado de mensagem, devolvendo o texto.
+
+#### Scenario: Resposta direta
+- **WHEN** o modelo responde "Olá!"
+- **THEN** a execução termina com a mensagem "Olá!"
+- **AND** o histórico ganha a mensagem do assistente "Olá!"
+
+### Requirement: System tools executadas no servidor
+Quando o modelo pedir apenas system tools, o motor SHALL executá-las, gravar no histórico o pedido e cada resultado, e chamar o modelo de novo com o histórico atualizado.
+
+#### Scenario: Data e hora antes de responder
+- **WHEN** o modelo pede `get_current_datetime` e, na chamada seguinte, responde em texto
+- **THEN** o modelo é chamado duas vezes
+- **AND** a segunda chamada contém o pedido da tool e o resultado com a data e hora atual
+- **AND** a execução termina com o texto da segunda resposta
+
+#### Scenario: Erro numa system tool
+- **WHEN** a execução de uma system tool falha
+- **THEN** o resultado gravado e enviado ao modelo é uma mensagem de erro, e o loop continua
+
+#### Scenario: Tool que não existe
+- **WHEN** o modelo pede uma tool que não está no catálogo nem entre as system tools
+- **THEN** o resultado gravado e enviado ao modelo informa que a tool é desconhecida, e o loop continua
+
+### Requirement: Tool do cliente interrompe a execução
+Quando o modelo pedir pelo menos uma tool dinâmica, o motor SHALL executar as system tools pedidas no mesmo turno, gravar seus resultados e terminar com resultado de tool calls pendentes, contendo id, nome e argumentos (string JSON exatamente como o modelo enviou) de cada tool dinâmica pedida, sem chamar o modelo de novo.
+
+#### Scenario: Uma tool dinâmica
+- **WHEN** o modelo pede `get_order_status` com argumentos `{"order_id":"A-1001"}`
+- **THEN** a execução termina com uma tool call pendente `get_order_status` e argumentos `{"order_id":"A-1001"}`
+- **AND** o modelo foi chamado uma única vez
+
+#### Scenario: Turno misto
+- **WHEN** o modelo pede `get_current_datetime` e `list_orders` na mesma resposta
+- **THEN** `get_current_datetime` é executada e seu resultado gravado
+- **AND** a execução termina com `list_orders` como única pendente
+
+### Requirement: Várias tools no mesmo turno
+Todas as tool calls de uma mesma resposta do modelo SHALL ser gravadas juntas, numa única mensagem do assistente, identificadas como o mesmo turno.
+
+#### Scenario: Duas tools dinâmicas
+- **WHEN** o modelo pede `get_weather` e `get_order_status` na mesma resposta
+- **THEN** o histórico ganha uma única mensagem do assistente com as duas tool calls
+- **AND** a execução termina com as duas pendentes
+
+### Requirement: Identificador de tool call
+Toda tool call SHALL ter um id; quando o provedor não enviar um, o motor gera `call_` seguido de 24 caracteres alfanuméricos.
+
+#### Scenario: Provedor sem id
+- **WHEN** o modelo pede uma tool sem id
+- **THEN** a tool call gravada e devolvida tem id que casa com `^call_[A-Za-z0-9]{24}$`
+
+### Requirement: Limite de rodadas de tool
+O motor SHALL contar as rodadas em que executou system tools e, quando passar de `agent.engine.max-tool-rounds` (padrão 10), gravar uma mensagem do assistente avisando que o limite foi atingido e terminar com resultado incompleto de motivo `max_tool_rounds`, sem chamar o modelo de novo.
+
+#### Scenario: Modelo em loop
+- **WHEN** o limite é 2 e o modelo pede `get_current_datetime` em toda resposta
+- **THEN** o modelo é chamado 3 vezes
+- **AND** a execução termina incompleta com motivo `max_tool_rounds` e o aviso gravado no histórico
+
+### Requirement: Uso de tokens
+O resultado da execução SHALL informar a soma do uso de tokens (entrada, saída e total) de todas as chamadas ao modelo feitas nela.
+
+#### Scenario: Duas chamadas
+- **WHEN** a execução faz duas chamadas, de 10 e 20 tokens totais
+- **THEN** o resultado informa 30 tokens totais
+
+### Requirement: Erros do modelo tipados
+Quando a chamada ao modelo falhar, o motor SHALL terminar com resultado de falha de código `rate_limit_exceeded` (limite de requisições), `timeout` (tempo esgotado) ou `server_error` (demais erros), com mensagem que não contém a chave de API nem a mensagem original do provedor. O histórico não ganha resposta do assistente.
+
+#### Scenario: Limite de requisições
+- **WHEN** o provedor recusa a chamada por limite de requisições
+- **THEN** a execução termina com falha `rate_limit_exceeded`
+
+#### Scenario: Erro com detalhes sensíveis
+- **WHEN** o provedor falha com uma mensagem que contém uma chave de API
+- **THEN** a execução termina com falha `server_error` e a mensagem não contém a chave
+
+### Requirement: Tool calls sem resultado fechadas
+Antes de gravar uma nova mensagem do usuário, o sistema SHALL gravar o resultado `Tool call not executed.` para cada tool call da conversa que ainda não tenha resultado, para que o histórico enviado ao modelo seja sempre válido.
+
+#### Scenario: Usuário segue sem devolver o resultado
+- **WHEN** a última resposta do modelo pediu `get_order_status` e o usuário envia uma nova mensagem
+- **THEN** o histórico ganha o resultado `Tool call not executed.` para essa tool call, antes da nova mensagem

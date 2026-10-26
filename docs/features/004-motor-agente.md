@@ -2,6 +2,7 @@
 
 **Fase:** 4 · **Depende de:** 002, 003 · **Change OpenSpec sugerida:** `agent-engine`
 **Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-7, D-8), §8, §9, PRD 001
+**Status:** concluída (change `archive/2026-10-26-agent-engine`) · D-8 confirmada · `/chat` já usa o motor (só texto; o `tool_call` fica na 005)
 
 ## Objetivo
 
@@ -24,7 +25,7 @@ Implementar o `AgentRunner`: o loop que chama o LLM, executa system tools no ser
 | RF-M05 | Uso de tokens | `tokenUsage()` acumulado no outcome |
 | RF-M06 | Várias tools no mesmo turno | Um `StoredMessage` ASSISTANT com todos os calls (mesmo `turnId`); LLM só é reinvocado quando todos têm resultado |
 | RF-M07 | Erros do LLM | `RateLimitException` → `FailedOutcome(rate_limit_exceeded)`; `TimeoutException` → `FailedOutcome(server_error, "timeout")`; demais → `FailedOutcome(server_error)`; mensagem nunca contém chave |
-| RF-Q01 | LLM falso | `FakeChatModel` com fila roteirizada (texto, tool calls, exceção), registra os `ChatRequest`; registrado como provedor `fake` em `@TestConfiguration` |
+| RF-Q01 | LLM falso | `StubChatModel` com fila roteirizada (texto, tool calls, exceção), registra os `ChatRequest`; servido pelo provedor `stub` dos testes |
 
 ## Detalhes
 

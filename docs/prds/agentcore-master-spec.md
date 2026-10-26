@@ -114,7 +114,7 @@ Status: **confirmada** pelo autor ou **proposta** (aguarda confirmação; ver se
 | D-5 | Todos os ids são gerados pelo backend (prefixo + 24 alfanuméricos, `SecureRandom`) | confirmada |
 | D-6 | **Multi-provedor.** O core depende só de `ChatModel` e `ChatRequestParameters` genéricos. Classes específicas de fornecedor (`OpenAiChatModel`, `AnthropicChatModel`, `GoogleAiGeminiChatModel` e seus `*ChatRequestParameters`) só podem ser importadas no pacote `llm/provider/`. Nomes de fornecedor podem aparecer como ids de provedor na configuração | confirmada |
 | D-7 | API de baixo nível do LangChain4j (`ChatModel.chat(ChatRequest)`). `AiServices` não é usado, porque executa tools automaticamente e o contrato exige que o cliente execute as dynamic tools | confirmada |
-| D-8 | Histórico em modelo próprio (`StoredMessage`) convertido para `ChatMessage` do LangChain4j a cada chamada, mantendo sob controle os ids `msg_`/`run_`/`call_` e a visibilidade | proposta |
+| D-8 | Histórico em modelo próprio (`StoredMessage`) convertido para `ChatMessage` do LangChain4j a cada chamada, mantendo sob controle os ids `msg_`/`run_`/`call_` e a visibilidade | confirmada |
 | D-9 | Uma run ativa por thread; um lock por thread serializa worker, submit, cancel e inserção de mensagens | confirmada |
 | D-10 | Workers de run em virtual threads | confirmada |
 | D-11 | Campo `model` aceita alias, `provider:modelo` (prefixo só reconhecido se for um id de provedor declarado) ou nome puro (vai para o provedor padrão). Ver seção 10 | confirmada |
@@ -763,7 +763,7 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 
 **Questões em aberto:**
 
-- [ ] Confirmar as decisões propostas D-8, D-12 e D-13 (seção 3)
+- [ ] Confirmar as decisões propostas D-12 e D-13 (seção 3)
 - [ ] Q-1: o front-web migra para /v1 ou fica no contrato síncrono?
 - [ ] Q-2: confirmar `agent.assistants.persist=true` como padrão (e `false` para dados reais)
 - [ ] Q-3: rotas fora de /v1 passam a exigir API key?

@@ -1,8 +1,8 @@
 package com.agentcore.controller;
 
 
-import com.agentcore.entity.Message;
-import com.agentcore.services.MemoryService;
+import com.agentcore.memory.ConversationStore;
+import com.agentcore.memory.StoredMessage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,32 +14,32 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ThreadController {
 
-    private final MemoryService memorySerice;
+    private final ConversationStore conversations;
+
+    /** Visible message of the sync history. */
+    public record HistoryItem(String role, String content) {}
 
     @PostMapping
     public Map<String, String> createThread() {
-        String conversationId = memorySerice.createThread();
-        return Map.of("conversation_id", conversationId);
-
+        return Map.of("conversation_id", conversations.create());
     }
 
     @GetMapping
-    public List<String> listTreads() {
-        return memorySerice.listThreads();
+    public List<String> listThreads() {
+        return conversations.ids();
     }
 
     @GetMapping("/{conversationId}/history")
-    public List<Message> history(@PathVariable String conversationId) {
-        return memorySerice.getHistory(conversationId);
+    public List<HistoryItem> history(@PathVariable String conversationId) {
+        return conversations.messages(conversationId).stream()
+                .filter(StoredMessage::visible)
+                .map(m -> new HistoryItem(m.role().name().toLowerCase(), m.content()))
+                .toList();
     }
 
     @DeleteMapping("/{conversationId}")
     public Map<String, String> delete(@PathVariable String conversationId) {
-
-        memorySerice.deleteThread(conversationId);
+        conversations.delete(conversationId);
         return Map.of("message", "Thread deleted");
-
     }
-
-
 }
