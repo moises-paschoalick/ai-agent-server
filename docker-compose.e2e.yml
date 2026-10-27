@@ -20,7 +20,7 @@ services:
       retries: 15
 
   agentcore:
-    build: .
+    build: ./backend
     image: agentcore:e2e
     environment:
       OPENAI_API_KEY: mock-key
