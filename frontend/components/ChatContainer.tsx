@@ -7,7 +7,7 @@ import { Send, Terminal, Loader2 } from 'lucide-react';
 interface ChatContainerProps {
   messages: Message[];
   onSendMessage: (text: string) => void;
-  onToolSubmit: (toolName: string, output: string) => void;
+  onToolSubmit: (toolName: string, output: string, toolCallId?: string) => void;
   isLoading: boolean;
   currentThreadId: string | null;
   isDebugMode: boolean;

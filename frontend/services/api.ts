@@ -1,139 +1,77 @@
+// Every call goes to /api on this origin; the proxy (Vite in dev, nginx in the container)
+// forwards it to the backend and adds the API key, which never reaches the browser.
+const BASE_URL = '/api';
 
-const BASE_URL = 'http://localhost:5000';
+/** Error answered by the backend, with its `error.message` when the body has one. */
+export class ApiError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const hasBody = init.body !== undefined;
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method: init.method ?? 'GET',
+      headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
+      body: hasBody ? JSON.stringify(init.body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, 'Backend unreachable. Is it running?');
+  }
+  const text = await response.text();
+  let json: any = undefined;
+  try {
+    json = text ? JSON.parse(text) : undefined;
+  } catch {
+    json = undefined;
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, json?.error?.message ?? `HTTP ${response.status}`);
+  }
+  return json as T;
+}
 
 export const apiService = {
-  async createThread(): Promise<{ conversation_id: string }> {
-    const response = await fetch(`${BASE_URL}/threads`, {
+  createThread: () => request<{ conversation_id: string }>('/threads', { method: 'POST' }),
+
+  getThreads: () => request<string[]>('/threads'),
+
+  getThreadHistory: (threadId: string) =>
+    request<{ role: string; content: string }[]>(`/threads/${encodeURIComponent(threadId)}/history`),
+
+  deleteThread: (threadId: string) =>
+    request<{ message: string }>(`/threads/${encodeURIComponent(threadId)}`, { method: 'DELETE' }),
+
+  sendMessage: (conversation_id: string, prompt: string) =>
+    request<any>('/chat', { method: 'POST', body: { conversation_id, prompt } }),
+
+  sendToolResult: (conversation_id: string, tool_name: string, tool_output: string, tool_call_id?: string) =>
+    request<any>('/tools/result', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-    });
-    if (!response.ok) throw new Error('Failed to create thread');
-    return response.json();
-  },
+      body: { conversation_id, tool_name, tool_output, ...(tool_call_id ? { tool_call_id } : {}) },
+    }),
 
-  async registerTool(toolDef: any): Promise<any> {
-    const response = await fetch(`${BASE_URL}/tools`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(toolDef),
-    });
-    if (!response.ok) throw new Error('Failed to register tool');
-    return response.json();
-  },
+  getTools: () => request<any[]>('/tools'),
 
-  async updateTool(name: string, toolDef: any): Promise<any> {
-    const response = await fetch(`${BASE_URL}/tools/${name}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(toolDef),
-    });
-    if (!response.ok) throw new Error('Failed to update tool');
-    return response.json();
-  },
+  registerTool: (toolDef: any) => request<any>('/tools', { method: 'POST', body: toolDef }),
 
-  async getTools(): Promise<any[]> {
-    const response = await fetch(`${BASE_URL}/tools`, {
-      method: 'GET',
-    });
-    if (!response.ok) throw new Error('Failed to fetch tools');
-    return response.json();
-  },
+  updateTool: (name: string, toolDef: any) =>
+    request<any>(`/tools/${encodeURIComponent(name)}`, { method: 'PUT', body: toolDef }),
 
-  async deleteTool(name: string): Promise<any> {
-    const response = await fetch(`${BASE_URL}/tools/${name}`, {
-      method: 'DELETE',
-    });
-    if (!response.ok) throw new Error('Failed to delete tool');
-    return response.json();
-  },
+  deleteTool: (name: string) => request<any>(`/tools/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 
-  async sendMessage(conversation_id: string, prompt: string): Promise<any> {
-    const response = await fetch(`${BASE_URL}/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ conversation_id, prompt }),
-    });
-    if (!response.ok) throw new Error('Failed to send message');
-    return response.json();
-  },
+  getSystemPrompt: () => request<{ system_prompt: string }>('/system-prompt'),
 
-  async sendToolResult(conversation_id: string, tool_name: string, tool_output: string): Promise<any> {
-    const response = await fetch(`${BASE_URL}/tools/result`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ conversation_id, tool_name, tool_output }),
-    });
-    if (!response.ok) throw new Error('Failed to send tool result');
-    return response.json();
-  },
+  updateSystemPrompt: (system_prompt: string) =>
+    request<{ system_prompt: string }>('/system-prompt', { method: 'PUT', body: { system_prompt } }),
 
-  async getThreadHistory(thread_id: string): Promise<any[]> {
-    const response = await fetch(`${BASE_URL}/threads/${thread_id}/history`, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-    });
-    if (!response.ok) throw new Error('Failed to fetch thread history');
-    return response.json();
-  },
+  getModels: () => request<string[]>('/models'),
 
-  async deleteThread(threadId: string): Promise<any> {
-    const response = await fetch(`${BASE_URL}/threads/${threadId}`, {
-      method: 'DELETE',
-    });
-    if (!response.ok) throw new Error('Failed to delete thread');
-    try {
-      return await response.json();
-    } catch {
-      return {}; // Handle 204 or empty response
-    }
-  },
+  getCurrentModel: () => request<{ model: string }>('/model'),
 
-  async getThreads(): Promise<any[]> {
-    const response = await fetch(`${BASE_URL}/threads`, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-    });
-    if (!response.ok) throw new Error('Failed to fetch threads');
-    return response.json();
-  },
-
-  async getSystemPrompt(): Promise<{ system_prompt: string }> {
-    const response = await fetch(`${BASE_URL}/system-prompt`, {
-      method: 'GET',
-    });
-    if (!response.ok) throw new Error('Failed to fetch system prompt');
-    return response.json();
-  },
-
-  async updateSystemPrompt(system_prompt: string): Promise<any> {
-    const response = await fetch(`${BASE_URL}/system-prompt`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ system_prompt }),
-    });
-    if (!response.ok) throw new Error('Failed to update system prompt');
-    return response.json();
-  },
-
-  async getModels(): Promise<string[]> {
-    const response = await fetch(`${BASE_URL}/models`, { method: 'GET' });
-    if (!response.ok) throw new Error('Failed to fetch models');
-    return response.json();
-  },
-
-  async getCurrentModel(): Promise<{ model: string }> {
-    const response = await fetch(`${BASE_URL}/model`, { method: 'GET' });
-    if (!response.ok) throw new Error('Failed to fetch current model');
-    return response.json();
-  },
-
-  async updateModel(model: string): Promise<any> {
-    const response = await fetch(`${BASE_URL}/model`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model }),
-    });
-    if (!response.ok) throw new Error('Failed to update model');
-    return response.json();
-  }
+  updateModel: (model: string) => request<{ model: string }>('/model', { method: 'PUT', body: { model } }),
 };

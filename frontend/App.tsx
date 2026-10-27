@@ -6,6 +6,11 @@ import Toast from './components/Toast';
 import HistoryView from './components/HistoryView';
 import { AssistantConfig, Message, MessageRole, Thread, ToolDefinition } from './types';
 import { apiService } from './services/api';
+import { modelOptions, toThreads, toTools } from './services/mappers';
+
+/** Message of the backend error (error.message) when there is one. */
+const errorMessage = (err: unknown, fallback: string) =>
+  err instanceof Error && err.message ? err.message : fallback;
 
 const App: React.FC = () => {
   // Assistant Settings
@@ -56,37 +61,33 @@ const App: React.FC = () => {
   // Fetch tools helper function
   const fetchTools = useCallback(async () => {
     try {
-      const toolsData = await apiService.getTools();
-      const tools: ToolDefinition[] = toolsData.map((t: any) => ({
-        id: t.name,
-        name: t.name,
-        description: t.description,
-        inputStructure: JSON.stringify(t.parameters, null, 2),
-        is_system: t.is_system
-      }));
+      const tools: ToolDefinition[] = toTools(await apiService.getTools());
       setConfig(prev => ({ ...prev, tools }));
     } catch (err) {
       console.error("Failed to fetch tools", err);
     }
   }, []);
 
-  // Load Models
+  // Load models and tools independently: a failure in one does not hide the other
   useEffect(() => {
     const loadModels = async () => {
+      let models: string[] = [];
       try {
-        const models = await apiService.getModels();
-        setAvailableModels(models);
-        const { model } = await apiService.getCurrentModel();
-
-        setConfig(prev => ({ ...prev, model }));
-
-        // Fetch tools after setting model
-        await fetchTools();
+        models = await apiService.getModels();
       } catch (err) {
-        console.error("Failed to load initial data", err);
+        console.error("Failed to load models", err);
+      }
+      try {
+        const { model } = await apiService.getCurrentModel();
+        setAvailableModels(modelOptions(models, model));
+        setConfig(prev => ({ ...prev, model }));
+      } catch (err) {
+        setAvailableModels(models);
+        console.error("Failed to load current model", err);
       }
     };
     loadModels();
+    fetchTools();
   }, [fetchTools]);
 
   const handleSaveSystemPrompt = async (prompt: string) => {
@@ -94,7 +95,7 @@ const App: React.FC = () => {
       await apiService.updateSystemPrompt(prompt);
       alert('System instructions saved successfully!');
     } catch (err) {
-      setError('Failed to save system instructions.');
+      setError(errorMessage(err, 'Failed to save system instructions.'));
     }
   };
 
@@ -102,7 +103,7 @@ const App: React.FC = () => {
     try {
       await apiService.updateModel(model);
     } catch (err) {
-      setError('Failed to update model.');
+      setError(errorMessage(err, 'Failed to update model.'));
     }
   };
 
@@ -112,22 +113,13 @@ const App: React.FC = () => {
       // Refresh tools list after update
       await fetchTools();
     } catch (err) {
-      setError('Failed to update tool.');
+      setError(errorMessage(err, 'Failed to update tool.'));
     }
   };
 
   const fetchThreads = useCallback(async () => {
     try {
-      const fetchedThreads = await apiService.getThreads();
-      // Map API threads to UI model if needed, or assume backend matches
-      // Backend returns list of dicts. We need to match Thread interface.
-      // Thread interface: { conversation_id, name, createdAt }
-      // Backend returns: { id, messages, created_at, updated_at }
-      const mappedThreads: Thread[] = fetchedThreads.map((t: any) => ({
-        conversation_id: t.id,
-        name: t.name || `Conversation ${t.id.substring(0, 8)}`, // Fallback name
-        createdAt: new Date(t.created_at).getTime()
-      }));
+      const mappedThreads: Thread[] = toThreads(await apiService.getThreads());
       setThreads(mappedThreads);
     } catch (err) {
       console.error("Failed to fetch threads", err);
@@ -148,7 +140,7 @@ const App: React.FC = () => {
       setCurrentThreadId(conversation_id);
       setMessages([]);
     } catch (err) {
-      setError('Erro interno ao processar a requisição. Verifique o backend.');
+      setError(errorMessage(err, 'Erro interno ao processar a requisição. Verifique o backend.'));
     } finally {
       setIsLoading(false);
     }
@@ -175,7 +167,7 @@ const App: React.FC = () => {
       }));
       setMessages(mappedHistory);
     } catch (err) {
-      setError('Erro ao carregar histórico da thread.');
+      setError(errorMessage(err, 'Erro ao carregar histórico da thread.'));
     } finally {
       setIsLoading(false);
     }
@@ -192,7 +184,7 @@ const App: React.FC = () => {
       }
     } catch (err) {
       console.error('Failed to delete thread:', err);
-      alert('Failed to delete thread');
+      setError(errorMessage(err, 'Failed to delete thread'));
     }
   };
 
@@ -203,7 +195,7 @@ const App: React.FC = () => {
       const history = await apiService.getThreadHistory(threadId);
       setHistoryMessages(history);
     } catch (err) {
-      setError('Erro ao carregar histórico completo.');
+      setError(errorMessage(err, 'Erro ao carregar histórico completo.'));
     }
   };
 
@@ -220,7 +212,7 @@ const App: React.FC = () => {
       await fetchTools();
       alert(`Tool ${tool.name} registered successfully!`);
     } catch (err) {
-      setError('Erro ao registrar tool. Verifique o JSON.');
+      setError(errorMessage(err, 'Erro ao registrar tool. Verifique o JSON.'));
     }
   };
 
@@ -237,7 +229,7 @@ const App: React.FC = () => {
       alert(`Tool ${name} deleted successfully!`);
     } catch (err) {
       console.error('Failed to delete tool:', err);
-      alert('Failed to delete tool');
+      setError(errorMessage(err, 'Failed to delete tool'));
     }
   };
 
@@ -263,7 +255,7 @@ const App: React.FC = () => {
       const response = await apiService.sendMessage(currentThreadId, prompt);
       handleApiResponse(response);
     } catch (err) {
-      setError('Erro interno ao processar a requisição. Verifique o backend.');
+      setError(errorMessage(err, 'Erro interno ao processar a requisição. Verifique o backend.'));
     } finally {
       setIsLoading(false);
     }
@@ -296,7 +288,7 @@ const App: React.FC = () => {
   };
 
   // Handle tool result submission
-  const handleToolSubmit = async (toolName: string, output: string) => {
+  const handleToolSubmit = async (toolName: string, output: string, toolCallId?: string) => {
     if (!currentThreadId) return;
 
     const resultMessage: Message = {
@@ -306,6 +298,7 @@ const App: React.FC = () => {
       timestamp: Date.now(),
       toolDetails: {
         toolName,
+        toolCallId,
         toolOutput: output
       }
     };
@@ -314,10 +307,10 @@ const App: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const response = await apiService.sendToolResult(currentThreadId, toolName, output);
+      const response = await apiService.sendToolResult(currentThreadId, toolName, output, toolCallId);
       handleApiResponse(response);
     } catch (err) {
-      setError('Erro ao enviar resultado da tool.');
+      setError(errorMessage(err, 'Erro ao enviar resultado da tool.'));
     } finally {
       setIsLoading(false);
     }

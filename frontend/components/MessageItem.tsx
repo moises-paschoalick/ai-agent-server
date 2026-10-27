@@ -5,7 +5,7 @@ import { User, Bot, Wrench, ChevronRight, Copy, Check } from 'lucide-react';
 
 interface MessageItemProps {
   message: Message;
-  onToolSubmit: (toolName: string, output: string) => void;
+  onToolSubmit: (toolName: string, output: string, toolCallId?: string) => void;
   isDebugMode: boolean;
 }
 
@@ -79,7 +79,7 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, onToolSubmit, isDebu
                     rows={2}
                   />
                   <button 
-                    onClick={() => onToolSubmit(message.toolDetails?.toolName || '', toolOutput)}
+                    onClick={() => onToolSubmit(message.toolDetails?.toolName || '', toolOutput, message.toolDetails?.toolCallId)}
                     className="self-end px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white rounded text-xs font-bold transition flex items-center space-x-1"
                   >
                     <span>Submit Result</span>
