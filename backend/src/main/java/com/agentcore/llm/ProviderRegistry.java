@@ -56,6 +56,11 @@ public class ProviderRegistry {
         return declaredTypes.containsKey(providerId);
     }
 
+    /** Declared with an api-key. */
+    public boolean isActive(String providerId) {
+        return active.containsKey(providerId);
+    }
+
     /** Active provider, or 400 when it is declared without a key. */
     public LlmProvider provider(String providerId) {
         LlmProvider provider = active.get(providerId);

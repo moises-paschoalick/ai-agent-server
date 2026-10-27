@@ -5,6 +5,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.boot.context.properties.bind.Name;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -25,10 +26,16 @@ public record AgentLlmProperties(
     }
 
     /**
-     * One declared provider. Empty {@code apiKey} keeps it declared but inactive.
+     * One declared provider. Empty {@code apiKey} keeps it declared but inactive;
+     * {@code models} only feeds the model list shown to clients (GET /models).
      */
     public record Provider(String type, String apiKey, String baseUrl,
-                           Duration timeout, Integer maxRetries, Integer maxTokens) {
+                           Duration timeout, Integer maxRetries, Integer maxTokens, List<String> models) {
+
+        public Provider {
+            models = models == null ? List.of()
+                    : models.stream().map(String::strip).filter(m -> !m.isEmpty()).toList();
+        }
 
         public boolean active() {
             return apiKey != null && !apiKey.isBlank();

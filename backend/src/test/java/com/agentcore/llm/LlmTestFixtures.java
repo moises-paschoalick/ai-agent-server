@@ -21,11 +21,11 @@ final class LlmTestFixtures {
     }
 
     static AgentLlmProperties.Provider active(String type) {
-        return new AgentLlmProperties.Provider(type, "key", null, null, null, null);
+        return new AgentLlmProperties.Provider(type, "key", null, null, null, null, null);
     }
 
     static AgentLlmProperties.Provider inactive(String type) {
-        return new AgentLlmProperties.Provider(type, "", null, null, null, null);
+        return new AgentLlmProperties.Provider(type, "", null, null, null, null, null);
     }
 
     static AgentLlmProperties properties(String defaultModel,
