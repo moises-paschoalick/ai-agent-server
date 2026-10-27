@@ -39,7 +39,7 @@ Transformar o `/ai/joke` num health check do modelo que também é um easter egg
 
 ## Arquivos afetados
 
-- [`controller/PromptController.java`](../../src/main/java/com/agentcore/controller/PromptController.java)
+- [`controller/PromptController.java`](../../backend/src/main/java/com/agentcore/controller/PromptController.java)
 - novo dicionário em `src/main/resources/`
 - [`README.md`](../../README.md) (remover a linha e a menção no status)
 

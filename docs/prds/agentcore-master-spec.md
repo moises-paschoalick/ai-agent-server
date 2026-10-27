@@ -1,6 +1,6 @@
 # SPEC — AgentCore (ia-java-spring-langchain4j)
 
-Oct 25, 2026 · @Moisés · versão 0.2 (unifica `spec.md` e `SPEC-assistants-api-compat.txt`)
+Oct 25, 2026 · @Moisés · versão 0.3 (0.2 unificou `spec.md` e `SPEC-assistants-api-compat.txt`; 0.3, de 26/10/2026, adiciona o monorepo com o frontend, Fase 8)
 
 ## 1. Introdução
 
@@ -29,11 +29,12 @@ Nenhuma lógica do fluxo muda: caminhos, corpos, status HTTP, formatos de erro e
 | C7 | `GET /v1/threads/{id}/runs` | `first_id`, `data[0].thread_id` |
 | C8 | `POST /v1/threads/{id}/runs/{run_id}/cancel` | status 200 |
 
-**Escopo.** Inclui fundação técnica, provedores de LLM, tools, motor do agente, contrato síncrono, segurança, API /v1, testes e deploy em container.
+**Escopo.** Inclui fundação técnica, provedores de LLM, tools, motor do agente, contrato síncrono, segurança, API /v1, testes e deploy em container. A partir da Fase 8 inclui também o playground web (`frontend/`), no mesmo repositório (monorepo).
 
 **Fora do escopo.**
 
-- Interface web, multi-tenant e múltiplas instâncias / fila externa de runs.
+- Multi-tenant, login de usuários e múltiplas instâncias / fila externa de runs.
+- Interface web para o /v1 (o playground da Fase 8 usa só o contrato síncrono, Q-1).
 - Streaming (`stream: true` / SSE) e run steps (`/runs/{id}/steps`).
 - Files, vector stores, `file_search`, `code_interpreter` e imagens.
 - Persistência de threads, mensagens e runs (somem num restart) e persistência em banco de dados.
@@ -121,6 +122,9 @@ Status: **confirmada** pelo autor ou **proposta** (aguarda confirmação; ver se
 | D-12 | Toda rota exige `Authorization: Bearer <chave>` de `agent.api-keys`, exceto `GET /health` e `OPTIONS` (Q-3, decidido em 2026-10-26) | confirmada |
 | D-14 | `/ai/joke` é mantido como health check do LLM e easter egg: não aparece no README nem nas tabelas públicas de endpoints, só neste documento | confirmada |
 | D-13 | Dois formatos de erro, escolhidos pelo caminho: síncrono `{"error":{"message","code"}}` e /v1 `{"error":{"message","type","param","code"}}` (decidido em 2026-10-26) | confirmada |
+| D-15 | **Monorepo.** O backend Java fica em `backend/` e o playground web em `frontend/`. Na raiz ficam `docs/`, `openspec/`, `e2e/`, composes, CI e README. O front vem do projeto Python (`front-web`) só com os arquivos, sem o histórico (decidido em 2026-10-26) | confirmada |
+| D-16 | O front chama o backend pela mesma origem (`/api`), por um proxy (Vite em dev, nginx no container) que injeta `Authorization: Bearer`. A chave nunca vai para o JavaScript do navegador e o backend não precisa de CORS (decidido em 2026-10-26) | confirmada |
+| D-17 | `GET /models` no contrato síncrono lista o modelo padrão, os aliases e os modelos declarados por provedor ativo, para o seletor do front (decidido em 2026-10-26) | confirmada |
 
 ## 4. Requisitos funcionais
 
@@ -211,6 +215,18 @@ Cada requisito só é dado como pronto quando o critério de aceite passa num te
 | RF-Q03 | E2E com Node-RED | Fluxos fictícios com dynamic tool executada pelo Node-RED, reaproveitados do projeto Python |
 | RF-Q04 | Container | Dockerfile (bootJar, JRE 21) + `docker-compose`; deploy compatível com Railway |
 
+### Fase 8 — Frontend e monorepo
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| RF-W01 | Monorepo | Java em `backend/` com histórico preservado (`git mv`); `cd backend && ./gradlew test` passa; links de docs resolvem |
+| RF-W02 | Front no repositório | `frontend/` com a versão atual do `front-web` do projeto Python, sem chave nem restos do AI Studio |
+| RF-W03 | Cliente adaptado ao backend | Base `/api`; `GET /threads` como lista de ids; `kind` para tools de sistema; `tool_call_id` no `/tools/result`; `error.message` do backend exibido |
+| RF-W04 | Chave fora do navegador | Proxy injeta `Authorization`; chave ausente do bundle e de variáveis `VITE_*` (D-16) |
+| RF-W05 | Lista de modelos | `GET /models` → lista de strings: padrão, aliases e `agent.llm.providers.<id>.models` dos provedores ativos (D-17) |
+| RF-W06 | Compose e CI | `docker compose up --build` sobe front e back; E2E continua verde; CI testa o backend e faz o build do front |
+| RF-W07 | Documentação | README do monorepo, deploy de dois serviços na Railway, `frontend/README.md` |
+
 ## 5. Requisitos não funcionais
 
 Segurança e consistência sob concorrência são as prioridades; desempenho fica limitado pela latência do LLM, não pelo servidor.
@@ -233,6 +249,7 @@ Segurança e consistência sob concorrência são as prioridades; desempenho fic
 | RNF-14 | Instância única | Estado em memória; documentado no README |
 | RNF-15 | Manutenibilidade | Pacotes por responsabilidade (seção 7); cobertura de testes no motor, no roteamento de modelo e na máquina de estados |
 | RNF-16 | Portabilidade | Deploy em container compatível com Railway |
+| RNF-17 | Segurança | O front publicado nunca expõe a chave da API ao navegador; o acesso ao front deve ser protegido quando público (R-11, Q-12) |
 
 ## 6. Configuração
 
@@ -310,6 +327,8 @@ A arquitetura tem quatro camadas: segurança, controllers (síncronos e /v1), mo
    openai-compatible  openai-compatible  anthropic          gemini
    (OpenAI, Grok)     (OpenRouter)       (Claude)           (Gemini)
 ```
+
+Na Fase 8 o front-web passa a viver em `frontend/` e chega ao `api.sync` por um proxy de mesma origem (`/api`), que injeta a chave (D-16).
 
 O `AgentRunner` é o centro: recebe a run do worker (ou a chamada síncrona), pede ao `ModelRouter` o provedor, chama o `ChatModel`, executa as system tools e devolve `ToolCallsOutcome` quando a tool é do cliente.
 
@@ -481,6 +500,7 @@ Usado pelo front-web e pelos testes. Exige `Authorization: Bearer <chave>` em to
 | `POST /tools/result {conversation_id, tool_name, tool_output, tool_call_id?}` | ver abaixo |
 | `GET /tools`, `POST /tools`, `GET/PUT/DELETE /tools/{name}` | catálogo com `kind`; CRUD de dynamic tools (persistido em `data/tools.json`, seed fictício `get_weather`, `get_order_status`, `list_orders`) |
 | `GET/PUT /system-prompt` (`{"system_prompt"}`), `GET/PUT /model` (`{"model"}`) | configuração global do `/chat`, em memória até o reinício |
+| `GET /models` | 200 `["<padrão>", "<alias>", "<provedor:modelo>", ...]` sem duplicatas, para o seletor do front (D-17, Fase 8) |
 
 O `/chat` usa o catálogo global `/tools` + system tools, o prompt de `/system-prompt` e o modelo de `/model`. Chamadas síncronas pegam o mesmo lock por thread do /v1 (D-9).
 
@@ -720,6 +740,7 @@ Teste de isolamento de fornecedor (D-6): varre `src/main/java` e falha se algum 
 | CA-10 | Teste de isolamento de fornecedor (15.4) passa |
 | CA-11 | Contrato síncrono: ciclo `/chat` → `tool_call` → `/tools/result` → `message` funciona pelo front-web |
 | CA-12 | O mesmo assistant mock completa T-01 trocando só o `model` entre um provedor `openai-compatible`, `anthropic` e `gemini` (smoke manual com chaves reais) |
+| CA-13 | `docker compose up --build` na raiz sobe backend e frontend; o ciclo `/chat` → `tool_call` → `/tools/result` funciona pelo front sem a chave no navegador |
 
 ## 17. Plano de entrega
 
@@ -733,6 +754,7 @@ As fases seguem a ordem de dependência: cada uma só começa quando a anterior 
 5. **Segurança** (RF-S01 a RF-S04): todo endpoint /v1 já nasce protegido; `/ai/**` também (RF-H04).
 6. **API /v1** (RF-V01 a RF-V07): equivale ao PRD 002; as runs são a parte mais trabalhosa.
 7. **Testes e entrega** (RF-Q02 a RF-Q04): contrato, E2E, container e README final com guia de migração em 4 passos (cadastrar assistant, trocar URL, trocar variável da chave, trocar `assistant_id`).
+8. **Frontend e monorepo** (RF-W01 a RF-W07): backend em `backend/`, playground em `frontend/` com proxy que injeta a chave, `GET /models`, compose e CI dos dois.
 
 **Caminho crítico:** Fundação → Provedores → `StoredMessage`/`ConversationStore` → `AgentRunner` → Runs (`RunService`, `RunWorker`, `ThreadLocks`) → submit/cancel/expiração → T-01..T-17.
 
@@ -760,6 +782,8 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 | R-8 | Gemini aceita um subconjunto menor de JSON Schema (`anyOf`, nullable, `additionalProperties`) | Médio | Spike antes da Fase 3; ajuste do `SchemaConverter` por adaptador se necessário |
 | R-9 | Mapeamento de exceções (`RateLimitException`, `TimeoutException`) pode não ser uniforme entre adaptadores | Médio | Teste de spike por adaptador na Fase 2 |
 | R-10 | Mudanças de API do LangChain4j (módulos ainda em beta) | Baixo | Versões fixadas pelo BOM; upgrades com testes de regressão |
+| R-11 | O proxy do front injeta a chave: quem acessa o front usa a API | Alto | Não publicar o front sem proteção (Q-12); documentar no README |
+| R-12 | Mover o Java para `backend/` quebra caminhos (CI, Docker, E2E, links de docs) | Médio | `git mv`, checagem de links, E2E completo e CI na verificação da Fase 8 |
 
 **Questões em aberto:**
 
@@ -773,6 +797,10 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 - [ ] Q-7: persistência futura: manter arquivo ou migrar para PostgreSQL
 - [x] Q-8: com `agent.api-keys` vazio a aplicação sobe, loga WARN e responde 401 nas rotas protegidas (decidido em 2026-10-26)
 - [x] Q-10: o contrato síncrono e o /v1 compartilham as mesmas threads, num único `ConversationStore` (decidido em 2026-10-26; lock compartilhado na Fase 6)
+- [x] Q-11: o CI do front roda `tsc --noEmit`, Vitest (cliente da API e mapeadores) e build, e confere que a chave não está no bundle (decidido em 2026-10-26)
+- [x] Q-12: basic auth opcional no nginx do front (`FRONTEND_USER`/`FRONTEND_PASSWORD`), obrigatório na prática antes de expor o front (decidido em 2026-10-26)
+- [x] Q-13: Tailwind 4 instalado no build do Vite; fonte no build; o front roda sem internet (decidido em 2026-10-26)
+- [x] Q-14: um `.env` na raiz para backend, frontend e composes; o backend importa `../.env` e depois `.env` (decidido em 2026-10-26)
 
 ## 19. Rastreabilidade PRD → SPEC
 
@@ -796,3 +824,4 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 | 002 | RF-07 erros /v1 | 14 |
 | 002 | RF-08 testes | 15 |
 | 002 | RF-09 documentação | 17 (fase 7), RF-F05 |
+| — | Playground web (front-web do projeto Python) | Q-1, D-15 a D-17, 4 (Fase 8), RF-W01 a RF-W07 |
