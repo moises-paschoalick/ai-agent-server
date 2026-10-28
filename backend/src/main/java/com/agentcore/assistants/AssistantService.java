@@ -8,6 +8,7 @@ import com.agentcore.errors.NotFoundException;
 import com.agentcore.errors.ValidationException;
 import com.agentcore.llm.ModelRouter;
 import com.agentcore.tools.SchemaValidator;
+import com.agentcore.tools.SystemToolExecutor;
 import com.agentcore.tools.ToolDefinition;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
@@ -18,6 +19,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Assistant rules: accepts an OpenAI export as is (id, object, created_at and unknown fields are
@@ -33,10 +35,12 @@ public class AssistantService {
 
     private final AssistantRepository repository;
     private final ModelRouter router;
+    private final SystemToolExecutor systemTools;
 
-    public AssistantService(AssistantRepository repository, ModelRouter router) {
+    public AssistantService(AssistantRepository repository, ModelRouter router, SystemToolExecutor systemTools) {
         this.repository = repository;
         this.router = router;
+        this.systemTools = systemTools;
     }
 
     public Assistant create(JsonNode body) {
@@ -106,8 +110,12 @@ public class AssistantService {
         return assistant;
     }
 
-    /** Parses and validates the "tools" field of an assistant or run (same rules as /tools). */
-    public static List<AssistantTool> parseTools(JsonNode json) {
+    /**
+     * Parses and validates the "tools" field of an assistant or run (same rules as /tools). A
+     * function named like a system tool declares it: description and parameters are kept as sent
+     * but not validated, since the server's definition is the one the model gets.
+     */
+    public List<AssistantTool> parseTools(JsonNode json) {
         JsonNode tools = json.get("tools");
         if (tools == null || tools.isNull()) {
             return List.of();
@@ -125,22 +133,26 @@ public class AssistantService {
             if (!"function".equals(type)) {
                 throw new ValidationException("Tool type '" + type + "' is not supported.", "tools[" + i + "].type");
             }
-            result.add(function(tool.get("function"), "tools[" + i + "].function"));
+            result.add(function(tool.get("function"), "tools[" + i + "].function", systemTools::isSystem));
         }
         return result;
     }
 
-    private static AssistantTool function(JsonNode function, String param) {
+    private static AssistantTool function(JsonNode function, String param, Predicate<String> isSystem) {
         if (function == null || !function.isObject()) {
             throw new ValidationException("function is required for tools of type 'function'", param);
         }
         String name = text(function, "name");
-        Map<String, Object> parameters = function.has("parameters") && !function.get("parameters").isNull()
+        boolean declaration = isSystem.test(name);
+        boolean hasParameters = function.has("parameters") && !function.get("parameters").isNull();
+        Map<String, Object> parameters = hasParameters
                 ? MAPPER.convertValue(function.get("parameters"), OBJECT)
-                : ToolDefinition.emptyParameters();
+                : declaration ? null : ToolDefinition.emptyParameters();
         try {
             SchemaValidator.validateName(name);
-            SchemaValidator.validateParameters(parameters);
+            if (!declaration) {
+                SchemaValidator.validateParameters(parameters);
+            }
         } catch (ValidationException e) {
             throw new ValidationException(e.getMessage(), param);
         }

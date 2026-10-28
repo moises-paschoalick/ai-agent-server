@@ -28,10 +28,22 @@ export interface Message {
   };
 }
 
+/** A sync thread as summarized by GET /threads/summaries; times in ms. */
 export interface Thread {
   conversation_id: string;
-  name: string;
+  name: string; // title, or the short id when the thread has no user message yet
+  title: string | null;
+  assistantId: string | null;
+  messageCount: number;
   createdAt: number;
+  lastActivityAt: number;
+}
+
+/** Threads of one assistant in the thread menu; assistantId null is "no assistant". */
+export interface ThreadGroup {
+  assistantId: string | null;
+  label: string;
+  threads: Thread[];
 }
 
 export interface AssistantConfig {
@@ -47,4 +59,43 @@ export interface ChatResponse {
   tool_call_id?: string;
   tool_input?: any;
   content?: string; // Standard text response if not a tool call
+}
+
+/** A /v1 assistant as listed: GET /v1/assistants. */
+export interface AssistantSummary {
+  id: string;
+  name: string | null;
+  model: string;
+  toolCount: number;
+  createdAt: number; // ms
+}
+
+export interface AssistantToolView {
+  name: string;
+  description?: string;
+  parameters?: unknown;
+}
+
+/** A /v1 assistant with every field, read-only in the UI: GET /v1/assistants/{id}. */
+export interface AssistantDetail extends AssistantSummary {
+  description: string | null;
+  instructions: string | null;
+  tools: AssistantToolView[];
+  metadata: Record<string, string>;
+  temperature: number | null;
+  topP: number | null;
+  responseFormat: unknown;
+  raw: unknown;
+}
+
+/** Fields of the assistant editor; numbers and JSON stay as text while being edited. */
+export interface AssistantForm {
+  name: string;
+  description: string;
+  model: string;
+  instructions: string;
+  temperature: string;
+  topP: string;
+  tools: string; // JSON: list in the OpenAI format
+  metadata: string; // JSON object
 }

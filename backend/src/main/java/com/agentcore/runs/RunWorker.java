@@ -1,6 +1,6 @@
 package com.agentcore.runs;
 
-import com.agentcore.assistants.AssistantTool;
+import com.agentcore.assistants.AssistantToolPolicy;
 import com.agentcore.engine.AgentRunner;
 import com.agentcore.engine.RunConfig;
 import com.agentcore.engine.RunContext;
@@ -8,9 +8,6 @@ import com.agentcore.engine.RunOutcome;
 import com.agentcore.errors.ApiException;
 import com.agentcore.llm.CallOptions;
 import com.agentcore.memory.ConversationStore;
-import com.agentcore.tools.SchemaConverter;
-import com.agentcore.tools.ToolDefinition;
-import dev.langchain4j.agent.tool.ToolSpecification;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,10 +37,11 @@ public class RunWorker {
     private final ExecutorService executor;
     private final Clock clock;
     private final Duration expiresAfter;
+    private final AssistantToolPolicy toolPolicy;
 
     public RunWorker(RunStore runs, ThreadLocks locks, ConversationStore conversations, AgentRunner runner,
                      @Qualifier("runExecutor") ExecutorService executor, Clock clock,
-                     @Value("${agent.runs.expires-after:600s}") Duration expiresAfter) {
+                     @Value("${agent.runs.expires-after:600s}") Duration expiresAfter, AssistantToolPolicy toolPolicy) {
         this.runs = runs;
         this.locks = locks;
         this.conversations = conversations;
@@ -51,6 +49,7 @@ public class RunWorker {
         this.executor = executor;
         this.clock = clock;
         this.expiresAfter = expiresAfter;
+        this.toolPolicy = toolPolicy;
     }
 
     public void schedule(String runId) {
@@ -80,10 +79,11 @@ public class RunWorker {
         long start = System.nanoTime();
         AtomicBoolean cancel = runs.cancelFlag(runId);
         RunOutcome outcome;
+        AssistantToolPolicy.ExecutionTools tools = toolPolicy.resolve(run.tools());
         try {
             outcome = runner.run(threadId,
-                    new RunConfig(run.instructions(), run.model(), specifications(run.tools()),
-                            new CallOptions(run.temperature(), run.topP(), null, false)),
+                    new RunConfig(run.instructions(), run.model(), tools.clientTools(),
+                            new CallOptions(run.temperature(), run.topP(), null, false), tools.systemTools()),
                     new RunContext(run.id(), run.assistantId(), cancel::get,
                             conversations.toolRoundsSinceLastUserMessage(threadId)));
         } catch (ApiException e) {
@@ -138,12 +138,5 @@ public class RunWorker {
 
     private long now() {
         return clock.instant().getEpochSecond();
-    }
-
-    static List<ToolSpecification> specifications(List<AssistantTool> tools) {
-        return tools.stream()
-                .map(t -> SchemaConverter.toSpecification(new ToolDefinition(t.function().name(), t.function().description(),
-                        t.function().parameters(), Boolean.TRUE.equals(t.function().strict()))))
-                .toList();
     }
 }

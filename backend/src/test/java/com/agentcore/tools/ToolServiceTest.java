@@ -21,6 +21,6 @@ class ToolServiceTest {
                 new SystemToolExecutor(clock, "America/Sao_Paulo"));
 
         assertThat(service.specifications()).extracting(ToolSpecification::name)
-                .containsExactly("get_weather", "get_order_status", "list_orders", "get_current_datetime");
+                .containsExactly("get_weather", "get_order_status", "list_orders", "calculate", "convert_timezone", "date_calc", "get_current_datetime");
     }
 }

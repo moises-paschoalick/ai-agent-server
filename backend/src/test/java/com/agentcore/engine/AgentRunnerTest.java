@@ -72,7 +72,7 @@ class AgentRunnerTest {
         assertThat(((SystemMessage) sent.get(0)).text()).isEqualTo("Seja breve.");
         assertThat(((UserMessage) sent.get(1)).singleText()).isEqualTo("oi");
         assertThat(model.requests().getFirst().toolSpecifications()).extracting(ToolSpecification::name)
-                .containsExactlyInAnyOrder("get_weather", "get_order_status", "list_orders", "get_current_datetime");
+                .containsExactlyInAnyOrder("get_weather", "get_order_status", "list_orders", "calculate", "convert_timezone", "date_calc", "get_current_datetime");
     }
 
     @Test
@@ -122,6 +122,20 @@ class AgentRunnerTest {
         List<ChatMessage> second = model.requests().get(1).messages();
         assertThat(((AiMessage) second.get(1)).toolExecutionRequests().getFirst().name()).isEqualTo("get_current_datetime");
         assertThat(((ToolExecutionResultMessage) second.get(2)).text()).matches("\\d{4}-\\d{2}-\\d{2}T.*[+-]\\d{2}:\\d{2}");
+    }
+
+    @Test
+    void onlyTheSelectedSystemToolsAreOfferedAndRun() {
+        RunConfig onlyCalculate = new RunConfig(null, null, List.of(), null, SystemToolSelection.only(List.of("calculate")));
+        model.enqueueToolCalls(call("call_1", "calculate", "{\"expression\":\"2+2\"}"), call("call_2", "get_current_datetime", "{}"));
+        model.enqueueText("ok");
+
+        assertThat(runner.run(threadId, onlyCalculate, RunContext.sync())).isInstanceOf(RunOutcome.MessageOutcome.class);
+
+        assertThat(model.requests().getFirst().toolSpecifications()).extracting(ToolSpecification::name).containsExactly("calculate");
+        List<ChatMessage> second = model.requests().get(1).messages();
+        assertThat(((ToolExecutionResultMessage) second.get(2)).text()).isEqualTo("4");
+        assertThat(((ToolExecutionResultMessage) second.get(3)).text()).isEqualTo("Unknown tool 'get_current_datetime'.");
     }
 
     @Test

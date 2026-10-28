@@ -24,7 +24,7 @@ public class ChatController {
             throw new ValidationException("conversation_id and prompt are required");
         }
 
-        return chatService.chat(request.conversationId(), request.prompt());
+        return chatService.chat(request.conversationId(), request.prompt(), request.assistantId());
     }
 
 }

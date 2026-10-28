@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,12 @@ public class ConversationStore {
 
     /** Thread data shown by /v1 (messages are read separately). */
     public record ThreadInfo(String id, long createdAt, Map<String, String> metadata) {}
+
+    /** One line of GET /threads/summaries; times in epoch seconds. */
+    public record ThreadSummary(String id, long createdAt, String assistantId, String title, int messageCount,
+                                long lastActivityAt) {}
+
+    static final int TITLE_LENGTH = 80;
 
     /** The message list doubles as the lock of the conversation. */
     private static final class Conversation {
@@ -63,6 +70,42 @@ public class ConversationStore {
         return new ArrayList<>(conversations.keySet());
     }
 
+    /** Every thread, most recent activity first. */
+    public List<ThreadSummary> summaries() {
+        List<ThreadSummary> result = new ArrayList<>();
+        conversations.forEach((id, conversation) -> result.add(summary(id, conversation)));
+        result.sort(Comparator.comparingLong(ThreadSummary::lastActivityAt)
+                .thenComparingLong(ThreadSummary::createdAt).reversed()
+                .thenComparing(ThreadSummary::id));
+        return result;
+    }
+
+    /**
+     * The assistant is the last one that answered (a /v1 run or a /chat with assistant_id); threads
+     * belong to no assistant. The title is the first user message.
+     */
+    private static ThreadSummary summary(String id, Conversation conversation) {
+        synchronized (conversation.messages) {
+            String title = null;
+            String lastAssistant = null;
+            int count = 0;
+            long lastActivity = conversation.createdAt;
+            for (StoredMessage message : conversation.messages) {
+                if (message.visible()) {
+                    count++;
+                }
+                if (title == null && message.role() == StoredMessage.Role.USER && message.content() != null) {
+                    title = message.content().length() > TITLE_LENGTH ? message.content().substring(0, TITLE_LENGTH) : message.content();
+                }
+                if (message.role() == StoredMessage.Role.ASSISTANT) {
+                    lastAssistant = message.assistantId();
+                }
+                lastActivity = Math.max(lastActivity, message.createdAt());
+            }
+            return new ThreadSummary(id, conversation.createdAt, lastAssistant, title, count, lastActivity);
+        }
+    }
+
     public void delete(String threadId) {
         if (conversations.remove(threadId) == null) {
             throw notFound(threadId);
@@ -99,6 +142,19 @@ public class ConversationStore {
             for (ToolCall call : pending(history)) {
                 history.add(StoredMessage.toolResult(threadId, call, result, turnId, null));
             }
+        }
+    }
+
+    /** Assistant of the last turn that requested tools (null: the global settings), as a run keeps its assistant. */
+    public String toolCallAssistant(String threadId) {
+        List<StoredMessage> history = require(threadId);
+        synchronized (history) {
+            for (int i = history.size() - 1; i >= 0; i--) {
+                if (!history.get(i).toolCalls().isEmpty()) {
+                    return history.get(i).assistantId();
+                }
+            }
+            return null;
         }
     }
 

@@ -79,7 +79,7 @@ public class RunService {
                 ? base
                 : (base == null || base.isBlank() ? request.additionalInstructions() : base + "\n\n" + request.additionalInstructions());
         List<AssistantTool> tools = request.tools() != null && !request.tools().isNull()
-                ? AssistantService.parseTools(JsonNodeFactory.instance.objectNode().set("tools", request.tools()))
+                ? assistants.parseTools(JsonNodeFactory.instance.objectNode().set("tools", request.tools()))
                 : assistant.tools();
         Double temperature = request.temperature() != null ? request.temperature() : assistant.temperature();
         Double topP = request.topP() != null ? request.topP() : assistant.topP();

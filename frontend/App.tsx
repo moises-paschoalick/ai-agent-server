@@ -4,6 +4,9 @@ import Sidebar from './components/Sidebar';
 import ChatContainer from './components/ChatContainer';
 import Toast from './components/Toast';
 import HistoryView from './components/HistoryView';
+import AssistantPicker from './components/AssistantPicker';
+import ThreadMenu from './components/ThreadMenu';
+import { useAssistants } from './hooks/useAssistants';
 import { AssistantConfig, Message, MessageRole, Thread, ToolDefinition } from './types';
 import { apiService } from './services/api';
 import { modelOptions, toThreads, toTools } from './services/mappers';
@@ -39,6 +42,26 @@ const App: React.FC = () => {
 
   // Models State
   const [availableModels, setAvailableModels] = useState<string[]>([]);
+
+  // /v1 assistants: the selected one scopes the sidebar fields and new threads
+  const assistants = useAssistants();
+
+  // Left panel, remembered per browser
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
+    try {
+      return localStorage.getItem('sidebar_open') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('sidebar_open', String(isSidebarOpen));
+    } catch {
+      // only a convenience
+    }
+  }, [isSidebarOpen]);
 
   // Sync config to local storage
   useEffect(() => {
@@ -107,6 +130,14 @@ const App: React.FC = () => {
     }
   };
 
+  const handleUpdateAssistant = async (patch: Record<string, unknown>) => {
+    try {
+      await assistants.update(patch);
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to save the assistant.'));
+    }
+  };
+
   const handleUpdateTool = async (name: string, toolDef: any) => {
     try {
       await apiService.updateTool(name, toolDef);
@@ -119,7 +150,7 @@ const App: React.FC = () => {
 
   const fetchThreads = useCallback(async () => {
     try {
-      const mappedThreads: Thread[] = toThreads(await apiService.getThreads());
+      const mappedThreads: Thread[] = toThreads(await apiService.getThreadSummaries());
       setThreads(mappedThreads);
     } catch (err) {
       console.error("Failed to fetch threads", err);
@@ -131,19 +162,51 @@ const App: React.FC = () => {
     fetchThreads();
   }, [fetchThreads]);
 
-  // Handle creating a new thread
-  const handleNewThread = async () => {
+  // "New thread" only clears the chat: the thread is created by the first message, so no empty
+  // threads pile up in the menu
+  const handleNewThread = () => {
+    setCurrentThreadId(null);
+    setMessages([]);
+  };
+
+  // Creates the thread for the first message; null when it could not be created
+  const createThread = async (): Promise<string | null> => {
     try {
-      setIsLoading(true);
       const { conversation_id } = await apiService.createThread();
-      await fetchThreads(); // Refresh list from backend
       setCurrentThreadId(conversation_id);
-      setMessages([]);
+      return conversation_id;
     } catch (err) {
       setError(errorMessage(err, 'Erro interno ao processar a requisição. Verifique o backend.'));
-    } finally {
-      setIsLoading(false);
+      return null;
     }
+  };
+
+  // Threads belong to no assistant (as in OpenAI); the menu groups them by the last one that
+  // answered. Picking another assistant goes to the most recent thread it answered, or to an empty
+  // new conversation
+  const handleSelectAssistant = (id: string | null) => {
+    assistants.select(id);
+    const current = threads.find(t => t.conversation_id === currentThreadId);
+    if (currentThreadId && current?.assistantId === id) return;
+    const latest = threads
+      .filter(t => t.assistantId === id)
+      .sort((a, b) => b.lastActivityAt - a.lastActivityAt)[0];
+    if (latest) {
+      handleSelectThread(latest.conversation_id);
+    } else {
+      setCurrentThreadId(null);
+      setMessages([]);
+    }
+  };
+
+  // Opening a thread selects the assistant that answered it last, so the next message goes on with it
+  const handleOpenThread = (thread: Thread) => {
+    if (thread.assistantId === null) {
+      assistants.select(null);
+    } else if (assistants.assistants.some(a => a.id === thread.assistantId)) {
+      assistants.select(thread.assistantId);
+    }
+    handleSelectThread(thread.conversation_id);
   };
 
   // Handle switching threads and loading history
@@ -178,6 +241,7 @@ const App: React.FC = () => {
     try {
       await apiService.deleteThread(threadId);
       setThreads(prev => prev.filter(t => t.conversation_id !== threadId));
+      fetchThreads();
       if (currentThreadId === threadId) {
         setCurrentThreadId(null);
         setMessages([]);
@@ -235,11 +299,9 @@ const App: React.FC = () => {
 
   // Handle sending user message
   const handleSendMessage = async (prompt: string) => {
-    if (!currentThreadId) {
-      // Auto-create thread if none selected
-      await handleNewThread();
-      return;
-    }
+    // Without an open thread, the first message creates one
+    const threadId = currentThreadId ?? await createThread();
+    if (!threadId) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -252,12 +314,14 @@ const App: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const response = await apiService.sendMessage(currentThreadId, prompt);
+      // The selected assistant answers this message (null: the global settings)
+      const response = await apiService.sendMessage(threadId, prompt, assistants.selectedId);
       handleApiResponse(response);
     } catch (err) {
       setError(errorMessage(err, 'Erro interno ao processar a requisição. Verifique o backend.'));
     } finally {
       setIsLoading(false);
+      fetchThreads();
     }
   };
 
@@ -313,30 +377,43 @@ const App: React.FC = () => {
       setError(errorMessage(err, 'Erro ao enviar resultado da tool.'));
     } finally {
       setIsLoading(false);
+      fetchThreads();
     }
   };
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#0b0b0b] relative">
-      {/* Sidebar - Config */}
+      {/* Sidebar - Config: slides out to the left; inert while closed so it is not tabbable */}
+      <div
+        className={`shrink-0 flex overflow-hidden transition-[width] duration-300 ease-in-out ${isSidebarOpen ? 'w-80' : 'w-0'}`}
+        inert={!isSidebarOpen}
+      >
       <Sidebar
         config={config}
         setConfig={setConfig}
-        threads={threads}
-        currentThreadId={currentThreadId}
-        onNewThread={handleNewThread}
-        onSelectThread={handleSelectThread}
-        onDeleteThread={handleDeleteThread}
-        onViewHistory={handleViewHistory}
+        picker={
+          <AssistantPicker
+            models={availableModels}
+            assistants={assistants.assistants}
+            selectedId={assistants.selectedId}
+            isLoading={assistants.isLoading}
+            error={assistants.error}
+            onSelect={handleSelectAssistant}
+            onReload={assistants.reload}
+            onSaved={assistants.saved}
+          />
+        }
+        assistant={assistants.assistant}
+        onUpdateAssistant={handleUpdateAssistant}
         onRegisterTool={handleRegisterTool}
         onUpdateTool={handleUpdateTool}
         onDeleteTool={handleDeleteTool}
         onSaveSystemPrompt={handleSaveSystemPrompt}
         availableModels={availableModels}
         onModelChange={handleModelChange}
-        isDebugMode={isDebugMode}
-        setIsDebugMode={setIsDebugMode}
+        onClose={() => setIsSidebarOpen(false)}
       />
+      </div>
 
       {/* Main Content - Chat */}
       <div className="flex-1 flex flex-col relative">
@@ -347,6 +424,21 @@ const App: React.FC = () => {
           isLoading={isLoading}
           currentThreadId={currentThreadId}
           isDebugMode={isDebugMode}
+          onToggleDebug={() => setIsDebugMode(!isDebugMode)}
+          threadMenu={
+            <ThreadMenu
+              threads={threads}
+              assistants={assistants.assistants}
+              selectedAssistantId={assistants.selectedId}
+              currentThreadId={currentThreadId}
+              onOpen={handleOpenThread}
+              onNew={handleNewThread}
+              onDelete={handleDeleteThread}
+              onViewHistory={handleViewHistory}
+              onRefresh={fetchThreads}
+            />
+          }
+          onOpenSidebar={isSidebarOpen ? undefined : () => setIsSidebarOpen(true)}
         />
       </div>
 

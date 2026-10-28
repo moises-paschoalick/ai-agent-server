@@ -52,7 +52,9 @@ public class AgentRunner {
         conversations.messages(threadId);
 
         List<ToolSpecification> tools = new ArrayList<>(config.tools());
-        systemTools.definitions().forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
+        systemTools.definitions().stream()
+                .filter(t -> config.systemTools().allows(t.name()))
+                .forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
         Set<String> dynamicNames = config.tools().stream().map(ToolSpecification::name).collect(Collectors.toSet());
 
         int rounds = ctx.initialRounds();
@@ -95,7 +97,7 @@ public class AgentRunner {
 
             List<ToolCall> pending = new ArrayList<>();
             for (ToolCall call : calls) {
-                if (systemTools.isSystem(call.name())) {
+                if (systemTools.isSystem(call.name()) && config.systemTools().allows(call.name())) {
                     record(threadId, call, executeSystemTool(call), turnId, ctx);
                 } else if (dynamicNames.contains(call.name())) {
                     pending.add(call);

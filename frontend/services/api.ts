@@ -38,7 +38,7 @@ async function request<T>(path: string, init: { method?: string; body?: unknown 
 export const apiService = {
   createThread: () => request<{ conversation_id: string }>('/threads', { method: 'POST' }),
 
-  getThreads: () => request<string[]>('/threads'),
+  getThreadSummaries: () => request<any[]>('/threads/summaries'),
 
   getThreadHistory: (threadId: string) =>
     request<{ role: string; content: string }[]>(`/threads/${encodeURIComponent(threadId)}/history`),
@@ -46,8 +46,12 @@ export const apiService = {
   deleteThread: (threadId: string) =>
     request<{ message: string }>(`/threads/${encodeURIComponent(threadId)}`, { method: 'DELETE' }),
 
-  sendMessage: (conversation_id: string, prompt: string) =>
-    request<any>('/chat', { method: 'POST', body: { conversation_id, prompt } }),
+  /** With an assistant, this message runs with its model, prompt and tools (as a /v1 run); the thread belongs to none. */
+  sendMessage: (conversation_id: string, prompt: string, assistantId?: string | null) =>
+    request<any>('/chat', {
+      method: 'POST',
+      body: { conversation_id, prompt, ...(assistantId ? { assistant_id: assistantId } : {}) },
+    }),
 
   sendToolResult: (conversation_id: string, tool_name: string, tool_output: string, tool_call_id?: string) =>
     request<any>('/tools/result', {
@@ -56,6 +60,13 @@ export const apiService = {
     }),
 
   getTools: () => request<any[]>('/tools'),
+
+  /** Tool suggested by the model from a description ({name, description, parameters}); nothing is saved. */
+  generateTool: (description: string, model?: string | null) =>
+    request<{ name: string; description: string; parameters: any }>('/tools/generate', {
+      method: 'POST',
+      body: { description, ...(model ? { model } : {}) },
+    }),
 
   registerTool: (toolDef: any) => request<any>('/tools', { method: 'POST', body: toolDef }),
 
@@ -74,4 +85,32 @@ export const apiService = {
   getCurrentModel: () => request<{ model: string }>('/model'),
 
   updateModel: (model: string) => request<{ model: string }>('/model', { method: 'PUT', body: { model } }),
+
+  /** Every /v1 assistant, newest first: follows `after` while `has_more`. */
+  listAssistants: async (): Promise<any[]> => {
+    const all: any[] = [];
+    let after: string | undefined;
+    for (;;) {
+      const page = await request<{ data: any[]; last_id: string | null; has_more: boolean }>(
+        `/v1/assistants?limit=100&order=desc${after ? `&after=${encodeURIComponent(after)}` : ''}`,
+      );
+      all.push(...page.data);
+      // Stops on a missing or repeated cursor too, so a wrong answer cannot loop forever
+      if (!page.has_more || !page.last_id || page.last_id === after) {
+        return all;
+      }
+      after = page.last_id;
+    }
+  },
+
+  getAssistant: (id: string) => request<any>(`/v1/assistants/${encodeURIComponent(id)}`),
+
+  createAssistant: (body: Record<string, unknown>) => request<any>('/v1/assistants', { method: 'POST', body }),
+
+  /** Partial update: fields left out of the body keep their value. */
+  updateAssistant: (id: string, body: Record<string, unknown>) =>
+    request<any>(`/v1/assistants/${encodeURIComponent(id)}`, { method: 'POST', body }),
+
+  deleteAssistant: (id: string) =>
+    request<{ id: string; deleted: boolean }>(`/v1/assistants/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
