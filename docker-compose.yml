@@ -2,6 +2,8 @@
 #   frontend  http://localhost:3000   (playground; calls /api, proxied to the backend with AGENT_API_KEY)
 #   backend   http://localhost:8080   (sync API and OpenAI-compatible /v1)
 # Settings come from the root .env (see .env.example); tools and assistants survive restarts in the agentcore-data volume.
+# PostgreSQL (everything in the database, AGENT_STORE=postgres):  docker compose --profile postgres up --build
+#   with AGENT_STORE=postgres and DATABASE_URL=postgresql://agentcore:agentcore@postgres:5432/agentcore in .env
 services:
   backend:
     build: ./backend
@@ -13,6 +15,27 @@ services:
       - "${AGENTCORE_PORT:-8080}:8080"
     volumes:
       - agentcore-data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false   # only with --profile postgres
+    restart: unless-stopped
+
+  # Optional; pgvector image so RAG can use the vector extension later. No published port: only the backend reaches it.
+  postgres:
+    image: pgvector/pgvector:pg17
+    profiles: [postgres]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agentcore}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agentcore}
+      POSTGRES_DB: ${POSTGRES_DB:-agentcore}
+    volumes:
+      - agentcore-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
 
   frontend:
@@ -34,3 +57,4 @@ services:
 
 volumes:
   agentcore-data:
+  agentcore-pg:

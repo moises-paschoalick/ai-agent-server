@@ -1,6 +1,7 @@
 package com.agentcore.runs;
 
 import com.agentcore.assistants.AssistantToolPolicy;
+import com.agentcore.audit.AuditContext;
 import com.agentcore.engine.AgentRunner;
 import com.agentcore.engine.RunConfig;
 import com.agentcore.engine.RunContext;
@@ -53,7 +54,8 @@ public class RunWorker {
     }
 
     public void schedule(String runId) {
-        executor.execute(() -> execute(runId));
+        String caller = AuditContext.caller();
+        executor.execute(() -> AuditContext.runAs(caller, () -> execute(runId)));
     }
 
     void execute(String runId) {

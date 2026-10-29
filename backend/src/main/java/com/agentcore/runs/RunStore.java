@@ -1,56 +1,34 @@
 package com.agentcore.runs;
 
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Runs in memory (lost on restart), indexed by thread in creation order, plus the cancellation
- * flag of each run, read by the worker without the lock.
+ * Runs indexed by thread in creation order, in memory or in PostgreSQL ({@code agent.store.type}),
+ * plus the cancellation flag of each run, always local and read by the worker without the lock.
  */
-@Component
-public class RunStore {
+public interface RunStore {
 
-    private final Map<String, Run> runs = new ConcurrentHashMap<>();
-    private final Map<String, List<String>> byThread = new ConcurrentHashMap<>();
-    private final Map<String, AtomicBoolean> cancelFlags = new ConcurrentHashMap<>();
+    /** Inserts or replaces the run (every transition stores a new snapshot). */
+    void save(Run run);
 
-    public void save(Run run) {
-        if (runs.put(run.id(), run) == null) {
-            List<String> ids = byThread.computeIfAbsent(run.threadId(), t -> new ArrayList<>());
-            synchronized (ids) {
-                ids.add(run.id());
-            }
-            cancelFlags.put(run.id(), new AtomicBoolean());
-        }
-    }
-
-    public Optional<Run> find(String runId) {
-        return Optional.ofNullable(runs.get(runId));
-    }
+    Optional<Run> find(String runId);
 
     /** Oldest first. */
-    public List<Run> forThread(String threadId) {
-        List<String> ids = byThread.getOrDefault(threadId, List.of());
-        synchronized (ids) {
-            return ids.stream().map(runs::get).toList();
-        }
-    }
+    List<Run> forThread(String threadId);
 
-    public Optional<Run> active(String threadId) {
+    default Optional<Run> active(String threadId) {
         return forThread(threadId).stream().filter(r -> r.status().isActive()).findFirst();
     }
 
-    public List<Run> all() {
-        return List.copyOf(runs.values());
+    List<Run> all();
+
+    /** Runs in any of these statuses, in no particular order. */
+    default List<Run> withStatus(RunStatus... statuses) {
+        List<RunStatus> wanted = List.of(statuses);
+        return all().stream().filter(r -> wanted.contains(r.status())).toList();
     }
 
-    public AtomicBoolean cancelFlag(String runId) {
-        return cancelFlags.computeIfAbsent(runId, id -> new AtomicBoolean());
-    }
+    AtomicBoolean cancelFlag(String runId);
 }

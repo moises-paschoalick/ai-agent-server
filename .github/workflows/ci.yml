@@ -24,7 +24,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      # Offline from any LLM: tests use the stub provider and need no keys or .env
+      # Offline from any LLM: tests use the stub provider and need no keys or .env.
+      # The PostgreSQL store tests start pgvector/pgvector:pg17 with Testcontainers (Docker is on ubuntu-latest).
       - name: Test
         run: ./gradlew test
 

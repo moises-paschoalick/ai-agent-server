@@ -29,7 +29,7 @@ class AssistantServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AssistantService(new AssistantRepository(false, "unused", Clock.systemUTC()), router,
+        service = new AssistantService(new FileAssistantRepository(false, "unused", Clock.systemUTC()), router,
                 new SystemToolExecutor(Clock.systemUTC(), "UTC"));
     }
 

@@ -2,11 +2,13 @@ package com.agentcore.errors;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -58,6 +60,14 @@ public class ApiErrorAdvice {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNoResource(NoResourceFoundException ex, HttpServletRequest request) {
         return body(request, HttpStatus.NOT_FOUND, null, "not_found", null, "Route not found.");
+    }
+
+    /** Database down or unreachable (AGENT_STORE=postgres): generic message, details only in the log. */
+    @ExceptionHandler({DataAccessException.class, TransactionException.class})
+    public ResponseEntity<Map<String, Object>> handleStorage(RuntimeException ex, HttpServletRequest request) {
+        log.warn("Storage unavailable: {}", ex.getMessage());
+        return body(request, HttpStatus.SERVICE_UNAVAILABLE, "server_error", "service_unavailable", null,
+                "Storage is unavailable. Try again later.");
     }
 
     @ExceptionHandler(Exception.class)

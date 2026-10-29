@@ -17,7 +17,7 @@ class ToolServiceTest {
     @Test
     void specificationsIncludeDynamicAndSystemTools() {
         Clock clock = Clock.systemUTC();
-        ToolService service = new ToolService(new ToolRepository(dir.toString(), clock),
+        ToolService service = new ToolService(new FileToolRepository(dir.toString(), clock),
                 new SystemToolExecutor(clock, "America/Sao_Paulo"));
 
         assertThat(service.specifications()).extracting(ToolSpecification::name)
