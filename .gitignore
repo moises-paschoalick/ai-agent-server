@@ -39,3 +39,8 @@ out/
 ### Secrets and runtime data ###
 .env
 data/*.json
+backend/data/*.json
+
+### Frontend (Node) ###
+frontend/node_modules/
+frontend/dist/

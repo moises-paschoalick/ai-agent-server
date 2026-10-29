@@ -2,9 +2,29 @@
 
 [![CI](https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml/badge.svg)](https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml)
 
-Agent server in Java/Spring with LangChain4j. The goal is an API compatible with the OpenAI Assistants API (`/v1`), with tools executed both on the server and by the client, routed to multiple LLM providers. The full plan lives in [`docs/prds/agentcore-master-spec.md`](docs/prds/agentcore-master-spec.md) and is split into features under [`docs/features/`](docs/features/).
+Agent server in Java/Spring with LangChain4j, plus a web playground. The goal is an API compatible with the OpenAI Assistants API (`/v1`), with tools executed both on the server and by the client, routed to multiple LLM providers. The full plan lives in [`docs/prds/agentcore-master-spec.md`](docs/prds/agentcore-master-spec.md) and is split into features under [`docs/features/`](docs/features/).
 
-> **Status:** feature complete for the planned scope. The OpenAI-compatible `/v1` API (assistants, threads, messages, runs with polling) and the sync API (`/chat` with client tools) are implemented, checked field by field against contract fixtures and end to end with Node-RED. It ships as a container for Railway or any Docker host. See [Known differences](#known-differences-from-openai) before migrating.
+This is a monorepo:
+
+```
+backend/     AgentCore server (Java 21, Spring Boot, LangChain4j, Gradle)
+frontend/    Playground (React, Vite, Tailwind): chat, client tool cycle, threads, tools, model, prompt
+e2e/         Node-RED end-to-end suite with a mock LLM, and the provider smoke test
+docs/        Master spec and features      openspec/   Specs and changes (OpenSpec)
+docker-compose.yml      backend + frontend        docker-compose.e2e.yml   E2E suite
+.env.example            one .env at the root for everything
+```
+
+### Quick start
+
+```bash
+cp .env.example .env    # set OPENAI_API_KEY, AGENT_API_KEYS and AGENT_API_KEY (one of AGENT_API_KEYS)
+docker compose up --build
+```
+
+Open http://localhost:3000 for the playground; the API is at http://localhost:8080.
+
+> **Status:** feature complete for the planned scope. The OpenAI-compatible `/v1` API (assistants, threads, messages, runs with polling) and the sync API (`/chat` with client tools) are implemented, checked field by field against contract fixtures and end to end with Node-RED. The playground talks to the sync API. Backend and frontend ship as containers for Railway or any Docker host. See [Known differences](#known-differences-from-openai) before migrating.
 
 ---
 
@@ -17,6 +37,7 @@ Agent server in Java/Spring with LangChain4j. The goal is an API compatible with
 | LLM | LangChain4j (via BOM): `open-ai`, `anthropic`, `google-ai-gemini` | 1.21.0 |
 | Concurrency | Virtual threads | Java 21 |
 | Build | Gradle wrapper | — |
+| Frontend | React, Vite, TypeScript, Tailwind CSS (Vitest for tests; nginx in the container) | 19, 6, 5.8, 4 |
 
 ---
 
@@ -24,15 +45,18 @@ Agent server in Java/Spring with LangChain4j. The goal is an API compatible with
 
 - Java 21+
 - An API key for at least one LLM provider (OpenAI by default)
+- Node.js 22 (frontend)
 - Docker with Compose v2 (optional: container run and E2E tests)
 
-No local Gradle install is needed; use `./gradlew`.
+No local Gradle install is needed; use `./gradlew` inside `backend/`.
+
+> **Moving from the single-project layout:** the Java project now lives in `backend/`. In IntelliJ, open the repository root and link `backend/` as the Gradle project (or open `backend/` directly). Run the server from `backend/`; its default data directory becomes `backend/data/` (move your old `data/` there or set `AGENT_DATA_DIR`).
 
 ---
 
 ## ⚙️ Configuration
 
-Copy the template and fill in at least one key (`.env` is git-ignored and imported automatically via `spring.config.import`):
+Copy the template and fill in at least one key. One `.env` at the repository root serves everything: the backend imports it (from `backend/` it reads `../.env`, then a local `.env` if there is one), the frontend's dev server reads it, and `docker compose` uses it. It is git-ignored.
 
 ```bash
 cp .env.example .env
@@ -42,6 +66,8 @@ cp .env.example .env
 OPENAI_API_KEY=sk-...
 # key that clients of this server must send (see Authentication)
 AGENT_API_KEYS=<output of: openssl rand -hex 24>
+# the key the frontend's proxy sends (one of AGENT_API_KEYS)
+AGENT_API_KEY=<same value>
 # optional, enable more providers:
 OPENROUTER_API_KEY=sk-or-...
 ```
@@ -97,6 +123,7 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_ASSISTANTS_PERSIST` | `true` | `/v1` assistants saved in `data/assistants.json`; `false` keeps them in memory only (use for real/sensitive data) |
 | `AGENT_MAX_TOOL_ROUNDS` | `10` | server-side tool rounds per user message before stopping |
 | `PORT` | `8080` | HTTP port (platforms such as Railway set it) |
+| `AGENT_<PROVIDER>_MODELS` | (empty) | models of that provider listed by `GET /models`, comma-separated (`AGENT_OPENAI_MODELS`, `AGENT_ANTHROPIC_MODELS`, `AGENT_GEMINI_MODELS`, `AGENT_OPENROUTER_MODELS`, `AGENT_XAI_MODELS`) |
 | `AGENT_RUN_EXPIRES` | `600s` | how long a `/v1` run may wait in `requires_action` before it becomes `expired` |
 | `AGENT_CHAT_SYSTEM_PROMPT` | (empty) | initial system prompt of `/chat` (changeable with `PUT /system-prompt`) |
 
@@ -120,44 +147,48 @@ Without a valid key the answer is 401 `{"error":{"message":"...","code":"invalid
 ## ▶️ Running
 
 ```bash
-./gradlew bootRun
+cd backend && ./gradlew bootRun     # API on http://localhost:8080 (or PORT)
+cd frontend && npm install && npm run dev   # playground on http://localhost:3000
 ```
 
-The server listens on `http://localhost:8080` (or on `PORT` when set).
+The frontend only calls `/api` on its own origin. Its dev server proxies `/api/*` to `BACKEND_URL` (default `http://localhost:8080`) and adds `Authorization: Bearer $AGENT_API_KEY` there, so the key never reaches the browser and the backend needs no CORS. See [`frontend/README.md`](frontend/README.md).
 
 ### Docker
 
 ```bash
-docker compose up --build        # reads .env; http://localhost:8080
+docker compose up --build        # reads .env; frontend on :3000, backend on :8080
 ```
 
-The image (`Dockerfile`) builds the jar and runs it on a Java 21 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agentcore-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. `AGENTCORE_PORT` changes the host port.
+The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 21 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agentcore-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. `AGENTCORE_PORT` and `FRONTEND_PORT` change the host ports.
+
+The frontend image (`frontend/Dockerfile`) builds the playground and serves it with nginx, which proxies `/api/` to `BACKEND_URL` with `AGENT_API_KEY`. With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, nginx asks for basic auth on every page and on `/api`.
 
 Without Compose:
 
 ```bash
-docker build -t agentcore .
+docker build -t agentcore backend
 docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agentcore-data:/app/data agentcore
 ```
 
 ### Railway
 
-1. Create a service from this repository; Railway builds the `Dockerfile` and injects `PORT`, which the server uses.
-2. Set the variables from [`.env.example`](.env.example): at least `AGENT_API_KEYS` and the key of the default provider.
-3. Optional: attach a volume at `/app/data` to keep tools and assistants across deploys.
-4. Optional: set the health check path to `/health`.
+Two services from this repository:
+
+1. **Backend**: root directory `backend`. Railway builds `backend/Dockerfile` and injects `PORT`, which the server uses. Set the variables from [`.env.example`](.env.example): at least `AGENT_API_KEYS` and the key of the default provider. Optional: a volume at `/app/data` (tools and assistants) and the health check path `/health`.
+2. **Frontend**: root directory `frontend`. Set `BACKEND_URL` to the backend's private address (e.g. `http://<backend-service>.railway.internal:<port>`), `AGENT_API_KEY` to one of the backend keys and, before giving it a public domain, `FRONTEND_USER` and `FRONTEND_PASSWORD`: anyone who can open the frontend can use the API through its proxy.
 
 Run a **single instance**: threads and runs live in memory, so a second replica would not see them and a restart loses them (clients get 404 and start a new thread).
 
 ## 🧪 Tests
 
 ```bash
-./gradlew test
+cd backend && ./gradlew test
+cd frontend && npm run typecheck && npm test && npm run build
 ```
 
-Tests run without network and without `.env`: `src/test/resources/config/application.properties` routes every call to a stub provider and sets a test API key that the test `MockMvc` sends by default. GitHub Actions runs them on every push and pull request ([`ci.yml`](.github/workflows/ci.yml)).
+Backend tests run without network and without depending on `.env`: `backend/src/test/resources/config/application.properties` routes every call to a stub provider, keeps the real providers inactive and sets a test API key that the test `MockMvc` sends by default. Frontend tests (Vitest) cover the API client and the response mappers. GitHub Actions runs both on every push and pull request ([`ci.yml`](.github/workflows/ci.yml)) and checks that the frontend build never contains the API key.
 
-- **Contract tests** (`ContractTest`): every `/v1` object, and each run status, is compared field by field with the fixtures in [`src/test/resources/contract/`](src/test/resources/contract/). The comparison checks the field set, the types, `null` only where allowed, id prefixes and length, and `function.arguments` as a JSON string.
+- **Contract tests** (`ContractTest`): every `/v1` object, and each run status, is compared field by field with the fixtures in [`backend/src/test/resources/contract/`](backend/src/test/resources/contract/). The comparison checks the field set, the types, `null` only where allowed, id prefixes and length, and `function.arguments` as a JSON string.
 - **End to end with Node-RED**: real OpenAI-style client flows against the server, with a mock LLM (no key needed). See [`e2e/README.md`](e2e/README.md).
 
 ```bash
@@ -194,6 +225,7 @@ API_KEY=<a key from AGENT_API_KEYS> e2e/smoke-providers.sh \
 | `POST` | `/tools/result` | `{"conversation_id","tool_name","tool_output","tool_call_id"?}` → next `tool_call` or the resumed answer |
 | `GET` / `PUT` | `/system-prompt` | `{"system_prompt"}` used by `/chat` (in memory; `""` = none) |
 | `GET` / `PUT` | `/model` | `{"model"}` used by `/chat` (in memory; `""` = `AGENT_LLM_DEFAULT`) |
+| `GET` | `/models` | models to pick from: the default, the aliases, then `AGENT_<PROVIDER>_MODELS` of every active provider (e.g. `["openai:gpt-5.4-mini","fast","openai:gpt-5.4"]`) |
 | `GET` | `/tools` | every tool the model can call, each with `kind` `dynamic` or `system` |
 | `GET` | `/tools/{name}` | one tool (404 if unknown) |
 | `POST` | `/tools` | create a dynamic tool → 201 |
@@ -392,7 +424,7 @@ Routes under `/v1/` use the OpenAI format (`type`: `invalid_request_error`, `rat
 ## 📁 Project Structure
 
 ```
-src/main/java/com/agentcore/
+backend/src/main/java/com/agentcore/
 ├── LangchainApplication.java
 ├── api/v1/           /v1 controllers (assistants, threads, messages, runs) and DTOs
 ├── assistants/        Assistant model, rules and persistence (data/assistants.json)
@@ -412,13 +444,25 @@ src/main/java/com/agentcore/
 
 Conversations (threads) and runs are kept in memory and are lost on restart; tools and assistants are saved under `data/`.
 
-Outside `src/`: `Dockerfile`, `docker-compose.yml` (local run), `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, and `src/test/resources/contract/` (contract fixtures).
+Outside `backend/src/`: `backend/Dockerfile`, `docker-compose.yml` (backend + frontend), `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, and `backend/src/test/resources/contract/` (contract fixtures).
+
+```
+frontend/
+├── App.tsx, components/   playground UI (sidebar: model, prompt, tools, threads; chat with tool calls)
+├── services/api.ts        client of the sync API, always through /api on the same origin
+├── services/mappers.ts    backend responses → UI types (tested with Vitest)
+├── vite.config.ts         dev server and its /api proxy with the API key
+├── nginx.conf.template    container: static files + /api proxy (+ optional basic auth)
+└── Dockerfile
+```
 
 ---
 
 ## 🗺️ Roadmap
 
 Delivered in OpenSpec changes, in order: foundation fixes → multi-provider LLM (OpenAI, Anthropic, Gemini, Grok, OpenRouter) → full tool schema and CRUD → agent engine → sync contract → `/v1` security → `/v1` assistants, threads, messages → `/v1` runs → contract tests, E2E and container. See [`docs/features/check-list.md`](docs/features/check-list.md).
+
+The playground (frontend) joined the repository in feature 011, which also made it a monorepo.
 
 Next candidates: persistence of threads and runs (file or PostgreSQL), streaming, and running the E2E suite in CI.
 
