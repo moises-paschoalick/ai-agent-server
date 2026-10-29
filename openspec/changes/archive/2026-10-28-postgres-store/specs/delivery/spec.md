@@ -4,10 +4,10 @@
 
 ### Requirement: Compose local
 O repositório SHALL ter um `docker-compose.yml` na raiz que:
-- sobe o backend, construído de `backend/`, e o frontend, construído de `frontend/`, com o front em `http://localhost:3000` e repassando `/api` ao backend pela rede interna;
+- sobe backend e frontend, com o front em `http://localhost:3000` repassando `/api` ao backend pela rede interna;
 - lê as variáveis do `.env` da raiz, inclusive a chave que o front injeta;
-- mantém os dados do backend num volume, para que tools e assistants sobrevivam ao reinício do container;
-- tem um serviço `postgres` opcional, no perfil `postgres`, com imagem que traz a extensão pgvector, dados num volume próprio e sem porta publicada, para uso com `AGENT_STORE=postgres`.
+- guarda os dados do backend num volume, que sobrevive ao reinício;
+- tem um serviço `postgres` opcional (perfil `postgres`, imagem com pgvector, volume próprio, sem porta publicada) para `AGENT_STORE=postgres`.
 
 #### Scenario: Reinício preserva assistants
 - **WHEN** um assistant é criado, o container reinicia e o cliente lista os assistants

@@ -99,7 +99,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
           />
         ))}
 
-        {isLoading && messages[messages.length - 1]?.role !== MessageRole.TOOL_CALL && (
+        {isLoading && messages[messages.length - 1]?.role !== MessageRole.TOOL_CALL && !messages[messages.length - 1]?.streaming && (
           <div className="flex justify-start">
             <div className="bg-[#171717] border border-[#2d2d2d] p-4 rounded-xl shadow-lg flex items-center space-x-2">
               <div className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce [animation-delay:-0.3s]"></div>

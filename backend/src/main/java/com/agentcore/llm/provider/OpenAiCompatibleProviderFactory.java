@@ -6,9 +6,11 @@ import com.agentcore.llm.LlmProvider;
 import com.agentcore.llm.LlmProviderFactory;
 import com.agentcore.llm.ProviderSettings;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
+import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import org.springframework.stereotype.Component;
 
 /**
@@ -36,6 +38,16 @@ public class OpenAiCompatibleProviderFactory implements LlmProviderFactory {
                         .modelName(modelName)
                         .timeout(settings.timeout())
                         .maxRetries(settings.maxRetries())
+                        .build();
+            }
+
+            @Override
+            protected StreamingChatModel buildStreamingModel(String modelName) {
+                return OpenAiStreamingChatModel.builder()
+                        .baseUrl(settings.baseUrl())
+                        .apiKey(settings.apiKey())
+                        .modelName(modelName)
+                        .timeout(settings.timeout())
                         .build();
             }
 

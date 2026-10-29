@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiService } from './api';
+import { ApiError, StreamError, apiService } from './api';
 
 function answer(status: number, body?: unknown) {
   return vi.fn().mockImplementation(async () => new Response(body === undefined ? '' : JSON.stringify(body), { status }));
@@ -155,5 +155,75 @@ describe('apiService', () => {
     vi.stubGlobal('fetch', answer(502, { error: { message: 'The model did not return a valid tool: x', code: 'server_error' } }));
 
     await expect(apiService.generateTool('x')).rejects.toThrow('The model did not return a valid tool: x');
+  });
+
+  describe('streaming', () => {
+    function sse(...events: string[]) {
+      return vi.fn().mockImplementation(async () => new Response(events.join(''), {
+        status: 200, headers: { 'Content-Type': 'text/event-stream' },
+      }));
+    }
+
+    it('sends stream: true and gives each piece, then resolves with the final message', async () => {
+      const fetchMock = sse('event: delta\ndata: {"content":"Olá "}\n\n', 'event: delta\ndata: {"content":"mundo"}\n\n',
+        'event: message\ndata: {"type":"message","content":"Olá mundo","metadata":{"ttft_ms":5}}\n\n');
+      vi.stubGlobal('fetch', fetchMock);
+      const pieces: string[] = [];
+
+      const reply = await apiService.sendMessageStream('thread_1', 'oi', 'asst_1', (text) => pieces.push(text));
+
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+        conversation_id: 'thread_1', prompt: 'oi', assistant_id: 'asst_1', stream: true,
+      });
+      expect(pieces).toEqual(['Olá ', 'mundo']);
+      expect(reply).toEqual({ type: 'message', content: 'Olá mundo', metadata: { ttft_ms: 5 } });
+    });
+
+    it('resolves with a tool_call and streams the tool result too', async () => {
+      vi.stubGlobal('fetch', sse('event: tool_call\ndata: {"type":"tool_call","tool":"t","tool_call_id":"call_1"}\n\n'));
+      expect(await apiService.sendMessageStream('thread_1', 'oi', null, () => {})).toMatchObject({ type: 'tool_call', tool: 't' });
+
+      const fetchMock = sse('event: message\ndata: {"type":"message","content":"ok"}\n\n');
+      vi.stubGlobal('fetch', fetchMock);
+      await apiService.sendToolResultStream('thread_1', 't', 'shipped', 'call_1', () => {});
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/tools/result');
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+        conversation_id: 'thread_1', tool_name: 't', tool_output: 'shipped', tool_call_id: 'call_1', stream: true,
+      });
+    });
+
+    it('rejects with StreamError on an error event, after the pieces already given', async () => {
+      vi.stubGlobal('fetch', sse('event: delta\ndata: {"content":"meio "}\n\n',
+        'event: error\ndata: {"code":"timeout","message":"The model took too long."}\n\n'));
+      const pieces: string[] = [];
+
+      const failure = await apiService.sendMessageStream('thread_1', 'oi', null, (t) => pieces.push(t)).catch((e) => e);
+
+      expect(pieces).toEqual(['meio ']);
+      expect(failure).toBeInstanceOf(StreamError);
+      expect(failure.code).toBe('timeout');
+      expect(failure.message).toBe('The model took too long.');
+    });
+
+    it('an error before the stream is the usual ApiError', async () => {
+      vi.stubGlobal('fetch', answer(404, { error: { message: 'No thread found', code: 'not_found' } }));
+
+      const failure = await apiService.sendMessageStream('thread_x', 'oi', null, () => {}).catch((e) => e);
+
+      expect(failure).toBeInstanceOf(ApiError);
+      expect(failure).not.toBeInstanceOf(StreamError);
+      expect(failure.status).toBe(404);
+      expect(failure.message).toBe('No thread found');
+    });
+
+    it('passes the abort signal to fetch', async () => {
+      const fetchMock = sse('event: message\ndata: {"type":"message","content":"ok"}\n\n');
+      vi.stubGlobal('fetch', fetchMock);
+      const controller = new AbortController();
+
+      await apiService.sendMessageStream('thread_1', 'oi', null, () => {}, controller.signal);
+
+      expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal);
+    });
   });
 });

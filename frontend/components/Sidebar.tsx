@@ -21,6 +21,9 @@ interface SidebarProps {
   availableModels: string[];
   onModelChange: (model: string) => Promise<void>;
   onClose: () => void;
+  /** Answers shown as they are generated (server-sent events) or whole. */
+  streamResponses: boolean;
+  onStreamResponsesChange: (on: boolean) => void;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -35,7 +38,9 @@ const Sidebar: React.FC<SidebarProps> = ({
   onSaveSystemPrompt,
   availableModels,
   onModelChange,
-  onClose
+  onClose,
+  streamResponses,
+  onStreamResponsesChange,
 }) => {
   const [isToolModalOpen, setIsToolModalOpen] = useState(false);
   const [editingToolId, setEditingToolId] = useState<string | null>(null);
@@ -209,6 +214,15 @@ const Sidebar: React.FC<SidebarProps> = ({
               ))}
             </select>
           </div>
+          <label className="flex items-center justify-between gap-2 text-xs text-gray-400 cursor-pointer select-none">
+            <span className="font-semibold uppercase tracking-wider">Stream responses</span>
+            <input
+              type="checkbox"
+              checked={streamResponses}
+              onChange={(e) => onStreamResponsesChange(e.target.checked)}
+              className="accent-emerald-500 w-4 h-4"
+            />
+          </label>
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider">System Instructions</label>

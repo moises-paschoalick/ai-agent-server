@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => {
       port: 3000,
       host: '0.0.0.0',
       proxy: {
+        // http-proxy pipes the response as it comes, so streamed answers (text/event-stream) are not held
         '/api': {
           target: backendUrl,
           changeOrigin: true,

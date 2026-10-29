@@ -46,17 +46,19 @@
    - Em cada chamada, o runner mede o `ttft_ms` (do início da chamada até o primeiro pedaço; sem pedaço, igual à latência) e o grava no `llm_call`.
    - O `ttft_ms` da resposta é o da primeira chamada que produziu texto, medido desde o início do pedido.
 
-3. **SSE no controller.**
-   - Com `stream: true`, o controller valida o pedido e pega o lock, pelo mesmo caminho do `ChatService`. Erros nessa fase saem como hoje (JSON e status).
-   - Depois, ele devolve um `SseEmitter` com timeout `agent.llm.timeout × (max-tool-rounds + 1)` e cabeçalhos `X-Accel-Buffering: no` e `Cache-Control: no-cache`.
-   - O trabalho roda numa virtual thread, que envia os eventos `delta`, `message`, `tool_call` e `error`, com `data` em JSON de uma linha, e chama `complete()`.
-   - O lock é solto num `finally` dessa thread.
+3. **SSE escrito pela thread do pedido.**
+   - Com `stream: true`, o controller chama o mesmo `ChatService` (com um `Stream`: ouvinte e `CancelSignal`) na própria thread do pedido, que já é virtual. Um `SseResponse` escreve os eventos `delta`, `message`, `tool_call` e `error`, com `data` em JSON de uma linha, e o método devolve `null` (a resposta já foi escrita).
+   - **Nada é escrito antes do primeiro evento.** O primeiro envio define `text/event-stream`, `Cache-Control: no-cache` e `X-Accel-Buffering: no`. Assim, qualquer falha antes dele sai como hoje, em JSON e com o status HTTP: validação, 404, run ativa e também um erro do modelo antes de qualquer texto (por exemplo, 429 na primeira chamada).
+   - **Por que não `SseEmitter` numa virtual thread separada:**
+     - o `ThreadLocks` é um `ReentrantLock`, que pertence à thread que o pegou, e o lock precisa ser pego antes da validação e solto depois da gravação;
+     - sem dispatch assíncrono, o Spring Security não volta a filtrar o fim do stream;
+     - os erros antes do stream não pedem um aperto de mão entre duas threads.
+   - Os `delta` chegam pela thread do provedor (o handler do LangChain4j) enquanto a thread do pedido espera no `LlmGateway.stream`; o `SseResponse` serializa os envios com `synchronized`.
    - `ChatPromptRequest` e `ToolResultRequest` ganham `Boolean stream`. O `/v1` não é tocado.
 
 4. **Desconexão.**
-   - `SseEmitter.onCompletion`, `onTimeout` e `onError`, ou um `IOException` no `send`, marcam o `CancelSignal`.
-   - O handler de streaming confere o sinal a cada pedaço e chama `context.streamingHandle().cancel()`.
-   - O gateway então lança um `StreamCancelled`, e o runner sai sem gravar a resposta, como numa falha do modelo.
+   - A escrita usa o `OutputStream` da resposta, e não o `getWriter()`: o `PrintWriter` engole a `IOException`, e a saída do cliente nunca seria percebida.
+   - Uma `IOException` ao escrever marca o `CancelSignal` e vira `StreamCancelledException`. Na próxima parte de texto, o gateway chama `context.streamingHandle().cancel()` e lança a mesma exceção. O runner sai sem gravar a resposta, como numa falha do modelo, e o lock é solto pelo `withLock` do `ChatService`.
    - A mensagem do usuário já gravada fica.
 
 5. **Gravação.**
@@ -76,20 +78,20 @@
 
 8. **Testes.**
    - **Stub:** `StubStreamingChatModel` em `support/`, com `enqueueChunks("Olá", " mundo")`, `enqueueToolCall(...)`, `enqueueFailureAfter(n, erro)` e um atraso opcional entre pedaços.
-   - **MockMvc assíncrono** (`asyncDispatch`):
+   - **MockMvc** (síncrono, já que a resposta é escrita pela thread do pedido):
      - ordem dos eventos;
      - system tool no meio;
      - `tool_call`;
      - `error` depois de um `delta`;
-     - 404/400/409 antes do stream;
-     - cancelamento ao fechar a conexão, com a thread liberada e nada gravado;
+     - 404, 400, run ativa e erro do modelo antes de qualquer texto, iguais à resposta sem streaming;
+     - cancelamento quando a escrita falha (uma resposta de teste que "desconecta" depois do primeiro evento), com a thread liberada e nada gravado;
      - `ttft_ms` menor que `latency_ms` com atraso.
    - **Vitest:** o leitor de SSE, com eventos partidos e vários eventos num pedaço, e o `chatStream`.
 
 ## Risks / Trade-offs
 
 - **[R-19: proxies seguram eventos]** → cabeçalhos anti-buffer, nginx configurado, teste do CA-20 pelo nginx e interruptor no front.
-- **[Uma virtual thread presa por stream]** → é barato; o timeout do emitter limita.
+- **[Uma virtual thread presa por stream]** → é barato; o timeout do cliente HTTP do provedor limita cada chamada ao modelo.
 - **[`usage` chega só no fim e varia por provedor]** → o contrato só promete a ordem e a soma dos `delta`; `total_tokens` sai no `message`.
 - **[Cancelamento depende do provedor]** → `StreamingHandle.cancel()` fecha a conexão HTTP com o provedor; o que já foi gerado pode ser cobrado.
 

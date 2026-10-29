@@ -16,7 +16,9 @@ public sealed interface ChatReply {
         }
     }
 
+    /** {@code ttftMs}: time to the first piece of text (equal to {@code latencyMs} without streaming). */
     record Metadata(@JsonProperty("latency_ms") long latencyMs,
+                    @JsonProperty("ttft_ms") long ttftMs,
                     @JsonProperty("total_tokens") int totalTokens,
                     String model) {}
 

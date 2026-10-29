@@ -5,10 +5,13 @@ import com.agentcore.llm.LlmProvider;
 import com.agentcore.llm.ProviderSettings;
 import dev.langchain4j.model.anthropic.AnthropicChatModel;
 import dev.langchain4j.model.anthropic.AnthropicChatRequestParameters;
+import dev.langchain4j.model.anthropic.AnthropicStreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.googleai.GoogleAiGeminiChatModel;
+import dev.langchain4j.model.googleai.GoogleAiGeminiStreamingChatModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
+import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -45,6 +48,20 @@ class ProviderFactoriesTest {
         LlmProvider provider = new GeminiProviderFactory().create("gemini", SETTINGS);
         assertThat(provider.chatModel("gemini-x")).isInstanceOf(GoogleAiGeminiChatModel.class)
                 .isSameAs(provider.chatModel("gemini-x"));
+    }
+
+    @Test
+    void everyProviderTypeStreamsWithACachedClientPerModel() {
+        LlmProvider openAi = new OpenAiCompatibleProviderFactory().create("openai", SETTINGS);
+        LlmProvider anthropic = new AnthropicProviderFactory().create("anthropic", SETTINGS);
+        LlmProvider gemini = new GeminiProviderFactory().create("gemini", SETTINGS);
+
+        assertThat(openAi.streamingChatModel("gpt-x")).isInstanceOf(OpenAiStreamingChatModel.class)
+                .isSameAs(openAi.streamingChatModel("gpt-x")).isNotSameAs(openAi.streamingChatModel("other"));
+        assertThat(anthropic.streamingChatModel("claude-x")).isInstanceOf(AnthropicStreamingChatModel.class)
+                .isSameAs(anthropic.streamingChatModel("claude-x"));
+        assertThat(gemini.streamingChatModel("gemini-x")).isInstanceOf(GoogleAiGeminiStreamingChatModel.class)
+                .isSameAs(gemini.streamingChatModel("gemini-x"));
     }
 
     @Test

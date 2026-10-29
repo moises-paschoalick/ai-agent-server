@@ -1,5 +1,7 @@
 // Every call goes to /api on this origin; the proxy (Vite in dev, nginx in the container)
 // forwards it to the backend and adds the API key, which never reaches the browser.
+import { readSse } from './sse';
+
 const BASE_URL = '/api';
 
 /** Error answered by the backend, with its `error.message` when the body has one. */
@@ -10,18 +12,24 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+async function send(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal }): Promise<Response> {
   const hasBody = init.body !== undefined;
-  let response: Response;
   try {
-    response = await fetch(`${BASE_URL}${path}`, {
+    return await fetch(`${BASE_URL}${path}`, {
       method: init.method ?? 'GET',
       headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
       body: hasBody ? JSON.stringify(init.body) : undefined,
+      ...(init.signal ? { signal: init.signal } : {}),
     });
-  } catch {
+  } catch (e) {
+    if ((e as any)?.name === 'AbortError') {
+      throw e;
+    }
     throw new ApiError(0, 'Backend unreachable. Is it running?');
   }
+}
+
+async function readJson<T>(response: Response): Promise<T> {
   const text = await response.text();
   let json: any = undefined;
   try {
@@ -33,6 +41,46 @@ async function request<T>(path: string, init: { method?: string; body?: unknown 
     throw new ApiError(response.status, json?.error?.message ?? `HTTP ${response.status}`);
   }
   return json as T;
+}
+
+async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  return readJson<T>(await send(path, init));
+}
+
+/** An `error` event of a stream: the answer failed after some text was already shown. */
+export class StreamError extends ApiError {
+  constructor(public readonly code: string, message: string) {
+    super(200, message);
+    this.name = 'StreamError';
+  }
+}
+
+/**
+ * POST with `stream: true`: `onDelta` gets each piece of text as it arrives; resolves with the
+ * final `message` or `tool_call` (the same object as without streaming). An `error` event
+ * rejects with StreamError; an error before the stream, with ApiError, as usual. `signal`
+ * aborts the request, and the backend stops generating.
+ */
+async function streamRequest(path: string, body: object, onDelta: (text: string) => void, signal?: AbortSignal): Promise<any> {
+  const response = await send(path, { method: 'POST', body: { ...body, stream: true }, signal });
+  if (!response.ok || !(response.headers.get('content-type') ?? '').startsWith('text/event-stream') || !response.body) {
+    return readJson<any>(response);
+  }
+  let final: { event: string; data: any } | undefined;
+  await readSse(response.body, (event) => {
+    if (event.event === 'delta') {
+      onDelta(event.data?.content ?? '');
+    } else {
+      final = event;
+    }
+  });
+  if (!final) {
+    throw new StreamError('server_error', 'The answer ended before it was complete.');
+  }
+  if (final.event === 'error') {
+    throw new StreamError(final.data?.code ?? 'server_error', final.data?.message ?? 'The answer failed.');
+  }
+  return final.data;
 }
 
 export const apiService = {
@@ -58,6 +106,17 @@ export const apiService = {
       method: 'POST',
       body: { conversation_id, tool_name, tool_output, ...(tool_call_id ? { tool_call_id } : {}) },
     }),
+
+  /** sendMessage answered in pieces (see streamRequest). */
+  sendMessageStream: (conversation_id: string, prompt: string, assistantId: string | null | undefined,
+                      onDelta: (text: string) => void, signal?: AbortSignal) =>
+    streamRequest('/chat', { conversation_id, prompt, ...(assistantId ? { assistant_id: assistantId } : {}) }, onDelta, signal),
+
+  /** sendToolResult answered in pieces (see streamRequest). */
+  sendToolResultStream: (conversation_id: string, tool_name: string, tool_output: string, tool_call_id: string | undefined,
+                         onDelta: (text: string) => void, signal?: AbortSignal) =>
+    streamRequest('/tools/result', { conversation_id, tool_name, tool_output, ...(tool_call_id ? { tool_call_id } : {}) },
+      onDelta, signal),
 
   getTools: () => request<any[]>('/tools'),
 

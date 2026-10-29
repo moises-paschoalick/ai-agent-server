@@ -29,7 +29,7 @@ A fase também passa a medir o TTFT: ele entra no `metadata` da resposta e nos e
   - `error` `{"code", "message"}`: falha depois de o stream começar (timeout, rate limit, erro do provedor);
   - todo stream termina com exatamente um `message`, `tool_call` ou `error`.
 - **System tools no meio:** quando o modelo chama uma system tool, o backend a executa e segue para a próxima chamada ao modelo. Os `delta` dessa chamada continuam no mesmo stream.
-- **Erros antes do stream** respondem como hoje, com status HTTP e JSON: validação (400), thread inexistente (404), run ativa (409), modelo inválido (400).
+- **Erros antes do stream** respondem como hoje, com status HTTP e JSON: validação (400), thread inexistente (404), run ativa (400), modelo inválido (400). Como nada é enviado antes do primeiro evento, um erro do modelo antes de qualquer texto (por exemplo, 429 na primeira chamada) também sai em JSON.
 - **Gravação:**
   - a mensagem do assistente é gravada inteira, só no fim, como hoje;
   - pedaços não são gravados.
@@ -55,7 +55,7 @@ A fase também passa a medir o TTFT: ele entra no `metadata` da resposta e nos e
   - o leitor de SSE é feito sobre `fetch` e `ReadableStream`, porque o `EventSource` não faz `POST` nem manda corpo;
   - a sidebar ganha um interruptor **Stream responses** (ligado por padrão), guardado no navegador.
 - **Testes:**
-  - MockMvc assíncrono com um `StubStreamingChatModel`: ordem dos eventos, system tool no meio, `tool_call`, `error` depois de começar, erros antes do stream, cancelamento ao desconectar e `ttft_ms`;
+  - MockMvc com um `StubStreamingChatModel`: ordem dos eventos, system tool no meio, `tool_call`, `error` depois de começar, erros antes do stream, cancelamento ao desconectar e `ttft_ms`;
   - Vitest do leitor de SSE (eventos quebrados entre pedaços de rede) e do chat.
 
 **Fora:**
@@ -77,7 +77,7 @@ A fase também passa a medir o TTFT: ele entra no `metadata` da resposta e nos e
 | RF-E07 | Provedores | OpenAI-compatible, Anthropic e Gemini com `StreamingChatModel`; mesmos parâmetros e mesma tradução de erros do `chat` |
 | RF-E08 | Proxy | `X-Accel-Buffering: no` no backend; buffering desligado em `/api/` no nginx; o primeiro `delta` chega ao navegador antes do fim da geração |
 | RF-E09 | Front | Texto aparece conforme chega; `tool_call` e `error` tratados; interruptor **Stream responses** (ligado por padrão) |
-| RF-E10 | Testes e documentação | MockMvc assíncrono e Vitest; README (contrato síncrono com os eventos), `frontend/README.md` e master spec §11 |
+| RF-E10 | Testes e documentação | MockMvc e Vitest; README (contrato síncrono com os eventos), `frontend/README.md` e master spec §11 |
 
 ## Detalhes
 
@@ -103,18 +103,16 @@ data: {"type":"message","content":"O pedido A-1001 foi enviado ontem.","metadata
 **Fluxo no backend:**
 
 ```
-POST /chat {stream:true}
+POST /chat {stream:true}            (tudo na thread do pedido, que é virtual)
   valida, resolve assistant e modelo, pega o lock da thread   → erros aqui: HTTP + JSON
-  abre o SseEmitter (timeout = agent.llm.timeout x rodadas)
-  worker virtual:
-    loop do AgentRunner com LlmGateway.stream(...)
-      onPartialResponse → event: delta
-      onCompleteResponse:
-        system tool  → executa, grava, próxima rodada
-        tool cliente → grava, event: tool_call, fim
-        texto        → grava, event: message, fim
-      onError → event: error, fim
-  cliente desconecta → StreamingHandle.cancel(), solta o lock
+  loop do AgentRunner com LlmGateway.stream(...)
+    onPartialResponse → event: delta   (o primeiro evento define text/event-stream)
+    onCompleteResponse:
+      system tool  → executa, grava, próxima rodada
+      tool cliente → grava, event: tool_call, fim
+      texto        → grava, event: message, fim
+    onError → event: error, fim (ou JSON, se nada foi enviado ainda)
+  cliente desconecta → IOException ao escrever → StreamingHandle.cancel(), o lock é solto
 ```
 
 - **Um motor só:** o `AgentRunner` recebe um "ouvinte de pedaços". Sem streaming, ele chama o `ChatModel` e não emite nada. Com streaming, ele chama o `StreamingChatModel` e repassa os pedaços. A lógica de rodadas, tools e gravação é a mesma.
@@ -133,7 +131,7 @@ POST /chat {stream:true}
   - `llm/LlmProvider`, `llm/LlmGateway` e os adaptadores em `llm/provider`;
   - `engine/AgentRunner` (ouvinte de pedaços e TTFT);
   - `services/ChatService`;
-  - `controller/ChatController` e `controller/ToolResultController` (SSE);
+  - `controller/ChatController`, `controller/ToolResultController` e `controller/SseResponse` (escrita SSE);
   - `dto/ChatReply` (`ttft_ms`) e `dto/ChatPromptRequest` / `dto/ToolResultRequest` (`stream`);
   - auditoria (`ttft_ms`);
   - `StubStreamingChatModel` nos testes.

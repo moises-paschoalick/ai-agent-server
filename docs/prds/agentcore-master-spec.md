@@ -333,7 +333,7 @@ Cada requisito só é dado como pronto quando o critério de aceite passa num te
 | RF-E07 | Provedores | `StreamingChatModel` nos três adaptadores, com os mesmos parâmetros e erros |
 | RF-E08 | Proxy | `X-Accel-Buffering: no`; buffering desligado no nginx; primeiro `delta` antes do fim |
 | RF-E09 | Front | Texto conforme chega; `tool_call` e `error`; interruptor **Stream responses** |
-| RF-E10 | Testes e documentação | MockMvc assíncrono, Vitest, README, `frontend/README.md`, §11 |
+| RF-E10 | Testes e documentação | MockMvc, Vitest, README, `frontend/README.md`, §11 |
 
 ## 5. Requisitos não funcionais
 
@@ -617,7 +617,7 @@ Usado pelo front-web e pelos testes. Exige `Authorization: Bearer <chave>` em to
 | `GET /tools`, `POST /tools`, `GET/PUT/DELETE /tools/{name}` | catálogo com `kind`; CRUD de dynamic tools (persistido em `data/tools.json`, seed fictício `get_weather`, `get_order_status`, `list_orders`) |
 | `POST /tools/generate {description, model?}` | 200 `{name, description, parameters}` gerados pelo modelo e validados, sem gravar; `description` inválida ou modelo que não resolve → 400; resposta inválida duas vezes → 502 (D-26) |
 | `GET /audit/events?thread_id&run_id&assistant_id&type&since&limit` | 200 `[AuditEvent]`, mais novo primeiro; `limit` padrão 50, máximo 500 (D-28) |
-| `POST /chat` ou `POST /tools/result` com `stream: true` | 200 `text/event-stream` com `delta`, e no fim um `message`, `tool_call` ou `error`; erros antes do stream como sem streaming (D-29) |
+| `POST /chat` ou `POST /tools/result` com `stream: true` | 200 `text/event-stream` com `delta`, e no fim um `message`, `tool_call` ou `error`; nada é enviado antes do primeiro evento, então erros antes dele (validação, 404, run ativa, erro do modelo antes de qualquer texto) saem em JSON como sem streaming (D-29) |
 | `GET/PUT /system-prompt` (`{"system_prompt"}`), `GET/PUT /model` (`{"model"}`) | configuração global do `/chat`, em memória até o reinício |
 | `GET /models` | 200 `["<padrão>", "<alias>", "<provedor:modelo>", ...]` sem duplicatas, para o seletor do front (D-17, Fase 8) |
 

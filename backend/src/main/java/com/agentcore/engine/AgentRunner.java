@@ -7,6 +7,7 @@ import com.agentcore.errors.ApiException;
 import com.agentcore.llm.CallOptions;
 import com.agentcore.llm.LlmGateway;
 import com.agentcore.llm.LlmResult;
+import com.agentcore.llm.StreamCancelledException;
 import com.agentcore.memory.ConversationStore;
 import com.agentcore.memory.StoredMessage;
 import com.agentcore.memory.ToolCall;
@@ -15,6 +16,7 @@ import com.agentcore.tools.SystemToolExecutor;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,12 +26,15 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
  * The agent loop: sends the history and tools to the model, runs system tools on the server
  * and repeats, and stops on text, on client (dynamic) tool calls, on the round limit or on a
- * typed failure. Everything that happens is recorded in the conversation.
+ * typed failure. Everything that happens is recorded in the conversation. With a stream listener
+ * in the context, model calls stream and their text reaches it as it is generated; a cancelled
+ * stream throws {@link StreamCancelledException} and leaves no answer in the conversation.
  */
 @Component
 public class AgentRunner {
@@ -76,20 +81,28 @@ public class AgentRunner {
 
             ChatResponse response;
             long start = System.nanoTime();
+            AtomicLong firstPiece = new AtomicLong();
             try {
-                LlmResult result = gateway.chat(config.model(),
-                        MessageMapper.toChatMessages(config.instructions(), conversations.messages(threadId)),
-                        tools, config.options());
+                List<ChatMessage> messages = MessageMapper.toChatMessages(config.instructions(), conversations.messages(threadId));
+                LlmResult result = ctx.listener() == null
+                        ? gateway.chat(config.model(), messages, tools, config.options())
+                        : gateway.stream(config.model(), messages, tools, config.options(), piece -> {
+                            firstPiece.compareAndSet(0, System.nanoTime());
+                            ctx.listener().onDelta(piece);
+                        }, ctx.streamCancel());
                 response = result.response();
                 model = response.modelName() != null ? response.modelName() : result.modelName();
-                auditCall(threadId, ctx, result.providerId() + ":" + model, start, response.tokenUsage(),
+                auditCall(threadId, ctx, result.providerId() + ":" + model, start, firstPiece.get(), response.tokenUsage(),
                         response.aiMessage().hasToolExecutionRequests() ? "tool_call" : "message", null);
             } catch (ApiException e) {
-                auditCall(threadId, ctx, config.model(), start, null, "error", e.getCode());
+                auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "error", e.getCode());
+                throw e;
+            } catch (StreamCancelledException e) {
+                auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "cancelled", null);
                 throw e;
             } catch (RuntimeException e) {
                 RunOutcome failure = LlmFailures.classify(e, usage);
-                auditCall(threadId, ctx, config.model(), start, null, "error",
+                auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "error",
                         failure instanceof RunOutcome.FailedOutcome f ? f.code() : "server_error");
                 return failure;
             }
@@ -139,13 +152,16 @@ public class AgentRunner {
         }
     }
 
-    private void auditCall(String threadId, RunContext ctx, String model, long start, TokenUsage usage,
+    /** {@code firstPiece}: nanoTime of the first streamed piece, 0 when none (TTFT is then the latency). */
+    private void auditCall(String threadId, RunContext ctx, String model, long start, long firstPiece, TokenUsage usage,
                            String outcome, String errorCode) {
+        long latencyMs = millisSince(start);
         audit.record(AuditEvent.of(AuditEvent.LLM_CALL).withScope(threadId, ctx.runId(), ctx.assistantId())
-                .withCall(model, millisSince(start),
+                .withCall(model, latencyMs,
                         usage == null ? null : usage.inputTokenCount(),
                         usage == null ? null : usage.outputTokenCount(),
                         usage == null ? null : usage.totalTokenCount())
+                .withTtft(firstPiece == 0 ? latencyMs : (firstPiece - start) / 1_000_000)
                 .withOutcome(outcome, errorCode));
     }
 

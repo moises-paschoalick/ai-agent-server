@@ -32,6 +32,7 @@ public class StubChatModel implements ChatModel {
     private final AtomicInteger calls = new AtomicInteger();
     private final Deque<Object> script = new ArrayDeque<>();
     private final List<ChatRequest> requests = new ArrayList<>();
+    private final List<Runnable> resetListeners = new ArrayList<>();
 
     /** A scripted answer delivered only after {@code release} is counted down. */
     private record Blocking(CountDownLatch release, ChatResponse response) {}
@@ -138,5 +139,11 @@ public class StubChatModel implements ChatModel {
         lastRequest = null;
         lastModelName = null;
         calls.set(0);
+        resetListeners.forEach(Runnable::run);
+    }
+
+    /** Also reset with this model (the streaming stub, which serves the same script). */
+    synchronized void onReset(Runnable listener) {
+        resetListeners.add(listener);
     }
 }
