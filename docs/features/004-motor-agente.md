@@ -1,7 +1,7 @@
 # 004 — Motor do agente
 
 **Fase:** 4 · **Depende de:** 002, 003 · **Change OpenSpec sugerida:** `agent-engine`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-7, D-8), §8, §9, PRD 001
+**Fonte:** `docs/prds/master-spec.md` §3 (D-7, D-8), §8, §9, PRD 001
 **Status:** concluída (change `archive/2026-10-26-agent-engine`) · D-8 confirmada · `/chat` já usa o motor (só texto; o `tool_call` fica na 005)
 
 ## Objetivo

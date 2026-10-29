@@ -1,0 +1,127 @@
+package ai.agent.controller;
+
+import ai.agent.memory.ConversationStore;
+import ai.agent.memory.StoredMessage;
+import ai.agent.support.StubChatModel;
+import com.jayway.jsonpath.JsonPath;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.exception.TimeoutException;
+import dev.langchain4j.model.output.TokenUsage;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import static ai.agent.support.StubChatModel.call;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = "agent.engine.max-tool-rounds=1")
+@AutoConfigureMockMvc
+class ChatControllerTest {
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private StubChatModel model;
+    @Autowired
+    private ConversationStore conversations;
+
+    private String threadId;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        model.reset();
+        threadId = JsonPath.read(mvc.perform(post("/threads")).andReturn().getResponse().getContentAsString(), "$.conversation_id");
+    }
+
+    private ResultActions chat(String prompt) throws Exception {
+        return mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"conversation_id\":\"" + threadId + "\",\"prompt\":\"" + prompt + "\"}"));
+    }
+
+    @Test
+    void answersWithAMessageAndMetadata() throws Exception {
+        model.enqueueText("Olá!", new TokenUsage(3, 4));
+        chat("oi").andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("message"))
+                .andExpect(jsonPath("$.content").value("Olá!"))
+                .andExpect(jsonPath("$.metadata.latency_ms").value(greaterThanOrEqualTo(0)))
+                .andExpect(jsonPath("$.metadata.ttft_ms").value(greaterThanOrEqualTo(0)))
+                .andExpect(jsonPath("$.metadata.total_tokens").value(7))
+                .andExpect(jsonPath("$.metadata.model").value(StubChatModel.MODEL_NAME));
+    }
+
+    @Test
+    void systemToolIsUsedAndHistoryShowsOnlyVisibleMessages() throws Exception {
+        model.enqueueToolCalls(call("call_1", "get_current_datetime", "{}"));
+        model.enqueueText("São 14h.");
+
+        chat("que horas são?").andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("message"))
+                .andExpect(jsonPath("$.content").value("São 14h."));
+
+        mvc.perform(get("/threads/{id}/history", threadId))
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[1].content").value("São 14h."));
+    }
+
+    @Test
+    void clientToolIsReturnedAsToolCall() throws Exception {
+        model.enqueueToolCalls(call("call_9", "get_order_status", "{\"order_id\":\"A-1001\"}"));
+        chat("status do pedido A-1001?")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("tool_call"))
+                .andExpect(jsonPath("$.tool").value("get_order_status"))
+                .andExpect(jsonPath("$.tool_input.order_id").value("A-1001"))
+                .andExpect(jsonPath("$.tool_call_id").value("call_9"));
+    }
+
+    @Test
+    void oldCamelCaseFieldIsRejected() throws Exception {
+        mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"conversationId\":\"" + threadId + "\",\"prompt\":\"oi\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid_request"));
+    }
+
+    @Test
+    void pendingCallIsClosedOnTheNextMessage() throws Exception {
+        model.enqueueToolCalls(call("call_9", "get_order_status", "{\"order_id\":\"A-1001\"}"));
+        chat("status do pedido A-1001?").andExpect(jsonPath("$.type").value("tool_call"));
+
+        model.enqueueText("Certo.");
+        chat("deixa pra lá").andExpect(status().isOk()).andExpect(jsonPath("$.content").value("Certo."));
+
+        ToolExecutionResultMessage closed = (ToolExecutionResultMessage) model.requests().get(1).messages().get(2);
+        assertThat(closed.id()).isEqualTo("call_9");
+        assertThat(closed.text()).isEqualTo("Tool call not executed.");
+        assertThat(conversations.messages(threadId)).extracting(StoredMessage::content)
+                .containsSubsequence("status do pedido A-1001?", "Tool call not executed.", "deixa pra lá");
+    }
+
+    @Test
+    void roundLimitReturnsTheNoticeAsAMessage() throws Exception {
+        model.enqueueToolCalls(call("call_1", "get_current_datetime", "{}"));
+        model.enqueueToolCalls(call("call_2", "get_current_datetime", "{}"));
+
+        chat("loop").andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("message"))
+                .andExpect(jsonPath("$.content").value("Stopped: the tool round limit (1) was reached."));
+    }
+
+    @Test
+    void timeoutReturns504() throws Exception {
+        model.enqueueFailure(new TimeoutException("slow"));
+        chat("oi").andExpect(status().isGatewayTimeout()).andExpect(jsonPath("$.error.code").value("timeout"));
+    }
+}

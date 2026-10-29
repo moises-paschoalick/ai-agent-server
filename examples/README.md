@@ -1,6 +1,6 @@
 # Exemplos
 
-Exemplos de clientes do AgentCore, um por linguagem ou ferramenta. Eles usam as duas APIs do servidor:
+Exemplos de clientes do Agent Server, um por linguagem ou ferramenta. Eles usam as duas APIs do servidor:
 - **`/v1`:** compatível com a API de Assistants da OpenAI (threads, messages, runs).
 - **Contrato síncrono:** `/chat`, `/tools/result` e o streaming por SSE (ver [`docs/streaming-sse.md`](../docs/streaming-sse.md)).
 

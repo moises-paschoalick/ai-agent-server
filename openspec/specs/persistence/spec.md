@@ -22,7 +22,7 @@ Qualquer outro valor, ou `postgres` sem `DATABASE_URL`, impede a subida com mens
 - **THEN** a subida falha com mensagem que cita `AGENT_STORE`
 
 #### Scenario: URL da Railway
-- **WHEN** a aplicação sobe com `AGENT_STORE=postgres` e `DATABASE_URL=postgresql://app:segredo@db:5432/agentcore`
+- **WHEN** a aplicação sobe com `AGENT_STORE=postgres` e `DATABASE_URL=postgresql://app:segredo@db:5432/agent`
 - **THEN** a aplicação conecta nesse banco e cria as tabelas que faltam
 
 ### Requirement: Dados sobrevivem ao restart
@@ -85,7 +85,7 @@ Com `postgres`:
 - `GET /health` continua respondendo.
 
 #### Scenario: Banco fora na subida
-- **WHEN** a aplicação sobe com `AGENT_STORE=postgres` e `DATABASE_URL=postgresql://app:segredo@localhost:1/agentcore`
+- **WHEN** a aplicação sobe com `AGENT_STORE=postgres` e `DATABASE_URL=postgresql://app:segredo@localhost:1/agent`
 - **THEN** a subida falha, a mensagem cita `DATABASE_URL` e não contém `segredo`
 
 #### Scenario: Banco cai durante o uso

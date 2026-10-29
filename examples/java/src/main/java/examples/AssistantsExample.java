@@ -32,14 +32,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The OpenAI Java SDK talking to AgentCore: the only difference from calling OpenAI is the base URL
+ * The OpenAI Java SDK talking to Agent Server: the only difference from calling OpenAI is the base URL
  * and the key. Creates an assistant with a client tool, asks a question, runs the tool here when
  * the run asks for it (requires_action), sends the result back and prints the answer.
  *
  * <pre>
- * AGENTCORE_BASE_URL  http://localhost:8080/v1 (default); https://api.openai.com/v1 runs the same code against OpenAI
- * AGENTCORE_API_KEY   one of AGENT_API_KEYS (or an OpenAI key, with OpenAI)
- * AGENTCORE_MODEL     openai:gpt-5.4-mini (default); with OpenAI, a plain model name such as gpt-4o-mini
+ * AGENT_BASE_URL  http://localhost:8080/v1 (default)
+ * AGENT_API_KEY   one of AGENT_API_KEYS
+ * AGENT_MODEL     openai:gpt-5.4-mini (default), as provider:model
  * </pre>
  */
 public class AssistantsExample {
@@ -50,14 +50,14 @@ public class AssistantsExample {
             "A-1002", "waiting for payment");
 
     public static void main(String[] args) throws InterruptedException {
-        String baseUrl = env("AGENTCORE_BASE_URL", "http://localhost:8080/v1");
+        String baseUrl = env("AGENT_BASE_URL", "http://localhost:8080/v1");
         OpenAIClient client = OpenAIOkHttpClient.builder()
-                .baseUrl(baseUrl)                      // the only change to use AgentCore instead of OpenAI
-                .apiKey(env("AGENTCORE_API_KEY", null))
+                .baseUrl(baseUrl)                      // the only change to use Agent Server instead of OpenAI
+                .apiKey(env("AGENT_API_KEY", null))
                 .build();
 
         Assistant assistant = client.beta().assistants().create(AssistantCreateParams.builder()
-                .model(env("AGENTCORE_MODEL", "openai:gpt-5.4-mini"))
+                .model(env("AGENT_MODEL", "openai:gpt-5.4-mini"))
                 .name("Orders (Java example)")
                 .instructions("You help customers with their orders. Use get_order_status to look an order up. Answer briefly.")
                 .addTool(orderStatusTool())

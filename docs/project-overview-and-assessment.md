@@ -1,8 +1,8 @@
-# Project overview and assessment — AgentCore
+# Project overview and assessment — Agent Server
 
 A snapshot of what the repository delivers today, item by item, and an assessment of what is actually useful. Sources: [`README.md`](../README.md), [`docs/features/check-list.md`](features/check-list.md) and the code in `backend/` and `frontend/`.
 
-**AgentCore** is an agent server in Java 21, Spring Boot and LangChain4j, with a web playground, in a monorepo.
+**Agent Server** is an agent server in Java 21, Spring Boot and LangChain4j, with a web playground, in a monorepo.
 
 ---
 
@@ -34,7 +34,7 @@ A snapshot of what the repository delivers today, item by item, and an assessmen
 
 ### High value: the core of the project
 
-- **Compatible `/v1` + multiple providers (items 1 and 4).** This is what sets the project apart: code written for the OpenAI Assistants API runs with Claude, Gemini, Grok or any model through OpenRouter, without a rewrite. With OpenAI's announced deprecation of the Assistants API, anyone who still has clients on that API needs somewhere to go. To check: the README and the Java example say the same code "runs on OpenAI" (`AGENTCORE_BASE_URL=https://api.openai.com/v1`), which may no longer hold.
+- **Compatible `/v1` + multiple providers (items 1 and 4).** This is what sets the project apart: code written for the OpenAI Assistants API runs with Claude, Gemini, Grok or any model through OpenRouter, without a rewrite. With OpenAI's announced deprecation of the Assistants API, anyone who still has clients on that API needs somewhere to go. To check: the README and the Java example say the same code "runs on OpenAI" (`AGENT_BASE_URL=https://api.openai.com/v1`), which may no longer hold.
 - **Client tools + `/chat` (items 5 and 2).** This is what connects the agent to real systems through Node-RED or n8n, without putting credentials on the server.
 - **Postgres + audit trail (items 8 and 9).** Without them it cannot be used in production. Per-call auditing of tokens and latency helps with cost and diagnosis.
 - **E2E and smoke test (item 12).** This is what keeps the OpenAI compatibility from breaking.

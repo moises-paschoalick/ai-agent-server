@@ -1,7 +1,7 @@
 # 009 — Testes de contrato, E2E e entrega
 
 **Fase:** 7 · **Depende de:** 008 · **Change OpenSpec sugerida:** `contract-e2e-delivery`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §15.4, §15.5, §16, §17 (fase 7), RNF-14, RNF-16
+**Fonte:** `docs/prds/master-spec.md` §15.4, §15.5, §16, §17 (fase 7), RNF-14, RNF-16
 **Status:** concluída (change `archive/2026-10-26-contract-e2e-delivery`) · Q-4: CI só com `./gradlew test`, E2E local com LLM mock · Q-5: 8080 ou `PORT` · contrato = objetos oficiais da OpenAI (campos faltantes com valores neutros) · CA-12 pendente de chaves da Anthropic e do Gemini
 
 ## Objetivo

@@ -1,6 +1,6 @@
 # End-to-end tests (Node-RED)
 
-Node-RED flows written for the OpenAI Assistants API, run against AgentCore. They prove that a client of the OpenAI API works here by changing only the base URL, the API key and the `assistant_id`.
+Node-RED flows written for the OpenAI Assistants API, run against Agent Server. They prove that a client of the OpenAI API works here by changing only the base URL, the API key and the `assistant_id`.
 
 Everything runs in containers with a mock LLM: no real key, no cost, and the same answers on every run. All names and data are fictitious.
 
@@ -27,7 +27,7 @@ A failing scenario prints `FAIL <scenario>: <failed checks>` plus the summary th
 | Service | What it does |
 | --- | --- |
 | `mock-llm` | [`mock-llm/server.mjs`](mock-llm/server.mjs): OpenAI-compatible `/v1/chat/completions`. Its answer depends only on the conversation: a question about an order (e.g. `A-1001`) gets a `get_order_status` call, a question about the weather in a city gets a `get_weather` call, a tool result gets a text quoting it. |
-| `agentcore` | The server, built from the project `Dockerfile`, with the `openai` provider pointed at `mock-llm`. |
+| `agent-server` | The server, built from the project `Dockerfile`, with the `openai` provider pointed at `mock-llm`. |
 | `node-red` | Before starting, [`scripts/setup.mjs`](scripts/setup.mjs) registers the assistants in [`assistants/`](assistants/) and exports their ids as `ORDERS_ASSISTANT_ID` and `WEATHER_ASSISTANT_ID`. Then Node-RED starts with the three flows. |
 | `e2e-runner` | [`scripts/run.mjs`](scripts/run.mjs): calls each flow and checks its result. |
 
@@ -51,14 +51,14 @@ Each flow is one tab, built only from native nodes (`http in`, `function`, `http
 
 Polling waits 500 ms between calls and gives up after 40 polls (summary `status: "timeout"`).
 
-## Pointing the flows at OpenAI
+## Connection settings
 
-Connection settings live in one `config` function node per flow, and they come from environment variables only:
+The flows were written for the OpenAI Assistants API (shut down on 2026-08-26). Connection settings live in one `config` function node per flow, and they come from environment variables only:
 
-| Variable | Here | Against OpenAI |
-| --- | --- | --- |
-| `ASSISTANTS_BASE_URL` | `http://agentcore:8080/v1` | `https://api.openai.com/v1` |
-| `ASSISTANTS_API_KEY` | `e2e-key` | your OpenAI key |
-| `ORDERS_ASSISTANT_ID`, `WEATHER_ASSISTANT_ID` | ids created by `setup.mjs` | ids of assistants created in OpenAI with the same files from `assistants/` |
+| Variable | Value in this suite |
+| --- | --- |
+| `ASSISTANTS_BASE_URL` | `http://agent-server:8080/v1` |
+| `ASSISTANTS_API_KEY` | `e2e-key` |
+| `ORDERS_ASSISTANT_ID`, `WEATHER_ASSISTANT_ID` | ids created by `setup.mjs` |
 
-No other part of the flows changes. The flows also send `OpenAI-Beta: assistants=v2`, which AgentCore accepts and ignores.
+No other part of the flows changes. The flows also send `OpenAI-Beta: assistants=v2`, which Agent Server accepts and ignores.

@@ -1,4 +1,4 @@
-# Check-list — AgentCore
+# Check-list — Agent Server
 
 Painel único do que falta fazer: ordem, cronograma, features, specs, código e critérios de aceite.
 Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
@@ -7,7 +7,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 
 | O quê | Onde |
 | --- | --- |
-| Plano completo (requisitos, contratos, decisões) | [`docs/prds/agentcore-master-spec.md`](../prds/agentcore-master-spec.md) |
+| Plano completo (requisitos, contratos, decisões) | [`docs/prds/master-spec.md`](../prds/master-spec.md) |
 | Detalhe de cada feature | `docs/features/00X-*.md` (links abaixo) |
 | Comportamento já implementado | [`openspec/specs/`](../../openspec/specs/) |
 | Changes em andamento / arquivadas | [`openspec/changes/`](../../openspec/changes/) · [`archive/`](../../openspec/changes/archive/) |
@@ -111,8 +111,8 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - **Feature:** [001-fundacao.md](001-fundacao.md) · **Master:** §2, §4 Fase 1, §14
 - **Change:** [`archive/2026-10-25-foundation-fixes`](../../openspec/changes/archive/2026-10-25-foundation-fixes/)
 - **Specs:** [`sync-api`](../../openspec/specs/sync-api/spec.md) · [`error-handling`](../../openspec/specs/error-handling/spec.md)
-- **Código:** [`errors/`](../../backend/src/main/java/com/agentcore/errors/) · [`common/Ids.java`](../../backend/src/main/java/com/agentcore/common/Ids.java) · `MemoryService` (substituído pelo [`ConversationStore`](../../backend/src/main/java/com/agentcore/memory/ConversationStore.java) na 004) · [`ThreadController`](../../backend/src/main/java/com/agentcore/controller/ThreadController.java)
-- **Testes:** [`ApiErrorAdviceTest`](../../backend/src/test/java/com/agentcore/errors/ApiErrorAdviceTest.java) · [`ThreadControllerTest`](../../backend/src/test/java/com/agentcore/controller/ThreadControllerTest.java) · [`IdsTest`](../../backend/src/test/java/com/agentcore/common/IdsTest.java)
+- **Código:** [`errors/`](../../backend/src/main/java/ai/agent/errors/) · [`common/Ids.java`](../../backend/src/main/java/ai/agent/common/Ids.java) · `MemoryService` (substituído pelo [`ConversationStore`](../../backend/src/main/java/ai/agent/memory/ConversationStore.java) na 004) · [`ThreadController`](../../backend/src/main/java/ai/agent/controller/ThreadController.java)
+- **Testes:** [`ApiErrorAdviceTest`](../../backend/src/test/java/ai/agent/errors/ApiErrorAdviceTest.java) · [`ThreadControllerTest`](../../backend/src/test/java/ai/agent/controller/ThreadControllerTest.java) · [`IdsTest`](../../backend/src/test/java/ai/agent/common/IdsTest.java)
 
 - [x] RF-F01 `.env` e `data/*.json` no `.gitignore`
 - [x] RF-F02 `DELETE /threads/{id}` → 200 / 404
@@ -129,9 +129,9 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 - **Feature:** [010-joke-easter-egg.md](010-joke-easter-egg.md) · **Master:** §3 (D-12, D-14), §4 Fase 1b, §11
 - **Change:** [`archive/2026-10-26-joke-easter-egg`](../../openspec/changes/archive/2026-10-26-joke-easter-egg/) · **Spec:** [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md)
-- **Código atual afetado:** [`PromptController`](../../backend/src/main/java/com/agentcore/controller/PromptController.java) · [`README.md`](../../README.md)
-- **Código novo:** [`jokes/dictionary.json`](../../backend/src/main/resources/jokes/dictionary.json) · [`JokeDictionary`](../../backend/src/main/java/com/agentcore/services/JokeDictionary.java)
-- **Testes:** [`PromptControllerTest`](../../backend/src/test/java/com/agentcore/controller/PromptControllerTest.java) · [`JokeDictionaryTest`](../../backend/src/test/java/com/agentcore/services/JokeDictionaryTest.java) · [`StubChatModel`](../../backend/src/test/java/com/agentcore/support/StubChatModel.java)
+- **Código atual afetado:** [`PromptController`](../../backend/src/main/java/ai/agent/controller/PromptController.java) · [`README.md`](../../README.md)
+- **Código novo:** [`jokes/dictionary.json`](../../backend/src/main/resources/jokes/dictionary.json) · [`JokeDictionary`](../../backend/src/main/java/ai/agent/services/JokeDictionary.java)
+- **Testes:** [`PromptControllerTest`](../../backend/src/test/java/ai/agent/controller/PromptControllerTest.java) · [`JokeDictionaryTest`](../../backend/src/test/java/ai/agent/services/JokeDictionaryTest.java) · [`StubChatModel`](../../backend/src/test/java/ai/agent/support/StubChatModel.java)
 
 - [x] `/opsx:propose joke-easter-egg`
 - [x] RF-H02 dicionário com ≥ 20 adjetivos e ≥ 20 temas fictícios
@@ -148,9 +148,9 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 - **Feature:** [002-provedores-llm.md](002-provedores-llm.md) · **Master:** §3 (D-6, D-11), §6, §10, R-6..R-9
 - **Change:** [`archive/2026-10-26-multi-provider-llm`](../../openspec/changes/archive/2026-10-26-multi-provider-llm/) · branch `feat/multi-provider-llm` · **Specs:** [`llm-providers`](../../openspec/specs/llm-providers/spec.md) (nova) · [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md) (modificada)
-- **Código atual afetado:** `LangChainConfig` (removido) · [`PromptController`](../../backend/src/main/java/com/agentcore/controller/PromptController.java) · [`application.properties`](../../backend/src/main/resources/application.properties) · [`build.gradle`](../../backend/build.gradle)
-- **Código novo:** [`AgentLlmProperties`](../../backend/src/main/java/com/agentcore/configuration/AgentLlmProperties.java) · [`llm/`](../../backend/src/main/java/com/agentcore/llm/) (`ModelRouter`, `ProviderRegistry`, `LlmGateway`) · [`llm/provider/`](../../backend/src/main/java/com/agentcore/llm/provider/) (fábricas `OpenAiCompatible`, `Anthropic`, `Gemini`)
-- **Testes:** [`llm/`](../../backend/src/test/java/com/agentcore/llm/) · [`VendorIsolationTest`](../../backend/src/test/java/com/agentcore/VendorIsolationTest.java) · [`StubProviderFactory`](../../backend/src/test/java/com/agentcore/support/StubProviderFactory.java)
+- **Código atual afetado:** `LangChainConfig` (removido) · [`PromptController`](../../backend/src/main/java/ai/agent/controller/PromptController.java) · [`application.properties`](../../backend/src/main/resources/application.properties) · [`build.gradle`](../../backend/build.gradle)
+- **Código novo:** [`AgentLlmProperties`](../../backend/src/main/java/ai/agent/configuration/AgentLlmProperties.java) · [`llm/`](../../backend/src/main/java/ai/agent/llm/) (`ModelRouter`, `ProviderRegistry`, `LlmGateway`) · [`llm/provider/`](../../backend/src/main/java/ai/agent/llm/provider/) (fábricas `OpenAiCompatible`, `Anthropic`, `Gemini`)
+- **Testes:** [`llm/`](../../backend/src/test/java/ai/agent/llm/) · [`VendorIsolationTest`](../../backend/src/test/java/ai/agent/VendorIsolationTest.java) · [`StubProviderFactory`](../../backend/src/test/java/ai/agent/support/StubProviderFactory.java)
 
 - [x] `/opsx:propose multi-provider-llm`
 - [ ] Spike R-9: exceções de rate limit/timeout iguais nos 3 adaptadores (OpenAI-compatible no smoke; Anthropic e Gemini sem chave → CA-12)
@@ -173,8 +173,8 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - **Feature:** [003-tools.md](003-tools.md) · **Master:** §4 Fase 3, §8.3, §9.5, RNF-12
 - **Change:** [`archive/2026-10-26-tool-schema-crud`](../../openspec/changes/archive/2026-10-26-tool-schema-crud/) · branch `feat/tool-schema-crud` · **Spec:** [`tool-registry`](../../openspec/specs/tool-registry/spec.md) (nova)
 - **Código removido:** `ToolConverter`, `entity/ToolDefinition`, `ToolParameters`, `ToolProperty`, `repository/ToolRepository`, `ToolRegistryService`, `controller/ToolController`
-- **Código novo:** [`tools/`](../../backend/src/main/java/com/agentcore/tools/) (`ToolService`, `ToolController`, `ToolRepository`, `SchemaValidator`, `SchemaConverter`, `SystemToolExecutor`) · seed [`tools.json`](../../backend/src/main/resources/tools.json)
-- **Testes:** [`tools/`](../../backend/src/test/java/com/agentcore/tools/)
+- **Código novo:** [`tools/`](../../backend/src/main/java/ai/agent/tools/) (`ToolService`, `ToolController`, `ToolRepository`, `SchemaValidator`, `SchemaConverter`, `SystemToolExecutor`) · seed [`tools.json`](../../backend/src/main/resources/tools.json)
+- **Testes:** [`tools/`](../../backend/src/test/java/ai/agent/tools/)
 
 - [x] `/opsx:propose tool-schema-crud`
 - [x] RF-T01 `parameters` como JSON Schema bruto + `SchemaConverter` (enum, array, aninhado, nullable)
@@ -190,9 +190,9 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 - **Feature:** [004-motor-agente.md](004-motor-agente.md) · **Master:** §3 (D-7, D-8), §8, §9
 - **Change:** [`archive/2026-10-26-agent-engine`](../../openspec/changes/archive/2026-10-26-agent-engine/) · branch `feat/agent-engine` · **Specs:** [`agent-engine`](../../openspec/specs/agent-engine/spec.md) (nova) · [`sync-api`](../../openspec/specs/sync-api/spec.md) (modificada)
-- **Código removido:** `MemoryService`, `entity/Message` · **Alterado:** [`ChatService`](../../backend/src/main/java/com/agentcore/services/ChatService.java), [`ThreadController`](../../backend/src/main/java/com/agentcore/controller/ThreadController.java), [`LlmGateway`](../../backend/src/main/java/com/agentcore/llm/LlmGateway.java)
-- **Código novo:** [`memory/`](../../backend/src/main/java/com/agentcore/memory/) · [`engine/`](../../backend/src/main/java/com/agentcore/engine/) · [`StubChatModel`](../../backend/src/test/java/com/agentcore/support/StubChatModel.java) com fila roteirizada
-- **Testes:** [`engine/`](../../backend/src/test/java/com/agentcore/engine/) · [`memory/`](../../backend/src/test/java/com/agentcore/memory/) · [`ChatControllerTest`](../../backend/src/test/java/com/agentcore/controller/ChatControllerTest.java)
+- **Código removido:** `MemoryService`, `entity/Message` · **Alterado:** [`ChatService`](../../backend/src/main/java/ai/agent/services/ChatService.java), [`ThreadController`](../../backend/src/main/java/ai/agent/controller/ThreadController.java), [`LlmGateway`](../../backend/src/main/java/ai/agent/llm/LlmGateway.java)
+- **Código novo:** [`memory/`](../../backend/src/main/java/ai/agent/memory/) · [`engine/`](../../backend/src/main/java/ai/agent/engine/) · [`StubChatModel`](../../backend/src/test/java/ai/agent/support/StubChatModel.java) com fila roteirizada
+- **Testes:** [`engine/`](../../backend/src/test/java/ai/agent/engine/) · [`memory/`](../../backend/src/test/java/ai/agent/memory/) · [`ChatControllerTest`](../../backend/src/test/java/ai/agent/controller/ChatControllerTest.java)
 
 - [x] `/opsx:propose agent-engine`
 - [x] Confirmar D-8 (`StoredMessage` próprio)
@@ -212,9 +212,9 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 - **Feature:** [005-contrato-sincrono.md](005-contrato-sincrono.md) · **Master:** §11, CA-11
 - **Change:** [`archive/2026-10-26-sync-chat-api`](../../openspec/changes/archive/2026-10-26-sync-chat-api/) · branch `feat/sync-chat-api` · **Spec:** [`sync-api`](../../openspec/specs/sync-api/spec.md) (modificada)
-- **Código alterado:** [`ChatController`](../../backend/src/main/java/com/agentcore/controller/ChatController.java) · [`ChatService`](../../backend/src/main/java/com/agentcore/services/ChatService.java) · `ChatRequestDTO`/`ChatResponseDTO` (removidos)
-- **Código novo:** [`ToolResultController`](../../backend/src/main/java/com/agentcore/controller/ToolResultController.java) · [`SystemController`](../../backend/src/main/java/com/agentcore/controller/SystemController.java) · [`ModelController`](../../backend/src/main/java/com/agentcore/controller/ModelController.java) · [`ChatSettings`](../../backend/src/main/java/com/agentcore/services/ChatSettings.java) · [`dto/`](../../backend/src/main/java/com/agentcore/dto/)
-- **Testes:** [`ChatControllerTest`](../../backend/src/test/java/com/agentcore/controller/ChatControllerTest.java) · [`ToolResultControllerTest`](../../backend/src/test/java/com/agentcore/controller/ToolResultControllerTest.java) · [`ChatSettingsControllerTest`](../../backend/src/test/java/com/agentcore/controller/ChatSettingsControllerTest.java)
+- **Código alterado:** [`ChatController`](../../backend/src/main/java/ai/agent/controller/ChatController.java) · [`ChatService`](../../backend/src/main/java/ai/agent/services/ChatService.java) · `ChatRequestDTO`/`ChatResponseDTO` (removidos)
+- **Código novo:** [`ToolResultController`](../../backend/src/main/java/ai/agent/controller/ToolResultController.java) · [`SystemController`](../../backend/src/main/java/ai/agent/controller/SystemController.java) · [`ModelController`](../../backend/src/main/java/ai/agent/controller/ModelController.java) · [`ChatSettings`](../../backend/src/main/java/ai/agent/services/ChatSettings.java) · [`dto/`](../../backend/src/main/java/ai/agent/dto/)
+- **Testes:** [`ChatControllerTest`](../../backend/src/test/java/ai/agent/controller/ChatControllerTest.java) · [`ToolResultControllerTest`](../../backend/src/test/java/ai/agent/controller/ToolResultControllerTest.java) · [`ChatSettingsControllerTest`](../../backend/src/test/java/ai/agent/controller/ChatSettingsControllerTest.java)
 
 - [x] `/opsx:propose sync-chat-api`
 - [x] Responder Q-1 (front fica no síncrono) e Q-10 (threads compartilhadas)
@@ -231,8 +231,8 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 - **Feature:** [006-seguranca.md](006-seguranca.md) · **Master:** §3 (D-2, D-12), §12.2
 - **Change:** [`archive/2026-10-26-api-key-security`](../../openspec/changes/archive/2026-10-26-api-key-security/) · branch `feat/api-key-security` · **Spec:** [`api-auth`](../../openspec/specs/api-auth/spec.md) (nova)
-- **Código novo:** [`security/`](../../backend/src/main/java/com/agentcore/security/) (`SecurityConfig`, `ApiKeyAuthFilter`, `ApiKeyAuthenticationEntryPoint`, `ApiKeys`) · [`HealthController`](../../backend/src/main/java/com/agentcore/controller/HealthController.java)
-- **Testes:** [`security/`](../../backend/src/test/java/com/agentcore/security/) · [`DefaultApiKeyMockMvc`](../../backend/src/test/java/com/agentcore/support/DefaultApiKeyMockMvc.java)
+- **Código novo:** [`security/`](../../backend/src/main/java/ai/agent/security/) (`SecurityConfig`, `ApiKeyAuthFilter`, `ApiKeyAuthenticationEntryPoint`, `ApiKeys`) · [`HealthController`](../../backend/src/main/java/ai/agent/controller/HealthController.java)
+- **Testes:** [`security/`](../../backend/src/test/java/ai/agent/security/) · [`DefaultApiKeyMockMvc`](../../backend/src/test/java/ai/agent/support/DefaultApiKeyMockMvc.java)
 
 - [x] `/opsx:propose api-key-security`
 - [x] Responder Q-3 (toda rota com chave, exceto `/health`) e Q-8 (sem chaves sobe e responde 401)
@@ -251,8 +251,8 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 - **Feature:** [007-v1-assistants-threads-messages.md](007-v1-assistants-threads-messages.md) · **Master:** §12.1–12.5, §14
 - **Change:** [`archive/2026-10-26-v1-assistants-threads`](../../openspec/changes/archive/2026-10-26-v1-assistants-threads/) · branch `feat/v1-assistants-threads` · **Specs:** [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md), [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md) (novas) · [`error-handling`](../../openspec/specs/error-handling/spec.md) (modificada)
-- **Código novo:** [`api/v1/`](../../backend/src/main/java/com/agentcore/api/v1/) · [`assistants/`](../../backend/src/main/java/com/agentcore/assistants/) · [`common/`](../../backend/src/main/java/com/agentcore/common/) (`ListQuery`, `Page`, `MetadataRules`, `AtomicJsonFile`) · [`ApiErrorAdvice`](../../backend/src/main/java/com/agentcore/errors/ApiErrorAdvice.java)
-- **Testes:** [`api/v1/`](../../backend/src/test/java/com/agentcore/api/v1/) · [`assistants/`](../../backend/src/test/java/com/agentcore/assistants/) · [`ApiErrorAdviceTest`](../../backend/src/test/java/com/agentcore/errors/ApiErrorAdviceTest.java)
+- **Código novo:** [`api/v1/`](../../backend/src/main/java/ai/agent/api/v1/) · [`assistants/`](../../backend/src/main/java/ai/agent/assistants/) · [`common/`](../../backend/src/main/java/ai/agent/common/) (`ListQuery`, `Page`, `MetadataRules`, `AtomicJsonFile`) · [`ApiErrorAdvice`](../../backend/src/main/java/ai/agent/errors/ApiErrorAdvice.java)
+- **Testes:** [`api/v1/`](../../backend/src/test/java/ai/agent/api/v1/) · [`assistants/`](../../backend/src/test/java/ai/agent/assistants/) · [`ApiErrorAdviceTest`](../../backend/src/test/java/ai/agent/errors/ApiErrorAdviceTest.java)
 
 - [x] `/opsx:propose v1-assistants-threads`
 - [x] Responder Q-2 (assistants em disco por padrão)
@@ -269,8 +269,8 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 - **Feature:** [008-v1-runs.md](008-v1-runs.md) · **Master:** §12.6, §13, D-9, D-10
 - **Change:** [`archive/2026-10-26-v1-runs`](../../openspec/changes/archive/2026-10-26-v1-runs/) · branch `feat/v1-runs` · **Specs:** [`v1-runs`](../../openspec/specs/v1-runs/spec.md) (nova) · [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md), [`sync-api`](../../openspec/specs/sync-api/spec.md) (modificadas)
-- **Código novo:** [`runs/`](../../backend/src/main/java/com/agentcore/runs/) · [`RunsConfiguration`](../../backend/src/main/java/com/agentcore/configuration/RunsConfiguration.java) · [`RunsController`](../../backend/src/main/java/com/agentcore/api/v1/RunsController.java) · [`RunView`](../../backend/src/main/java/com/agentcore/api/v1/dto/RunView.java)
-- **Testes:** [`RunsControllerTest`](../../backend/src/test/java/com/agentcore/api/v1/RunsControllerTest.java) · [`runs/`](../../backend/src/test/java/com/agentcore/runs/)
+- **Código novo:** [`runs/`](../../backend/src/main/java/ai/agent/runs/) · [`RunsConfiguration`](../../backend/src/main/java/ai/agent/configuration/RunsConfiguration.java) · [`RunsController`](../../backend/src/main/java/ai/agent/api/v1/RunsController.java) · [`RunView`](../../backend/src/main/java/ai/agent/api/v1/dto/RunView.java)
+- **Testes:** [`RunsControllerTest`](../../backend/src/test/java/ai/agent/api/v1/RunsControllerTest.java) · [`runs/`](../../backend/src/test/java/ai/agent/runs/)
 
 - [x] `/opsx:propose v1-runs`
 - [x] Responder Q-6 (`max-tool-rounds` = 10, `expires-after` = 600 s)
@@ -288,7 +288,7 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 - **Feature:** [009-testes-e-entrega.md](009-testes-e-entrega.md) · **Master:** §15.4, §15.5, §16, §17
 - **Change:** [`archive/2026-10-26-contract-e2e-delivery`](../../openspec/changes/archive/2026-10-26-contract-e2e-delivery/) · branch `feat/contract-e2e-delivery` · **Specs:** [`api-contract`](../../openspec/specs/api-contract/spec.md), [`delivery`](../../openspec/specs/delivery/spec.md), [`e2e-node-red`](../../openspec/specs/e2e-node-red/spec.md) (novas) · [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md), [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md), [`v1-runs`](../../openspec/specs/v1-runs/spec.md) (modificadas)
-- **Código novo:** [`contract/`](../../backend/src/test/resources/contract/) · [`ContractTest`](../../backend/src/test/java/com/agentcore/api/v1/ContractTest.java) · [`ContractValidator`](../../backend/src/test/java/com/agentcore/support/ContractValidator.java) · [`e2e/`](../../e2e/) · [`docker-compose.e2e.yml`](../../docker-compose.e2e.yml) · [`Dockerfile`](../../backend/Dockerfile) · [`docker-compose.yml`](../../docker-compose.yml) · [`ci.yml`](../../.github/workflows/ci.yml)
+- **Código novo:** [`contract/`](../../backend/src/test/resources/contract/) · [`ContractTest`](../../backend/src/test/java/ai/agent/api/v1/ContractTest.java) · [`ContractValidator`](../../backend/src/test/java/ai/agent/support/ContractValidator.java) · [`e2e/`](../../e2e/) · [`docker-compose.e2e.yml`](../../docker-compose.e2e.yml) · [`Dockerfile`](../../backend/Dockerfile) · [`docker-compose.yml`](../../docker-compose.yml) · [`ci.yml`](../../.github/workflows/ci.yml)
 
 - [x] `/opsx:propose contract-e2e-delivery`
 - [x] Responder Q-4 (CI só com `./gradlew test`; E2E local) e Q-5 (8080 ou `PORT`)
@@ -306,8 +306,8 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - **Feature:** [011-frontend.md](011-frontend.md) · **Master:** §3 (D-15 a D-17), §4 Fase 8, §11, §16 (CA-11, CA-13), §18 (R-11, R-12)
 - **Change:** [`archive/2026-10-26-monorepo-frontend`](../../openspec/changes/archive/2026-10-26-monorepo-frontend/) · branch `feat/monorepo-frontend` · **Specs:** [`web-frontend`](../../openspec/specs/web-frontend/spec.md) (nova) · [`sync-api`](../../openspec/specs/sync-api/spec.md) (`GET /models`) · [`delivery`](../../openspec/specs/delivery/spec.md) (compose e CI com o front)
 - **Origem do front:** `front-web` do projeto Python `ai-langchain-openrouter-agent` (versão do HEAD, sem histórico)
-- **Código novo:** [`backend/`](../../backend/) (Java movido) · [`frontend/`](../../frontend/) · [`ModelsController`](../../backend/src/main/java/com/agentcore/controller/ModelsController.java) · [`ModelCatalog`](../../backend/src/main/java/com/agentcore/llm/ModelCatalog.java) · [`docker-compose.yml`](../../docker-compose.yml)
-- **Testes:** [`ModelCatalogTest`](../../backend/src/test/java/com/agentcore/llm/ModelCatalogTest.java) · [`ModelsControllerTest`](../../backend/src/test/java/com/agentcore/controller/ModelsControllerTest.java) · [`api.test.ts`](../../frontend/services/api.test.ts) · [`mappers.test.ts`](../../frontend/services/mappers.test.ts)
+- **Código novo:** [`backend/`](../../backend/) (Java movido) · [`frontend/`](../../frontend/) · [`ModelsController`](../../backend/src/main/java/ai/agent/controller/ModelsController.java) · [`ModelCatalog`](../../backend/src/main/java/ai/agent/llm/ModelCatalog.java) · [`docker-compose.yml`](../../docker-compose.yml)
+- **Testes:** [`ModelCatalogTest`](../../backend/src/test/java/ai/agent/llm/ModelCatalogTest.java) · [`ModelsControllerTest`](../../backend/src/test/java/ai/agent/controller/ModelsControllerTest.java) · [`api.test.ts`](../../frontend/services/api.test.ts) · [`mappers.test.ts`](../../frontend/services/mappers.test.ts)
 
 - [x] `/opsx:propose monorepo-frontend`
 - [x] Responder Q-11 (CI com `tsc`, Vitest e build), Q-12 (basic auth opcional), Q-13 (Tailwind no build) e Q-14 (um `.env` na raiz)
@@ -332,8 +332,8 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 - [x] `/opsx:propose node-red-integration`
 - [ ] RF-N01 E2E com Node-RED 5.0.9
-- [ ] RF-N02 compose de integração com a rede `agentcore-net`
-- [ ] RF-N03 pasta `~/Desktop/DEV/node-red/` sem referência ao AgentCore
+- [ ] RF-N02 compose de integração com a rede `agent-server-net`
+- [ ] RF-N03 pasta `~/Desktop/DEV/node-red/` sem referência ao Agent Server
 - [ ] RF-N04 instruções de integração no README do Node-RED
 - [ ] RF-N05 seção de integração no README do monorepo
 - [ ] `/opsx:archive` + commit
@@ -342,7 +342,7 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 - **Feature:** [013-assistants-no-front.md](013-assistants-no-front.md) · **Master:** §3 (D-20, D-21), §4 Fase 10, §12.3, §16 (CA-15), §18 (R-14)
 - **Change:** [`assistants-web-view`](../../openspec/changes/archive/2026-10-27-assistants-web-view/) · **Specs:** [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md) (armazenamento completo) · [`web-frontend`](../../openspec/specs/web-frontend/spec.md) (tela de assistants)
-- **Código atual afetado:** [`AssistantRepository`](../../backend/src/main/java/com/agentcore/assistants/AssistantRepository.java) (só teste) · [`api.ts`](../../frontend/services/api.ts) · [`mappers.ts`](../../frontend/services/mappers.ts) · [`Sidebar.tsx`](../../frontend/components/Sidebar.tsx) · [`App.tsx`](../../frontend/App.tsx)
+- **Código atual afetado:** [`AssistantRepository`](../../backend/src/main/java/ai/agent/assistants/AssistantRepository.java) (só teste) · [`api.ts`](../../frontend/services/api.ts) · [`mappers.ts`](../../frontend/services/mappers.ts) · [`Sidebar.tsx`](../../frontend/components/Sidebar.tsx) · [`App.tsx`](../../frontend/App.tsx)
 - **Código novo:** `frontend/components/AssistantPicker.tsx` · `frontend/components/AssistantEditor.tsx`
 
 - [x] `/opsx:propose assistants-web-view`

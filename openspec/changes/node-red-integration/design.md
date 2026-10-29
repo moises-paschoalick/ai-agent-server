@@ -13,7 +13,7 @@ Ver proposal.md e `docs/features/012-node-red-integracao.md`.
 
 **Goals:**
 - O E2E roda no Node-RED 5 sem mudar os flows.
-- AgentCore e Node-RED sobem e caem de forma independente, cada um no seu compose ou container, e se encontram por nome numa rede Docker.
+- Agent Server e Node-RED sobem e caem de forma independente, cada um no seu compose ou container, e se encontram por nome numa rede Docker.
 - A pasta do Node-RED é autossuficiente: com o README, alguém sobe o Node-RED sem abrir este repositório.
 
 **Non-Goals:**
@@ -41,14 +41,14 @@ services:
     networks: [default, integration]
 networks:
   integration:
-    name: ${AGENTCORE_NETWORK:-agentcore-net}
+    name: ${AGENT_NETWORK:-agent-server-net}
     external: true
 ```
 
 **Uso:**
 
 ```bash
-docker network create agentcore-net   # uma vez
+docker network create agent-server-net   # uma vez
 docker compose -f docker-compose.yml -f docker-compose.integration.yml up --build
 ```
 
@@ -56,14 +56,14 @@ O Node-RED usa a mesma rede, também como externa. Nenhum dos lados é dono da r
 
 O backend é alcançável como `backend` (nome do serviço), pelo alias que o Compose cria em cada rede do serviço.
 
-- **Alternativa:** o compose do AgentCore cria a rede (`name:` sem `external`). Funciona até o primeiro `down` com o Node-RED conectado. Além disso, o Node-RED dependeria da ordem de subida.
+- **Alternativa:** o compose do Agent Server cria a rede (`name:` sem `external`). Funciona até o primeiro `down` com o Node-RED conectado. Além disso, o Node-RED dependeria da ordem de subida.
 - **Alternativa:** `network_mode: host` ou `host.docker.internal`. Depende do sistema operacional e expõe tudo no host.
 
 ### D3. Pasta do Node-RED: `node-red-data/` e README
 
 A pasta é `~/Desktop/DEV/node-red/`, irmã dos outros projetos do usuário. Conteúdo:
 - **`node-red-data/`:** vazio no início. É montado em `/data`; o Node-RED cria `settings.js`, `flows.json` e `flows_cred.json` na primeira subida. O uid 1000 do container é o mesmo do usuário da máquina, então não há problema de permissão.
-- **`README.md`**, sem citar o AgentCore, com:
+- **`README.md`**, sem citar o Agent Server, com:
   1. o que é a pasta;
   2. pré-requisitos (Docker);
   3. criar a rede uma vez (`docker network create <rede>`);
@@ -79,17 +79,17 @@ Só instruções: nenhum script, compose ou flow como arquivo na pasta.
 ### D4. Verificação da integração (CA-14)
 
 Os passos usam o README da pasta, num `node-red-data` temporário no scratchpad, para não sujar a pasta real:
-1. Criar a rede e subir o AgentCore com o compose de integração. O backend usa a OpenAI e a chave de teste num override do scratchpad.
+1. Criar a rede e subir o Agent Server com o compose de integração. O backend usa a OpenAI e a chave de teste num override do scratchpad.
 2. Subir o Node-RED 5 com o `docker run` do README.
 3. Importar o `orders-flow.json` do E2E pela Admin API (`POST /flows`). É verificação, não conteúdo da pasta.
 4. Cadastrar o assistant de orders no backend e passar o id ao Node-RED.
 5. Disparar `POST /e2e/orders` e conferir `completed` com a resposta.
 
-Também confirmar que um `down` do AgentCore não derruba o Node-RED, e que um `up` depois reconecta.
+Também confirmar que um `down` do Agent Server não derruba o Node-RED, e que um `up` depois reconecta.
 
 ## Risks / Trade-offs
 
-- [O usuário esquece de criar a rede] → O compose falha com "network agentcore-net declared as external, but could not be found". O README dos dois lados mostra o comando, e ele é idempotente com `|| true`.
+- [O usuário esquece de criar a rede] → O compose falha com "network agent-server-net declared as external, but could not be found". O README dos dois lados mostra o comando, e ele é idempotente com `|| true`.
 - [Porta 3000 ocupada pelo `mcp-host` do outro projeto] → `FRONTEND_PORT=3001`, documentado.
 - [Node 24 no Node-RED 5 quebrar algum nó nativo usado nos flows] → Os flows usam só nós do core, e o E2E na verificação confirma.
 - [Flows fora do git (R-13)] → O README orienta `git init` na pasta, com o `.gitignore` sugerido, ou backup do `flows.json`.

@@ -1,13 +1,13 @@
-# AgentCore (ia-java-spring-langchain4j)
+# Agent Server (ia-java-spring-langchain4j)
 
 [![CI](https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml/badge.svg)](https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml)
 
-Agent server in Java/Spring with LangChain4j, plus a web playground. The goal is an API compatible with the OpenAI Assistants API (`/v1`), with tools executed both on the server and by the client, routed to multiple LLM providers. The full plan lives in [`docs/prds/agentcore-master-spec.md`](docs/prds/agentcore-master-spec.md) and is split into features under [`docs/features/`](docs/features/).
+Agent server in Java/Spring with LangChain4j, plus a web playground. The goal is an API compatible with the OpenAI Assistants API (`/v1`), with tools executed both on the server and by the client, routed to multiple LLM providers. The full plan lives in [`docs/prds/master-spec.md`](docs/prds/master-spec.md) and is split into features under [`docs/features/`](docs/features/).
 
 This is a monorepo:
 
 ```
-backend/     AgentCore server (Java 21, Spring Boot, LangChain4j, Gradle)
+backend/     Agent Server (Java 21, Spring Boot, LangChain4j, Gradle)
 frontend/    Playground (React, Vite, Tailwind): chat, client tool cycle, threads, tools, model, prompt, /v1 assistants (CRUD)
 e2e/         Node-RED end-to-end suite with a mock LLM, and the provider smoke test
 docs/        Master spec and features      openspec/   Specs and changes (OpenSpec)
@@ -146,7 +146,7 @@ With the default `AGENT_STORE=memory`, conversations and runs live in memory (a 
 - **pgvector:** the compose image (`pgvector/pgvector:pg17`) has the `vector` extension for RAG later; the startup log says whether it is available. Nothing uses it yet.
 
 ```bash
-# .env: AGENT_STORE=postgres and DATABASE_URL=postgresql://agentcore:agentcore@postgres:5432/agentcore
+# .env: AGENT_STORE=postgres and DATABASE_URL=postgresql://agent:agent@postgres:5432/agent
 docker compose --profile postgres up --build
 ```
 
@@ -190,15 +190,15 @@ At the top of the sidebar, the **Assistant** dropdown lists every `/v1` assistan
 docker compose up --build        # reads .env; frontend on :3000, backend on :8080
 ```
 
-The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 21 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agentcore-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. With `--profile postgres`, a `postgres` service (pgvector image, `agentcore-pg` volume, no published port) starts too; set `AGENT_STORE=postgres` and `DATABASE_URL` to use it (see [Storage](#storage)). `AGENTCORE_PORT` and `FRONTEND_PORT` change the host ports.
+The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 21 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agent-server-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. With `--profile postgres`, a `postgres` service (pgvector image, `agent-server-pg` volume, no published port) starts too; set `AGENT_STORE=postgres` and `DATABASE_URL` to use it (see [Storage](#storage)). `AGENT_PORT` and `FRONTEND_PORT` change the host ports.
 
 The frontend image (`frontend/Dockerfile`) builds the playground and serves it with nginx, which proxies `/api/` to `BACKEND_URL` with `AGENT_API_KEY`. With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, nginx asks for basic auth on every page and on `/api`.
 
 Without Compose:
 
 ```bash
-docker build -t agentcore backend
-docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agentcore-data:/app/data agentcore
+docker build -t agent-server backend
+docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agent-server-data:/app/data agent-server
 ```
 
 ### Railway
@@ -415,7 +415,7 @@ A client written for the OpenAI Assistants API (an SDK, Node-RED, Postman...) mo
 3. **Change the key variable**: send a key from `AGENT_API_KEYS` instead of the OpenAI key (`Authorization: Bearer ...`).
 4. **Change the `assistant_id`**: use the id returned in step 1.
 
-Nothing else changes: the same calls, polling and `submit_tool_outputs`. The [E2E flows](e2e/README.md) are an example: they run against OpenAI or this server by switching only those variables.
+Nothing else changes: the same calls, polling and `submit_tool_outputs`. The [E2E flows](e2e/README.md) are an example: they were written for the OpenAI Assistants API and run against this server by switching only those variables.
 
 ### Known differences from OpenAI
 
@@ -514,8 +514,8 @@ Routes under `/v1/` use the OpenAI format (`type`: `invalid_request_error`, `rat
 ## 📁 Project Structure
 
 ```
-backend/src/main/java/com/agentcore/
-├── LangchainApplication.java
+backend/src/main/java/ai/agent/
+├── AgentServerApplication.java
 ├── api/v1/           /v1 controllers (assistants, threads, messages, runs) and DTOs
 ├── assistants/        Assistant model and rules; AssistantRepository (file implementation: data/assistants.json)
 ├── audit/             audit trail: AuditLog (memory), decorators of the stores, GET /audit/events, retention job
@@ -556,7 +556,7 @@ Delivered in OpenSpec changes, in order: foundation fixes → multi-provider LLM
 
 The playground (frontend) joined the repository in feature 011, which also made it a monorepo.
 
-Since then: assistants in the frontend, chat per assistant, system tools, the tool generator, and PostgreSQL storage with an audit trail (017). Next: streaming of `/chat` answers (018), RAG with pgvector, and running the E2E suite in CI.
+Since then: assistants in the frontend, chat per assistant, system tools, the tool generator, PostgreSQL storage with an audit trail (017) and streaming of `/chat` answers (018). Next: OpenTelemetry, streaming and run steps on `/v1` runs, `file_search` with pgvector, and running the E2E suite in CI.
 
 ---
 
@@ -564,3 +564,11 @@ Since then: assistants in the frontend, chat per assistant, system tools, the to
 
 - [LangChain4j docs](https://docs.langchain4j.dev)
 - [Spring Boot docs](https://docs.spring.io/spring-boot/)
+
+---
+
+## ⚖️ License
+
+[Apache License 2.0](LICENSE).
+
+Agent Server is an independent project, not affiliated with or endorsed by OpenAI. OpenAI and Assistants API are trademarks of OpenAI.

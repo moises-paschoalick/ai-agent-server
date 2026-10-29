@@ -1,11 +1,11 @@
 # Java
 
-O `/v1` do AgentCore é compatível com a API de Assistants da OpenAI, então o **SDK oficial da OpenAI para Java** (`com.openai:openai-java`) funciona sem mudança de código. Basta apontar a base URL para o servidor e usar uma das chaves de `AGENT_API_KEYS`:
+O `/v1` do Agent Server é compatível com a API de Assistants da OpenAI, então o **SDK oficial da OpenAI para Java** (`com.openai:openai-java`) funciona sem mudança de código. Basta apontar a base URL para o servidor e usar uma das chaves de `AGENT_API_KEYS`:
 
 ```java
 OpenAIClient client = OpenAIOkHttpClient.builder()
         .baseUrl("http://localhost:8080/v1")   // em vez de https://api.openai.com/v1
-        .apiKey(System.getenv("AGENTCORE_API_KEY"))
+        .apiKey(System.getenv("AGENT_API_KEY"))
         .build();
 ```
 
@@ -21,10 +21,10 @@ O resto do código é o mesmo que falaria com a OpenAI: `client.beta().assistant
 5. com a run `completed`, imprime a última mensagem e os tokens;
 6. no fim, remove o assistant que criou.
 
-Para rodar, a partir da raiz do repositório, com o AgentCore no ar (usa o Gradle Wrapper do backend; precisa de Java 21):
+Para rodar, a partir da raiz do repositório, com o Agent Server no ar (usa o Gradle Wrapper do backend; precisa de Java 21):
 
 ```bash
-AGENTCORE_API_KEY=<uma das AGENT_API_KEYS> backend/gradlew -p examples/java run
+AGENT_API_KEY=<uma das AGENT_API_KEYS> backend/gradlew -p examples/java run
 ```
 
 Saída esperada:
@@ -40,18 +40,18 @@ Cada configuração é procurada nesta ordem: variável de ambiente, arquivo `.e
 
 | Variável | Padrão | Uso |
 | --- | --- | --- |
-| `AGENTCORE_BASE_URL` | `http://localhost:8080/v1` | base do `/v1`; `https://api.openai.com/v1` roda o mesmo código na OpenAI |
-| `AGENTCORE_API_KEY` | (obrigatória) | uma das `AGENT_API_KEYS`, ou uma chave da OpenAI |
-| `AGENTCORE_MODEL` | `openai:gpt-5.4-mini` | modelo do assistant; no AgentCore vale `provedor:modelo`, na OpenAI o nome puro (`gpt-4o-mini`) |
+| `AGENT_BASE_URL` | `http://localhost:8080/v1` | base do `/v1` do Agent Server |
+| `AGENT_API_KEY` | (obrigatória) | uma das `AGENT_API_KEYS` |
+| `AGENT_MODEL` | `openai:gpt-5.4-mini` | modelo do assistant, no formato `provedor:modelo` |
 
-Testado com `openai-java` 4.80.0 contra o AgentCore local.
+Testado com `openai-java` 4.80.0 contra o Agent Server local.
 
 **O que não muda nem precisa de ajuste:**
 - cabeçalhos que o SDK manda e o servidor não usa, como `OpenAI-Beta`, são ignorados;
 - os ids (`asst_`, `thread_`, `run_`, `call_`) e os objetos seguem o formato da OpenAI;
 - `function.arguments` chega como string JSON, como na OpenAI.
 
-**Limites do AgentCore no `/v1`:**
+**Limites do Agent Server no `/v1`:**
 - só tools `function`;
 - sem streaming nas runs (`stream: true` responde 400);
 - sem run steps.

@@ -1,7 +1,7 @@
 # 007 — /v1: assistants, threads e messages
 
 **Fase:** 6 · **Depende de:** 002, 004, 006 · **Change OpenSpec sugerida:** `v1-assistants-threads`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §8.3, §12.1–12.5, §14, PRD 002 RF-02/RF-04/RF-07
+**Fonte:** `docs/prds/master-spec.md` §8.3, §12.1–12.5, §14, PRD 002 RF-02/RF-04/RF-07
 **Status:** concluída (change `archive/2026-10-26-v1-assistants-threads`) · D-13 confirmada · Q-2: assistants em disco por padrão
 
 ## Objetivo

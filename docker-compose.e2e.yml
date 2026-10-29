@@ -1,8 +1,8 @@
-# End-to-end suite: Node-RED flows written for the OpenAI Assistants API, run against AgentCore with a mock LLM.
+# End-to-end suite: Node-RED flows written for the OpenAI Assistants API, run against Agent Server with a mock LLM.
 #   docker compose -f docker-compose.e2e.yml up --build --exit-code-from e2e-runner
 #   docker compose -f docker-compose.e2e.yml down -v
 # No real key and, after the images are pulled, no internet access needed. See e2e/README.md.
-name: agentcore-e2e
+name: agent-server-e2e
 
 x-node: &node
   image: node:22-alpine
@@ -19,9 +19,9 @@ services:
       interval: 2s
       retries: 15
 
-  agentcore:
+  agent-server:
     build: ./backend
-    image: agentcore:e2e
+    image: agent-server:e2e
     environment:
       OPENAI_API_KEY: mock-key
       AGENT_LLM_BASE_URL: http://mock-llm:4010/v1
@@ -48,7 +48,7 @@ services:
     environment:
       FLOWS: e2e-flows.json  # the image ships a read-only /data/flows.json
       OUTPUT: /tmp/assistants.env
-      ASSISTANTS_BASE_URL: http://agentcore:8080/v1
+      ASSISTANTS_BASE_URL: http://agent-server:8080/v1
       ASSISTANTS_API_KEY: e2e-key
     volumes:
       - ./e2e:/e2e:ro
@@ -59,7 +59,7 @@ services:
       interval: 2s
       retries: 30
     depends_on:
-      agentcore:
+      agent-server:
         condition: service_healthy
 
   e2e-runner:

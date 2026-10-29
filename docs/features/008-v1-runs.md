@@ -1,7 +1,7 @@
 # 008 — /v1: runs
 
 **Fase:** 6 · **Depende de:** 004, 007 · **Change OpenSpec sugerida:** `v1-runs`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §8.3 (Run), §12.6, §13, D-9, D-10, RNF-05, RNF-06, RNF-11, R-1, R-4
+**Fonte:** `docs/prds/master-spec.md` §8.3 (Run), §12.6, §13, D-9, D-10, RNF-05, RNF-06, RNF-11, R-1, R-4
 **Status:** concluída (change `archive/2026-10-26-v1-runs`) · Q-6: `expires-after` = 600 s · com run ativa, `/chat` e `/tools/result` também respondem 400
 
 ## Objetivo

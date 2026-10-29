@@ -19,9 +19,9 @@ Atendente de livraria pelo WhatsApp, usando a API de Assistants:
 
 O `pinData` do **Webhook** é um exemplo fictício no formato da Zapster, para testar sem WhatsApp.
 
-**Usar com o AgentCore em vez da OpenAI:**
-1. Nos nós HTTP, troque `https://api.openai.com/v1` pela URL do AgentCore com `/v1` (por exemplo, `http://backend:8080/v1` na rede do Docker).
+**Usar com o Agent Server em vez da OpenAI:**
+1. Nos nós HTTP, troque `https://api.openai.com/v1` pela URL do Agent Server com `/v1` (por exemplo, `http://backend:8080/v1` na rede do Docker).
 2. Troque a credencial por uma chave de `AGENT_API_KEYS`.
-3. Troque o `assistant_id` pelo id de um assistant cadastrado no AgentCore (`POST /v1/assistants`).
+3. Troque o `assistant_id` pelo id de um assistant cadastrado no Agent Server (`POST /v1/assistants`).
 
 O cabeçalho `OpenAI-Beta` pode ficar: o servidor ignora cabeçalhos que não conhece.

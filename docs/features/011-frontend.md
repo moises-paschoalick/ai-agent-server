@@ -1,12 +1,12 @@
 # 011 — Frontend e monorepo
 
 **Fase:** 8 · **Depende de:** 005, 006, 009 · **Change OpenSpec sugerida:** `monorepo-frontend`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-15, D-16, D-17), §4 Fase 8, §11, §16 (CA-11, CA-13), §18 (R-11, R-12, Q-11 a Q-14)
+**Fonte:** `docs/prds/master-spec.md` §3 (D-15, D-16, D-17), §4 Fase 8, §11, §16 (CA-11, CA-13), §18 (R-11, R-12, Q-11 a Q-14)
 **Status:** concluída (change `archive/2026-10-26-monorepo-frontend`) · Q-11: CI com `tsc`, Vitest e build · Q-12: basic auth opcional no nginx · Q-13: Tailwind 4 no build · Q-14: um `.env` na raiz · origem do front: `8928a54`
 
 ## Objetivo
 
-Transformar o repositório num monorepo com `backend/` (o AgentCore em Java) e `frontend/` (o playground web, hoje no projeto Python `ai-langchain-openrouter-agent`, pasta `front-web`). O front deve funcionar contra este backend pelo contrato síncrono (Q-1). A chave da API nunca vai para o navegador.
+Transformar o repositório num monorepo com `backend/` (o Agent Server em Java) e `frontend/` (o playground web, hoje no projeto Python `ai-langchain-openrouter-agent`, pasta `front-web`). O front deve funcionar contra este backend pelo contrato síncrono (Q-1). A chave da API nunca vai para o navegador.
 
 ## Escopo
 

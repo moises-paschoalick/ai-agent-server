@@ -1,7 +1,7 @@
 # 010 — Health check do LLM (easter egg `/ai/joke`)
 
 **Fase:** 1b (executar antes da 002) · **Depende de:** 001 · **Change OpenSpec sugerida:** `joke-easter-egg`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-12, D-14), §4 Fase 1b, §11
+**Fonte:** `docs/prds/master-spec.md` §3 (D-12, D-14), §4 Fase 1b, §11
 
 ## Objetivo
 
@@ -39,7 +39,7 @@ Transformar o `/ai/joke` num health check do modelo que também é um easter egg
 
 ## Arquivos afetados
 
-- [`controller/PromptController.java`](../../backend/src/main/java/com/agentcore/controller/PromptController.java)
+- [`controller/PromptController.java`](../../backend/src/main/java/ai/agent/controller/PromptController.java)
 - novo dicionário em `src/main/resources/`
 - [`README.md`](../../README.md) (remover a linha e a menção no status)
 

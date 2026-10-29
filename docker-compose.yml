@@ -1,20 +1,20 @@
 # Runs the whole monorepo locally:  docker compose up --build
 #   frontend  http://localhost:3000   (playground; calls /api, proxied to the backend with AGENT_API_KEY)
 #   backend   http://localhost:8080   (sync API and OpenAI-compatible /v1)
-# Settings come from the root .env (see .env.example); tools and assistants survive restarts in the agentcore-data volume.
+# Settings come from the root .env (see .env.example); tools and assistants survive restarts in the agent-server-data volume.
 # PostgreSQL (everything in the database, AGENT_STORE=postgres):  docker compose --profile postgres up --build
-#   with AGENT_STORE=postgres and DATABASE_URL=postgresql://agentcore:agentcore@postgres:5432/agentcore in .env
+#   with AGENT_STORE=postgres and DATABASE_URL=postgresql://agent:agent@postgres:5432/agent in .env
 services:
   backend:
     build: ./backend
-    image: agentcore:local
+    image: agent-server:local
     env_file:
       - path: .env
         required: false
     ports:
-      - "${AGENTCORE_PORT:-8080}:8080"
+      - "${AGENT_PORT:-8080}:8080"
     volumes:
-      - agentcore-data:/app/data
+      - agent-server-data:/app/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -26,11 +26,11 @@ services:
     image: pgvector/pgvector:pg17
     profiles: [postgres]
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-agentcore}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agentcore}
-      POSTGRES_DB: ${POSTGRES_DB:-agentcore}
+      POSTGRES_USER: ${POSTGRES_USER:-agent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agent}
+      POSTGRES_DB: ${POSTGRES_DB:-agent}
     volumes:
-      - agentcore-pg:/var/lib/postgresql/data
+      - agent-server-pg:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s
@@ -40,7 +40,7 @@ services:
 
   frontend:
     build: ./frontend
-    image: agentcore-frontend:local
+    image: agent-server-frontend:local
     environment:
       BACKEND_URL: http://backend:8080
       # One of AGENT_API_KEYS; added by the frontend's proxy, never sent to the browser
@@ -56,5 +56,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  agentcore-data:
-  agentcore-pg:
+  agent-server-data:
+  agent-server-pg:

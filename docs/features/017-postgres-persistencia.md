@@ -1,7 +1,7 @@
 # 017 — Persistência no PostgreSQL e auditoria
 
 **Fase:** 14 · **Depende de:** 016 · **Change OpenSpec sugerida:** `postgres-store`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-27, D-28, Q-7), §4 Fase 14, §6, §8, §11, §16 (CA-19), §18 (R-18)
+**Fonte:** `docs/prds/master-spec.md` §3 (D-27, D-28, Q-7), §4 Fase 14, §6, §8, §11, §16 (CA-19), §18 (R-18)
 
 ## Objetivo
 
@@ -74,7 +74,7 @@ O Postgres vira a fonte da verdade do backend e já fica pronto para o pgvector 
   - a subida loga se a extensão `vector` está disponível;
   - criar a extensão e as tabelas de embeddings é da fase de RAG.
 - **Compose:**
-  - serviço `postgres` no perfil `postgres`, com volume `agentcore-pg` e sem porta publicada;
+  - serviço `postgres` no perfil `postgres`, com volume `agent-server-pg` e sem porta publicada;
   - o README mostra como subir com `AGENT_STORE=postgres`.
 - **Railway:** README com o serviço Postgres, `DATABASE_URL=${{Postgres.DATABASE_URL}}` no backend e o aviso de que o volume `/app/data` deixa de ser necessário.
 - **Testes:**

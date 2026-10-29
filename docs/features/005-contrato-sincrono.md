@@ -1,7 +1,7 @@
 # 005 — Contrato síncrono
 
 **Fase:** 4 · **Depende de:** 004 · **Change OpenSpec sugerida:** `sync-chat-api`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §11, CA-11
+**Fonte:** `docs/prds/master-spec.md` §11, CA-11
 **Status:** concluída (change `archive/2026-10-26-sync-chat-api`) · Q-1 (front no síncrono) e Q-10 (threads compartilhadas) respondidas
 
 ## Objetivo
