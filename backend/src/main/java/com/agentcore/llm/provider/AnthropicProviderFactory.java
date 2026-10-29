@@ -7,7 +7,9 @@ import com.agentcore.llm.LlmProviderFactory;
 import com.agentcore.llm.ProviderSettings;
 import dev.langchain4j.model.anthropic.AnthropicChatModel;
 import dev.langchain4j.model.anthropic.AnthropicChatRequestParameters;
+import dev.langchain4j.model.anthropic.AnthropicStreamingChatModel;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import org.springframework.stereotype.Component;
 
@@ -32,6 +34,19 @@ public class AnthropicProviderFactory implements LlmProviderFactory {
                         .modelName(modelName)
                         .timeout(settings.timeout())
                         .maxRetries(settings.maxRetries())
+                        .maxTokens(settings.maxTokens());
+                if (settings.baseUrl() != null) {
+                    builder.baseUrl(settings.baseUrl());
+                }
+                return builder.build();
+            }
+
+            @Override
+            protected StreamingChatModel buildStreamingModel(String modelName) {
+                AnthropicStreamingChatModel.AnthropicStreamingChatModelBuilder builder = AnthropicStreamingChatModel.builder()
+                        .apiKey(settings.apiKey())
+                        .modelName(modelName)
+                        .timeout(settings.timeout())
                         .maxTokens(settings.maxTokens());
                 if (settings.baseUrl() != null) {
                     builder.baseUrl(settings.baseUrl());

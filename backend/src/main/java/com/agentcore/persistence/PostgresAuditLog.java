@@ -130,11 +130,11 @@ public class PostgresAuditLog implements AuditLog, AutoCloseable {
             for (AuditEvent e : batch) {
                 jdbc.sql("""
                         INSERT INTO audit_events (at, type, thread_id, run_id, assistant_id, api_key_hash, model, latency_ms,
-                            prompt_tokens, completion_tokens, total_tokens, tool_name, outcome, error_code, detail)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
+                            ttft_ms, prompt_tokens, completion_tokens, total_tokens, tool_name, outcome, error_code, detail)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
                         """)
                         .params(Timestamp.from(e.at()), e.type(), e.threadId(), e.runId(), e.assistantId(), e.apiKeyHash(),
-                                e.model(), e.latencyMs(), e.promptTokens(), e.completionTokens(), e.totalTokens(),
+                                e.model(), e.latencyMs(), e.ttftMs(), e.promptTokens(), e.completionTokens(), e.totalTokens(),
                                 e.toolName(), e.outcome(), e.errorCode(), e.detail().isEmpty() ? null : Json.write(e.detail()))
                         .update();
             }
@@ -154,7 +154,8 @@ public class PostgresAuditLog implements AuditLog, AutoCloseable {
         String detail = rs.getString("detail");
         return new AuditEvent(rs.getLong("id"), rs.getTimestamp("at").toInstant(), rs.getString("type"),
                 rs.getString("thread_id"), rs.getString("run_id"), rs.getString("assistant_id"), rs.getString("api_key_hash"),
-                rs.getString("model"), (Long) rs.getObject("latency_ms"), (Integer) rs.getObject("prompt_tokens"),
+                rs.getString("model"), (Long) rs.getObject("latency_ms"), (Long) rs.getObject("ttft_ms"),
+                (Integer) rs.getObject("prompt_tokens"),
                 (Integer) rs.getObject("completion_tokens"), (Integer) rs.getObject("total_tokens"),
                 rs.getString("tool_name"), rs.getString("outcome"), rs.getString("error_code"),
                 detail == null ? Map.of() : Json.read(detail, DETAIL));

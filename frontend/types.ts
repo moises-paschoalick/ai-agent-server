@@ -26,6 +26,12 @@ export interface Message {
     toolInput?: any;
     toolOutput?: string;
   };
+  /** metadata of the backend answer (latency_ms, ttft_ms, total_tokens, model). */
+  metadata?: Record<string, any>;
+  /** Text still arriving (streamed answer). */
+  streaming?: boolean;
+  /** The answer failed after part of it was shown; the text so far is kept. */
+  error?: string;
 }
 
 /** A sync thread as summarized by GET /threads/summaries; times in ms. */

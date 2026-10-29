@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendTool,
+  applyDelta,
   declaredSystemTools,
   fromAssistantForm,
   groupThreads,
@@ -14,9 +15,11 @@ import {
   toAssistantToolDefinitions,
   toThreads,
   toTools,
+  failStream,
+  finishStream,
   toggleSystemTool,
 } from './mappers';
-import { Thread } from '../types';
+import { MessageRole, Thread } from '../types';
 
 describe('mappers', () => {
   it('thread summaries: seconds become ms and the name falls back to the short id', () => {
@@ -241,3 +244,33 @@ describe('mappers', () => {
     expect(appendTool(`[${order}]`, order)).toEqual({ error: 'A tool named "get_order_status" already exists.' });
   });
 });
+
+describe('streamed answers', () => {
+  const user = { id: 'u1', role: MessageRole.USER, content: 'oi', timestamp: 1 };
+  const draft = { id: 'a1', role: MessageRole.ASSISTANT, content: '', timestamp: 2, streaming: true };
+
+  it('appends pieces to the streaming message only', () => {
+    const after = applyDelta(applyDelta([user, draft], 'a1', 'Olá '), 'a1', 'mundo');
+    expect(after[0]).toEqual(user);
+    expect(after[1]).toMatchObject({ content: 'Olá mundo', streaming: true });
+  });
+
+  it('ends with the final message and its metadata', () => {
+    const after = finishStream([user, { ...draft, content: 'Olá mun' }], 'a1',
+      { type: 'message', content: 'Olá mundo', metadata: { ttft_ms: 410, latency_ms: 1830 } });
+    expect(after[1]).toMatchObject({ content: 'Olá mundo', streaming: false, metadata: { ttft_ms: 410 } });
+  });
+
+  it('a tool call drops the empty draft, or keeps the text that came before it', () => {
+    expect(finishStream([user, draft], 'a1', { type: 'tool_call', tool: 't' })).toEqual([user]);
+    expect(finishStream([user, { ...draft, content: 'Vou consultar.' }], 'a1', { type: 'tool_call' })[1])
+      .toMatchObject({ content: 'Vou consultar.', streaming: false });
+  });
+
+  it('an error keeps the text so far; an abort drops an empty draft', () => {
+    expect(failStream([user, { ...draft, content: 'meio ' }], 'a1', 'The model took too long.')[1])
+      .toMatchObject({ content: 'meio ', streaming: false, error: 'The model took too long.' });
+    expect(failStream([user, draft], 'a1')).toEqual([user]);
+  });
+});
+

@@ -53,10 +53,16 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, onToolSubmit, isDebu
               </div>
             )}
 
-            {/* Content */}
+            {/* Content (with a cursor while the answer is still arriving) */}
             <div className="text-sm leading-relaxed whitespace-pre-wrap">
               {message.content}
+              {message.streaming && (
+                <span className="inline-block w-2 h-4 ml-0.5 -mb-0.5 bg-emerald-500 animate-pulse" aria-label="writing" />
+              )}
             </div>
+            {message.error && (
+              <p className="mt-2 text-xs text-red-400">{message.error}</p>
+            )}
 
             {/* Tool Inputs display */}
             {message.role === MessageRole.TOOL_CALL && message.toolDetails?.toolInput && (
@@ -95,6 +101,11 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, onToolSubmit, isDebu
             <span className="text-[10px] text-gray-500 font-medium">
               {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
+            {isDebugMode && message.metadata?.latency_ms !== undefined && (
+              <span className="text-[10px] text-gray-500 font-mono">
+                ttft {message.metadata.ttft_ms ?? '–'} ms · total {message.metadata.latency_ms} ms
+              </span>
+            )}
             {isDebugMode && (
               <button 
                 onClick={handleCopy}

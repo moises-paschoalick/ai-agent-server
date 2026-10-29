@@ -278,9 +278,35 @@ curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/threads/$ID/histor
 Responses of `/chat` and `/tools/result`:
 
 ```json
-{"type":"message","content":"...","metadata":{"latency_ms":812,"total_tokens":143,"model":"gpt-5.4-mini-..."}}
+{"type":"message","content":"...","metadata":{"latency_ms":812,"ttft_ms":812,"total_tokens":143,"model":"gpt-5.4-mini-..."}}
 {"type":"tool_call","tool":"get_order_status","tool_input":{"order_id":"A-1001"},"tool_call_id":"call_..."}
 ```
+
+`ttft_ms` is the time to the first piece of text; without streaming it equals `latency_ms`.
+
+#### Streaming
+
+With `"stream": true` in the body of `/chat` or `/tools/result`, the answer is `text/event-stream` (server-sent events): a `delta` for each piece of text as the model writes it, then exactly one `message`, `tool_call` or `error`. `message` and `tool_call` are the same objects as above, and the `delta` pieces add up to the final `content`. When the model calls a system tool in the middle, the text of the next call keeps coming in the same stream.
+
+```bash
+curl -N -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/chat -H "Content-Type: application/json" \
+  -d "{\"conversation_id\":\"$ID\",\"prompt\":\"tell me a short story\",\"stream\":true}"
+# event: delta
+# data: {"content":"Once "}
+#
+# event: delta
+# data: {"content":"upon a time"}
+# ...
+# event: message
+# data: {"type":"message","content":"Once upon a time...","metadata":{"latency_ms":1830,"ttft_ms":410,...}}
+```
+
+- **Errors before the first event** are the usual JSON with its HTTP status: invalid body (400), unknown thread or assistant (404), active run (400), and also a model error before any text (429, 502, 504). Nothing is sent until the first event.
+- **Errors after it** are an `error` event, `{"code","message"}` with the codes above (`timeout`, `rate_limit_exceeded`, `server_error`), and the stream ends.
+- Only the complete answer is saved. A client that disconnects stops the generation, frees the thread for the next message, and leaves no answer saved.
+- Behind a proxy, turn off response buffering for these routes; the server sends `X-Accel-Buffering: no` and `Cache-Control: no-cache`, and the frontend's nginx is already set up.
+- `/v1` runs do not stream (see below).
+- Client examples (curl, JavaScript with `fetch`, Python) and the details: [`docs/streaming-sse.md`](docs/streaming-sse.md).
 
 Client tool cycle:
 
@@ -393,7 +419,7 @@ Nothing else changes: the same calls, polling and `submit_tool_outputs`. The [E2
 
 ### Known differences from OpenAI
 
-- No streaming (`stream: true` → 400) and no run steps.
+- No streaming on `/v1` runs (`stream: true` → 400) and no run steps; the sync `/chat` streams (see [Streaming](#streaming)).
 - Only `function` tools; `code_interpreter` and `file_search` → 400 (`retrieval` is ignored). `tool_resources` is always `{}`.
 - `tool_choice`, `max_prompt_tokens`, `max_completion_tokens`, `truncation_strategy` and `response_format` on runs are accepted but have no effect (returned as `auto`/`null`).
 - Messages are text only; `attachments` and `annotations` are always empty.
@@ -510,7 +536,7 @@ backend/src/main/java/com/agentcore/
 
 With `AGENT_STORE=memory`, conversations (threads) and runs are kept in memory and are lost on restart, and tools and assistants are saved under `data/`; with `postgres`, all of it is in the database.
 
-Outside `backend/src/`: `backend/Dockerfile`, `docker-compose.yml` (backend + frontend), `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, and `backend/src/test/resources/contract/` (contract fixtures).
+Outside `backend/src/`: `backend/Dockerfile`, `docker-compose.yml` (backend + frontend), `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, `backend/src/test/resources/contract/` (contract fixtures), and [`examples/`](examples/) (client examples: n8n flows, Node-RED, Python, JavaScript, Java).
 
 ```
 frontend/

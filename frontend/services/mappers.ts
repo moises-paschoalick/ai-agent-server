@@ -1,4 +1,4 @@
-import { AssistantDetail, AssistantForm, AssistantSummary, AssistantToolView, Thread, ThreadGroup, ToolDefinition } from '../types';
+import { AssistantDetail, AssistantForm, AssistantSummary, AssistantToolView, Message, Thread, ThreadGroup, ToolDefinition } from '../types';
 
 /** Short form of a thread id for labels: thread_abc...xyz → abc…xyz. */
 export function shortId(id: string): string {
@@ -253,3 +253,35 @@ export function fromAssistantForm(form: AssistantForm): AssistantBodyResult {
     },
   };
 }
+
+/** Appends a piece of streamed text to the message `id`. */
+export function applyDelta(messages: Message[], id: string, text: string): Message[] {
+  return messages.map(m => (m.id === id ? { ...m, content: m.content + text } : m));
+}
+
+/**
+ * Ends the streamed message `id` with the final reply: a `message` replaces its text and adds the
+ * metadata; a `tool_call` drops it when no text came (the tool call is shown on its own).
+ */
+export function finishStream(messages: Message[], id: string, reply: any): Message[] {
+  if (reply?.type === 'tool_call') {
+    return messages.flatMap(m => (m.id !== id ? [m] : m.content ? [{ ...m, streaming: false }] : []));
+  }
+  return messages.map(m => (m.id === id
+    ? { ...m, content: reply?.content ?? m.content, metadata: reply?.metadata, streaming: false }
+    : m));
+}
+
+/** Marks the streamed message `id` as failed, keeping what was already shown; drops it when empty and there is no error to show. */
+export function failStream(messages: Message[], id: string, error?: string): Message[] {
+  return messages.flatMap(m => {
+    if (m.id !== id) {
+      return [m];
+    }
+    if (!error) {
+      return m.content ? [{ ...m, streaming: false }] : [];
+    }
+    return [{ ...m, streaming: false, error }];
+  });
+}
+

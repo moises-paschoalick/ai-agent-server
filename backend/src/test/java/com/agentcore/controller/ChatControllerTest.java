@@ -56,6 +56,7 @@ class ChatControllerTest {
                 .andExpect(jsonPath("$.type").value("message"))
                 .andExpect(jsonPath("$.content").value("Olá!"))
                 .andExpect(jsonPath("$.metadata.latency_ms").value(greaterThanOrEqualTo(0)))
+                .andExpect(jsonPath("$.metadata.ttft_ms").value(greaterThanOrEqualTo(0)))
                 .andExpect(jsonPath("$.metadata.total_tokens").value(7))
                 .andExpect(jsonPath("$.metadata.model").value(StubChatModel.MODEL_NAME));
     }

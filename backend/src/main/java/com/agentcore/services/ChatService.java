@@ -10,9 +10,11 @@ import com.agentcore.engine.LlmFailures;
 import com.agentcore.engine.RunConfig;
 import com.agentcore.engine.RunContext;
 import com.agentcore.engine.RunOutcome;
+import com.agentcore.engine.StreamListener;
 import com.agentcore.errors.ConflictException;
 import com.agentcore.errors.NotFoundException;
 import com.agentcore.llm.CallOptions;
+import com.agentcore.llm.CancelSignal;
 import com.agentcore.errors.ValidationException;
 import com.agentcore.memory.ConversationStore;
 import com.agentcore.memory.StoredMessage;
@@ -25,6 +27,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Sync chat contract: /chat runs the agent; a client tool call is delivered one at a time and
@@ -61,27 +64,36 @@ public class ChatService {
      * With an assistant id, this message runs with that assistant; the thread itself belongs to none.
      */
     public ChatReply chat(String conversationId, String prompt, String assistantId) {
+        return chat(conversationId, prompt, assistantId, null);
+    }
+
+    /** With a {@code stream}, the model's text goes to it as it is generated (null: no streaming). */
+    public ChatReply chat(String conversationId, String prompt, String assistantId, Stream stream) {
         conversations.thread(conversationId);
         return locks.withLock(conversationId, () -> {
             guard.noActiveRunForMessage(conversationId);
-            return chatLocked(conversationId, prompt, assistantId);
+            return chatLocked(conversationId, prompt, assistantId, stream);
         });
     }
 
     public ChatReply toolResult(ToolResultRequest request) {
+        return toolResult(request, null);
+    }
+
+    public ChatReply toolResult(ToolResultRequest request, Stream stream) {
         conversations.thread(request.conversationId());
         return locks.withLock(request.conversationId(), () -> {
             guard.noActiveRunForMessage(request.conversationId());
-            return toolResultLocked(request);
+            return toolResultLocked(request, stream);
         });
     }
 
-    private ChatReply chatLocked(String conversationId, String prompt, String assistantId) {
+    private ChatReply chatLocked(String conversationId, String prompt, String assistantId, Stream stream) {
         String id = assistantId == null || assistantId.isBlank() ? null : assistantId;
         RunConfig config = configFor(id, "No assistant found with id '" + id + "'.");
         conversations.closePendingToolCalls(conversationId, AgentRunner.NOT_EXECUTED);
         conversations.append(conversationId, StoredMessage.user(conversationId, prompt));
-        return execute(conversationId, id, config, 0);
+        return execute(conversationId, id, config, 0, stream);
     }
 
     /**
@@ -99,7 +111,7 @@ public class ChatService {
                 new CallOptions(assistant.temperature(), assistant.topP(), null, false), executionTools.systemTools());
     }
 
-    private ChatReply toolResultLocked(ToolResultRequest request) {
+    private ChatReply toolResultLocked(ToolResultRequest request, Stream stream) {
         String conversationId = request.conversationId();
         // the turn that asked for the tool keeps its assistant, as a run does until its tool outputs arrive
         String assistantId = conversations.toolCallAssistant(conversationId);
@@ -130,29 +142,44 @@ public class ChatService {
         if (!remaining.isEmpty()) {
             return toolCallReply(remaining.getFirst());
         }
-        return execute(conversationId, assistantId, config, conversations.toolRoundsSinceLastUserMessage(conversationId));
+        return execute(conversationId, assistantId, config, conversations.toolRoundsSinceLastUserMessage(conversationId), stream);
     }
 
-    private ChatReply execute(String conversationId, String assistantId, RunConfig config, int initialRounds) {
+    /**
+     * Runs the agent; with a {@code stream}, model text goes to it as it is generated. TTFT is the
+     * time from here to the first piece of text (the whole latency without streaming).
+     */
+    private ChatReply execute(String conversationId, String assistantId, RunConfig config, int initialRounds, Stream stream) {
         long start = System.nanoTime();
-        RunOutcome outcome = runner.run(conversationId, config, new RunContext(null, assistantId, () -> false, initialRounds));
-        long latencyMs = (System.nanoTime() - start) / 1_000_000;
+        AtomicLong firstPiece = new AtomicLong();
+        StreamListener listener = stream == null ? null : piece -> {
+            firstPiece.compareAndSet(0, System.nanoTime());
+            stream.listener().onDelta(piece);
+        };
+        RunOutcome outcome = runner.run(conversationId, config, new RunContext(null, assistantId, () -> false, initialRounds,
+                listener, stream == null ? null : stream.cancel()));
+        long end = System.nanoTime();
+        long latencyMs = (end - start) / 1_000_000;
+        long ttftMs = ((firstPiece.get() == 0 ? end : firstPiece.get()) - start) / 1_000_000;
 
         return switch (outcome) {
             case RunOutcome.MessageOutcome message ->
-                    ChatReply.MessageReply.of(message.text(), metadata(latencyMs, message.usage(), message.model()));
+                    ChatReply.MessageReply.of(message.text(), metadata(latencyMs, ttftMs, message.usage(), message.model()));
             case RunOutcome.ToolCallsOutcome calls -> toolCallReply(calls.pending().getFirst());
             case RunOutcome.IncompleteOutcome incomplete ->
-                    ChatReply.MessageReply.of(incomplete.text(), metadata(latencyMs, incomplete.usage(), incomplete.model()));
+                    ChatReply.MessageReply.of(incomplete.text(), metadata(latencyMs, ttftMs, incomplete.usage(), incomplete.model()));
             case RunOutcome.FailedOutcome failed -> throw LlmFailures.toApiException(failed);
             case RunOutcome.CancelledOutcome cancelled -> throw new IllegalStateException("Sync chat cannot be cancelled");
         };
     }
 
-    private static ChatReply.Metadata metadata(long latencyMs, TokenUsage usage, String model) {
+    private static ChatReply.Metadata metadata(long latencyMs, long ttftMs, TokenUsage usage, String model) {
         int total = usage == null || usage.totalTokenCount() == null ? 0 : usage.totalTokenCount();
-        return new ChatReply.Metadata(latencyMs, total, model);
+        return new ChatReply.Metadata(latencyMs, ttftMs, total, model);
     }
+
+    /** Where the text of a streamed answer goes, and the signal that its reader is gone. */
+    public record Stream(StreamListener listener, CancelSignal cancel) {}
 
     private static ChatReply.ToolCallReply toolCallReply(ToolCall call) {
         return ChatReply.ToolCallReply.of(call.name(), toolInput(call.argumentsJson()), call.id());

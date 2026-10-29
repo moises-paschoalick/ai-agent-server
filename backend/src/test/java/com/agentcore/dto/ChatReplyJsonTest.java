@@ -11,9 +11,9 @@ class ChatReplyJsonTest {
 
     @Test
     void messageFormat() {
-        String json = mapper.writeValueAsString(ChatReply.MessageReply.of("Olá", new ChatReply.Metadata(12, 30, "gpt")));
+        String json = mapper.writeValueAsString(ChatReply.MessageReply.of("Olá", new ChatReply.Metadata(12, 5, 30, "gpt")));
         assertThat(mapper.readTree(json)).isEqualTo(mapper.readTree(
-                "{\"type\":\"message\",\"content\":\"Olá\",\"metadata\":{\"latency_ms\":12,\"total_tokens\":30,\"model\":\"gpt\"}}"));
+                "{\"type\":\"message\",\"content\":\"Olá\",\"metadata\":{\"latency_ms\":12,\"ttft_ms\":5,\"total_tokens\":30,\"model\":\"gpt\"}}"));
     }
 
     @Test
