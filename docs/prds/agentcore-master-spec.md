@@ -35,9 +35,9 @@ Nenhuma lógica do fluxo muda: caminhos, corpos, status HTTP, formatos de erro e
 
 - Multi-tenant, login de usuários e múltiplas instâncias / fila externa de runs.
 - Interface web para o /v1 (o playground da Fase 8 usa só o contrato síncrono, Q-1).
-- Streaming (`stream: true` / SSE) e run steps (`/runs/{id}/steps`).
+- Streaming no /v1 (`stream: true` / SSE nas runs) e run steps (`/runs/{id}/steps`); o contrato síncrono ganha streaming na Fase 15 (D-29).
 - Files, vector stores, `file_search`, `code_interpreter` e imagens.
-- Persistência de threads, mensagens e runs (somem num restart) e persistência em banco de dados.
+- Persistência de threads, mensagens e runs até a Fase 14, que leva tudo para o PostgreSQL (D-27).
 - Importar assistant preservando o id de origem.
 - Execução de tools de negócio no servidor (só system tools rodam aqui).
 - Extended thinking / reasoning blocks devolvidos ao provedor (ver R-7).
@@ -125,6 +125,18 @@ Status: **confirmada** pelo autor ou **proposta** (aguarda confirmação; ver se
 | D-15 | **Monorepo.** O backend Java fica em `backend/` e o playground web em `frontend/`. Na raiz ficam `docs/`, `openspec/`, `e2e/`, composes, CI e README. O front vem do projeto Python (`front-web`) só com os arquivos, sem o histórico (decidido em 2026-10-26) | confirmada |
 | D-16 | O front chama o backend pela mesma origem (`/api`), por um proxy (Vite em dev, nginx no container) que injeta `Authorization: Bearer`. A chave nunca vai para o JavaScript do navegador e o backend não precisa de CORS (decidido em 2026-10-26) | confirmada |
 | D-17 | `GET /models` no contrato síncrono lista o modelo padrão, os aliases e os modelos declarados por provedor ativo, para o seletor do front (decidido em 2026-10-26) | confirmada |
+| D-18 | Node-RED de integração é um projeto separado, fora deste repositório e sem referência ao AgentCore. Ele se integra por uma rede Docker de nome fixo, criada pelo compose de integração; o E2E continua aqui, descartável (decidido em 2026-10-26) | confirmada |
+| D-19 | Node-RED 5 (`nodered/node-red:5.0.9`, imagem oficial, sem MCP) no E2E e na integração (decidido em 2026-10-26) | confirmada |
+| D-20 | Assistants continuam no arquivo `data/assistants.json` (`AssistantRepository`), com volume persistente em `/app/data` no compose e na Railway; banco fica para a Q-7 (decidido em 2026-10-27) | confirmada |
+| D-21 | O front lista e faz o CRUD dos assistants direto pelas rotas do `/v1`, via proxy `/api`, num dropdown no topo da sidebar; escolher um assistant carrega modelo, instructions e tools dele no chat síncrono pelas rotas que já existem (`/model`, `/system-prompt`, `/tools`); nenhum contrato ganha campo nem rota nova (decidido e revisado duas vezes em 2026-10-27) | confirmada |
+| D-22 | Como na OpenAI, a thread do contrato síncrono não pertence a nenhum assistant. `POST /chat` aceita `assistant_id` opcional e aquela mensagem usa modelo, instructions, tools, `temperature` e `top_p` dele, como uma run; `/tools/result` segue com o assistant do turno que pediu a tool; sem `assistant_id`, vale o estado global (`/system-prompt`, `/model`, `/tools`). Substitui o "carregar no chat" da D-21 (decidido em 2026-10-27; revisado no mesmo dia: a primeira versão prendia o assistant à thread pela metadata) | confirmada |
+| D-23 | `GET /threads` continua devolvendo só ids; o resumo para o menu de threads vem da rota nova `GET /threads/summaries` (decidido em 2026-10-27) | confirmada |
+| D-24 | System tools são um conjunto fixo do servidor. O assistant declara as que usa como tool `function` com o mesmo nome (a definição do servidor prevalece); `agent.tools.system-mode` = `all` (padrão, todas em toda execução) ou `declared` (execução com assistant recebe só as declaradas; sem assistant, todas) (decidido em 2026-10-27) | confirmada |
+| D-25 | Novas system tools `calculate` (parser próprio com `BigDecimal`, sem `eval`), `date_calc` (dias úteis com feriados nacionais do Brasil) e `convert_timezone`; tools com acesso externo nunca são system tools (decidido em 2026-10-27) | confirmada |
+| D-26 | O front gera tools com o modelo atual: `POST /tools/generate {description, model?}` devolve `{name, description, parameters}` validados pelo `SchemaValidator` (uma nova tentativa se o modelo errar) e não grava nada; o usuário revisa e salva pelo fluxo de sempre (decidido em 2026-10-28) | confirmada |
+| D-27 | Com `AGENT_STORE=postgres` (`DATABASE_URL`), assistants, tools, threads, mensagens, runs e auditoria ficam no PostgreSQL, a fonte da verdade; `memory` (arquivos e memória) continua o padrão. Redis fica para quando houver várias réplicas (lock, cancelamento, pub/sub), nunca como fonte da verdade (decidido em 2026-10-28) | confirmada |
+| D-28 | Auditoria em `audit_events`: chamadas ao modelo (latência, tokens), tools, status de run e mudanças de assistants, tools e threads, sem conteúdo de mensagem e com hash da chave; consulta em `GET /audit/events`; retenção de 90 dias. Depois de um restart, runs `queued`/`in_progress` viram `failed` e `requires_action` continua (decidido em 2026-10-28) | confirmada |
+| D-29 | Streaming por SSE no contrato síncrono (`stream: true` em `/chat` e `/tools/result`): eventos `delta`, `message`, `tool_call` e `error`; só a mensagem completa é gravada; `ttft_ms` no `metadata` e na auditoria; o /v1 continua sem streaming (decidido em 2026-10-28) | confirmada |
 
 ## 4. Requisitos funcionais
 
@@ -227,6 +239,102 @@ Cada requisito só é dado como pronto quando o critério de aceite passa num te
 | RF-W06 | Compose e CI | `docker compose up --build` sobe front e back; E2E continua verde; CI testa o backend e faz o build do front |
 | RF-W07 | Documentação | README do monorepo, deploy de dois serviços na Railway, `frontend/README.md` |
 
+### Fase 9 — Node-RED 5 e integração
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| RF-N01 | E2E com Node-RED 5 | `docker-compose.e2e.yml` com `nodered/node-red:5.0.9`; E2E verde |
+| RF-N02 | Compose de integração | Backend e frontend numa rede Docker de nome fixo (`agentcore-net`); backend alcançável como `backend:8080` |
+| RF-N03 | Projeto Node-RED separado | `~/Desktop/DEV/node-red/` com `node-red-data/` e README; nada cita o AgentCore |
+| RF-N04 | Instruções de integração | README do Node-RED: subir na rede compartilhada, variáveis dos flows, persistência e backup, troca de destino |
+| RF-N05 | Documentação deste lado | README do monorepo com a seção de integração e o conflito de porta com o `mcp-host` |
+
+### Fase 10 — Armazenamento dos assistants e listagem no front
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| RF-A01 | Armazenamento completo | Todos os campos do assistant voltam iguais de `GET /v1/assistants/{id}` depois de recriar o repositório a partir do arquivo |
+| RF-A02 | Sobrevive a restart | `persist=true`: restart mantém a lista, `down -v` apaga; `persist=false`: nenhum arquivo |
+| RF-A03 | Volume na Railway | README: volume em `/app/data` obrigatório com `persist=true` |
+| RF-A04 | Cliente da API | `listAssistants()` percorre todas as páginas (`limit=100`, `after`, `has_more`); `getAssistant(id)`; erros como `ApiError` |
+| RF-A05 | Dropdown de assistants | Topo da sidebar: todos, mais novo primeiro (nome · modelo); recarregar; estados vazio e erro; escolher carrega modelo, instructions e tools no chat; sidebar recolhível |
+| RF-A06 | CRUD | Criar e editar em modal com todos os campos (tools em JSON no formato OpenAI); apagar com confirmação; erros no modal |
+| RF-A07 | Chave fora do navegador | Só pelo proxy `/api`; nenhuma `VITE_*` nova; checagem do bundle verde (D-16) |
+| RF-A08 | Testes | Vitest (paginação e mapeamento) e `./gradlew test` (ida e volta do arquivo) |
+| RF-A09 | Documentação | README do monorepo e `frontend/README.md` |
+
+### Fase 11 — Chat por assistant e menu de threads
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| RF-P01 | Mensagem com assistant | `POST /chat {assistant_id?}`: a mensagem usa a configuração do assistant; a thread não pertence a nenhum; id desconhecido → 404 sem gravar |
+| RF-P02 | Configuração do assistant | Modelo, instructions, tools, `temperature` e `top_p` do assistant, lidos a cada chamada; sem `assistant_id`, o estado global; dois assistants podem responder na mesma thread |
+| RF-P03 | Tool pelo assistant do turno | `/tools/result` segue com o assistant do turno que pediu a tool; apagado nesse meio tempo → 404 sem chamar o LLM |
+| RF-P04 | Resumo das threads | `GET /threads/summaries`: id, `created_at`, `assistant_id` (último que respondeu), `title`, `message_count`, `last_activity_at`; mais recente primeiro |
+| RF-P05 | Menu de threads | Cabeçalho do chat: busca, nova thread, grupos pelo último assistant que respondeu, histórico e apagar; abrir seleciona esse assistant; cada mensagem vai com o assistant selecionado |
+| RF-P06 | Sidebar do assistant | Modelo, instructions e tools da sidebar são os do assistant selecionado; "Sem assistant" usa o estado global; sai o "Load into chat" |
+| RF-P07 | Debug no cabeçalho | Botão `</>` no canto direito do cabeçalho do chat |
+| RF-P08 | Testes | MockMvc (RF-P01 a RF-P04) e Vitest (cliente e agrupamento das threads) |
+| RF-P09 | Documentação | README do monorepo, `frontend/README.md` e §11 |
+
+### Fase 12 — Catálogo de system tools e opt-in por assistant
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| RF-K01 | Declaração no assistant | Tool `function` com nome de system tool é aceita; o modelo recebe a definição do servidor e a execução fica no servidor |
+| RF-K02 | Modo `all` | Padrão; comportamento atual |
+| RF-K03 | Modo `declared` | Com assistant, só as system tools declaradas; sem assistant, todas |
+| RF-K04 | `calculate` | Expressão aritmética com funções; erros como `Error: ...`; sem `eval` |
+| RF-K05 | `date_calc` | `add`/`diff` em dias, semanas, meses, anos e dias úteis com feriados nacionais do Brasil |
+| RF-K06 | `convert_timezone` | Converte entre fusos IANA; resultado ISO 8601 com offset |
+| RF-K07 | Front | Caixas de seleção de system tools no editor de assistant; declaradas com cadeado na sidebar |
+| RF-K08 | Testes | Unitários das tools, MockMvc dos dois modos, Vitest do editor |
+| RF-K09 | Documentação | README, `.env.example`, master spec |
+
+### Fase 13 — Gerador de tools com o modelo
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| RF-G01 | Rota de geração | `POST /tools/generate {description, model?}` → 200 `{name, description, parameters}`; nada gravado |
+| RF-G02 | Modelo | `model` informado ou, vazio, o global; modelo inválido → 400 sem chamar o LLM |
+| RF-G03 | Validação da entrada | `description` obrigatória, até 2.000 caracteres → senão 400 |
+| RF-G04 | Validação da resposta | Nome, nome de system tool, JSON e schema validados; uma nova tentativa com o erro; segunda falha → 502 |
+| RF-G05 | Erros do LLM | Mesmo mapeamento do `/chat` (504, 429, 502) |
+| RF-G06 | Sidebar | Modal de nova tool com descrição e **Generate**; resultado editável |
+| RF-G07 | Editor de assistant | Painel **Generate tool** com JSON editável e **Add** no JSON de tools; nome repetido não entra |
+| RF-G08 | Testes | MockMvc com o LLM falso (inclusive a nova tentativa) e Vitest |
+| RF-G09 | Documentação | README do monorepo, `frontend/README.md` e §11 |
+
+### Fase 14 — Persistência no PostgreSQL e auditoria
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| RF-B01 | Escolha do store | `AGENT_STORE` `memory` (padrão) ou `postgres` com `DATABASE_URL` (Railway ou JDBC); outro valor impede a subida |
+| RF-B02 | Assistants e tools no banco | CRUD igual pelo `/v1` e `/tools`; sobrevive ao restart sem volume |
+| RF-B03 | Conversas e runs no banco | Threads, metadata, mensagens, resumo, histórico e runs iguais depois de reiniciar |
+| RF-B04 | Importação | Tabelas vazias importam `assistants.json` e `tools.json` com os mesmos ids; sem arquivo, seed; com dados, nada |
+| RF-B05 | Retomada | `queued`/`in_progress` → `failed` (`server_error`); `requires_action` completa com `submit_tool_outputs` |
+| RF-B06 | Auditoria | `llm_call`, `tool_call`, `run_status`, `assistant_*`, `tool_*`, `thread_deleted`; sem conteúdo; hash da chave; retenção |
+| RF-B07 | Consulta da auditoria | `GET /audit/events` com filtros e `limit` até 500; em `memory`, últimos 1.000 eventos |
+| RF-B08 | Banco fora do ar | Subida falha sem mostrar a senha; em execução, 503 genérico; `/health` `UP` |
+| RF-B09 | Compose, Railway e testes | Perfil `postgres` (imagem com pgvector); README; contrato com Testcontainers; CI |
+| RF-B10 | Documentação | README, `.env.example`, §6, §8, §11, Q-7 |
+
+### Fase 15 — Streaming das respostas
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| RF-E01 | Pedido com streaming | `stream: true` em `/chat` e `/tools/result` → `text/event-stream`; sem o campo, JSON de hoje |
+| RF-E02 | Eventos | `delta` em ordem; termina com um `message`, `tool_call` ou `error`; soma dos `delta` = `content` |
+| RF-E03 | System tools | `delta` da chamada seguinte no mesmo stream; resultado igual ao sem streaming |
+| RF-E04 | Erros | Antes do stream: HTTP + JSON; depois: evento `error` com o código do `/chat` |
+| RF-E05 | Gravação e desconexão | Só a mensagem completa é gravada; desconectar cancela a geração e libera a thread |
+| RF-E06 | TTFT | `metadata.ttft_ms` com e sem streaming; `ttft_ms` no `llm_call` |
+| RF-E07 | Provedores | `StreamingChatModel` nos três adaptadores, com os mesmos parâmetros e erros |
+| RF-E08 | Proxy | `X-Accel-Buffering: no`; buffering desligado no nginx; primeiro `delta` antes do fim |
+| RF-E09 | Front | Texto conforme chega; `tool_call` e `error`; interruptor **Stream responses** |
+| RF-E10 | Testes e documentação | MockMvc assíncrono, Vitest, README, `frontend/README.md`, §11 |
+
 ## 5. Requisitos não funcionais
 
 Segurança e consistência sob concorrência são as prioridades; desempenho fica limitado pela latência do LLM, não pelo servidor.
@@ -273,7 +381,10 @@ Todas as propriedades ficam sob `agent.*`, lidas por `@ConfigurationProperties`.
 | `agent.api-keys` | `AGENT_API_KEYS` | (obrigatória) | chaves aceitas no /v1, separadas por `,` |
 | `agent.runs.expires-after` | `AGENT_RUN_EXPIRES` | `600s` | expiração de run em `requires_action` |
 | `agent.assistants.persist` | `AGENT_ASSISTANTS_PERSIST` | `true` | `false` = assistants só em memória |
-| `agent.data-dir` | `AGENT_DATA_DIR` | `./data` | `tools.json`, `assistants.json` |
+| `agent.data-dir` | `AGENT_DATA_DIR` | `./data` | `tools.json`, `assistants.json` (com `memory`; com `postgres`, só a importação inicial) |
+| `agent.store.type` | `AGENT_STORE` | `memory` | `memory` ou `postgres` (D-27) |
+| `agent.store.database-url` | `DATABASE_URL` | — | `postgresql://user:senha@host:porta/db` ou `jdbc:postgresql://...`; obrigatória com `postgres` |
+| `agent.audit.retention` | `AGENT_AUDIT_RETENTION` | `90d` | idade máxima dos eventos de auditoria (D-28) |
 | `server.port` | `PORT` | `8080` | porta HTTP; a Railway injeta `PORT` (Q-5) |
 
 Exemplo:
@@ -386,6 +497,10 @@ O `AgentRunner` é o centro: recebe a run do worker (ou a chamada síncrona), pe
 - **ToolDefinition:** `name`, `description`, `parameters` (`Map<String,Object>` = JSON Schema bruto), `strict`. Substitui `ToolParameters`/`ToolProperty`.
 - **Run:** `id`, `object = "thread.run"`, `createdAt`, `threadId`, `assistantId`, `status`, `requiredAction`, `lastError {code, message}`, `expiresAt`, `startedAt`, `cancelledAt`, `failedAt`, `completedAt`, `incompleteDetails {reason}`, `model`, `instructions`, `tools`, `metadata`, `usage {prompt_tokens, completion_tokens, total_tokens}`, `temperature`, `topP`, `toolChoice`, `parallelToolCalls`. Internos: `pendingToolCallIds`, `cancelRequested` (volatile), `requiresActionSince`, `rounds`.
 
+### 8.4 Tabelas no PostgreSQL (Fase 14)
+
+`assistants`, `tools`, `threads`, `messages` (ordem por `seq`), `runs` e `audit_events`, criadas por Flyway (`V1__init.sql`). Cada objeto (o record de domínio) fica inteiro em `body` (`json`, que mantém a ordem das chaves do JSON Schema das tools); colunas próprias só para o que é filtrado ou ordenado. `metadata` e `detail` são `jsonb`. `messages` e `runs` têm FK para `threads` com cascade; `audit_events` não tem FK, para sobreviver à remoção da thread. Detalhes em `docs/features/017-postgres-persistencia.md`.
+
 ## 9. Motor do agente (AgentRunner)
 
 ### 9.1 Assinatura
@@ -494,15 +609,19 @@ Usado pelo front-web e pelos testes. Exige `Authorization: Bearer <chave>` em to
 | --- | --- |
 | `POST /threads` | 200 `{"conversation_id":"thread_..."}` |
 | `GET /threads` | 200 `["thread_...", ...]` |
+| `GET /threads/summaries` | 200 `[{conversation_id, created_at, assistant_id, title, message_count, last_activity_at}]`, mais recente primeiro (D-23) |
 | `GET /threads/{id}/history` | 200 `[StoredMessage visível + tool_input]` \| 404 |
 | `DELETE /threads/{id}` | 200 `{"message":"Thread deleted"}` \| 404 |
-| `POST /chat {conversation_id, prompt}` | ver abaixo (`conversationId` antigo → 400) |
+| `POST /chat {conversation_id, prompt, assistant_id?}` | ver abaixo (`conversationId` antigo → 400); `assistant_id` desconhecido → 404 (D-22) |
 | `POST /tools/result {conversation_id, tool_name, tool_output, tool_call_id?}` | ver abaixo |
 | `GET /tools`, `POST /tools`, `GET/PUT/DELETE /tools/{name}` | catálogo com `kind`; CRUD de dynamic tools (persistido em `data/tools.json`, seed fictício `get_weather`, `get_order_status`, `list_orders`) |
+| `POST /tools/generate {description, model?}` | 200 `{name, description, parameters}` gerados pelo modelo e validados, sem gravar; `description` inválida ou modelo que não resolve → 400; resposta inválida duas vezes → 502 (D-26) |
+| `GET /audit/events?thread_id&run_id&assistant_id&type&since&limit` | 200 `[AuditEvent]`, mais novo primeiro; `limit` padrão 50, máximo 500 (D-28) |
+| `POST /chat` ou `POST /tools/result` com `stream: true` | 200 `text/event-stream` com `delta`, e no fim um `message`, `tool_call` ou `error`; erros antes do stream como sem streaming (D-29) |
 | `GET/PUT /system-prompt` (`{"system_prompt"}`), `GET/PUT /model` (`{"model"}`) | configuração global do `/chat`, em memória até o reinício |
 | `GET /models` | 200 `["<padrão>", "<alias>", "<provedor:modelo>", ...]` sem duplicatas, para o seletor do front (D-17, Fase 8) |
 
-O `/chat` usa o catálogo global `/tools` + system tools, o prompt de `/system-prompt` e o modelo de `/model`. Chamadas síncronas pegam o mesmo lock por thread do /v1 (D-9).
+Com `assistant_id` (D-22), a mensagem usa modelo, instructions, tools, `temperature` e `top_p` do assistant + system tools, e `/tools/result` segue com o assistant do turno que pediu a tool. Sem `assistant_id`, usa o catálogo global `/tools` + system tools, o prompt de `/system-prompt` e o modelo de `/model`. Chamadas síncronas pegam o mesmo lock por thread do /v1 (D-9).
 
 Regras de `/tools/result`:
 
@@ -741,6 +860,13 @@ Teste de isolamento de fornecedor (D-6): varre `src/main/java` e falha se algum 
 | CA-11 | Contrato síncrono: ciclo `/chat` → `tool_call` → `/tools/result` → `message` funciona pelo front-web |
 | CA-12 | O mesmo assistant mock completa T-01 trocando só o `model` entre um provedor `openai-compatible`, `anthropic` e `gemini` (smoke manual com chaves reais) |
 | CA-13 | `docker compose up --build` na raiz sobe backend e frontend; o ciclo `/chat` → `tool_call` → `/tools/result` funciona pelo front sem a chave no navegador |
+| CA-14 | Um flow no Node-RED 5 do projeto separado completa C1–C8 contra o backend pela rede Docker compartilhada, trocando só base URL, chave e `assistant_id` |
+| CA-15 | Um assistant cadastrado por `POST /v1/assistants` aparece no front com todas as informações e continua lá depois de `docker compose restart backend` |
+| CA-16 | Mensagens com assistants diferentes respondem cada uma com o prompt e as tools do seu assistant, inclusive na mesma thread, e o menu de threads do front as agrupa pelo último assistant, junto com as criadas pelo Node-RED |
+| CA-17 | Com `declared`, um assistant que declara só `calculate` responde "quanto é 15% de 1.250 mais 32?" com 219,5 e não recebe `get_current_datetime`; um assistant sem declarações não recebe system tools |
+| CA-18 | No front, gerar uma tool a partir de "consulta o status de um pedido pelo número", adicioná-la a um assistant e salvar; "qual o status do pedido A-1001?" leva a um `tool_call` dessa tool com `A-1001` no parâmetro gerado |
+| CA-19 | Com `AGENT_STORE=postgres` e o backend recriado sem volume, assistants, tools e uma conversa do front continuam, uma run do Node-RED em `requires_action` completa e `GET /audit/events` mostra latência e tokens das chamadas ao modelo |
+| CA-20 | Pelo stack do compose (com o nginx), uma resposta longa mostra as primeiras palavras antes do fim da geração, termina igual ao histórico e tem `ttft_ms` menor que `latency_ms` no debug e na auditoria |
 
 ## 17. Plano de entrega
 
@@ -755,6 +881,13 @@ As fases seguem a ordem de dependência: cada uma só começa quando a anterior 
 6. **API /v1** (RF-V01 a RF-V07): equivale ao PRD 002; as runs são a parte mais trabalhosa.
 7. **Testes e entrega** (RF-Q02 a RF-Q04): contrato, E2E, container e README final com guia de migração em 4 passos (cadastrar assistant, trocar URL, trocar variável da chave, trocar `assistant_id`).
 8. **Frontend e monorepo** (RF-W01 a RF-W07): backend em `backend/`, playground em `frontend/` com proxy que injeta a chave, `GET /models`, compose e CI dos dois.
+9. **Node-RED 5 e integração** (RF-N01 a RF-N05): E2E no Node-RED 5; compose de integração com rede de nome fixo; projeto Node-RED separado, só com dados e instruções.
+10. **Assistants no front** (RF-A01 a RF-A09): teste de ida e volta do `assistants.json`, volume na Railway, dropdown e CRUD no front via `/v1`.
+11. **Chat por assistant** (RF-P01 a RF-P09): `assistant_id` por mensagem no `/chat`, como uma run; resumo e menu de threads no front.
+12. **System tools** (RF-K01 a RF-K09): opt-in por assistant e as tools `calculate`, `date_calc` e `convert_timezone`.
+13. **Gerador de tools** (RF-G01 a RF-G09): `POST /tools/generate` com o modelo atual e o botão **Generate** na sidebar e no editor de assistant.
+14. **PostgreSQL e auditoria** (RF-B01 a RF-B10): tudo no Postgres (`AGENT_STORE=postgres`), importação dos arquivos, retomada depois do restart e `GET /audit/events`.
+15. **Streaming** (RF-E01 a RF-E10): SSE no `/chat` e no `/tools/result`, `ttft_ms`, proxy sem buffer e texto conforme chega no front.
 
 **Caminho crítico:** Fundação → Provedores → `StoredMessage`/`ConversationStore` → `AgentRunner` → Runs (`RunService`, `RunWorker`, `ThreadLocks`) → submit/cancel/expiração → T-01..T-17.
 
@@ -784,6 +917,13 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 | R-10 | Mudanças de API do LangChain4j (módulos ainda em beta) | Baixo | Versões fixadas pelo BOM; upgrades com testes de regressão |
 | R-11 | O proxy do front injeta a chave: quem acessa o front usa a API | Alto | Não publicar o front sem proteção (Q-12); documentar no README |
 | R-12 | Mover o Java para `backend/` quebra caminhos (CI, Docker, E2E, links de docs) | Médio | `git mv`, checagem de links, E2E completo e CI na verificação da Fase 8 |
+| R-13 | A pasta do Node-RED de integração fica fora do repositório; flows podem se perder | Médio | README orienta versionar `node-red-data/` ou fazer backup do `flows.json`, sem `flows_cred.json` |
+| R-14 | O front passa a exibir e alterar os assistants; quem acessa o front lê os prompts e pode mudar ou apagar assistants usados por flows | Alto | Basic auth antes de expor o front (Q-12); dados reais com `persist=false` (D-4) |
+| R-15 | Com o chat usando o assistant de cada mensagem, editar um assistant no front muda as respostas dos flows que usam o mesmo assistant | Médio | Basic auth (Q-12); o editor mostra o id do assistant |
+| R-16 | Trocar para `system-mode=declared` tira `get_current_datetime` dos assistants que não a declaram, inclusive de flows do Node-RED | Médio | Padrão `all`; README com o passo de migração |
+| R-17 | Cada geração de tool é uma chamada paga ao modelo, aberta a quem acessa o front | Baixo | Mesma autenticação da API; descrição até 2.000 caracteres; no máximo duas chamadas por geração |
+| R-18 | O banco guarda conversas, prompts e auditoria; credencial vazada ou porta exposta vaza tudo | Alto | Porta não publicada no compose; rede privada na Railway; `DATABASE_URL` nunca logada com senha; auditoria sem conteúdo de mensagem e sem a chave |
+| R-19 | Proxies no caminho seguram os eventos SSE ou cortam conexões longas | Médio | `X-Accel-Buffering: no`; buffering desligado e `proxy_read_timeout` acima do timeout do modelo no nginx; CA-20 testado pelo nginx; interruptor no front |
 
 **Questões em aberto:**
 
@@ -794,7 +934,7 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 - [x] Q-4: o CI (GitHub Actions) roda só `./gradlew test`; o E2E com Node-RED roda localmente com `docker compose -f docker-compose.e2e.yml up --build --exit-code-from e2e-runner`, com LLM mock (decidido em 2026-10-26)
 - [x] Q-5: porta 8080, ou a `PORT` injetada pela plataforma (Railway); os flows leem a base URL de variável, então a porta não fica fixa neles (decidido em 2026-10-26)
 - [x] Q-6: `max-tool-rounds` = 10 e `expires-after` = 600 s (10 minutos), configuráveis por `AGENT_MAX_TOOL_ROUNDS` e `AGENT_RUN_EXPIRES` (decidido em 2026-10-26)
-- [ ] Q-7: persistência futura: manter arquivo ou migrar para PostgreSQL
+- [x] Q-7: persistência em PostgreSQL para assistants, tools, threads, mensagens, runs e auditoria, com `memory` como padrão; Redis só com várias réplicas; pgvector na fase de RAG (decidido em 2026-10-28, D-27)
 - [x] Q-8: com `agent.api-keys` vazio a aplicação sobe, loga WARN e responde 401 nas rotas protegidas (decidido em 2026-10-26)
 - [x] Q-10: o contrato síncrono e o /v1 compartilham as mesmas threads, num único `ConversationStore` (decidido em 2026-10-26; lock compartilhado na Fase 6)
 - [x] Q-11: o CI do front roda `tsc --noEmit`, Vitest (cliente da API e mapeadores) e build, e confere que a chave não está no bundle (decidido em 2026-10-26)
@@ -825,3 +965,10 @@ O maior risco é a máquina de estados das runs sob concorrência; o segundo é 
 | 002 | RF-08 testes | 15 |
 | 002 | RF-09 documentação | 17 (fase 7), RF-F05 |
 | — | Playground web (front-web do projeto Python) | Q-1, D-15 a D-17, 4 (Fase 8), RF-W01 a RF-W07 |
+| 002 | RF-08 testes (E2E Node-RED) e integração real | 15.5, D-18, D-19, 4 (Fase 9), RF-N01 a RF-N05 |
+| 002 | RF-02 assistants (armazenamento e consulta pelo front) | 12.3, D-20, D-21, 4 (Fase 10), RF-A01 a RF-A09 |
+| — | Playground: chat por assistant e menu de threads | 11, D-22, D-23, 4 (Fase 11), RF-P01 a RF-P09 |
+| — | System tools opt-in e novas tools | D-24, D-25, 4 (Fase 12), RF-K01 a RF-K09 |
+| — | Gerador de tools | D-26, 4 (Fase 13), §11, RF-G01 a RF-G09 |
+| — | Persistência no PostgreSQL e auditoria | D-27, D-28, Q-7, 4 (Fase 14), §6, §8.4, §11, RF-B01 a RF-B10 |
+| — | Streaming das respostas | D-29, 4 (Fase 15), §11, RF-E01 a RF-E10 |

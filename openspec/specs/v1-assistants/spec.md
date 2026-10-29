@@ -30,11 +30,15 @@ O campo `model` SHALL ser obrigatório e resolvido pelas regras de modelo dos pr
 - **THEN** a resposta é 400
 
 ### Requirement: Tools do assistant
-`tools` SHALL aceitar itens `{"type":"function","function":{"name","description","parameters","strict"}}` validados com as mesmas regras de nome e schema do catálogo `/tools` (erro → 400 citando o problema). Itens `code_interpreter` ou `file_search` (ou outro tipo desconhecido) respondem 400 `Tool type '<tipo>' is not supported.`; itens `retrieval` são descartados. O assistant usa só as próprias tools, nunca o catálogo global.
+`tools` SHALL aceitar itens `function` (`name`, `description`, `parameters`, `strict`) validados com as regras de nome e schema do catálogo `/tools` (erro → 400 citando o problema). Uma `function` com nome de system tool é uma declaração dessa system tool, e a definição do servidor prevalece. Tipos `code_interpreter`, `file_search` ou desconhecidos → 400 `Tool type '<tipo>' is not supported.`; `retrieval` é descartado. O assistant usa só as próprias tools, nunca o catálogo global.
 
 #### Scenario: Tool function válida
 - **WHEN** o cliente cria um assistant com uma tool `function` `get_order_status` com `parameters` contendo `enum` e `["string","null"]`
 - **THEN** a resposta é 200 e a tool volta com o schema idêntico
+
+#### Scenario: Declaração de system tool
+- **WHEN** o cliente cria um assistant com `{"type":"function","function":{"name":"calculate"}}`
+- **THEN** a resposta é 200, a tool volta como enviada e, numa run, o modelo recebe a definição de `calculate` do servidor
 
 #### Scenario: code_interpreter
 - **WHEN** o cliente cria um assistant com `{"type":"code_interpreter"}`
@@ -86,6 +90,14 @@ Com `agent.assistants.persist` verdadeiro (padrão), o sistema SHALL gravar os a
 #### Scenario: Reinício preserva
 - **WHEN** um assistant é criado com persistência ligada e a aplicação reinicia
 - **THEN** `GET /v1/assistants/{id}` ainda devolve o assistant
+
+#### Scenario: Reinício preserva todos os campos
+- **WHEN** um assistant é criado com nome, descrição, modelo, instructions, uma tool function com `parameters` aninhados, `metadata` com 16 chaves, `temperature`, `top_p` e `response_format` objeto, e a aplicação reinicia
+- **THEN** `GET /v1/assistants/{id}` devolve exatamente os mesmos valores, inclusive `created_at`
+
+#### Scenario: Reinício preserva a ordem
+- **WHEN** três assistants são criados, a aplicação reinicia e o cliente envia `GET /v1/assistants`
+- **THEN** a lista vem na mesma ordem de antes do reinício
 
 #### Scenario: Persistência desligada
 - **WHEN** um assistant é criado com `agent.assistants.persist=false`
