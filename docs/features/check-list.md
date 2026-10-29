@@ -36,7 +36,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 014 | [Chat por assistant e menu de threads](014-chat-por-assistant.md) | `assistant-scoped-chat` | 013 | 2 d | ✅ arquivada em 2026-10-27 |
 | 015 | [System tools: catálogo e opt-in](015-system-tools.md) | `system-tools-catalog` | 014 | 2 d | ✅ arquivada em 2026-10-28 |
 | 016 | [Gerador de tools com o modelo](016-gerador-de-tools.md) | `tool-generator` | 015 | 1,5 d | ✅ arquivada em 2026-10-28 |
-| 017 | [Persistência no PostgreSQL e auditoria](017-postgres-persistencia.md) | `postgres-store` | 016 | 3,5 d | ⬜ proposta |
+| 017 | [Persistência no PostgreSQL e auditoria](017-postgres-persistencia.md) | `postgres-store` | 016 | 3,5 d | ✅ arquivada em 2026-10-28 |
 | 018 | [Streaming das respostas](018-streaming-respostas.md) | `chat-streaming` | 017 | 2,5 d | ⬜ proposta |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
@@ -432,13 +432,13 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [x] RF-B08 banco fora do ar
 - [x] RF-B09 compose (perfil `postgres`), Railway e testes
 - [x] RF-B10 documentação
-- [ ] `/opsx:archive` + commit
+- [x] `/opsx:archive` + commit
 
 ### 018 — Streaming das respostas
 
 - **Feature:** [018-streaming-respostas.md](018-streaming-respostas.md) · **Master:** §3 (D-29), §4 Fase 15, §11, §16 (CA-20), §18 (R-19)
 - **Change:** `chat-streaming` · **Specs:** `sync-api` · `llm-providers` · `web-frontend`
-- **Pré-requisito:** arquivar a 017 (`postgres-store`)
+- **Pré-requisito:** arquivar a 017 (`postgres-store`) ✅
 
 - [x] `/opsx:propose chat-streaming`
 - [ ] RF-E01 `stream: true` no `/chat` e no `/tools/result`
@@ -468,11 +468,11 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 | [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md) | 007 · 008 · 009 (campos neutros) | ✅ existe |
 | [`v1-runs`](../../openspec/specs/v1-runs/spec.md) | 008 · 009 (campos neutros) | ✅ existe |
 | [`api-contract`](../../openspec/specs/api-contract/spec.md) | 009 | ✅ existe |
-| [`delivery`](../../openspec/specs/delivery/spec.md) | 009 · 017 (Postgres no compose e no CI, proposta) | ✅ existe |
+| [`delivery`](../../openspec/specs/delivery/spec.md) | 009 · 017 (Postgres no compose e no CI) | ✅ existe |
 | [`e2e-node-red`](../../openspec/specs/e2e-node-red/spec.md) | 009 | ✅ existe |
 | [`web-frontend`](../../openspec/specs/web-frontend/spec.md) | 011 · 013 (tela de assistants) · 018 (streaming, proposta) | ✅ existe |
-| `persistence` | 017 (criada, proposta) | ⬜ proposta |
-| `audit-log` | 017 (criada, proposta) | ⬜ proposta |
+| [`persistence`](../../openspec/specs/persistence/spec.md) | 017 (criada) | ✅ existe |
+| [`audit-log`](../../openspec/specs/audit-log/spec.md) | 017 (criada) | ✅ existe |
 
 ## 6. Decisões e questões em aberto
 
