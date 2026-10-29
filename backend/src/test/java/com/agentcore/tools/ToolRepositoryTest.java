@@ -20,7 +20,7 @@ class ToolRepositoryTest {
     Path dir;
 
     private ToolRepository open() {
-        return new ToolRepository(dir.toString(), CLOCK);
+        return new FileToolRepository(dir.toString(), CLOCK);
     }
 
     private static ToolDefinition ping() {

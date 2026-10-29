@@ -1,45 +1,41 @@
-import React, { useState } from 'react';
-import { AssistantConfig, Thread, ToolDefinition } from '../types';
-import { Plus, MessageSquare, Settings, Trash2, Code, History, Save, FileJson, Lock, Eye, Maximize2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AssistantConfig, ToolDefinition } from '../types';
+import { Plus, Settings, Trash2, Save, FileJson, Lock, Eye, Maximize2, PanelLeftClose } from 'lucide-react';
 import JsonEditor from './JsonEditor';
 import Modal from './Modal';
+import ToolGenerator from './ToolGenerator';
+import { modelOptions, toAssistantTool, toAssistantToolDefinitions } from '../services/mappers';
 
 interface SidebarProps {
   config: AssistantConfig;
   setConfig: React.Dispatch<React.SetStateAction<AssistantConfig>>;
-  threads: Thread[];
-  currentThreadId: string | null;
-  onNewThread: () => void;
-  onSelectThread: (id: string) => void;
-  onDeleteThread: (id: string) => void;
-  onViewHistory: (id: string) => void;
+  /** The assistant picker, rendered at the top. */
+  picker: React.ReactNode;
+  /** Full /v1 assistant selected, or null for the global settings. */
+  assistant: any | null;
+  onUpdateAssistant: (patch: Record<string, unknown>) => Promise<void>;
   onRegisterTool: (tool: ToolDefinition) => void;
   onUpdateTool: (name: string, toolDef: any) => Promise<void>;
   onDeleteTool: (name: string) => Promise<void>;
   onSaveSystemPrompt: (prompt: string) => Promise<void>;
   availableModels: string[];
   onModelChange: (model: string) => Promise<void>;
-  isDebugMode: boolean;
-  setIsDebugMode: (val: boolean) => void;
+  onClose: () => void;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
   config,
   setConfig,
-  threads,
-  currentThreadId,
-  onNewThread,
-  onSelectThread,
-  onDeleteThread,
-  onViewHistory,
+  picker,
+  assistant,
+  onUpdateAssistant,
   onRegisterTool,
   onUpdateTool,
   onDeleteTool,
   onSaveSystemPrompt,
   availableModels,
   onModelChange,
-  isDebugMode,
-  setIsDebugMode
+  onClose
 }) => {
   const [isToolModalOpen, setIsToolModalOpen] = useState(false);
   const [editingToolId, setEditingToolId] = useState<string | null>(null);
@@ -51,6 +47,55 @@ const Sidebar: React.FC<SidebarProps> = ({
   });
   const [isSystemInstructionsModalOpen, setIsSystemInstructionsModalOpen] = useState(false);
   const [tempSystemInstructions, setTempSystemInstructions] = useState('');
+
+  // With an assistant selected, model, instructions and tools are its own and are saved to it
+  const [draftInstructions, setDraftInstructions] = useState('');
+  useEffect(() => {
+    setDraftInstructions(assistant?.instructions ?? '');
+  }, [assistant?.id, assistant?.instructions]);
+
+  const model = assistant ? assistant.model : config.model;
+  const instructions = assistant ? draftInstructions : config.systemInstructions;
+  const setInstructions = (value: string) =>
+    assistant ? setDraftInstructions(value) : setConfig({ ...config, systemInstructions: value });
+  const systemNames = config.tools.filter(t => t.is_system).map(t => t.name);
+  // A declared system tool is shown with the server's definition, which is the one the model gets
+  const tools: ToolDefinition[] = assistant
+    ? toAssistantToolDefinitions(assistant.tools, systemNames).map(t => (t.is_system ? config.tools.find(c => c.name === t.name) ?? t : t))
+    : config.tools;
+
+  const saveInstructions = () =>
+    assistant
+      ? onUpdateAssistant({ instructions: draftInstructions.trim() === '' ? null : draftInstructions })
+      : onSaveSystemPrompt(config.systemInstructions);
+
+  const changeModel = (value: string) => {
+    if (assistant) {
+      onUpdateAssistant({ model: value });
+    } else {
+      setConfig({ ...config, model: value });
+      onModelChange(value);
+    }
+  };
+
+  /** Replaces (or adds) one function tool of the assistant, keeping the others as they are. */
+  const saveAssistantTool = (name: string, description: string, parameters: unknown) => {
+    const current: any[] = assistant.tools ?? [];
+    const tool = toAssistantTool(name, description, parameters);
+    const exists = current.some((t) => t?.function?.name === name);
+    return onUpdateAssistant({
+      tools: exists ? current.map((t) => (t?.function?.name === name ? tool : t)) : [...current, tool],
+    });
+  };
+
+  const deleteTool = (name: string) => {
+    if (!assistant) {
+      onDeleteTool(name);
+      return;
+    }
+    if (!confirm(`Remove tool "${name}" from this assistant?`)) return;
+    onUpdateAssistant({ tools: (assistant.tools ?? []).filter((t: any) => t?.function?.name !== name) });
+  };
 
   const openToolModal = (tool?: ToolDefinition) => {
     if (tool) {
@@ -81,7 +126,13 @@ const Sidebar: React.FC<SidebarProps> = ({
     try {
       const parameters = JSON.parse(toolForm.inputStructure);
 
-      if (editingToolId) {
+      if (assistant) {
+        if (!toolForm.name.trim()) {
+          alert('The tool needs a name.');
+          return;
+        }
+        await saveAssistantTool(toolForm.name.trim(), toolForm.description, parameters);
+      } else if (editingToolId) {
         // Updating existing tool
         const toolDef = {
           name: toolForm.name,
@@ -127,47 +178,34 @@ const Sidebar: React.FC<SidebarProps> = ({
   };
 
   return (
-    <div className="w-80 bg-[#171717] border-r border-[#2d2d2d] flex flex-col overflow-hidden">
+    <div className="w-80 shrink-0 bg-[#171717] border-r border-[#2d2d2d] flex flex-col overflow-hidden">
       <div className="p-4 border-b border-[#2d2d2d] flex items-center justify-between">
         <div className="flex items-center space-x-2">
           <Settings className="w-5 h-5 text-emerald-500" />
           <h2 className="text-lg font-bold">Configuração</h2>
         </div>
-        <button
-          onClick={() => setIsDebugMode(!isDebugMode)}
-          title="Toggle Debug Mode"
-          className={`p-1.5 rounded transition ${isDebugMode ? 'bg-emerald-500/20 text-emerald-400' : 'text-gray-400 hover:bg-[#2d2d2d]'}`}
-        >
-          <Code className="w-4 h-4" />
+        <button onClick={onClose} title="Close panel" className="p-1.5 rounded transition text-gray-400 hover:bg-[#2d2d2d]">
+          <PanelLeftClose className="w-4 h-4" />
         </button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
         {/* Basic Config */}
         <section className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Assistant Name</label>
-            <input
-              type="text"
-              value={config.name}
-              onChange={(e) => setConfig({ ...config, name: e.target.value })}
-              className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm"
-              placeholder="Ex: Customer Support"
-            />
-          </div>
+          {/* /v1 assistants: the fields below show and save the selected one (or the global settings) */}
+          {picker}
+          <p className="text-[10px] text-gray-500 -mt-2">
+            {assistant ? 'Model, instructions and tools below belong to this assistant.' : 'Global settings, used by threads without an assistant.'}
+          </p>
           <div>
             <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Model</label>
             <select
-              value={config.model}
-              onChange={(e) => {
-                const newModel = e.target.value;
-                setConfig({ ...config, model: newModel });
-                onModelChange(newModel);
-              }}
+              value={model}
+              onChange={(e) => changeModel(e.target.value)}
               className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm font-mono appearance-none"
             >
-              {availableModels.map(model => (
-                <option key={model} value={model}>{model}</option>
+              {modelOptions(availableModels, model).map(m => (
+                <option key={m} value={m}>{m}</option>
               ))}
             </select>
           </div>
@@ -177,7 +215,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               <div className="flex items-center space-x-2">
                 <button
                   onClick={() => {
-                    setTempSystemInstructions(config.systemInstructions);
+                    setTempSystemInstructions(instructions);
                     setIsSystemInstructionsModalOpen(true);
                   }}
                   className="flex items-center space-x-1 text-xs text-blue-500 hover:text-blue-400 transition bg-[#212121] px-2 py-1 rounded border border-[#2d2d2d] hover:border-blue-500/50"
@@ -187,9 +225,9 @@ const Sidebar: React.FC<SidebarProps> = ({
                   <span>Expand</span>
                 </button>
                 <button
-                  onClick={() => onSaveSystemPrompt(config.systemInstructions)}
+                  onClick={saveInstructions}
                   className="flex items-center space-x-1 text-xs text-emerald-500 hover:text-emerald-400 transition bg-[#212121] px-2 py-1 rounded border border-[#2d2d2d] hover:border-emerald-500/50"
-                  title="Save to Backend"
+                  title={assistant ? 'Save to the assistant' : 'Save to Backend'}
                 >
                   <Save className="w-3 h-3" />
                   <span>Save</span>
@@ -198,8 +236,8 @@ const Sidebar: React.FC<SidebarProps> = ({
             </div>
             <textarea
               rows={8}
-              value={config.systemInstructions}
-              onChange={(e) => setConfig({ ...config, systemInstructions: e.target.value })}
+              value={instructions}
+              onChange={(e) => setInstructions(e.target.value)}
               className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm resize-y"
               placeholder="Define rules for the assistant..."
             />
@@ -219,10 +257,10 @@ const Sidebar: React.FC<SidebarProps> = ({
             </button>
           </div>
           <div className="space-y-1">
-            {config.tools.length === 0 && (
+            {tools.length === 0 && (
               <p className="text-xs text-gray-500 italic px-2">No tools defined.</p>
             )}
-            {config.tools.map((tool) => (
+            {tools.map((tool) => (
               <div key={tool.id} className="group relative flex items-center justify-between p-2 rounded hover:bg-[#212121] border border-transparent hover:border-[#2d2d2d]">
                 <div className="flex items-center space-x-2 overflow-hidden">
                   <FileJson className="w-4 h-4 text-gray-500" />
@@ -252,7 +290,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                         <Settings className="w-3.5 h-3.5" />
                       </button>
                       <button
-                        onClick={() => onDeleteTool(tool.name)}
+                        onClick={() => deleteTool(tool.name)}
                         className="p-1 text-gray-500 hover:text-red-400"
                         title="Delete Tool"
                       >
@@ -273,6 +311,19 @@ const Sidebar: React.FC<SidebarProps> = ({
           title={isReadOnly ? "View Tool" : (editingToolId ? "Edit Tool" : "Create New Tool")}
         >
           <div className="space-y-4">
+            {!editingToolId && !isReadOnly && (
+              // The model of the selected assistant, or the global one; the result stays editable below
+              <ToolGenerator
+                model={model}
+                onGenerated={(tool) =>
+                  setToolForm({
+                    name: tool.name,
+                    description: tool.description ?? '',
+                    inputStructure: JSON.stringify(tool.parameters ?? {}, null, 2)
+                  })
+                }
+              />
+            )}
             <div>
               <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Name</label>
               <input
@@ -349,7 +400,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               </button>
               <button
                 onClick={() => {
-                  setConfig({ ...config, systemInstructions: tempSystemInstructions });
+                  setInstructions(tempSystemInstructions);
                   setIsSystemInstructionsModalOpen(false);
                 }}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold rounded shadow-lg transition flex items-center space-x-2"
@@ -361,55 +412,6 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </Modal>
 
-        {/* Threads History */}
-        <section className="space-y-4 pt-4 border-t border-[#2d2d2d]">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Threads</label>
-            <button
-              onClick={onNewThread}
-              className="flex items-center space-x-1 text-xs text-emerald-500 hover:text-emerald-400 transition"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New Thread</span>
-            </button>
-          </div>
-          <div className="space-y-1">
-            {threads.length === 0 && (
-              <p className="text-xs text-gray-500 italic px-2">No conversations yet.</p>
-            )}
-            {threads.map(thread => (
-              <div key={thread.conversation_id} className="group relative flex items-center">
-                <button
-                  onClick={() => onSelectThread(thread.conversation_id)}
-                  className={`w-full text-left px-3 py-2 rounded-md transition text-sm flex items-center space-x-2 ${currentThreadId === thread.conversation_id
-                    ? 'bg-[#2d2d2d] text-white'
-                    : 'text-gray-400 hover:bg-[#212121] hover:text-gray-200'
-                    }`}
-                >
-                  <MessageSquare className="w-4 h-4 flex-shrink-0" />
-                  <span className="truncate w-40">{thread.name}</span>
-                </button>
-
-                <div className="absolute right-1 hidden group-hover:flex items-center space-x-1 bg-[#171717] pl-2">
-                  <button
-                    onClick={(e) => { e.stopPropagation(); onViewHistory(thread.conversation_id); }}
-                    className="p-1 text-gray-500 hover:text-blue-400"
-                    title="View History"
-                  >
-                    <History className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); onDeleteThread(thread.conversation_id); }}
-                    className="p-1 text-gray-500 hover:text-red-400"
-                    title="Delete Thread"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
       </div >
     </div >
   );

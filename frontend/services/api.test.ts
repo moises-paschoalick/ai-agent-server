@@ -37,11 +37,23 @@ describe('apiService', () => {
   });
 
   it('GET requests carry no body nor content type', async () => {
-    const fetchMock = answer(200, ['thread_1']);
+    const fetchMock = answer(200, [{ conversation_id: 'thread_1' }]);
     vi.stubGlobal('fetch', fetchMock);
 
-    expect(await apiService.getThreads()).toEqual(['thread_1']);
+    expect(await apiService.getThreadSummaries()).toEqual([{ conversation_id: 'thread_1' }]);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/threads/summaries');
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'GET', headers: undefined, body: undefined });
+  });
+
+  it('sends the assistant of the message to /chat, and nothing when there is none', async () => {
+    const fetchMock = answer(200, { type: 'message', content: 'oi' });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiService.sendMessage('thread_1', 'hello', 'asst_1');
+    await apiService.sendMessage('thread_1', 'hello', null);
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ conversation_id: 'thread_1', prompt: 'hello', assistant_id: 'asst_1' });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ conversation_id: 'thread_1', prompt: 'hello' });
   });
 
   it('turns a backend error into an ApiError with its message', async () => {
@@ -69,5 +81,79 @@ describe('apiService', () => {
     await apiService.deleteTool('get weather');
 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/tools/get%20weather');
+  });
+
+  it('lists every assistant, following after while has_more', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ object: 'list', data: [{ id: 'asst_3' }, { id: 'asst_2' }], first_id: 'asst_3', last_id: 'asst_2', has_more: true })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ object: 'list', data: [{ id: 'asst_1' }], first_id: 'asst_1', last_id: 'asst_1', has_more: false })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const assistants = await apiService.listAssistants();
+
+    expect(assistants.map((a) => a.id)).toEqual(['asst_3', 'asst_2', 'asst_1']);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/assistants?limit=100&order=desc',
+      '/api/v1/assistants?limit=100&order=desc&after=asst_2',
+    ]);
+  });
+
+  it('stops listing when the cursor repeats', async () => {
+    const fetchMock = vi.fn().mockImplementation(
+      async () => new Response(JSON.stringify({ object: 'list', data: [{ id: 'asst_1' }], last_id: 'asst_1', has_more: true })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiService.listAssistants();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads one assistant and reports a /v1 404 with its message', async () => {
+    const fetchMock = answer(404, { error: { message: "No assistant found with id 'asst_x'.", type: 'invalid_request_error', param: null, code: null } });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const error = await apiService.getAssistant('asst_x').catch((e) => e);
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/assistants/asst_x');
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 404, message: "No assistant found with id 'asst_x'." });
+  });
+
+  it('creates, updates and deletes assistants through /v1', async () => {
+    const fetchMock = answer(200, { id: 'asst_1' });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiService.createAssistant({ name: 'W', model: 'openai:gpt-5.4-mini' });
+    await apiService.updateAssistant('asst_1', { instructions: 'new' });
+    await apiService.deleteAssistant('asst_1');
+
+    const calls = fetchMock.mock.calls.map(([url, init]) => [url, init.method, init.body && JSON.parse(init.body)]);
+    expect(calls).toEqual([
+      ['/api/v1/assistants', 'POST', { name: 'W', model: 'openai:gpt-5.4-mini' }],
+      ['/api/v1/assistants/asst_1', 'POST', { instructions: 'new' }],
+      ['/api/v1/assistants/asst_1', 'DELETE', undefined],
+    ]);
+  });
+
+  it('asks the backend to generate a tool, with the model only when there is one', async () => {
+    const fetchMock = answer(200, { name: 'get_order_status', description: 'Status', parameters: { type: 'object' } });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const tool = await apiService.generateTool('status do pedido', 'openai:gpt-4.1-mini');
+    await apiService.generateTool('status do pedido', null);
+
+    expect(tool.name).toBe('get_order_status');
+    expect(fetchMock.mock.calls.map(([url, init]: any[]) => [url, init.method, JSON.parse(init.body)])).toEqual([
+      ['/api/tools/generate', 'POST', { description: 'status do pedido', model: 'openai:gpt-4.1-mini' }],
+      ['/api/tools/generate', 'POST', { description: 'status do pedido' }],
+    ]);
+  });
+
+  it('turns a failed generation into an ApiError with the backend message', async () => {
+    vi.stubGlobal('fetch', answer(502, { error: { message: 'The model did not return a valid tool: x', code: 'server_error' } }));
+
+    await expect(apiService.generateTool('x')).rejects.toThrow('The model did not return a valid tool: x');
   });
 });

@@ -22,7 +22,7 @@ O sistema SHALL criar uma run em `POST /v1/threads/{id}/runs` com `assistant_id`
 - **THEN** a resposta é 404
 
 ### Requirement: Configuração efetiva da run
-A run SHALL usar: `model` da run ou do assistant; instruções = (`instructions` da run ou do assistant) seguidas de uma linha em branco e `additional_instructions`, quando houver; `tools` da run (com as mesmas regras do assistant) ou do assistant, mais as system tools, nunca o catálogo global; `temperature` e `top_p` da run ou do assistant. `additional_messages` são gravadas na thread antes da execução.
+A run SHALL usar `model`, `instructions`, `tools`, `temperature` e `top_p` da run ou, na falta, do assistant; `additional_instructions` vêm depois das instruções, separadas por uma linha em branco. Junto das tools entram as system tools habilitadas pelo modo (todas em `all`, só as declaradas em `declared`), nunca o catálogo global, e uma declaração de system tool não vira tool do cliente. `additional_messages` são gravadas na thread antes da execução.
 
 #### Scenario: Instruções adicionais
 - **WHEN** o assistant tem as instruções "Ajude com pedidos." e a run envia `additional_instructions` "Responda em uma frase."
@@ -30,7 +30,11 @@ A run SHALL usar: `model` da run ou do assistant; instruções = (`instructions`
 
 #### Scenario: Tools do assistant
 - **WHEN** o assistant tem só a tool `get_order_status` e o catálogo global tem outras
-- **THEN** o modelo recebe `get_order_status` e as system tools, e nenhuma tool do catálogo global
+- **THEN** o modelo recebe `get_order_status` e, no modo `all`, as system tools, e nenhuma tool do catálogo global
+
+#### Scenario: System tool declarada
+- **WHEN** o modo é `declared`, o assistant declara `calculate` e o modelo pede `calculate` com `2+2`
+- **THEN** a run não passa por `requires_action`, o resultado `4` é gravado e a run segue até `completed`
 
 ### Requirement: Objeto da run
 A run SHALL ser representada como o objeto `thread.run` da OpenAI, com os campos `id`, `object`, `created_at`, `thread_id`, `assistant_id`, `status`, `required_action`, `last_error`, `expires_at`, `started_at`, `cancelled_at`, `failed_at`, `completed_at`, `incomplete_details`, `model`, `instructions`, `tools`, `metadata`, `usage`, `temperature`, `top_p`, `tool_choice` e `parallel_tool_calls`, com `null` nos que não se aplicam.

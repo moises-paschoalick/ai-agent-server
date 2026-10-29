@@ -2,7 +2,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Message, MessageRole } from '../types';
 import MessageItem from './MessageItem';
-import { Send, Terminal, Loader2 } from 'lucide-react';
+import { Send, Terminal, Loader2, PanelLeftOpen, Code } from 'lucide-react';
 
 interface ChatContainerProps {
   messages: Message[];
@@ -11,6 +11,11 @@ interface ChatContainerProps {
   isLoading: boolean;
   currentThreadId: string | null;
   isDebugMode: boolean;
+  onToggleDebug: () => void;
+  /** The thread menu, shown in the header. */
+  threadMenu: React.ReactNode;
+  /** Set while the left panel is closed: shows the button that opens it. */
+  onOpenSidebar?: () => void;
 }
 
 const ChatContainer: React.FC<ChatContainerProps> = ({ 
@@ -19,7 +24,10 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
   onToolSubmit, 
   isLoading, 
   currentThreadId,
-  isDebugMode
+  isDebugMode,
+  onToggleDebug,
+  threadMenu,
+  onOpenSidebar
 }) => {
   const [inputValue, setInputValue] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -42,18 +50,30 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
     <div className="flex-1 flex flex-col h-full bg-[#0b0b0b]">
       {/* Header */}
       <div className="h-14 border-b border-[#2d2d2d] flex items-center px-6 justify-between bg-[#111]">
-        <div className="flex items-center space-x-3">
-          <Terminal className="w-5 h-5 text-emerald-500" />
-          <span className="text-sm font-medium">
-            {currentThreadId ? `Thread: ${currentThreadId.slice(0, 8)}...` : 'Nenhuma thread selecionada'}
-          </span>
+        <div className="flex items-center space-x-3 min-w-0">
+          {onOpenSidebar && (
+            <button onClick={onOpenSidebar} title="Open panel" className="p-1.5 -ml-2 rounded transition text-gray-400 hover:bg-[#2d2d2d] hover:text-white">
+              <PanelLeftOpen className="w-4 h-4" />
+            </button>
+          )}
+          <Terminal className="w-5 h-5 text-emerald-500 shrink-0" />
+          {threadMenu}
         </div>
-        {isLoading && (
-          <div className="flex items-center space-x-2 text-emerald-500 text-xs font-medium animate-pulse">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            <span>Processando...</span>
-          </div>
-        )}
+        <div className="flex items-center space-x-3 shrink-0">
+          {isLoading && (
+            <div className="flex items-center space-x-2 text-emerald-500 text-xs font-medium animate-pulse">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Processando...</span>
+            </div>
+          )}
+          <button
+            onClick={onToggleDebug}
+            title="Toggle Debug Mode"
+            className={`p-1.5 rounded transition ${isDebugMode ? 'bg-emerald-500/20 text-emerald-400' : 'text-gray-400 hover:bg-[#2d2d2d]'}`}
+          >
+            <Code className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Messages */}
@@ -100,13 +120,13 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
             type="text" 
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            disabled={!currentThreadId || isLoading}
-            placeholder={!currentThreadId ? "Crie uma nova thread para começar..." : "Enter your message..."}
+            disabled={isLoading}
+            placeholder={!currentThreadId ? "Escreva para começar uma nova thread..." : "Enter your message..."}
             className="flex-1 bg-transparent px-5 py-4 outline-none text-sm placeholder-gray-500 disabled:opacity-50"
           />
           <button 
             type="submit"
-            disabled={!inputValue.trim() || isLoading || !currentThreadId}
+            disabled={!inputValue.trim() || isLoading}
             className="px-5 py-2 mr-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-[#2d2d2d] disabled:text-gray-600 rounded-lg text-white font-semibold flex items-center space-x-2 transition-all active:scale-95 shadow-lg"
           >
             <span>Run</span>

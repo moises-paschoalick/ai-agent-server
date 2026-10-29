@@ -1,12 +1,73 @@
 import { describe, expect, it } from 'vitest';
-import { modelOptions, toThreads, toTools } from './mappers';
+import {
+  appendTool,
+  declaredSystemTools,
+  fromAssistantForm,
+  groupThreads,
+  modelOptions,
+  shortId,
+  timeAgo,
+  toAssistantDetail,
+  toAssistantForm,
+  toAssistantSummary,
+  toAssistantTool,
+  toAssistantToolDefinitions,
+  toThreads,
+  toTools,
+  toggleSystemTool,
+} from './mappers';
+import { Thread } from '../types';
 
 describe('mappers', () => {
-  it('threads come as plain ids', () => {
-    expect(toThreads(['thread_a', 'thread_b'])).toEqual([
-      { conversation_id: 'thread_a', name: 'thread_a', createdAt: 0 },
-      { conversation_id: 'thread_b', name: 'thread_b', createdAt: 0 },
+  it('thread summaries: seconds become ms and the name falls back to the short id', () => {
+    expect(
+      toThreads([
+        { conversation_id: 'thread_abcdefghijklmnopqrstuvwx', created_at: 10, assistant_id: 'asst_1', title: 'oi', message_count: 2, last_activity_at: 20 },
+        { conversation_id: 'thread_b', created_at: 5, assistant_id: null, title: null, message_count: 0, last_activity_at: 5 },
+      ]),
+    ).toEqual([
+      { conversation_id: 'thread_abcdefghijklmnopqrstuvwx', name: 'oi', title: 'oi', assistantId: 'asst_1', messageCount: 2, createdAt: 10000, lastActivityAt: 20000 },
+      { conversation_id: 'thread_b', name: 'b', title: null, assistantId: null, messageCount: 0, createdAt: 5000, lastActivityAt: 5000 },
     ]);
+    expect(shortId('thread_abcdefghijklmnopqrstuvwx')).toBe('abcd…uvwx');
+  });
+
+  const thread = (id: string, assistantId: string | null, title: string | null, at: number): Thread => ({
+    conversation_id: id, name: title ?? id, title, assistantId, messageCount: 1, createdAt: 0, lastActivityAt: at,
+  });
+
+  it('groups threads: selected assistant first, then by recent activity, no assistant last', () => {
+    const threads = [
+      thread('thread_1', null, 'solta', 900),
+      thread('thread_2', 'asst_w', 'qual o tempo em Campinas?', 500),
+      thread('thread_3', 'asst_t', 'teste', 100),
+      thread('thread_4', 'asst_w', 'e amanhã?', 800),
+      thread('thread_5', 'asst_gone', 'antiga', 50),
+    ];
+    const assistants = [{ id: 'asst_w', name: 'Weather' }, { id: 'asst_t', name: 'Teste' }];
+
+    const groups = groupThreads(threads, assistants, 'asst_t');
+    expect(groups.map((g) => g.label)).toEqual(['Teste', 'Weather', 'asst_gone', 'Sem assistant']);
+    expect(groups[1].threads.map((t) => t.conversation_id)).toEqual(['thread_4', 'thread_2']);
+
+    expect(groupThreads(threads, assistants, null).map((g) => g.label)).toEqual(['Weather', 'Teste', 'asst_gone', 'Sem assistant']);
+  });
+
+  it('searches title and id ignoring case and drops empty groups', () => {
+    const threads = [thread('thread_2', 'asst_w', 'Qual o tempo em CAMPINAS?', 500), thread('thread_xyz', null, null, 10)];
+    const assistants = [{ id: 'asst_w', name: 'Weather' }];
+
+    expect(groupThreads(threads, assistants, null, 'campinas').map((g) => g.label)).toEqual(['Weather']);
+    expect(groupThreads(threads, assistants, null, 'XYZ').map((g) => g.label)).toEqual(['Sem assistant']);
+    expect(groupThreads(threads, assistants, null, 'nada')).toEqual([]);
+  });
+
+  it('time since the last activity', () => {
+    const now = 10 * 24 * 3600_000;
+    expect(timeAgo(now - 30_000, now)).toBe('agora');
+    expect(timeAgo(now - 5 * 60_000, now)).toBe('5 min');
+    expect(timeAgo(now - 3 * 3600_000, now)).toBe('3 h');
+    expect(timeAgo(now - 2 * 24 * 3600_000, now)).toBe('2 d');
   });
 
   it('system tools are recognized by kind', () => {
@@ -24,5 +85,159 @@ describe('mappers', () => {
     expect(modelOptions(['openai:gpt-5.4-mini', 'fast'], 'fast')).toEqual(['openai:gpt-5.4-mini', 'fast']);
     expect(modelOptions(['openai:gpt-5.4-mini'], 'stub:other')).toEqual(['stub:other', 'openai:gpt-5.4-mini']);
     expect(modelOptions(['openai:gpt-5.4-mini'], '')).toEqual(['openai:gpt-5.4-mini']);
+  });
+
+  const weather = {
+    id: 'asst_ZQYWS6tVL0ER9bZb3naEKnLP',
+    object: 'assistant',
+    created_at: 1793113091,
+    name: 'Weather',
+    description: 'Answers about the weather',
+    model: 'openai:gpt-5.4-mini',
+    instructions: 'Use get_weather.',
+    tools: [
+      {
+        type: 'function',
+        function: {
+          name: 'get_weather',
+          description: 'Current weather in a city',
+          parameters: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] },
+          strict: null,
+        },
+      },
+    ],
+    tool_resources: {},
+    metadata: { suite: 'e2e' },
+    temperature: 0.2,
+    top_p: 0.9,
+    response_format: { type: 'text' },
+  };
+
+  it('assistant summary counts tools and turns seconds into ms', () => {
+    expect(toAssistantSummary(weather)).toEqual({
+      id: 'asst_ZQYWS6tVL0ER9bZb3naEKnLP',
+      name: 'Weather',
+      model: 'openai:gpt-5.4-mini',
+      toolCount: 1,
+      createdAt: 1793113091000,
+    });
+  });
+
+  it('assistant detail keeps every field and the JSON as received', () => {
+    const detail = toAssistantDetail(weather);
+
+    expect(detail).toMatchObject({
+      description: 'Answers about the weather',
+      instructions: 'Use get_weather.',
+      metadata: { suite: 'e2e' },
+      temperature: 0.2,
+      topP: 0.9,
+      responseFormat: { type: 'text' },
+    });
+    expect(detail.tools).toEqual([
+      {
+        name: 'get_weather',
+        description: 'Current weather in a city',
+        parameters: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] },
+      },
+    ]);
+    expect(detail.raw).toBe(weather);
+  });
+
+  it('assistant without name, tool description or optional fields', () => {
+    const detail = toAssistantDetail({
+      id: 'asst_x', created_at: 1, name: null, description: null, model: 'stub:m', instructions: null,
+      tools: [{ type: 'function', function: { name: 'ping', description: null, parameters: null } }],
+      metadata: {}, temperature: null, top_p: null, response_format: null,
+    });
+
+    expect(detail).toMatchObject({ name: null, instructions: null, temperature: null, topP: null, responseFormat: null });
+    expect(detail.tools).toEqual([{ name: 'ping', description: undefined, parameters: undefined }]);
+  });
+
+  it('assistant form goes back to the same /v1 fields', () => {
+    const result = fromAssistantForm(toAssistantForm(weather));
+
+    expect(result).toEqual({
+      ok: true,
+      body: {
+        name: 'Weather',
+        description: 'Answers about the weather',
+        model: 'openai:gpt-5.4-mini',
+        instructions: 'Use get_weather.',
+        temperature: 0.2,
+        top_p: 0.9,
+        tools: weather.tools,
+        metadata: { suite: 'e2e' },
+      },
+    });
+  });
+
+  it('new assistant form starts empty with the default model, and empty fields become null', () => {
+    const form = toAssistantForm(null, 'openai:gpt-5.4-mini');
+
+    expect(form).toMatchObject({ name: '', model: 'openai:gpt-5.4-mini', tools: '[]', metadata: '{}', temperature: '' });
+    expect(fromAssistantForm(form)).toEqual({
+      ok: true,
+      body: { name: null, description: null, model: 'openai:gpt-5.4-mini', instructions: null, temperature: null, top_p: null, tools: [], metadata: {} },
+    });
+  });
+
+  it('assistant form rejects invalid JSON and wrong shapes before sending', () => {
+    const form = toAssistantForm(null, 'm');
+
+    expect(fromAssistantForm({ ...form, tools: '[{' })).toMatchObject({ ok: false, field: 'tools' });
+    expect(fromAssistantForm({ ...form, tools: '{}' })).toMatchObject({ ok: false, field: 'tools', message: 'tools must be a JSON array' });
+    expect(fromAssistantForm({ ...form, metadata: '[]' })).toMatchObject({ ok: false, field: 'metadata' });
+    expect(fromAssistantForm({ ...form, temperature: 'abc' })).toMatchObject({ ok: false, field: 'temperature' });
+  });
+
+  it('tools of an assistant in the sidebar and back to the OpenAI format', () => {
+    const params = { type: 'object', properties: { city: { type: 'string' } } };
+    expect(
+      toAssistantToolDefinitions([
+        { type: 'function', function: { name: 'get_weather', description: 'Weather', parameters: params } },
+        { type: 'function', function: { name: 'ping' } },
+        { type: 'code_interpreter' },
+      ]),
+    ).toEqual([
+      { id: 'get_weather', name: 'get_weather', description: 'Weather', inputStructure: JSON.stringify(params, null, 2), is_system: false },
+      { id: 'ping', name: 'ping', description: '', inputStructure: JSON.stringify({ type: 'object', properties: {} }, null, 2), is_system: false },
+    ]);
+    expect(toAssistantTool('get_weather', 'Weather', params)).toEqual({
+      type: 'function', function: { name: 'get_weather', description: 'Weather', parameters: params },
+    });
+  });
+  it('system tools are declared and removed in the tools JSON, keeping the client tools', () => {
+    const weather = { type: 'function', function: { name: 'get_weather', parameters: { type: 'object' } } };
+    const system = ['calculate', 'date_calc'];
+    const on = toggleSystemTool(JSON.stringify([weather]), 'calculate', true);
+
+    expect(JSON.parse(on)).toEqual([weather, { type: 'function', function: { name: 'calculate' } }]);
+    expect(declaredSystemTools(on, system)).toEqual(['calculate']);
+    expect(JSON.parse(toggleSystemTool(on, 'calculate', false))).toEqual([weather]);
+    expect(JSON.parse(toggleSystemTool(on, 'calculate', true))).toHaveLength(2); // no duplicate
+    expect(toggleSystemTool('[{', 'calculate', true)).toBe('[{');
+    expect(declaredSystemTools('[{', system)).toEqual([]);
+    expect(toAssistantToolDefinitions(JSON.parse(on), system).map((t) => t.is_system)).toEqual([false, true]);
+  });
+
+  it('appends a generated tool to the tools JSON of the editor', () => {
+    const weather = '[{"type":"function","function":{"name":"get_weather"}}]';
+    const order = JSON.stringify(toAssistantTool('get_order_status', 'Status', { type: 'object', properties: {} }));
+
+    const added = appendTool(weather, order);
+    expect('tools' in added && JSON.parse(added.tools).map((t: any) => t.function.name)).toEqual(['get_weather', 'get_order_status']);
+    expect(appendTool('', order)).toEqual({ tools: JSON.stringify([JSON.parse(order)], null, 2) });
+  });
+
+  it('refuses to append with the reason and leaves the tools JSON alone', () => {
+    const order = JSON.stringify(toAssistantTool('get_order_status', 'Status', {}));
+
+    expect(appendTool('[{', order)).toEqual({ error: 'Fix the tools JSON before adding a tool.' });
+    expect(appendTool('{}', order)).toEqual({ error: 'The tools JSON must be an array.' });
+    expect(appendTool('[]', '{"type":')).toEqual({ error: 'The generated tool is not valid JSON.' });
+    expect(appendTool('[]', '{"type":"function","function":{}}')).toHaveProperty('error');
+    expect(appendTool(`[${order}]`, order)).toEqual({ error: 'A tool named "get_order_status" already exists.' });
   });
 });

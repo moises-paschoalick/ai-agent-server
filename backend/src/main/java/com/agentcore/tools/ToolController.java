@@ -11,10 +11,15 @@ import java.util.Map;
 public class ToolController {
 
     private final ToolService service;
+    private final ToolGenerator generator;
 
-    public ToolController(ToolService service) {
+    public ToolController(ToolService service, ToolGenerator generator) {
         this.service = service;
+        this.generator = generator;
     }
+
+    /** Tool suggested by the model from a description; nothing is saved. */
+    public record GeneratedTool(String name, String description, Map<String, Object> parameters) {}
 
     @GetMapping
     public List<ToolView> list() {
@@ -30,6 +35,12 @@ public class ToolController {
     @ResponseStatus(HttpStatus.CREATED)
     public ToolView create(@RequestBody ToolDefinition.Request request) {
         return service.create(request);
+    }
+
+    @PostMapping("/generate")
+    public GeneratedTool generate(@RequestBody ToolGenerator.Request request) {
+        ToolDefinition tool = generator.generate(request);
+        return new GeneratedTool(tool.name(), tool.description(), tool.parameters());
     }
 
     @PutMapping("/{name}")

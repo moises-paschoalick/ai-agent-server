@@ -79,7 +79,7 @@ public class RunService {
                 ? base
                 : (base == null || base.isBlank() ? request.additionalInstructions() : base + "\n\n" + request.additionalInstructions());
         List<AssistantTool> tools = request.tools() != null && !request.tools().isNull()
-                ? AssistantService.parseTools(JsonNodeFactory.instance.objectNode().set("tools", request.tools()))
+                ? assistants.parseTools(JsonNodeFactory.instance.objectNode().set("tools", request.tools()))
                 : assistant.tools();
         Double temperature = request.temperature() != null ? request.temperature() : assistant.temperature();
         Double topP = request.topP() != null ? request.topP() : assistant.topP();
@@ -170,8 +170,8 @@ public class RunService {
     /** Moves runs waiting in requires_action past their expires_at to expired. */
     public void expire() {
         long now = now();
-        runs.all().stream()
-                .filter(r -> r.status() == RunStatus.REQUIRES_ACTION && r.expiresAt() != null && now > r.expiresAt())
+        runs.withStatus(RunStatus.REQUIRES_ACTION).stream()
+                .filter(r -> r.expiresAt() != null && now > r.expiresAt())
                 .forEach(r -> locks.withLock(r.threadId(), () -> runs.find(r.id())
                         .filter(c -> c.status() == RunStatus.REQUIRES_ACTION && now > c.expiresAt())
                         .ifPresent(c -> {

@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import com.agentcore.audit.AuditContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -40,6 +41,7 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         String key = header != null && header.startsWith(BEARER) ? header.substring(BEARER.length()).strip() : null;
+        String caller = null;
 
         if (keys.isEmpty()) {
             request.setAttribute(REJECTION, NOT_CONFIGURED);
@@ -49,11 +51,17 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
             SecurityContext context = SecurityContextHolder.getContextHolderStrategy().createEmptyContext();
             context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated("api-key", null, List.of()));
             SecurityContextHolder.getContextHolderStrategy().setContext(context);
+            caller = AuditContext.hash(key);
         } else {
             String masked = ApiKeys.mask(key);
             request.setAttribute(REJECTION, "Incorrect API key provided: " + masked);
             log.info("Rejected API key {} on {} {}", masked, request.getMethod(), request.getRequestURI());
         }
-        chain.doFilter(request, response);
+        String previous = AuditContext.enter(caller);
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            AuditContext.exit(previous);
+        }
     }
 }

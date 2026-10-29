@@ -8,7 +8,7 @@ This is a monorepo:
 
 ```
 backend/     AgentCore server (Java 21, Spring Boot, LangChain4j, Gradle)
-frontend/    Playground (React, Vite, Tailwind): chat, client tool cycle, threads, tools, model, prompt
+frontend/    Playground (React, Vite, Tailwind): chat, client tool cycle, threads, tools, model, prompt, /v1 assistants (CRUD)
 e2e/         Node-RED end-to-end suite with a mock LLM, and the provider smoke test
 docs/        Master spec and features      openspec/   Specs and changes (OpenSpec)
 docker-compose.yml      backend + frontend        docker-compose.e2e.yml   E2E suite
@@ -24,7 +24,7 @@ docker compose up --build
 
 Open http://localhost:3000 for the playground; the API is at http://localhost:8080.
 
-> **Status:** feature complete for the planned scope. The OpenAI-compatible `/v1` API (assistants, threads, messages, runs with polling) and the sync API (`/chat` with client tools) are implemented, checked field by field against contract fixtures and end to end with Node-RED. The playground talks to the sync API. Backend and frontend ship as containers for Railway or any Docker host. See [Known differences](#known-differences-from-openai) before migrating.
+> **Status:** feature complete for the planned scope. The OpenAI-compatible `/v1` API (assistants, threads, messages, runs with polling) and the sync API (`/chat` with client tools) are implemented, checked field by field against contract fixtures and end to end with Node-RED. The playground talks to the sync API and manages the `/v1` assistants. Backend and frontend ship as containers for Railway or any Docker host. See [Known differences](#known-differences-from-openai) before migrating.
 
 ---
 
@@ -118,8 +118,12 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_LLM_TEMPERATURE` | `0.3` | default temperature (call > alias > this) |
 | `AGENT_LLM_TIMEOUT` | `60s` | timeout per LLM call (overridable per provider) |
 | `AGENT_LLM_MAX_RETRIES` | `2` | client retries (overridable per provider) |
-| `AGENT_DATA_DIR` | `./data` | directory of `tools.json` (git-ignored) |
-| `AGENT_TIMEZONE` | `America/Sao_Paulo` | time zone of the `get_current_datetime` system tool |
+| `AGENT_STORE` | `memory` | where data is kept: `memory` (conversations and runs in memory, assistants and tools in `AGENT_DATA_DIR`) or `postgres` (everything in PostgreSQL, see [Storage](#storage)) |
+| `DATABASE_URL` | (empty) | PostgreSQL for `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (as Railway gives it) or `jdbc:postgresql://...`; the password is never logged |
+| `AGENT_AUDIT_RETENTION` | `90d` | audit events older than this are deleted once a day |
+| `AGENT_DATA_DIR` | `./data` | directory of `tools.json` and `assistants.json` (git-ignored); with `postgres`, only read for the first import |
+| `AGENT_TIMEZONE` | `America/Sao_Paulo` | time zone of the date and time system tools |
+| `AGENT_SYSTEM_TOOLS_MODE` | `all` | system tools in executions with an assistant: `all` = every one; `declared` = only those the assistant declares (see [System tools](#system-tools)) |
 | `AGENT_ASSISTANTS_PERSIST` | `true` | `/v1` assistants saved in `data/assistants.json`; `false` keeps them in memory only (use for real/sensitive data) |
 | `AGENT_MAX_TOOL_ROUNDS` | `10` | server-side tool rounds per user message before stopping |
 | `PORT` | `8080` | HTTP port (platforms such as Railway set it) |
@@ -130,6 +134,31 @@ agent.llm.aliases.fast.temperature=0.2
 `LLM_API_KEY`, `AGENT_LLM_MODEL` and `AGENT_LLM_BASE_URL` from older setups still work. Environment variables work as well as `.env`. Never commit keys.
 
 ---
+
+### Storage
+
+With the default `AGENT_STORE=memory`, conversations and runs live in memory (a restart loses them) and assistants and tools are saved in `AGENT_DATA_DIR`. With `AGENT_STORE=postgres` and `DATABASE_URL`, **everything** goes to PostgreSQL: assistants, tools, threads, messages, runs and the audit trail. A redeploy then keeps every conversation, and no volume is needed on the backend.
+
+- **Tables** are created by Flyway migrations at startup (`backend/src/main/resources/db/migration`).
+- **First start on an empty database:** `assistants.json` and `tools.json` from `AGENT_DATA_DIR` are imported with the same ids, so the `assistant_id` of existing flows keeps working. Without `tools.json`, the catalog starts with the seed. A table that already has rows is never imported into.
+- **After a restart:** runs that were `queued` or `in_progress` become `failed` with `server_error` ("The server restarted while the run was in progress."); `cancelling` becomes `cancelled`; `requires_action` stays, and `submit_tool_outputs` resumes it.
+- **Database down:** the server does not start (the message shows `DATABASE_URL` without the password); while running, routes that need it answer 503 `service_unavailable`, and `GET /health` stays up.
+- **pgvector:** the compose image (`pgvector/pgvector:pg17`) has the `vector` extension for RAG later; the startup log says whether it is available. Nothing uses it yet.
+
+```bash
+# .env: AGENT_STORE=postgres and DATABASE_URL=postgresql://agentcore:agentcore@postgres:5432/agentcore
+docker compose --profile postgres up --build
+```
+
+#### Audit trail
+
+Every model call, tool call, run status change and change to assistants, tools and threads leaves an event, with `latency_ms` and tokens where they apply. Events never hold message text, tool arguments or results, instructions or keys: the caller is a 12-character hash of its API key. They outlive the thread they refer to and are deleted after `AGENT_AUDIT_RETENTION`. With `memory`, the last 1,000 events are kept in memory. This is where to look first when an answer is slow:
+
+```bash
+curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thread_id=$ID&type=llm_call"
+# [{"id":12,"at":"2026-11-03T14:02:11Z","type":"llm_call","thread_id":"thread_...","model":"openai:gpt-5.4-mini",
+#   "latency_ms":2140,"prompt_tokens":812,"completion_tokens":64,"total_tokens":876,"outcome":"tool_call",...}]
+```
 
 ### Authentication
 
@@ -153,13 +182,15 @@ cd frontend && npm install && npm run dev   # playground on http://localhost:300
 
 The frontend only calls `/api` on its own origin. Its dev server proxies `/api/*` to `BACKEND_URL` (default `http://localhost:8080`) and adds `Authorization: Bearer $AGENT_API_KEY` there, so the key never reaches the browser and the backend needs no CORS. See [`frontend/README.md`](frontend/README.md).
 
+At the top of the sidebar, the **Assistant** dropdown lists every `/v1` assistant, newest first, with buttons to create (+), edit (✎) and delete (🗑, asks for confirmation). Create and edit open an editor with every field: name, description, model, instructions, temperature, top_p, tools (JSON list in the OpenAI format, as in an export) and metadata; when editing, also the copyable id and the JSON as saved. It goes through the same `/v1` routes as any client. With an assistant picked, the model, system instructions and tools of the sidebar are that assistant's and save to it; "Sem assistant" shows the global settings. Every message goes with the picked `assistant_id`. The thread menu in the chat header lists every thread (`GET /threads/summaries`) grouped by the last assistant that answered, Node-RED threads included, with search; opening a thread picks that assistant, and picking an assistant opens its most recent thread. Debug mode (`</>`) is at the right of the chat header. Anyone who opens the frontend can read, change and delete every assistant, so protect it before exposing it (see [Railway](#railway)).
+
 ### Docker
 
 ```bash
 docker compose up --build        # reads .env; frontend on :3000, backend on :8080
 ```
 
-The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 21 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agentcore-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. `AGENTCORE_PORT` and `FRONTEND_PORT` change the host ports.
+The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 21 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agentcore-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. With `--profile postgres`, a `postgres` service (pgvector image, `agentcore-pg` volume, no published port) starts too; set `AGENT_STORE=postgres` and `DATABASE_URL` to use it (see [Storage](#storage)). `AGENTCORE_PORT` and `FRONTEND_PORT` change the host ports.
 
 The frontend image (`frontend/Dockerfile`) builds the playground and serves it with nginx, which proxies `/api/` to `BACKEND_URL` with `AGENT_API_KEY`. With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, nginx asks for basic auth on every page and on `/api`.
 
@@ -174,10 +205,10 @@ docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agentcore
 
 Two services from this repository:
 
-1. **Backend**: root directory `backend`. Railway builds `backend/Dockerfile` and injects `PORT`, which the server uses. Set the variables from [`.env.example`](.env.example): at least `AGENT_API_KEYS` and the key of the default provider. Optional: a volume at `/app/data` (tools and assistants) and the health check path `/health`.
-2. **Frontend**: root directory `frontend`. Set `BACKEND_URL` to the backend's private address (e.g. `http://<backend-service>.railway.internal:<port>`), `AGENT_API_KEY` to one of the backend keys and, before giving it a public domain, `FRONTEND_USER` and `FRONTEND_PASSWORD`: anyone who can open the frontend can use the API through its proxy.
+1. **Backend**: root directory `backend`. Railway builds `backend/Dockerfile` and injects `PORT`, which the server uses. Set the variables from [`.env.example`](.env.example): at least `AGENT_API_KEYS` and the key of the default provider. For data that survives redeploys, add a PostgreSQL service (the template with pgvector, so RAG can use it later) and set `AGENT_STORE=postgres` and `DATABASE_URL=${{Postgres.DATABASE_URL}}` on the backend: everything, conversations included, goes there, and no volume is needed. Without it (`AGENT_STORE=memory`), add a volume at `/app/data`, or every redeploy erases tools and assistants; conversations are lost on every restart either way. Optional: the health check path `/health`.
+2. **Frontend**: root directory `frontend`. Set `BACKEND_URL` to the backend's private address (e.g. `http://<backend-service>.railway.internal:<port>`), `AGENT_API_KEY` to one of the backend keys and, before giving it a public domain, `FRONTEND_USER` and `FRONTEND_PASSWORD`: anyone who can open the frontend can use the API through its proxy and read, change or delete every assistant.
 
-Run a **single instance**: threads and runs live in memory, so a second replica would not see them and a restart loses them (clients get 404 and start a new thread).
+Run a **single instance**, with either store: the lock per thread, the run worker and the cancel flags are local to the process. With `memory`, a restart also loses threads and runs (clients get 404 and start a new thread). Keep the database private: it holds conversations and prompts; the audit trail holds neither text nor keys.
 
 ## 🧪 Tests
 
@@ -188,6 +219,7 @@ cd frontend && npm run typecheck && npm test && npm run build
 
 Backend tests run without network and without depending on `.env`: `backend/src/test/resources/config/application.properties` routes every call to a stub provider, keeps the real providers inactive and sets a test API key that the test `MockMvc` sends by default. Frontend tests (Vitest) cover the API client and the response mappers. GitHub Actions runs both on every push and pull request ([`ci.yml`](.github/workflows/ci.yml)) and checks that the frontend build never contains the API key.
 
+- **Storage contract tests**: the same suites (`ConversationStoreContract`, `RunStoreContract`, `AssistantRepositoryContract`, `ToolRepositoryContract`, `AuditLogContract`) run against the memory/file and the PostgreSQL implementations. The PostgreSQL side starts `pgvector/pgvector:pg17` with Testcontainers and is skipped when Docker is not available; `PostgresRestartTest` starts the application twice over the same database to check what survives a redeploy.
 - **Contract tests** (`ContractTest`): every `/v1` object, and each run status, is compared field by field with the fixtures in [`backend/src/test/resources/contract/`](backend/src/test/resources/contract/). The comparison checks the field set, the types, `null` only where allowed, id prefixes and length, and `function.arguments` as a JSON string.
 - **End to end with Node-RED**: real OpenAI-style client flows against the server, with a mock LLM (no key needed). See [`e2e/README.md`](e2e/README.md).
 
@@ -219,18 +251,21 @@ API_KEY=<a key from AGENT_API_KEYS> e2e/smoke-providers.sh \
 | `GET` | `/health` | open liveness check → `{"status":"UP"}` (no key needed) |
 | `POST` | `/threads` | create a conversation → `{"conversation_id":"thread_..."}` |
 | `GET` | `/threads` | list conversation ids |
+| `GET` | `/threads/summaries` | every conversation, latest activity first: `conversation_id`, `created_at`, `assistant_id` (the last assistant that answered), `title` (first user message, 80 chars), `message_count`, `last_activity_at` |
 | `GET` | `/threads/{id}/history` | messages of a conversation (404 if unknown) |
 | `DELETE` | `/threads/{id}` | delete → `{"message":"Thread deleted"}` (404 if unknown) |
-| `POST` | `/chat` | `{"conversation_id","prompt"}` → `message` or `tool_call` (see below); 404 if the conversation does not exist; 429/502/504 on LLM errors |
+| `POST` | `/chat` | `{"conversation_id","prompt","assistant_id"?}` → `message` or `tool_call` (see below); 404 if the conversation or the assistant does not exist; 429/502/504 on LLM errors |
 | `POST` | `/tools/result` | `{"conversation_id","tool_name","tool_output","tool_call_id"?}` → next `tool_call` or the resumed answer |
-| `GET` / `PUT` | `/system-prompt` | `{"system_prompt"}` used by `/chat` (in memory; `""` = none) |
-| `GET` / `PUT` | `/model` | `{"model"}` used by `/chat` (in memory; `""` = `AGENT_LLM_DEFAULT`) |
+| `GET` / `PUT` | `/system-prompt` | `{"system_prompt"}` used by `/chat` without `assistant_id` (in memory; `""` = none) |
+| `GET` / `PUT` | `/model` | `{"model"}` used by `/chat` without `assistant_id` (in memory; `""` = `AGENT_LLM_DEFAULT`) |
 | `GET` | `/models` | models to pick from: the default, the aliases, then `AGENT_<PROVIDER>_MODELS` of every active provider (e.g. `["openai:gpt-5.4-mini","fast","openai:gpt-5.4"]`) |
 | `GET` | `/tools` | every tool the model can call, each with `kind` `dynamic` or `system` |
 | `GET` | `/tools/{name}` | one tool (404 if unknown) |
 | `POST` | `/tools` | create a dynamic tool → 201 |
 | `PUT` | `/tools/{name}` | replace a dynamic tool (name cannot change) |
 | `DELETE` | `/tools/{name}` | delete a dynamic tool → `{"message":"Tool deleted"}` |
+| `POST` | `/tools/generate` | `{"description","model"?}` → a tool suggested by the model, `{"name","description","parameters"}`; nothing is saved |
+| `GET` | `/audit/events` | audit trail, newest first; filters `thread_id`, `run_id`, `assistant_id`, `type`, `since` (ISO-8601) and `limit` (1–500, default 50); see [Audit trail](#audit-trail) |
 
 ```bash
 ID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/threads | sed 's/.*"conversation_id":"\([^"]*\)".*/\1/')
@@ -262,7 +297,7 @@ curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools/resu
 
 1. A pending client tool call from the previous turn is closed with `Tool call not executed.`
 2. The user message is stored and the history + every catalog tool go to the default model.
-3. System tools (e.g. `get_current_datetime`) run on the server and the model is called again, up to `AGENT_MAX_TOOL_ROUNDS` rounds.
+3. System tools (e.g. `get_current_datetime`, `calculate`) run on the server and the model is called again, up to `AGENT_MAX_TOOL_ROUNDS` rounds.
 4. A text answer comes back as `message`. A client tool comes back as `tool_call`; send its output to `/tools/result` (`tool_output` may be `""`; without `tool_call_id` the oldest pending call is used).
 5. Several client tools in one turn are handed out one per response; the model is called again only when all have results.
 
@@ -270,9 +305,11 @@ Rules of `/tools/result`: missing `tool_output` or `tool_name` → 400; `tool_na
 
 `/threads/{id}/history` lists only user messages and text answers; tool calls stay internal.
 
+As in OpenAI, a thread belongs to no assistant: it only keeps the conversation. A `/chat` with `assistant_id` works like a `/v1` run: that message uses the assistant's model, instructions, tools, `temperature` and `top_p`, read on every call, instead of the global prompt, model and `/tools` catalog, and the answer is recorded with that `assistant_id`. `/tools/result` goes on with the assistant of the turn that asked for the tool (404 if it was deleted meanwhile). The assistant's function tools are client tools, as in a run. Different assistants can answer in the same thread; the model always gets the whole history.
+
 ### Tools
 
-Dynamic tools are executed by the client; system tools (today `get_current_datetime`) run on the server and cannot be changed or removed (409). `parameters` is a JSON Schema object and is stored exactly as sent; `enum`, nested objects, arrays and nullable types (`["string","null"]`) are supported.
+Dynamic tools are executed by the client; system tools (see below) run on the server and cannot be changed or removed (409). `parameters` is a JSON Schema object and is stored exactly as sent; `enum`, nested objects, arrays and nullable types (`["string","null"]`) are supported.
 
 ```bash
 curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools -H "Content-Type: application/json" -d '{
@@ -294,6 +331,33 @@ curl -s -H "Authorization: Bearer $KEY" -X DELETE http://localhost:8080/tools/ge
 Names: 1–64 letters, digits, `_` or `-`, unique across dynamic and system tools (409 otherwise).
 
 The catalog is saved in `data/tools.json` (atomic writes). On the first start it is created from a fictitious seed (`get_weather`, `get_order_status`, `list_orders`). To start over, stop the app and delete `data/tools.json`. An unreadable file is kept as `tools.json.invalid-<epoch>` on the next write.
+
+#### Generating a tool with the model
+
+`POST /tools/generate` turns a plain description into a tool definition, using `model` or, when empty, the global model of `/model`. Nothing is saved: the client reviews the result and creates it with `POST /tools` or puts it in an assistant.
+
+```bash
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools/generate -H "Content-Type: application/json" \
+  -d '{"description":"looks up the status of an order by its number"}'
+# {"name":"get_order_status","description":"...","parameters":{"type":"object","properties":{"order_id":{...}},"required":["order_id"]}}
+```
+
+The reply is checked with the catalog rules (name, not a system tool name, `parameters` schema with an `object` root). An invalid reply gets one more attempt with the reason; a second invalid reply answers 502 `server_error` with that reason. A blank `description`, one over 2,000 characters, or a model of an inactive provider answers 400 without calling the model. Each generation costs one or two model calls.
+
+#### System tools
+
+They run on the server, are deterministic and never reach other systems (anything that calls an external API stays a client tool, e.g. in a Node-RED flow). A failure goes back to the model as `Error: <reason>`, so it can correct the call.
+
+| Tool | Arguments | Example → result |
+| --- | --- | --- |
+| `get_current_datetime` | none | `2026-10-27T15:00:00-03:00` (in `AGENT_TIMEZONE`) |
+| `calculate` | `expression`: `+ - * / ^`, parentheses, `round(x[, n])`, `floor`, `ceil`, `abs`, `sqrt`, `min`, `max` | `round((1250*0.15)+32, 2)` → `219.5`; exact decimals (`0.1+0.2` → `0.3`), no `eval` |
+| `date_calc` | `operation` `add` (`date`, `amount`, `unit`) or `diff` (`start`, `end`, `unit`); `unit` days, weeks, months, years (add only), business_days; `holidays` `BR` (default) or `none` | `add` 5 `business_days` from `2026-12-18` → `{"result":"2026-12-28","weekday":"monday"}` (skips Christmas) |
+| `convert_timezone` | `to` (IANA), `datetime` (empty = now), `from` (default `AGENT_TIMEZONE`, ignored when `datetime` has an offset) | `2026-10-27T15:00:00` from `America/Sao_Paulo` to `Europe/Lisbon` → `2026-10-27T18:00:00Z` |
+
+Business days skip weekends and the national holidays of Brazil (1/1, Good Friday, 21/4, 1/5, 7/9, 12/10, 2/11, 15/11, 20/11, 25/12); Carnival and Corpus Christi are optional days off and count as business days.
+
+An assistant declares a system tool as a function tool with its name, e.g. `{"type":"function","function":{"name":"calculate"}}` (description and parameters are optional and ignored: the server's definition is sent to the model, and the call never becomes `requires_action`). With `AGENT_SYSTEM_TOOLS_MODE=all` (default) every execution gets every system tool, as before. With `declared`, a run or a `/chat` with `assistant_id` gets only the declared ones; `/chat` without an assistant always gets all. To switch an existing setup to `declared`, first declare the tools each assistant needs (the frontend editor has a checkbox per system tool), then change the variable, or those assistants lose `get_current_datetime`.
 
 ## 🤖 OpenAI-compatible API (`/v1`)
 
@@ -333,7 +397,7 @@ Nothing else changes: the same calls, polling and `submit_tool_outputs`. The [E2
 - Only `function` tools; `code_interpreter` and `file_search` → 400 (`retrieval` is ignored). `tool_resources` is always `{}`.
 - `tool_choice`, `max_prompt_tokens`, `max_completion_tokens`, `truncation_strategy` and `response_format` on runs are accepted but have no effect (returned as `auto`/`null`).
 - Messages are text only; `attachments` and `annotations` are always empty.
-- Threads and runs are kept in memory (single instance, lost on restart); assistants and tools are saved to `data/`.
+- Single instance. With `AGENT_STORE=memory` (default), threads and runs are lost on restart and assistants and tools are saved to `data/`; with `postgres`, everything survives (see [Storage](#storage)).
 - Errors follow the OpenAI format, but messages and `code` values are this server's own.
 
 Threads are the same conversations as `/threads` (a thread created on either side works on both). Assistant tools of type `function` follow the same name and schema rules as `/tools`.
@@ -371,7 +435,7 @@ A run executes an assistant on a thread in the background. `POST /runs` answers 
 
 The run uses its own `model`, `instructions`, `tools`, `temperature` and `top_p` when given, otherwise the assistant's; `additional_instructions` are appended after a blank line. Only the run's (or assistant's) tools and the system tools reach the model, never the global `/tools` catalog. `usage` sums every model call of the run and is filled once the run ends. `tool_choice` is accepted and returned but not applied.
 
-A thread has at most one active run: creating another run, adding a message (`/v1` or `/chat`, `/tools/result`) while one is active answers 400 until the run ends or is cancelled. Runs are kept in memory and are lost on restart (the client gets 404).
+A thread has at most one active run: creating another run, adding a message (`/v1` or `/chat`, `/tools/result`) while one is active answers 400 until the run ends or is cancelled. With `AGENT_STORE=memory`, runs are lost on restart (the client gets 404); with `postgres`, they survive it (see [Storage](#storage)).
 
 ```bash
 AID=asst_...   # from POST /v1/assistants above
@@ -427,7 +491,8 @@ Routes under `/v1/` use the OpenAI format (`type`: `invalid_request_error`, `rat
 backend/src/main/java/com/agentcore/
 ├── LangchainApplication.java
 ├── api/v1/           /v1 controllers (assistants, threads, messages, runs) and DTOs
-├── assistants/        Assistant model, rules and persistence (data/assistants.json)
+├── assistants/        Assistant model and rules; AssistantRepository (file implementation: data/assistants.json)
+├── audit/             audit trail: AuditLog (memory), decorators of the stores, GET /audit/events, retention job
 ├── common/            Ids, pagination (ListQuery/Page), metadata rules, AtomicJsonFile
 ├── configuration/     AgentLlmProperties (agent.llm.*), Clock bean, run executor and scheduling
 ├── controller/        Chat, Thread controllers
@@ -436,13 +501,14 @@ backend/src/main/java/com/agentcore/
 ├── llm/               ModelRouter, ProviderRegistry, LlmGateway
 │   └── provider/      OpenAI-compatible, Anthropic and Gemini adapters (only place with vendor classes)
 ├── engine/            AgentRunner (agent loop), RunOutcome, MessageMapper, LlmFailures
-├── memory/            ConversationStore, StoredMessage (own history model)
+├── memory/            ConversationStore (in-memory implementation), StoredMessage (own history model)
+├── persistence/       StoreConfiguration (AGENT_STORE), PostgreSQL stores, Flyway, file import, run recovery
 ├── runs/              Run state machine: RunService, RunWorker (virtual threads), ThreadLocks, RunExpirationJob
 ├── services/          ChatService, JokeDictionary
 └── tools/             tool catalog: CRUD, schema validation/conversion, persistence, system tools
 ```
 
-Conversations (threads) and runs are kept in memory and are lost on restart; tools and assistants are saved under `data/`.
+With `AGENT_STORE=memory`, conversations (threads) and runs are kept in memory and are lost on restart, and tools and assistants are saved under `data/`; with `postgres`, all of it is in the database.
 
 Outside `backend/src/`: `backend/Dockerfile`, `docker-compose.yml` (backend + frontend), `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, and `backend/src/test/resources/contract/` (contract fixtures).
 
@@ -464,7 +530,7 @@ Delivered in OpenSpec changes, in order: foundation fixes → multi-provider LLM
 
 The playground (frontend) joined the repository in feature 011, which also made it a monorepo.
 
-Next candidates: persistence of threads and runs (file or PostgreSQL), streaming, and running the E2E suite in CI.
+Since then: assistants in the frontend, chat per assistant, system tools, the tool generator, and PostgreSQL storage with an audit trail (017). Next: streaming of `/chat` answers (018), RAG with pgvector, and running the E2E suite in CI.
 
 ---
 

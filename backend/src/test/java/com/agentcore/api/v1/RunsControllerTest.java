@@ -202,7 +202,7 @@ class RunsControllerTest {
         var request = model.requests().getFirst();
         assertThat(((SystemMessage) request.messages().getFirst()).text()).isEqualTo("Ajude com pedidos.\n\nResponda em uma frase.");
         assertThat(request.toolSpecifications()).extracting(ToolSpecification::name)
-                .containsExactlyInAnyOrder("get_order_status", "get_current_datetime");
+                .containsExactlyInAnyOrder("get_order_status", "calculate", "convert_timezone", "date_calc", "get_current_datetime");
     }
 
     @Test

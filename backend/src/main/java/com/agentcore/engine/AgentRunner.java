@@ -1,5 +1,7 @@
 package com.agentcore.engine;
 
+import com.agentcore.audit.AuditEvent;
+import com.agentcore.audit.AuditLog;
 import com.agentcore.common.Ids;
 import com.agentcore.errors.ApiException;
 import com.agentcore.llm.CallOptions;
@@ -38,21 +40,30 @@ public class AgentRunner {
     private final LlmGateway gateway;
     private final SystemToolExecutor systemTools;
     private final int maxToolRounds;
+    private final AuditLog audit;
 
     @Autowired
     public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
-                       @Value("${agent.engine.max-tool-rounds:10}") int maxToolRounds) {
+                       @Value("${agent.engine.max-tool-rounds:10}") int maxToolRounds, AuditLog audit) {
         this.conversations = conversations;
         this.gateway = gateway;
         this.systemTools = systemTools;
         this.maxToolRounds = maxToolRounds;
+        this.audit = audit;
+    }
+
+    /** Without an audit trail (tests). */
+    public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools, int maxToolRounds) {
+        this(conversations, gateway, systemTools, maxToolRounds, AuditLog.discarding());
     }
 
     public RunOutcome run(String threadId, RunConfig config, RunContext ctx) {
         conversations.messages(threadId);
 
         List<ToolSpecification> tools = new ArrayList<>(config.tools());
-        systemTools.definitions().forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
+        systemTools.definitions().stream()
+                .filter(t -> config.systemTools().allows(t.name()))
+                .forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
         Set<String> dynamicNames = config.tools().stream().map(ToolSpecification::name).collect(Collectors.toSet());
 
         int rounds = ctx.initialRounds();
@@ -64,16 +75,23 @@ public class AgentRunner {
             }
 
             ChatResponse response;
+            long start = System.nanoTime();
             try {
                 LlmResult result = gateway.chat(config.model(),
                         MessageMapper.toChatMessages(config.instructions(), conversations.messages(threadId)),
                         tools, config.options());
                 response = result.response();
                 model = response.modelName() != null ? response.modelName() : result.modelName();
+                auditCall(threadId, ctx, result.providerId() + ":" + model, start, response.tokenUsage(),
+                        response.aiMessage().hasToolExecutionRequests() ? "tool_call" : "message", null);
             } catch (ApiException e) {
+                auditCall(threadId, ctx, config.model(), start, null, "error", e.getCode());
                 throw e;
             } catch (RuntimeException e) {
-                return LlmFailures.classify(e, usage);
+                RunOutcome failure = LlmFailures.classify(e, usage);
+                auditCall(threadId, ctx, config.model(), start, null, "error",
+                        failure instanceof RunOutcome.FailedOutcome f ? f.code() : "server_error");
+                return failure;
             }
             usage = TokenUsage.sum(usage, response.tokenUsage());
 
@@ -95,11 +113,16 @@ public class AgentRunner {
 
             List<ToolCall> pending = new ArrayList<>();
             for (ToolCall call : calls) {
-                if (systemTools.isSystem(call.name())) {
-                    record(threadId, call, executeSystemTool(call), turnId, ctx);
+                if (systemTools.isSystem(call.name()) && config.systemTools().allows(call.name())) {
+                    long toolStart = System.nanoTime();
+                    String result = executeSystemTool(call);
+                    auditTool(threadId, ctx, call.name(), "system", millisSince(toolStart));
+                    record(threadId, call, result, turnId, ctx);
                 } else if (dynamicNames.contains(call.name())) {
+                    auditTool(threadId, ctx, call.name(), "client", null);
                     pending.add(call);
                 } else {
+                    auditTool(threadId, ctx, call.name(), "unknown", null);
                     record(threadId, call, "Unknown tool '" + call.name() + "'.", turnId, ctx);
                 }
             }
@@ -114,6 +137,26 @@ public class AgentRunner {
                 return new RunOutcome.IncompleteOutcome("max_tool_rounds", notice, usage, rounds, model);
             }
         }
+    }
+
+    private void auditCall(String threadId, RunContext ctx, String model, long start, TokenUsage usage,
+                           String outcome, String errorCode) {
+        audit.record(AuditEvent.of(AuditEvent.LLM_CALL).withScope(threadId, ctx.runId(), ctx.assistantId())
+                .withCall(model, millisSince(start),
+                        usage == null ? null : usage.inputTokenCount(),
+                        usage == null ? null : usage.outputTokenCount(),
+                        usage == null ? null : usage.totalTokenCount())
+                .withOutcome(outcome, errorCode));
+    }
+
+    /** {@code kind}: system (run here, with its duration), client (returned to the caller) or unknown. */
+    private void auditTool(String threadId, RunContext ctx, String name, String kind, Long latencyMs) {
+        audit.record(AuditEvent.of(AuditEvent.TOOL_CALL).withScope(threadId, ctx.runId(), ctx.assistantId())
+                .withTool(name, latencyMs).withOutcome(kind, null));
+    }
+
+    private static long millisSince(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
     }
 
     private String executeSystemTool(ToolCall call) {

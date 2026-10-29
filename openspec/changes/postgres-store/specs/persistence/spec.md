@@ -1,0 +1,93 @@
+# Spec Delta
+
+## Purpose
+
+Define onde o servidor guarda assistants, tools, threads, mensagens e runs (memória e arquivos, ou PostgreSQL), como os dados existentes são importados e como o servidor se comporta depois de um restart ou com o banco indisponível.
+
+## ADDED Requirements
+
+### Requirement: Escolha do armazenamento
+O sistema SHALL guardar os dados conforme `AGENT_STORE`:
+- `memory` (padrão): threads, mensagens e runs em memória, e assistants e tools nos arquivos de `data/`, como antes;
+- `postgres`: tudo no PostgreSQL de `DATABASE_URL`, que aceita `postgresql://user:senha@host:porta/db` e `jdbc:postgresql://...`.
+
+Qualquer outro valor, ou `postgres` sem `DATABASE_URL`, impede a subida com mensagem que cita a variável.
+
+#### Scenario: Padrão em memória
+- **WHEN** a aplicação sobe sem `AGENT_STORE`
+- **THEN** threads, mensagens e runs ficam em memória, e assistants e tools continuam nos arquivos de `data/`
+
+#### Scenario: Valor inválido
+- **WHEN** a aplicação sobe com `AGENT_STORE=mongo`
+- **THEN** a subida falha com mensagem que cita `AGENT_STORE`
+
+#### Scenario: URL da Railway
+- **WHEN** a aplicação sobe com `AGENT_STORE=postgres` e `DATABASE_URL=postgresql://app:segredo@db:5432/agentcore`
+- **THEN** a aplicação conecta nesse banco e cria as tabelas que faltam
+
+### Requirement: Dados sobrevivem ao restart
+Com `postgres`, o sistema SHALL devolver iguais, depois de reiniciar o backend e sem volume no container:
+- assistants e tools, com as mesmas regras de criação, edição e remoção;
+- threads, com `created_at` e `metadata`;
+- mensagens, inclusive tool calls, resultados e `assistant_id`, na ordem;
+- o resumo de threads e o histórico;
+- as runs.
+
+Isso vale para o contrato síncrono e para o `/v1`.
+
+#### Scenario: Conversa depois do restart
+- **WHEN** uma conversa com um ciclo de tool do cliente é feita pelo `/chat` e o backend reinicia
+- **THEN** `GET /threads/{id}/history` devolve as mesmas mensagens e a próxima mensagem do `/chat` recebe o histórico inteiro
+
+#### Scenario: Assistant depois do redeploy
+- **WHEN** um assistant é criado por `POST /v1/assistants` e o container do backend é recriado sem volume
+- **THEN** `GET /v1/assistants/{id}` devolve o mesmo objeto
+
+#### Scenario: Run concluída depois do restart
+- **WHEN** uma run termina `completed` e o backend reinicia
+- **THEN** `GET /v1/threads/{t}/runs/{r}` devolve o mesmo objeto, com o mesmo `usage` e as mesmas datas
+
+### Requirement: Importação dos arquivos
+Na subida com `postgres`, o sistema SHALL importar os arquivos de `data/` para as tabelas que estiverem vazias:
+- `assistants.json` entra com os mesmos ids;
+- `tools.json` entra com os mesmos nomes;
+- sem `tools.json`, entram as tools do seed.
+
+Uma tabela que já tem dados não recebe importação.
+
+#### Scenario: Primeira subida
+- **WHEN** o banco está vazio e `data/assistants.json` tem o assistant `asst_abc`
+- **THEN** depois da subida, `GET /v1/assistants/asst_abc` devolve esse assistant
+
+#### Scenario: Banco já populado
+- **WHEN** o banco já tem assistants e o arquivo tem outros
+- **THEN** a subida não importa nada e os assistants do banco continuam os mesmos
+
+### Requirement: Runs interrompidas pelo restart
+Na subida com `postgres`, as runs em `queued` ou `in_progress` SHALL passar a `failed`, com:
+- `last_error` `{"code":"server_error","message":"The server restarted while the run was in progress."}`;
+- `failed_at` preenchido.
+
+Runs em `cancelling` passam a `cancelled`, e as tool calls pendentes dessas runs recebem um resultado de interrupção. Runs em `requires_action` continuam como estão: `submit_tool_outputs` retoma a execução, e a regra de `expires_at` segue valendo.
+
+#### Scenario: Run em andamento
+- **WHEN** o backend reinicia com uma run `in_progress`
+- **THEN** a run aparece `failed` com `server_error`, e uma nova mensagem ou run pode ser criada na thread
+
+#### Scenario: Run esperando tool
+- **WHEN** o backend reinicia com uma run em `requires_action` e o cliente envia `submit_tool_outputs`
+- **THEN** a run continua e termina `completed`
+
+### Requirement: Banco indisponível
+Com `postgres`:
+- a aplicação SHALL falhar na subida se o banco não responder, com mensagem que cita `DATABASE_URL` sem mostrar a senha;
+- durante a execução, uma falha do banco responde 503 com `code` `service_unavailable` e uma mensagem genérica, sem detalhes da conexão;
+- `GET /health` continua respondendo.
+
+#### Scenario: Banco fora na subida
+- **WHEN** a aplicação sobe com `AGENT_STORE=postgres` e `DATABASE_URL=postgresql://app:segredo@localhost:1/agentcore`
+- **THEN** a subida falha, a mensagem cita `DATABASE_URL` e não contém `segredo`
+
+#### Scenario: Banco cai durante o uso
+- **WHEN** o banco para de responder e o cliente envia `GET /threads`
+- **THEN** a resposta é 503 `service_unavailable`, e `GET /health` continua 200

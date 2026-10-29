@@ -1,51 +1,61 @@
 package com.agentcore.tools;
 
+import com.agentcore.tools.system.CalculateTool;
+import com.agentcore.tools.system.ConvertTimezoneTool;
+import com.agentcore.tools.system.CurrentDateTimeTool;
+import com.agentcore.tools.system.DateCalcTool;
+import com.agentcore.tools.system.SystemTool;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Tools executed by the server itself. They are declared here, not in the catalog file,
- * and cannot be edited or removed through the API.
+ * Tools executed by the server itself (package {@code tools.system}). They are declared here, not
+ * in the catalog file, and cannot be edited or removed through the API. Adding one is a new
+ * {@link SystemTool} in the list below.
  */
 @Component
 public class SystemToolExecutor {
 
-    public static final String CURRENT_DATE_TIME = "get_current_datetime";
+    public static final String CURRENT_DATE_TIME = CurrentDateTimeTool.NAME;
 
-    private static final List<ToolDefinition> DEFINITIONS = List.of(
-            new ToolDefinition(CURRENT_DATE_TIME,
-                    "Returns the current date and time in ISO 8601 with offset, in the server time zone",
-                    ToolDefinition.emptyParameters(), false));
+    private final Map<String, SystemTool> tools = new LinkedHashMap<>();
 
-    private final Clock clock;
-    private final ZoneId zone;
-
+    @Autowired
     public SystemToolExecutor(Clock clock, @Value("${agent.timezone:America/Sao_Paulo}") String timezone) {
-        this.clock = clock;
-        this.zone = ZoneId.of(timezone);
+        this(defaults(clock, ZoneId.of(timezone)));
     }
 
+    SystemToolExecutor(List<SystemTool> tools) {
+        tools.stream().sorted(Comparator.comparing(SystemTool::name)).forEach(t -> this.tools.put(t.name(), t));
+    }
+
+    private static List<SystemTool> defaults(Clock clock, ZoneId zone) {
+        return List.of(new CurrentDateTimeTool(clock, zone), new CalculateTool(), new DateCalcTool(clock, zone),
+                new ConvertTimezoneTool(clock, zone));
+    }
+
+    /** Ordered by name. */
     public List<ToolDefinition> definitions() {
-        return DEFINITIONS;
+        return tools.values().stream().map(SystemTool::definition).toList();
     }
 
     public boolean isSystem(String name) {
-        return DEFINITIONS.stream().anyMatch(t -> t.name().equals(name));
+        return name != null && tools.containsKey(name);
     }
 
     public String execute(String name, String argumentsJson) {
-        if (CURRENT_DATE_TIME.equals(name)) {
-            return ZonedDateTime.now(clock).withZoneSameInstant(zone)
-                    .truncatedTo(ChronoUnit.SECONDS)
-                    .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+        SystemTool tool = tools.get(name);
+        if (tool == null) {
+            throw new IllegalArgumentException("Unknown system tool '" + name + "'");
         }
-        throw new IllegalArgumentException("Unknown system tool '" + name + "'");
+        return tool.execute(argumentsJson);
     }
 }

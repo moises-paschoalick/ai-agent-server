@@ -31,6 +31,13 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ✅ arquivada em 2026-10-26 |
 | 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ✅ arquivada em 2026-10-26 (CA-12 pendente) |
 | 011 | [Frontend e monorepo](011-frontend.md) | `monorepo-frontend` | 005, 006, 009 | 3 d | ✅ arquivada em 2026-10-26 (CI pendente) |
+| 012 | [Node-RED 5 e integração](012-node-red-integracao.md) | `node-red-integration` | 009, 011 | 1 d | ⬜ próxima |
+| 013 | [Assistants: armazenamento e front](013-assistants-no-front.md) | `assistants-web-view` | 007, 011 | 1,5 d | ✅ arquivada em 2026-10-27 |
+| 014 | [Chat por assistant e menu de threads](014-chat-por-assistant.md) | `assistant-scoped-chat` | 013 | 2 d | ✅ arquivada em 2026-10-27 |
+| 015 | [System tools: catálogo e opt-in](015-system-tools.md) | `system-tools-catalog` | 014 | 2 d | ✅ arquivada em 2026-10-28 |
+| 016 | [Gerador de tools com o modelo](016-gerador-de-tools.md) | `tool-generator` | 015 | 1,5 d | ✅ arquivada em 2026-10-28 |
+| 017 | [Persistência no PostgreSQL e auditoria](017-postgres-persistencia.md) | `postgres-store` | 016 | 3,5 d | ⬜ proposta |
+| 018 | [Streaming das respostas](018-streaming-respostas.md) | `chat-streaming` | 017 | 2,5 d | ⬜ proposta |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 
@@ -61,6 +68,16 @@ Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes
                       |
                       v
                      011 Frontend e monorepo (backend/ + frontend/)
+                      |
+                      v
+                     012 Node-RED 5 e integração (rede Docker compartilhada)
+
+   007 + 011 --> 013 Assistants: armazenamento e listagem no front
+   013 --> 014 Chat por assistant e menu de threads
+   014 --> 015 System tools: catálogo e opt-in por assistant
+   015 --> 016 Gerador de tools com o modelo
+   016 --> 017 Persistência no PostgreSQL e auditoria
+   017 --> 018 Streaming das respostas
 ```
 
 A 010 é pequena e vem primeiro: vira o teste rápido de que o modelo responde durante a 002.
@@ -80,7 +97,8 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 | 4 | 16/11 – 20/11 | 007 /v1 assistants (fim) · início da 008 | Cadastro de assistants por export; threads e messages /v1 |
 | 5 | 23/11 – 27/11 | 008 Runs (fim) | Fluxo C1–C8 completo com polling |
 | 6 | 30/11 – 04/12 | 009 Testes e entrega · folga | E2E Node-RED verde; container pronto para deploy |
-| 7 | 07/12 – 11/12 | 011 Frontend e monorepo (3 d) | `docker compose up` sobe front e back; ciclo síncrono pelo front (CA-11, CA-13) |
+| 7 | 07/12 – 11/12 | 011 Frontend e monorepo (3 d) · 012 Node-RED 5 (1 d) | `docker compose up` sobe front e back; ciclo síncrono pelo front (CA-11, CA-13); Node-RED 5 integrado pela rede (CA-14) |
+| 8 | 14/12 – 18/12 | 013 Assistants no front (1,5 d) | Assistants do `/v1` listados no front e persistidos no volume (CA-15) |
 
 20/11 (Consciência Negra) é feriado nacional; a folga da semana 6 absorve esse e outros atrasos.
 
@@ -306,26 +324,155 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [x] `/opsx:archive`
 - [ ] Commit
 
+### 012 — Node-RED 5 e integração
+
+- **Feature:** [012-node-red-integracao.md](012-node-red-integracao.md) · **Master:** §3 (D-18, D-19), §4 Fase 9, §15.5, §16 (CA-14), §18 (R-13)
+- **Change:** [`node-red-integration`](../../openspec/changes/node-red-integration/) · **Specs:** `e2e-node-red` (Node-RED 5) · `delivery` (compose de integração)
+- **Fora do repositório:** `~/Desktop/DEV/node-red/` (`node-red-data/` + README)
+
+- [x] `/opsx:propose node-red-integration`
+- [ ] RF-N01 E2E com Node-RED 5.0.9
+- [ ] RF-N02 compose de integração com a rede `agentcore-net`
+- [ ] RF-N03 pasta `~/Desktop/DEV/node-red/` sem referência ao AgentCore
+- [ ] RF-N04 instruções de integração no README do Node-RED
+- [ ] RF-N05 seção de integração no README do monorepo
+- [ ] `/opsx:archive` + commit
+
+### 013 — Armazenamento dos assistants e listagem no front ✅
+
+- **Feature:** [013-assistants-no-front.md](013-assistants-no-front.md) · **Master:** §3 (D-20, D-21), §4 Fase 10, §12.3, §16 (CA-15), §18 (R-14)
+- **Change:** [`assistants-web-view`](../../openspec/changes/archive/2026-10-27-assistants-web-view/) · **Specs:** [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md) (armazenamento completo) · [`web-frontend`](../../openspec/specs/web-frontend/spec.md) (tela de assistants)
+- **Código atual afetado:** [`AssistantRepository`](../../backend/src/main/java/com/agentcore/assistants/AssistantRepository.java) (só teste) · [`api.ts`](../../frontend/services/api.ts) · [`mappers.ts`](../../frontend/services/mappers.ts) · [`Sidebar.tsx`](../../frontend/components/Sidebar.tsx) · [`App.tsx`](../../frontend/App.tsx)
+- **Código novo:** `frontend/components/AssistantPicker.tsx` · `frontend/components/AssistantEditor.tsx`
+
+- [x] `/opsx:propose assistants-web-view`
+- [x] RF-A01 teste de ida e volta de todos os campos pelo `assistants.json`
+- [x] RF-A02 restart mantém, `down -v` apaga, `persist=false` não grava
+- [x] RF-A03 volume `/app/data` na Railway documentado
+- [x] RF-A04 `listAssistants()` com paginação e `getAssistant(id)`
+- [x] RF-A05 dropdown de assistants no topo da sidebar, carregando o escolhido no chat; sidebar recolhível
+- [x] RF-A06 CRUD (criar, editar, apagar com confirmação)
+- [x] RF-A07 chave fora do bundle
+- [x] RF-A08 testes (Vitest e Gradle)
+- [x] RF-A09 READMEs
+- [ ] Railway: criar o volume `/app/data` no serviço do backend, ou usar Postgres (`AGENT_STORE=postgres`, 017), que dispensa o volume
+- [x] `/opsx:archive` + commit
+
 ---
+
+
+### 014 — Chat por assistant e menu de threads ✅
+
+- **Feature:** [014-chat-por-assistant.md](014-chat-por-assistant.md) · **Master:** §3 (D-22, D-23), §4 Fase 11, §11, §16 (CA-16), §18 (R-15)
+- **Change:** [`assistant-scoped-chat`](../../openspec/changes/archive/2026-10-27-assistant-scoped-chat/) · **Specs:** `sync-api` (thread com assistant, resumo) · `web-frontend` (menu de threads, sidebar do assistant)
+- **Pré-requisito:** arquivar a 013 (`assistants-web-view`) ✅
+
+- [x] `/opsx:propose assistant-scoped-chat`
+- [x] RF-P01 `POST /chat {assistant_id}`
+- [x] RF-P02 configuração do assistant por mensagem
+- [x] RF-P03 `/tools/result` pelo assistant do turno
+- [x] RF-P04 `GET /threads/summaries`
+- [x] RF-P05 menu de threads no cabeçalho do chat
+- [x] RF-P06 sidebar do assistant selecionado; sai o "Load into chat"
+- [x] RF-P07 `</>` no canto direito do cabeçalho
+- [x] RF-P08 testes (MockMvc e Vitest)
+- [x] RF-P09 documentação
+- [x] `/opsx:archive` (commit pendente)
+
+### 015 — Catálogo de system tools e opt-in por assistant
+
+- **Feature:** [015-system-tools.md](015-system-tools.md) · **Master:** §3 (D-24, D-25), §4 Fase 12, §16 (CA-17), §18 (R-16)
+- **Change:** `system-tools-catalog` · **Specs:** `tool-registry` · `agent-engine` · `v1-assistants` · `v1-runs` · `web-frontend`
+- **Pré-requisito:** arquivar a 014 (`assistant-scoped-chat`) ✅
+
+- [x] `/opsx:propose system-tools-catalog`
+- [x] RF-K01 declaração de system tool no assistant
+- [x] RF-K02 modo `all` (padrão)
+- [x] RF-K03 modo `declared`
+- [x] RF-K04 `calculate`
+- [x] RF-K05 `date_calc`
+- [x] RF-K06 `convert_timezone`
+- [x] RF-K07 front: caixas de seleção no editor e cadeado na sidebar
+- [x] RF-K08 testes
+- [x] RF-K09 documentação
+- [x] `/opsx:archive` (commit pendente)
+
+### 016 — Gerador de tools com o modelo
+
+- **Feature:** [016-gerador-de-tools.md](016-gerador-de-tools.md) · **Master:** §3 (D-26), §4 Fase 13, §11, §16 (CA-18), §18 (R-17)
+- **Change:** `tool-generator` · **Specs:** `tool-registry` · `web-frontend`
+- **Pré-requisito:** arquivar a 015 (`system-tools-catalog`) ✅
+
+- [x] `/opsx:propose tool-generator`
+- [x] RF-G01 rota `POST /tools/generate`
+- [x] RF-G02 modelo informado ou global
+- [x] RF-G03 validação da entrada
+- [x] RF-G04 validação da resposta e nova tentativa
+- [x] RF-G05 erros do LLM
+- [x] RF-G06 sidebar: **Generate** no modal de nova tool
+- [x] RF-G07 editor de assistant: painel **Generate tool**
+- [x] RF-G08 testes
+- [x] RF-G09 documentação
+- [x] `/opsx:archive` (commit pendente)
+
+### 017 — Persistência no PostgreSQL e auditoria
+
+- **Feature:** [017-postgres-persistencia.md](017-postgres-persistencia.md) · **Master:** §3 (D-27, D-28, Q-7), §4 Fase 14, §6, §8.4, §11, §16 (CA-19), §18 (R-18)
+- **Change:** `postgres-store` · **Specs:** nova `persistence` · nova `audit-log` · `delivery`
+- **Pré-requisito:** arquivar a 016 (`tool-generator`) ✅
+
+- [x] `/opsx:propose postgres-store` (reescrita da `redis-conversation-store` em 2026-10-28)
+- [x] RF-B01 `AGENT_STORE` memory/postgres e `DATABASE_URL`
+- [x] RF-B02 assistants e tools no banco
+- [x] RF-B03 conversas e runs no banco
+- [x] RF-B04 importação dos arquivos de `data/`
+- [x] RF-B05 retomada depois do restart
+- [x] RF-B06 auditoria
+- [x] RF-B07 `GET /audit/events`
+- [x] RF-B08 banco fora do ar
+- [x] RF-B09 compose (perfil `postgres`), Railway e testes
+- [x] RF-B10 documentação
+- [ ] `/opsx:archive` + commit
+
+### 018 — Streaming das respostas
+
+- **Feature:** [018-streaming-respostas.md](018-streaming-respostas.md) · **Master:** §3 (D-29), §4 Fase 15, §11, §16 (CA-20), §18 (R-19)
+- **Change:** `chat-streaming` · **Specs:** `sync-api` · `llm-providers` · `web-frontend`
+- **Pré-requisito:** arquivar a 017 (`postgres-store`)
+
+- [x] `/opsx:propose chat-streaming`
+- [ ] RF-E01 `stream: true` no `/chat` e no `/tools/result`
+- [ ] RF-E02 eventos `delta`, `message`, `tool_call`, `error`
+- [ ] RF-E03 system tools no meio do stream
+- [ ] RF-E04 erros antes e depois do stream
+- [ ] RF-E05 gravação e desconexão
+- [ ] RF-E06 `ttft_ms`
+- [ ] RF-E07 provedores com `StreamingChatModel`
+- [ ] RF-E08 proxy sem buffer
+- [ ] RF-E09 front
+- [ ] RF-E10 testes e documentação
+- [ ] `/opsx:archive` + commit
 
 ## 5. Specs do OpenSpec
 
 | Capability | Criada/alterada por | Status |
 | --- | --- | --- |
-| [`sync-api`](../../openspec/specs/sync-api/spec.md) | 001 (criada) · 004 (`/chat` com o modelo) · 005 (modifica) | ✅ existe |
+| [`sync-api`](../../openspec/specs/sync-api/spec.md) | 001 (criada) · 004 (`/chat` com o modelo) · 005 (modifica) · 018 (streaming, proposta) | ✅ existe |
 | [`error-handling`](../../openspec/specs/error-handling/spec.md) | 001 (criada) · 007 (formato /v1, feito) | ✅ existe |
 | [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md) | 010 (criada) · 002 (`?model=`) · 006 (proteção) | ✅ existe |
-| [`llm-providers`](../../openspec/specs/llm-providers/spec.md) | 002 | ✅ existe |
+| [`llm-providers`](../../openspec/specs/llm-providers/spec.md) | 002 · 018 (streaming, proposta) | ✅ existe |
 | [`tool-registry`](../../openspec/specs/tool-registry/spec.md) | 003 | ✅ existe |
 | [`agent-engine`](../../openspec/specs/agent-engine/spec.md) | 004 | ✅ existe |
 | [`api-auth`](../../openspec/specs/api-auth/spec.md) | 006 | ✅ existe |
-| [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md) | 007 · 009 (`tool_resources`) | ✅ existe |
+| [`v1-assistants`](../../openspec/specs/v1-assistants/spec.md) | 007 · 009 (`tool_resources`) · 013 (armazenamento) | ✅ existe |
 | [`v1-threads-messages`](../../openspec/specs/v1-threads-messages/spec.md) | 007 · 008 · 009 (campos neutros) | ✅ existe |
 | [`v1-runs`](../../openspec/specs/v1-runs/spec.md) | 008 · 009 (campos neutros) | ✅ existe |
 | [`api-contract`](../../openspec/specs/api-contract/spec.md) | 009 | ✅ existe |
-| [`delivery`](../../openspec/specs/delivery/spec.md) | 009 | ✅ existe |
+| [`delivery`](../../openspec/specs/delivery/spec.md) | 009 · 017 (Postgres no compose e no CI, proposta) | ✅ existe |
 | [`e2e-node-red`](../../openspec/specs/e2e-node-red/spec.md) | 009 | ✅ existe |
-| [`web-frontend`](../../openspec/specs/web-frontend/spec.md) | 011 | ✅ existe |
+| [`web-frontend`](../../openspec/specs/web-frontend/spec.md) | 011 · 013 (tela de assistants) · 018 (streaming, proposta) | ✅ existe |
+| `persistence` | 017 (criada, proposta) | ⬜ proposta |
+| `audit-log` | 017 (criada, proposta) | ⬜ proposta |
 
 ## 6. Decisões e questões em aberto
 
@@ -341,7 +488,7 @@ Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 - [x] Q-4 CI só com `./gradlew test`; E2E local com LLM mock
 - [x] Q-5 porta 8080, ou `PORT` da plataforma
 - [x] Q-6 `max-tool-rounds` = 10 e `expires-after` = 600 s
-- [ ] Q-7 persistência futura (arquivo ou PostgreSQL) → pós-entrega
+- [x] Q-7 PostgreSQL para tudo (D-27) → 017
 - [x] Q-8 `agent.api-keys` vazio → sobe e responde 401
 - [x] Q-10 síncrono e /v1 → compartilham threads
 - [x] D-15 monorepo `backend/` + `frontend/`; front sem histórico do repo Python
@@ -351,6 +498,18 @@ Resolver antes de propor a feature indicada (detalhes no master §3 e §18).
 - [x] Q-12 basic auth opcional no nginx
 - [x] Q-13 Tailwind 4 no build do Vite
 - [x] Q-14 um `.env` na raiz
+- [x] D-18 Node-RED de integração em projeto separado, via rede Docker de nome fixo
+- [x] D-19 Node-RED 5 (`5.0.9`, imagem oficial) no E2E e na integração
+- [x] D-20 assistants continuam no arquivo JSON, com volume persistente
+- [x] D-21 front lista e faz CRUD dos assistants pelo `/v1`, via proxy (revisada: era somente leitura)
+- [x] D-22 thread sem assistant (como na OpenAI); `assistant_id` em cada `/chat`
+- [x] D-23 `GET /threads/summaries` para o menu de threads
+- [x] D-24 system tools opt-in por assistant, `system-mode` `all`/`declared`
+- [x] D-25 `calculate`, `date_calc`, `convert_timezone`; nada com acesso externo
+- [x] D-26 gerador de tools com o modelo atual (`POST /tools/generate`), sem gravar
+- [x] D-27 tudo no PostgreSQL com `AGENT_STORE=postgres`; Redis só com várias réplicas (revisada em 2026-10-28: era Redis)
+- [x] D-28 auditoria em `audit_events` (`GET /audit/events`) e retomada de runs depois do restart
+- [x] D-29 streaming por SSE no contrato síncrono; /v1 sem streaming
 - [ ] Apagar ou arquivar `docs/prds/SPEC-assistants-api-compat.txt` (já está no histórico do git)
 - [ ] Commitar ou não `.claude/` (comandos e skills do OpenSpec)
 
@@ -371,3 +530,10 @@ Fecham o projeto (master §16).
 - [x] CA-11 ciclo síncrono pelo front-web → 011
 - [ ] CA-12 mesmo assistant em 3 tipos de provedor → 009 (OpenAI ✅; Anthropic e Gemini aguardam chaves)
 - [x] CA-13 `docker compose up --build` sobe front e back; ciclo pelo front sem chave no navegador → 011
+- [ ] CA-14 flow no Node-RED 5 do projeto separado completa C1–C8 pela rede compartilhada → 012
+- [x] CA-15 assistant cadastrado pelo `/v1` aparece no front e sobrevive a restart → 013
+- [x] CA-16 mensagens com assistants diferentes respondem cada uma com o seu, inclusive na mesma thread, e aparecem agrupadas no menu → 014
+- [x] CA-17 `declared`: assistant só com `calculate` faz a conta e não recebe `get_current_datetime` → 015
+- [x] CA-18 tool gerada pelo front, adicionada ao assistant, leva a um `tool_call` com os parâmetros dela → 016
+- [x] CA-19 `AGENT_STORE=postgres`: assistants, tools, conversa e run em `requires_action` sobrevivem ao backend recriado; auditoria com latência e tokens → 017
+- [ ] CA-20 resposta longa aparece aos poucos pelo nginx; `ttft_ms` menor que `latency_ms` → 018

@@ -7,16 +7,20 @@ Conduz a conversa com o modelo de linguagem: envia o histórico e as tools dispo
 ## Requirements
 
 ### Requirement: Chamada ao modelo com histórico e tools
-A cada passo, o motor SHALL enviar ao modelo as instruções da execução (quando houver) como primeira mensagem, seguidas do histórico da conversa em ordem, e a lista de tools disponíveis (as tools informadas mais as system tools), pedindo uma tool por vez.
+A cada passo, o motor SHALL enviar ao modelo as instruções da execução (quando houver) como primeira mensagem, seguidas do histórico da conversa em ordem, e a lista de tools disponíveis (as tools informadas mais as system tools habilitadas para a execução), pedindo uma tool por vez.
 
 #### Scenario: Histórico e tools enviados
-- **WHEN** uma conversa tem uma mensagem do usuário e o motor é executado com instruções e o catálogo de tools
+- **WHEN** uma conversa tem uma mensagem do usuário e o motor é executado com instruções, o catálogo de tools e todas as system tools habilitadas
 - **THEN** o modelo recebe a mensagem de sistema com as instruções, depois a mensagem do usuário
-- **AND** recebe as tools do catálogo e `get_current_datetime`
+- **AND** recebe as tools do catálogo e as system tools, entre elas `get_current_datetime`
 
 #### Scenario: Sem instruções
 - **WHEN** o motor é executado sem instruções
 - **THEN** o modelo não recebe mensagem de sistema
+
+#### Scenario: Só algumas system tools habilitadas
+- **WHEN** o motor é executado com apenas `calculate` habilitada
+- **THEN** o modelo recebe `calculate` e nenhuma outra system tool
 
 ### Requirement: Resposta em texto encerra a execução
 Quando o modelo responder só com texto, o motor SHALL gravar a resposta no histórico como mensagem do assistente e terminar com resultado de mensagem, devolvendo o texto.
@@ -27,7 +31,7 @@ Quando o modelo responder só com texto, o motor SHALL gravar a resposta no hist
 - **AND** o histórico ganha a mensagem do assistente "Olá!"
 
 ### Requirement: System tools executadas no servidor
-Quando o modelo pedir apenas system tools, o motor SHALL executá-las, gravar no histórico o pedido e cada resultado, e chamar o modelo de novo com o histórico atualizado.
+Quando o modelo pedir apenas system tools habilitadas para a execução, o motor SHALL executá-las, gravar no histórico o pedido e cada resultado, e chamar o modelo de novo com o histórico atualizado. Uma system tool não habilitada é tratada como tool desconhecida.
 
 #### Scenario: Data e hora antes de responder
 - **WHEN** o modelo pede `get_current_datetime` e, na chamada seguinte, responde em texto
@@ -42,6 +46,10 @@ Quando o modelo pedir apenas system tools, o motor SHALL executá-las, gravar no
 #### Scenario: Tool que não existe
 - **WHEN** o modelo pede uma tool que não está no catálogo nem entre as system tools
 - **THEN** o resultado gravado e enviado ao modelo informa que a tool é desconhecida, e o loop continua
+
+#### Scenario: System tool não habilitada
+- **WHEN** só `calculate` está habilitada e o modelo pede `get_current_datetime`
+- **THEN** a tool não é executada e o resultado informa que ela é desconhecida
 
 ### Requirement: Tool do cliente interrompe a execução
 Quando o modelo pedir pelo menos uma tool dinâmica, o motor SHALL executar as system tools pedidas no mesmo turno, gravar seus resultados e terminar com resultado de tool calls pendentes, contendo id, nome e argumentos (string JSON exatamente como o modelo enviou) de cada tool dinâmica pedida, sem chamar o modelo de novo.

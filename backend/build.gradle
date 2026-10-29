@@ -44,6 +44,15 @@ dependencies {
 	implementation 'dev.langchain4j:langchain4j-open-ai'
 	implementation 'dev.langchain4j:langchain4j-anthropic'
 	implementation 'dev.langchain4j:langchain4j-google-ai-gemini'
+
+	// PostgreSQL (AGENT_STORE=postgres): plain JDBC + Flyway, wired by StoreConfiguration (no auto-configuration)
+	implementation 'org.springframework:spring-jdbc'
+	implementation 'com.zaxxer:HikariCP'
+	implementation 'org.flywaydb:flyway-core'
+	runtimeOnly 'org.flywaydb:flyway-database-postgresql'
+	runtimeOnly 'org.postgresql:postgresql'
+	testImplementation 'org.testcontainers:testcontainers-postgresql'
+	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 }
 
 tasks.named('test') {

@@ -4,6 +4,7 @@ import com.agentcore.common.ListQuery;
 import com.agentcore.errors.NotFoundException;
 import com.agentcore.errors.ValidationException;
 import com.agentcore.llm.ModelRouter;
+import com.agentcore.tools.SystemToolExecutor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,7 +29,8 @@ class AssistantServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AssistantService(new AssistantRepository(false, "unused", Clock.systemUTC()), router);
+        service = new AssistantService(new FileAssistantRepository(false, "unused", Clock.systemUTC()), router,
+                new SystemToolExecutor(Clock.systemUTC(), "UTC"));
     }
 
     private static JsonNode json(String value) {

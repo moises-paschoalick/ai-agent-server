@@ -56,7 +56,10 @@ class ToolControllerTest {
                 .andExpect(jsonPath("$[?(@.name=='get_weather')].kind").value("dynamic"))
                 .andExpect(jsonPath("$[?(@.name=='get_order_status')].kind").value("dynamic"))
                 .andExpect(jsonPath("$[?(@.name=='list_orders')].kind").value("dynamic"))
-                .andExpect(jsonPath("$[?(@.name=='get_current_datetime')].kind").value("system"));
+                .andExpect(jsonPath("$[?(@.name=='get_current_datetime')].kind").value("system"))
+                .andExpect(jsonPath("$[?(@.name=='calculate')].kind").value("system"))
+                .andExpect(jsonPath("$[?(@.name=='date_calc')].kind").value("system"))
+                .andExpect(jsonPath("$[?(@.name=='convert_timezone')].kind").value("system"));
     }
 
     @Test
@@ -93,6 +96,7 @@ class ToolControllerTest {
         create("{\"name\":\"get_weather\"}").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("conflict"));
         create("{\"name\":\"get_current_datetime\"}").andExpect(status().isConflict());
+        create("{\"name\":\"calculate\"}").andExpect(status().isConflict());
     }
 
     @Test
