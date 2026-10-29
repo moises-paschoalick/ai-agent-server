@@ -23,12 +23,16 @@
 
 ### Requirement: Erros no streaming
 Com `stream: true`:
-- os erros de validação, de thread inexistente, de run ativa e de modelo inválido SHALL responder com o mesmo status HTTP e JSON da resposta sem streaming, sem abrir o stream;
+- os erros de validação, de thread inexistente, de run ativa, de modelo inválido e do modelo antes de qualquer texto SHALL responder com o mesmo status HTTP e JSON da resposta sem streaming, sem abrir o stream;
 - uma falha do modelo depois de o stream começar SHALL gerar um evento `error` `{"code","message"}`, com o código do mapeamento do `/chat` (`timeout`, `rate_limit_exceeded`, `server_error`), e encerrar o stream.
 
 #### Scenario: Thread inexistente
 - **WHEN** o cliente envia `POST /chat` com `stream: true` para uma thread que não existe
 - **THEN** a resposta é 404 JSON, sem `text/event-stream`
+
+#### Scenario: Falha antes de qualquer texto
+- **WHEN** o cliente envia `POST /chat` com `stream: true` e o modelo responde 429 antes de gerar texto
+- **THEN** a resposta é 429 JSON com `code` `rate_limit_exceeded`, como sem streaming
 
 #### Scenario: Falha no meio
 - **WHEN** o modelo envia um pedaço e depois falha por timeout

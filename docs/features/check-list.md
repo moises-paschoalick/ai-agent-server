@@ -37,7 +37,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 015 | [System tools: catálogo e opt-in](015-system-tools.md) | `system-tools-catalog` | 014 | 2 d | ✅ arquivada em 2026-10-28 |
 | 016 | [Gerador de tools com o modelo](016-gerador-de-tools.md) | `tool-generator` | 015 | 1,5 d | ✅ arquivada em 2026-10-28 |
 | 017 | [Persistência no PostgreSQL e auditoria](017-postgres-persistencia.md) | `postgres-store` | 016 | 3,5 d | ✅ arquivada em 2026-10-28 |
-| 018 | [Streaming das respostas](018-streaming-respostas.md) | `chat-streaming` | 017 | 2,5 d | ⬜ proposta |
+| 018 | [Streaming das respostas](018-streaming-respostas.md) | `chat-streaming` | 017 | 2,5 d | ✅ arquivada em 2026-10-29 |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 
@@ -434,33 +434,33 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [x] RF-B10 documentação
 - [x] `/opsx:archive` + commit
 
-### 018 — Streaming das respostas
+### 018 — Streaming das respostas ✅
 
 - **Feature:** [018-streaming-respostas.md](018-streaming-respostas.md) · **Master:** §3 (D-29), §4 Fase 15, §11, §16 (CA-20), §18 (R-19)
-- **Change:** `chat-streaming` · **Specs:** `sync-api` · `llm-providers` · `web-frontend`
+- **Change:** [`archive/2026-10-29-chat-streaming`](../../openspec/changes/archive/2026-10-29-chat-streaming/) · **Specs:** `sync-api` · `llm-providers` · `web-frontend` · `audit-log`
 - **Pré-requisito:** arquivar a 017 (`postgres-store`) ✅
 
 - [x] `/opsx:propose chat-streaming`
-- [ ] RF-E01 `stream: true` no `/chat` e no `/tools/result`
-- [ ] RF-E02 eventos `delta`, `message`, `tool_call`, `error`
-- [ ] RF-E03 system tools no meio do stream
-- [ ] RF-E04 erros antes e depois do stream
-- [ ] RF-E05 gravação e desconexão
-- [ ] RF-E06 `ttft_ms`
-- [ ] RF-E07 provedores com `StreamingChatModel`
-- [ ] RF-E08 proxy sem buffer
-- [ ] RF-E09 front
-- [ ] RF-E10 testes e documentação
-- [ ] `/opsx:archive` + commit
+- [x] RF-E01 `stream: true` no `/chat` e no `/tools/result`
+- [x] RF-E02 eventos `delta`, `message`, `tool_call`, `error`
+- [x] RF-E03 system tools no meio do stream
+- [x] RF-E04 erros antes e depois do stream
+- [x] RF-E05 gravação e desconexão
+- [x] RF-E06 `ttft_ms`
+- [x] RF-E07 provedores com `StreamingChatModel`
+- [x] RF-E08 proxy sem buffer
+- [x] RF-E09 front
+- [x] RF-E10 testes e documentação
+- [x] `/opsx:archive` + commit
 
 ## 5. Specs do OpenSpec
 
 | Capability | Criada/alterada por | Status |
 | --- | --- | --- |
-| [`sync-api`](../../openspec/specs/sync-api/spec.md) | 001 (criada) · 004 (`/chat` com o modelo) · 005 (modifica) · 018 (streaming, proposta) | ✅ existe |
+| [`sync-api`](../../openspec/specs/sync-api/spec.md) | 001 (criada) · 004 (`/chat` com o modelo) · 005 (modifica) · 018 (streaming) | ✅ existe |
 | [`error-handling`](../../openspec/specs/error-handling/spec.md) | 001 (criada) · 007 (formato /v1, feito) | ✅ existe |
 | [`llm-health-check`](../../openspec/specs/llm-health-check/spec.md) | 010 (criada) · 002 (`?model=`) · 006 (proteção) | ✅ existe |
-| [`llm-providers`](../../openspec/specs/llm-providers/spec.md) | 002 · 018 (streaming, proposta) | ✅ existe |
+| [`llm-providers`](../../openspec/specs/llm-providers/spec.md) | 002 · 018 (streaming) | ✅ existe |
 | [`tool-registry`](../../openspec/specs/tool-registry/spec.md) | 003 | ✅ existe |
 | [`agent-engine`](../../openspec/specs/agent-engine/spec.md) | 004 | ✅ existe |
 | [`api-auth`](../../openspec/specs/api-auth/spec.md) | 006 | ✅ existe |
@@ -470,9 +470,9 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 | [`api-contract`](../../openspec/specs/api-contract/spec.md) | 009 | ✅ existe |
 | [`delivery`](../../openspec/specs/delivery/spec.md) | 009 · 017 (Postgres no compose e no CI) | ✅ existe |
 | [`e2e-node-red`](../../openspec/specs/e2e-node-red/spec.md) | 009 | ✅ existe |
-| [`web-frontend`](../../openspec/specs/web-frontend/spec.md) | 011 · 013 (tela de assistants) · 018 (streaming, proposta) | ✅ existe |
+| [`web-frontend`](../../openspec/specs/web-frontend/spec.md) | 011 · 013 (tela de assistants) · 018 (streaming) | ✅ existe |
 | [`persistence`](../../openspec/specs/persistence/spec.md) | 017 (criada) | ✅ existe |
-| [`audit-log`](../../openspec/specs/audit-log/spec.md) | 017 (criada) | ✅ existe |
+| [`audit-log`](../../openspec/specs/audit-log/spec.md) | 017 (criada) · 018 (`ttft_ms`) | ✅ existe |
 
 ## 6. Decisões e questões em aberto
 
@@ -536,4 +536,4 @@ Fecham o projeto (master §16).
 - [x] CA-17 `declared`: assistant só com `calculate` faz a conta e não recebe `get_current_datetime` → 015
 - [x] CA-18 tool gerada pelo front, adicionada ao assistant, leva a um `tool_call` com os parâmetros dela → 016
 - [x] CA-19 `AGENT_STORE=postgres`: assistants, tools, conversa e run em `requires_action` sobrevivem ao backend recriado; auditoria com latência e tokens → 017
-- [ ] CA-20 resposta longa aparece aos poucos pelo nginx; `ttft_ms` menor que `latency_ms` → 018
+- [x] CA-20 resposta longa aparece aos poucos pelo nginx; `ttft_ms` menor que `latency_ms` → 018

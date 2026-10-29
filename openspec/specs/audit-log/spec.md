@@ -67,3 +67,12 @@ Os eventos SHALL sobreviver à remoção da thread, do assistant ou da tool a qu
 #### Scenario: Evento antigo
 - **WHEN** a retenção é de 1 dia e a limpeza roda com um evento de 2 dias
 - **THEN** o evento não aparece mais na consulta
+
+### Requirement: Tempo até o primeiro pedaço na auditoria
+Os eventos `llm_call` SHALL trazer `ttft_ms`:
+- numa chamada em streaming, é o tempo até o primeiro pedaço de texto;
+- numa chamada sem streaming, ou numa que só devolve tool calls, é igual à latência.
+
+#### Scenario: Chamada em streaming
+- **WHEN** uma mensagem do `/chat` com `stream: true` recebe resposta em texto
+- **THEN** o evento `llm_call` dessa chamada tem `ttft_ms` menor ou igual a `latency_ms`
