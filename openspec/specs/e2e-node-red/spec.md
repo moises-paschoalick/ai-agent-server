@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Testar o `/v1` ponta a ponta com um cliente real da OpenAI Assistants API (Node-RED), em containers, com um LLM mock determinístico. Assim fica provado que um flow escrito para a OpenAI roda contra o AgentCore trocando só base URL, chave e `assistant_id`.
+Testar o `/v1` ponta a ponta com um cliente real da OpenAI Assistants API (Node-RED), em containers, com um LLM mock determinístico. Assim fica provado que um flow escrito para a OpenAI roda contra o Agent Server trocando só base URL, chave e `assistant_id`.
 
 ## Requirements
 

@@ -1,7 +1,7 @@
 # 001 — Fundação
 
 **Fase:** 1 · **Depende de:** — · **Change OpenSpec sugerida:** `foundation-fixes`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §2, §4 (Fase 1), §14
+**Fonte:** `docs/prds/master-spec.md` §2, §4 (Fase 1), §14
 
 ## Objetivo
 

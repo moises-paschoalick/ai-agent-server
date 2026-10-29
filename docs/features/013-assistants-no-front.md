@@ -1,7 +1,7 @@
 # 013 — Armazenamento dos assistants e listagem no front
 
 **Fase:** 10 · **Depende de:** 007, 011 · **Change OpenSpec sugerida:** `assistants-web-view`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-20, D-21), §4 Fase 10, §12.3, §16 (CA-15), §18 (R-14)
+**Fonte:** `docs/prds/master-spec.md` §3 (D-20, D-21), §4 Fase 10, §12.3, §16 (CA-15), §18 (R-14)
 
 ## Objetivo
 
@@ -28,7 +28,7 @@ Hoje quem cadastra um assistant (Node-RED, `curl`, script de setup) não tem com
 
 - **Backend:** `Assistant` guarda `id`, `created_at`, `name`, `description`, `model`, `instructions`, `tools` (com o JSON Schema completo), `metadata`, `temperature`, `top_p` e `response_format`. O `AssistantRepository` mantém tudo em memória, na ordem de criação, e grava o arquivo inteiro a cada `save` e `delete` (escrita atômica). Com `AGENT_ASSISTANTS_PERSIST=false` nada é lido nem gravado (D-4).
 - **Arquivo ilegível:** o backend sobe vazio, loga ERROR e guarda o arquivo antigo como backup na próxima escrita.
-- **Compose:** o volume `agentcore-data` já monta `/app/data`. Na Railway o volume é opcional e não está criado; sem ele, cada deploy apaga os assistants.
+- **Compose:** o volume `agent-server-data` já monta `/app/data`. Na Railway o volume é opcional e não está criado; sem ele, cada deploy apaga os assistants.
 - **API:** `GET /v1/assistants` já devolve a lista paginada (`limit` até 100, `after`, `has_more`). O proxy do front repassa qualquer `/api/*` ao backend com a chave, então `/api/v1/assistants` já funciona sem mudar o nginx nem o Vite.
 - **Front:** não lê o `/v1`. A sidebar mostra uma configuração local de "assistant" (nome, modelo, system prompt e tools do contrato síncrono) que não tem relação com os assistants do `/v1`.
 
@@ -85,7 +85,7 @@ O mapeamento fica em `services/mappers.ts`, junto com os existentes. `created_at
 ## Arquivos afetados
 
 - **alterados:** `frontend/services/api.ts`, `frontend/services/mappers.ts`, `frontend/types.ts`, `frontend/components/Sidebar.tsx`, `frontend/components/ChatContainer.tsx`, `frontend/App.tsx`, `frontend/services/api.test.ts`, `frontend/services/mappers.test.ts`, `README.md`, `frontend/README.md`.
-- **novos:** `frontend/components/AssistantPicker.tsx`, `frontend/components/AssistantEditor.tsx`; teste de ida e volta em `backend/src/test/java/com/agentcore/assistants/`.
+- **novos:** `frontend/components/AssistantPicker.tsx`, `frontend/components/AssistantEditor.tsx`; teste de ida e volta em `backend/src/test/java/ai/agent/assistants/`.
 - **specs:** `web-frontend` (tela de assistants) e `v1-assistants` (armazenamento completo e persistente).
 
 ## Riscos

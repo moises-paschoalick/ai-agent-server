@@ -1,7 +1,7 @@
 # 016 — Gerador de tools com o modelo
 
 **Fase:** 13 · **Depende de:** 015 · **Change OpenSpec sugerida:** `tool-generator`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-26), §4 Fase 13, §11, §16 (CA-18), §18 (R-17)
+**Fonte:** `docs/prds/master-spec.md` §3 (D-26), §4 Fase 13, §11, §16 (CA-18), §18 (R-17)
 
 ## Objetivo
 

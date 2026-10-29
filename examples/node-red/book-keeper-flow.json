@@ -4,7 +4,7 @@
     "type": "tab",
     "label": "Book Keeper (Telegram)",
     "disabled": false,
-    "info": "Atendente de livraria no Telegram com o AgentCore (API de Assistants).\n\nTelegram -> usuário no PostgreSQL (schema bookkeeper) -> thread do usuário -> mensagem -> run -> polling\n-> get_books no PostgreSQL + submit_tool_outputs -> resposta no Telegram.\n\nVariáveis (globais do Node-RED ou do sistema): ASSISTANTS_BASE_URL, ASSISTANTS_API_KEY, BOOKKEEPER_ASSISTANT_ID,\nBOOKKEEPER_PGHOST, BOOKKEEPER_PGPORT, BOOKKEEPER_PGDATABASE. Credenciais no editor: usuário e senha do PostgreSQL e o token do bot.\nSchema: book-keeper-schema.sql. Assistant: book-keeper-assistant.json."
+    "info": "Atendente de livraria no Telegram com o Agent Server (API de Assistants).\n\nTelegram -> usuário no PostgreSQL (schema bookkeeper) -> thread do usuário -> mensagem -> run -> polling\n-> get_books no PostgreSQL + submit_tool_outputs -> resposta no Telegram.\n\nVariáveis (globais do Node-RED ou do sistema): ASSISTANTS_BASE_URL, ASSISTANTS_API_KEY, BOOKKEEPER_ASSISTANT_ID,\nBOOKKEEPER_PGHOST, BOOKKEEPER_PGPORT, BOOKKEEPER_PGDATABASE. Credenciais no editor: usuário e senha do PostgreSQL e o token do bot.\nSchema: book-keeper-schema.sql. Assistant: book-keeper-assistant.json."
   },
   {
     "id": "bk-bot",
@@ -36,7 +36,7 @@
   {
     "id": "bk-pg",
     "type": "postgreSQLConfig",
-    "name": "AgentCore PostgreSQL",
+    "name": "Agent Server PostgreSQL",
     "host": "${BOOKKEEPER_PGHOST}",
     "hostFieldType": "str",
     "port": "${BOOKKEEPER_PGPORT}",

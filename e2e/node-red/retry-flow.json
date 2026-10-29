@@ -25,7 +25,7 @@
   },
   {
     "type": "function",
-    "func": "// The only place with connection settings: point these variables at api.openai.com to run against OpenAI.\nmsg.cfg = {\n    baseUrl: env.get(\"ASSISTANTS_BASE_URL\"),\n    apiKey: env.get(\"ASSISTANTS_API_KEY\"),\n    assistantId: env.get(\"ORDERS_ASSISTANT_ID\")\n};\nmsg.question = \"What is the status of order B-2002?\";\nmsg.result = { scenario: \"retry\" };\nreturn msg;",
+    "func": "// The only place with connection settings (base URL, key and assistant ids).\nmsg.cfg = {\n    baseUrl: env.get(\"ASSISTANTS_BASE_URL\"),\n    apiKey: env.get(\"ASSISTANTS_API_KEY\"),\n    assistantId: env.get(\"ORDERS_ASSISTANT_ID\")\n};\nmsg.question = \"What is the status of order B-2002?\";\nmsg.result = { scenario: \"retry\" };\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,

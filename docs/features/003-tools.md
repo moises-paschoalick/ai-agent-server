@@ -1,7 +1,7 @@
 # 003 — Tools
 
 **Fase:** 3 · **Depende de:** 001 · **Change OpenSpec sugerida:** `tool-schema-crud`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §4 (Fase 3), §8.3, §9.5, RNF-12, R-2, R-8
+**Fonte:** `docs/prds/master-spec.md` §4 (Fase 3), §8.3, §9.5, RNF-12, R-2, R-8
 **Status:** concluída (change `archive/2026-10-26-tool-schema-crud`)
 
 ## Objetivo

@@ -1,5 +1,5 @@
 {
-  "name": "agentcore-frontend",
+  "name": "agent-server-frontend",
   "private": true,
   "version": "0.0.0",
   "type": "module",

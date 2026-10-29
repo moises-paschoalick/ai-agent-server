@@ -1,6 +1,6 @@
 // Registers the fictitious assistants in the backend and writes their ids (run by the Node-RED container before it starts):
 //   $OUTPUT  ->  ORDERS_ASSISTANT_ID=asst_...  WEATHER_ASSISTANT_ID=asst_...
-// Env: ASSISTANTS_BASE_URL (e.g. http://agentcore:8080/v1), ASSISTANTS_API_KEY, OUTPUT (default /tmp/assistants.env)
+// Env: ASSISTANTS_BASE_URL (e.g. http://agent-server:8080/v1), ASSISTANTS_API_KEY, OUTPUT (default /tmp/assistants.env)
 import { readFile, writeFile } from 'node:fs/promises';
 
 const baseUrl = process.env.ASSISTANTS_BASE_URL;

@@ -6,9 +6,9 @@
 
 ## 2. Integração por rede compartilhada
 
-- [ ] 2.1 Criar o `docker-compose.integration.yml` com a rede externa `${AGENTCORE_NETWORK:-agentcore-net}` em backend e frontend (design D2); verificar com `docker compose config` e que `docker compose up` sem o override continua igual
-- [ ] 2.2 Criar `~/Desktop/DEV/node-red/` com `node-red-data/` vazio e o `README.md` de instruções (design D3); verificar que nenhum arquivo da pasta cita AgentCore, `agentcore`, este repositório ou caminhos dele (`grep -ri`), e seguir o README do zero
-- [ ] 2.3 Verificar a integração ponta a ponta (design D4): Node-RED 5 subido pelo README completa o ciclo de orders contra o backend pela rede (CA-14); um `down` do AgentCore não derruba o Node-RED e um novo `up` reconecta
+- [ ] 2.1 Criar o `docker-compose.integration.yml` com a rede externa `${AGENT_NETWORK:-agent-server-net}` em backend e frontend (design D2); verificar com `docker compose config` e que `docker compose up` sem o override continua igual
+- [ ] 2.2 Criar `~/Desktop/DEV/node-red/` com `node-red-data/` vazio e o `README.md` de instruções (design D3); verificar que nenhum arquivo da pasta cita Agent Server, `agent-server`, este repositório ou caminhos dele (`grep -ri`), e seguir o README do zero
+- [ ] 2.3 Verificar a integração ponta a ponta (design D4): Node-RED 5 subido pelo README completa o ciclo de orders contra o backend pela rede (CA-14); um `down` do Agent Server não derruba o Node-RED e um novo `up` reconecta
 
 ## 3. Documentação
 

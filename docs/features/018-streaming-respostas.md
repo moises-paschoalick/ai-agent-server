@@ -1,7 +1,7 @@
 # 018 — Streaming das respostas
 
 **Fase:** 15 · **Depende de:** 017 · **Change OpenSpec sugerida:** `chat-streaming`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-29), §4 Fase 15, §11, §16 (CA-20), §18 (R-19)
+**Fonte:** `docs/prds/master-spec.md` §3 (D-29), §4 Fase 15, §11, §16 (CA-20), §18 (R-19)
 
 ## Objetivo
 

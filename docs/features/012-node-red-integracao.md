@@ -1,16 +1,16 @@
 # 012 — Node-RED 5 e integração por rede Docker
 
 **Fase:** 9 · **Depende de:** 009, 011 · **Change OpenSpec sugerida:** `node-red-integration`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-18, D-19), §4 Fase 9, §15.5, §16 (CA-14), §18 (R-13)
+**Fonte:** `docs/prds/master-spec.md` §3 (D-18, D-19), §4 Fase 9, §15.5, §16 (CA-14), §18 (R-13)
 
 ## Objetivo
 
 Separar dois usos do Node-RED que hoje se confundem:
 
 - **Teste (E2E):** continua no `docker-compose.e2e.yml`, descartável, com o LLM mock. Passa a usar o Node-RED 5.
-- **Integração:** um Node-RED 5 de verdade, com flows e dados persistidos, rodando num projeto próprio fora deste repositório. Ele conversa com o backend e o front do AgentCore, que rodam em outros containers, por uma rede Docker compartilhada.
+- **Integração:** um Node-RED 5 de verdade, com flows e dados persistidos, rodando num projeto próprio fora deste repositório. Ele conversa com o backend e o front do Agent Server, que rodam em outros containers, por uma rede Docker compartilhada.
 
-O projeto do Node-RED não conhece o AgentCore: só recebe a base URL, a chave e o nome da rede por variáveis. Assim o mesmo Node-RED pode apontar para a OpenAI ou para qualquer API compatível (o mesmo princípio do CA-01).
+O projeto do Node-RED não conhece o Agent Server: só recebe a base URL, a chave e o nome da rede por variáveis. Assim o mesmo Node-RED pode apontar para a OpenAI ou para qualquer API compatível (o mesmo princípio do CA-01).
 
 ## Escopo
 
@@ -37,8 +37,8 @@ O projeto do Node-RED não conhece o AgentCore: só recebe a base URL, a chave e
 | ID | Requisito | Critério de aceite |
 | --- | --- | --- |
 | RF-N01 | E2E com Node-RED 5 | `docker-compose.e2e.yml` com `nodered/node-red:5.0.9`; o E2E passa (orders, weather, retry) |
-| RF-N02 | Compose de integração | Um compose neste repositório sobe backend e frontend ligados a uma rede Docker de nome fixo (`agentcore-net`, configurável), sem mudar o compose principal; o backend é alcançável nessa rede como `backend:8080` |
-| RF-N03 | Projeto Node-RED separado | `~/Desktop/DEV/node-red/` com `node-red-data/` (userDir persistido) e `README.md`; nenhum arquivo cita o AgentCore, este repositório ou caminhos dele |
+| RF-N02 | Compose de integração | Um compose neste repositório sobe backend e frontend ligados a uma rede Docker de nome fixo (`agent-server-net`, configurável), sem mudar o compose principal; o backend é alcançável nessa rede como `backend:8080` |
+| RF-N03 | Projeto Node-RED separado | `~/Desktop/DEV/node-red/` com `node-red-data/` (userDir persistido) e `README.md`; nenhum arquivo cita o Agent Server, este repositório ou caminhos dele |
 | RF-N04 | Instruções de integração | O README do Node-RED explica como subir o Node-RED 5 na rede compartilhada, quais variáveis os flows leem (`ASSISTANTS_BASE_URL`, `ASSISTANTS_API_KEY`, `ASSISTANT_ID`), como persistir e fazer backup dos flows e como trocar o destino (outra API compatível) |
 | RF-N05 | Documentação deste lado | README do monorepo com a seção de integração (subir o compose de integração, nome da rede, base URL `http://backend:8080/v1`, conflito de porta com o `mcp-host`) |
 
@@ -53,11 +53,11 @@ O projeto do Node-RED não conhece o AgentCore: só recebe a base URL, a chave e
  | :8080       |   | :80 → 3000   |          | :1880, /data = ./node-red-data |
  +------+------+   +------+-------+          +------------+-------------+
         |                 |                               |
-        +-------- rede Docker "agentcore-net" ------------+
+        +-------- rede Docker "agent-server-net" ------------+
                  node-red chama http://backend:8080/v1 com Bearer <AGENT_API_KEYS>
 ```
 
-O compose de integração cria a rede com nome fixo. O Node-RED entra nela como rede externa. A ordem de subida é: primeiro o AgentCore, depois o Node-RED.
+O compose de integração cria a rede com nome fixo. O Node-RED entra nela como rede externa. A ordem de subida é: primeiro o Agent Server, depois o Node-RED.
 
 **Pasta do Node-RED:** só instruções e o diretório de dados. O README pode trazer o `docker run` e um `docker-compose.yml` de exemplo para copiar. O `node-red-data/` é montado em `/data`; o container roda com uid 1000, o mesmo do usuário da máquina.
 

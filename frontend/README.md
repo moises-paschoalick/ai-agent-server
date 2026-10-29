@@ -1,6 +1,6 @@
-# AgentCore Playground (frontend)
+# Agent Server Playground (frontend)
 
-Web playground for the AgentCore sync API: chat with the agent, play the client side of a tool call (see the call and its arguments, send the result), and manage threads, tools, the system prompt and the model.
+Web playground for the Agent Server sync API: chat with the agent, play the client side of a tool call (see the call and its arguments, send the result), and manage threads, tools, the system prompt and the model.
 
 It also manages the `/v1` assistants: the **Assistant** dropdown at the top of the sidebar lists every page of `GET /v1/assistants`, newest first, with create (+), edit (✎) and delete (🗑, with confirmation). The editor (`AssistantEditor`) has every field; tools are a JSON list in the OpenAI format and metadata a JSON object, both checked before sending, and backend errors stay in the editor. Updates are partial (`POST /v1/assistants/{id}`), so `response_format`, which the editor does not show, is kept. The editor has a checkbox per system tool (`GET /tools`, `kind` `system`): checking one adds `{"type":"function","function":{"name":"..."}}` to the tools JSON; in the sidebar, declared system tools show with a lock and the server's definition. The selection lives in `hooks/useAssistants.ts` and writes nothing to the backend. With an assistant picked, the model, system instructions and tools of the sidebar are its own and save to it (`POST /v1/assistants/{id}`); "Sem assistant" shows the global settings (`/model`, `/system-prompt`, `/tools`). Threads belong to no assistant (as in OpenAI): every message goes to `POST /chat` with the picked `assistant_id`, and "new thread" only clears the chat until the first message creates it. The thread menu (`ThreadMenu`) in the chat header lists `GET /threads/summaries` grouped by the last assistant that answered (the picked one first, "Sem assistant" last), with search, new thread, history and delete; opening a thread picks that assistant, and picking an assistant opens the most recent thread it answered. Debug mode (`</>`) is at the right of the chat header; it also shows the time to the first piece of text (`ttft_ms`) and the total time of each answer. The left panel closes with the button in its header and reopens from the chat header.
 
@@ -39,8 +39,8 @@ npm run build       # dist/
 With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, every page and `/api` need basic auth. Turn it on before exposing the frontend publicly: anyone who can open it can use the API through the proxy.
 
 ```bash
-docker build -t agentcore-frontend .
-docker run -p 3000:80 -e BACKEND_URL=http://host.docker.internal:8080 -e AGENT_API_KEY=... agentcore-frontend
+docker build -t agent-server-frontend .
+docker run -p 3000:80 -e BACKEND_URL=http://host.docker.internal:8080 -e AGENT_API_KEY=... agent-server-frontend
 ```
 
 From the repository root, `docker compose up --build` runs it together with the backend.

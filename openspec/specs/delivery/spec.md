@@ -50,7 +50,7 @@ O repositório SHALL ter um `docker-compose.yml` na raiz que:
 - **THEN** `http://localhost:3000` abre o front, e uma mensagem enviada por ele recebe a resposta do backend
 
 #### Scenario: Compose com Postgres
-- **WHEN** o usuário roda `docker compose --profile postgres up --build` com `AGENT_STORE=postgres` e `DATABASE_URL=postgresql://agentcore:agentcore@postgres:5432/agentcore` no `.env`
+- **WHEN** o usuário roda `docker compose --profile postgres up --build` com `AGENT_STORE=postgres` e `DATABASE_URL=postgresql://agent:agent@postgres:5432/agent` no `.env`
 - **THEN** uma conversa feita no front continua depois de `docker compose up -d --force-recreate backend`
 
 ### Requirement: CI com os testes

@@ -1,5 +1,5 @@
-// Exemplos de cliente Java do AgentCore. Rodar a partir da raiz do repositório:
-//   AGENTCORE_API_KEY=<chave> backend/gradlew -p examples/java run
+// Exemplos de cliente Java do Agent Server. Rodar a partir da raiz do repositório:
+//   AGENT_API_KEY=<chave> backend/gradlew -p examples/java run
 plugins {
 	id 'application'
 }
@@ -15,7 +15,7 @@ repositories {
 }
 
 dependencies {
-	// SDK oficial da OpenAI: o mesmo código fala com a OpenAI ou com o AgentCore, trocando só a base URL e a chave
+	// SDK oficial da OpenAI: o código escrito para a Assistants API fala com o Agent Server trocando só a base URL e a chave
 	implementation 'com.openai:openai-java:4.80.0'
 }
 

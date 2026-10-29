@@ -11,7 +11,7 @@ import { AssistantConfig, Message, MessageRole, Thread, ToolDefinition } from '.
 import { apiService, StreamError } from './services/api';
 import { applyDelta, failStream, finishStream, modelOptions, toThreads, toTools } from './services/mappers';
 
-const STREAM_KEY = 'agentcore.streamResponses';
+const STREAM_KEY = 'agentServer.streamResponses';
 
 /** Message of the backend error (error.message) when there is one. */
 const errorMessage = (err: unknown, fallback: string) =>

@@ -1,7 +1,7 @@
 # 002 — Provedores de LLM
 
 **Fase:** 2 · **Depende de:** 001 · **Change OpenSpec sugerida:** `multi-provider-llm`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-6, D-11), §6, §10, R-6..R-9
+**Fonte:** `docs/prds/master-spec.md` §3 (D-6, D-11), §6, §10, R-6..R-9
 **Status:** concluída (change `archive/2026-10-26-multi-provider-llm`) · D-11 confirmada
 
 ## Objetivo

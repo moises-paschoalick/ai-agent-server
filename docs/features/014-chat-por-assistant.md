@@ -1,7 +1,7 @@
 # 014 — Chat por assistant e menu de threads
 
 **Fase:** 11 · **Depende de:** 013 · **Change OpenSpec:** `assistant-scoped-chat`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-22, D-23), §4 Fase 11, §11, §16 (CA-16), §18 (R-15)
+**Fonte:** `docs/prds/master-spec.md` §3 (D-22, D-23), §4 Fase 11, §11, §16 (CA-16), §18 (R-15)
 
 ## Objetivo
 

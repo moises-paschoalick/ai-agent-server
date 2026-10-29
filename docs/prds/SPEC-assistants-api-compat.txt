@@ -185,7 +185,7 @@ SUMÁRIO
                          v
                    ChatModel (LlmConfig: OpenRouter)  --> OpenRouter
 
-5.2 Pacotes (com.agentcore)
+5.2 Pacotes (ai.agent)
 
   config/
     LlmConfig.java             bean ChatModel (único arquivo com OpenAiChatModel)
@@ -610,7 +610,7 @@ SUMÁRIO
 
 12.2 Serialização
 
-  /v1   (V1ErrorAdvice, @RestControllerAdvice(basePackages="com.agentcore.api.v1"))
+  /v1   (V1ErrorAdvice, @RestControllerAdvice(basePackages="ai.agent.api.v1"))
         {"error":{"message","type","param","code"}}
   resto (SyncErrorAdvice)
         {"error":{"message","code"}}

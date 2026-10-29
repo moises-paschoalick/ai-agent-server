@@ -1,7 +1,7 @@
 # 006 — Segurança do /v1
 
 **Fase:** 5 · **Depende de:** 001 · **Change OpenSpec sugerida:** `api-key-security`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-2, D-12), §12.2, RNF-01, RNF-07
+**Fonte:** `docs/prds/master-spec.md` §3 (D-2, D-12), §12.2, RNF-01, RNF-07
 **Status:** concluída (change `archive/2026-10-26-api-key-security`) · Q-3: toda rota exige chave, exceto `GET /health` · Q-8: sem chaves sobe e responde 401
 
 ## Objetivo

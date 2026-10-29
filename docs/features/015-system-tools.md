@@ -1,7 +1,7 @@
 # 015 — Catálogo de system tools e opt-in por assistant
 
 **Fase:** 12 · **Depende de:** 014 · **Change OpenSpec sugerida:** `system-tools-catalog`
-**Fonte:** `docs/prds/agentcore-master-spec.md` §3 (D-24, D-25), §4 Fase 12, §16 (CA-17), §18 (R-16)
+**Fonte:** `docs/prds/master-spec.md` §3 (D-24, D-25), §4 Fase 12, §16 (CA-17), §18 (R-16)
 
 ## Objetivo
 

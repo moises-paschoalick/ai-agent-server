@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Playground web do AgentCore: uma interface para conversar com o agente pelo contrato síncrono, simular o ciclo de tools do cliente e gerenciar threads, tools, prompt de sistema e modelo. É servido de forma que a API key do backend nunca chegue ao navegador.
+Playground web do Agent Server: uma interface para conversar com o agente pelo contrato síncrono, simular o ciclo de tools do cliente e gerenciar threads, tools, prompt de sistema e modelo. É servido de forma que a API key do backend nunca chegue ao navegador.
 
 ## Requirements
 

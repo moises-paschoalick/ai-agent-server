@@ -1,8 +1,8 @@
--- Book Keeper (Node-RED + Telegram): dados do bot num schema próprio, no mesmo PostgreSQL do AgentCore.
+-- Book Keeper (Node-RED + Telegram): dados do bot num schema próprio, no mesmo PostgreSQL do Agent Server.
 -- psql "$DATABASE_URL" -f book-keeper-schema.sql
 CREATE SCHEMA IF NOT EXISTS bookkeeper;
 
--- Usuários do Telegram e a thread do AgentCore de cada um
+-- Usuários do Telegram e a thread do Agent Server de cada um
 CREATE TABLE IF NOT EXISTS bookkeeper.users (
     id          bigserial   PRIMARY KEY,
     telegram_id bigint      NOT NULL UNIQUE,
