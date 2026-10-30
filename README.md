@@ -12,6 +12,7 @@ frontend/    Playground (React, Vite, Tailwind): chat, client tool cycle, thread
 e2e/         Node-RED end-to-end suite with a mock LLM, and the provider smoke test
 docs/        Master spec and features      openspec/   Specs and changes (OpenSpec)
 docker-compose.yml      backend + frontend        docker-compose.e2e.yml   E2E suite
+Dockerfile              single image: backend + frontend in one container (see docs/deployment.md)
 .env.example            one .env at the root for everything
 ```
 
@@ -186,6 +187,15 @@ At the top of the sidebar, the **Assistant** dropdown lists every `/v1` assistan
 
 ### Docker
 
+**Single image** (one container, lowest hosting cost): the root `Dockerfile` puts the backend and the playground behind one nginx on one port, with data in `/data` or in PostgreSQL. See [`docs/deployment.md`](docs/deployment.md), which also covers using your own PostgreSQL server and scaling.
+
+```bash
+docker build -t agent-server .
+docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=... -v agent-server-data:/data agent-server
+```
+
+**Separate images**, with Compose:
+
 ```bash
 docker compose up --build        # reads .env; frontend on :3000, backend on :8080
 ```
@@ -203,12 +213,14 @@ docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agent-ser
 
 ### Railway
 
-Two services from this repository:
+**One service** (single image): root directory `/`, a volume at `/data` and `RAILWAY_RUN_UID=0` (Railway mounts volumes as root), or PostgreSQL instead of the volume. See [`docs/deployment.md`](docs/deployment.md#railway).
+
+Or **two services** from this repository:
 
 1. **Backend**: root directory `backend`. Railway builds `backend/Dockerfile` and injects `PORT`, which the server uses. Set the variables from [`.env.example`](.env.example): at least `AGENT_API_KEYS` and the key of the default provider. For data that survives redeploys, add a PostgreSQL service (the template with pgvector, so RAG can use it later) and set `AGENT_STORE=postgres` and `DATABASE_URL=${{Postgres.DATABASE_URL}}` on the backend: everything, conversations included, goes there, and no volume is needed. Without it (`AGENT_STORE=memory`), add a volume at `/app/data`, or every redeploy erases tools and assistants; conversations are lost on every restart either way. Optional: the health check path `/health`.
 2. **Frontend**: root directory `frontend`. Set `BACKEND_URL` to the backend's private address (e.g. `http://<backend-service>.railway.internal:<port>`), `AGENT_API_KEY` to one of the backend keys and, before giving it a public domain, `FRONTEND_USER` and `FRONTEND_PASSWORD`: anyone who can open the frontend can use the API through its proxy and read, change or delete every assistant.
 
-Run a **single instance**, with either store: the lock per thread, the run worker and the cancel flags are local to the process. With `memory`, a restart also loses threads and runs (clients get 404 and start a new thread). Keep the database private: it holds conversations and prompts; the audit trail holds neither text nor keys.
+Run a **single instance**, with either store: the lock per thread, the run worker and the cancel flags are local to the process (see [Scaling](docs/deployment.md#scaling)). With `memory`, a restart also loses threads and runs (clients get 404 and start a new thread). Keep the database private: it holds conversations and prompts; the audit trail holds neither text nor keys.
 
 ## 🧪 Tests
 
@@ -536,7 +548,7 @@ backend/src/main/java/ai/agent/
 
 With `AGENT_STORE=memory`, conversations (threads) and runs are kept in memory and are lost on restart, and tools and assistants are saved under `data/`; with `postgres`, all of it is in the database.
 
-Outside `backend/src/`: `backend/Dockerfile`, `docker-compose.yml` (backend + frontend), `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, `backend/src/test/resources/contract/` (contract fixtures), and [`examples/`](examples/) (client examples: n8n flows, Node-RED, Python, JavaScript, Java).
+Outside `backend/src/`: `backend/Dockerfile`, `Dockerfile` and `docker/single/` (single image: backend + frontend behind nginx), `docker-compose.yml` (backend + frontend), `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, `backend/src/test/resources/contract/` (contract fixtures), and [`examples/`](examples/) (client examples: n8n flows, Node-RED, Python, JavaScript, Java).
 
 ```
 frontend/
