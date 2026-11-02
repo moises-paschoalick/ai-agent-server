@@ -2,7 +2,7 @@
 
 A snapshot of what the repository delivers today, item by item, and an assessment of what is actually useful. Sources: [`README.md`](../README.md), [`docs/features/check-list.md`](features/check-list.md) and the code in `backend/` and `frontend/`.
 
-**Agent Server** is an agent server in Java 21, Spring Boot and LangChain4j, with a web playground, in a monorepo.
+**Agent Server** is an agent server in Java 21, Spring Boot and LangChain4j, with a web playground, in a monorepo. Licensed under [Apache 2.0](../LICENSE).
 
 ---
 
@@ -12,7 +12,7 @@ A snapshot of what the repository delivers today, item by item, and an assessmen
 | --- | --- | --- |
 | 1 | **OpenAI Assistants-compatible `/v1` API** | assistants, threads, messages and runs with polling, `requires_action` and `submit_tool_outputs`. An OpenAI client moves over by changing only the base URL, the key and the `assistant_id` (tested with the official Java SDK in [`examples/java`](../examples/java/)). |
 | 2 | **Sync contract `/chat` + `/tools/result`** | a simpler API without polling: returns a `message` or a `tool_call`, and the client answers with the tool result. |
-| 3 | **SSE streaming on `/chat`** ([018](features/018-streaming-respostas.md)) | a `delta` for each piece of text, then a final `message`, `tool_call` or `error`. In progress on the `feat/chat-streaming` branch. |
+| 3 | **SSE streaming on `/chat`** ([018](features/018-streaming-respostas.md)) | a `delta` for each piece of text, then a final `message`, `tool_call` or `error`. Merged in PR #13. |
 | 4 | **Multiple providers** | OpenAI, OpenRouter, xAI, Anthropic and Gemini, plus any OpenAI-compatible API through configuration alone. The model is chosen as `provider:model` and supports aliases. |
 | 5 | **Client tools (dynamic)** | CRUD on `/tools` with a JSON schema. The server asks for the call and the client runs it (Node-RED, n8n, an SDK). |
 | 6 | **System tools** | run on the server: `get_current_datetime`, `calculate` (exact decimals), `date_calc` (business days and Brazilian holidays) and `convert_timezone`. Each assistant can choose which ones it uses (opt-in, `AGENT_SYSTEM_TOOLS_MODE`). |
@@ -34,7 +34,7 @@ A snapshot of what the repository delivers today, item by item, and an assessmen
 
 ### High value: the core of the project
 
-- **Compatible `/v1` + multiple providers (items 1 and 4).** This is what sets the project apart: code written for the OpenAI Assistants API runs with Claude, Gemini, Grok or any model through OpenRouter, without a rewrite. With OpenAI's announced deprecation of the Assistants API, anyone who still has clients on that API needs somewhere to go. To check: the README and the Java example say the same code "runs on OpenAI" (`AGENT_BASE_URL=https://api.openai.com/v1`), which may no longer hold.
+- **Compatible `/v1` + multiple providers (items 1 and 4).** This is what sets the project apart: code written for the OpenAI Assistants API runs with Claude, Gemini, Grok or any model through OpenRouter, without a rewrite. OpenAI shut the Assistants API down on 2026-08-26, so anyone who still has clients on that API needs somewhere to go.
 - **Client tools + `/chat` (items 5 and 2).** This is what connects the agent to real systems through Node-RED or n8n, without putting credentials on the server.
 - **Postgres + audit trail (items 8 and 9).** Without them it cannot be used in production. Per-call auditing of tokens and latency helps with cost and diagnosis.
 - **E2E and smoke test (item 12).** This is what keeps the OpenAI compatibility from breaking.
@@ -51,7 +51,7 @@ A snapshot of what the repository delivers today, item by item, and an assessmen
 - **`/ai/joke` (item 15).** `/health` already covers the use case; it only makes sense as a real LLM test.
 - **Global `/system-prompt` and `/model` (item 16).** Legacy once assistants existed; the in-memory state is confusing.
 - **`examples/js` and `examples/python` (item 14).** Either they get content or they go.
-- **Docs (item 17).** The volume is large and part of the [checklist](features/check-list.md) is out of date: 012 shows as "next", 018 as "proposed", the schedule has future dates for features already delivered, and some merges are marked as pending.
+- **Docs (item 17).** The volume is large and part of the [checklist](features/check-list.md) is out of date: the schedule has future dates for features already delivered, and some archives are marked "commit pending". 012 (Node-RED integration) is the only feature still open.
 
 ---
 
