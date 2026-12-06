@@ -31,13 +31,16 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ✅ arquivada em 2026-10-26 |
 | 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ✅ arquivada em 2026-10-26 (CA-12 pendente) |
 | 011 | [Frontend e monorepo](011-frontend.md) | `monorepo-frontend` | 005, 006, 009 | 3 d | ✅ arquivada em 2026-10-26 (CI pendente) |
-| 012 | [Node-RED 5 e integração](012-node-red-integracao.md) | `node-red-integration` | 009, 011 | 1 d | ⬜ próxima |
+| 012 | [Node-RED 5 e integração](012-node-red-integracao.md) | `node-red-integration` | 009, 011 | 1 d | 🟡 implementada em 2026-11-05 (falta archive) |
 | 013 | [Assistants: armazenamento e front](013-assistants-no-front.md) | `assistants-web-view` | 007, 011 | 1,5 d | ✅ arquivada em 2026-10-27 |
 | 014 | [Chat por assistant e menu de threads](014-chat-por-assistant.md) | `assistant-scoped-chat` | 013 | 2 d | ✅ arquivada em 2026-10-27 |
 | 015 | [System tools: catálogo e opt-in](015-system-tools.md) | `system-tools-catalog` | 014 | 2 d | ✅ arquivada em 2026-10-28 |
 | 016 | [Gerador de tools com o modelo](016-gerador-de-tools.md) | `tool-generator` | 015 | 1,5 d | ✅ arquivada em 2026-10-28 |
 | 017 | [Persistência no PostgreSQL e auditoria](017-postgres-persistencia.md) | `postgres-store` | 016 | 3,5 d | ✅ arquivada em 2026-10-28 |
 | 018 | [Streaming das respostas](018-streaming-respostas.md) | `chat-streaming` | 017 | 2,5 d | ✅ arquivada em 2026-10-29 |
+| 019 | [UI de fluxo e canal Telegram](019-ui-flow.md) | `telegram-channel` | 018 | 7 d | 🚧 em implementação desde 2026-12-06 (falta o teste com bot real) |
+| 020 | [Áudio e imagem nos canais](020-midia-nos-canais.md) | `channel-media` | 019 | 5 d | 🚧 em implementação desde 2026-12-06 (falta o teste com bot real) |
+| 021 | [Áudio e PDF no chat](021-arquivos-no-chat.md) | `chat-files` | 020 | 7 d | 🚧 implementada em 2026-12-06 (falta o teste no Telegram com bot real) |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 
@@ -78,6 +81,9 @@ Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes
    015 --> 016 Gerador de tools com o modelo
    016 --> 017 Persistência no PostgreSQL e auditoria
    017 --> 018 Streaming das respostas
+   018 --> 019 UI de fluxo e canal Telegram
+   019 --> 020 Áudio e imagem nos canais
+   020 --> 021 Áudio e PDF no chat
 ```
 
 A 010 é pequena e vem primeiro: vira o teste rápido de que o modelo responde durante a 002.
@@ -328,14 +334,14 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 
 - **Feature:** [012-node-red-integracao.md](012-node-red-integracao.md) · **Master:** §3 (D-18, D-19), §4 Fase 9, §15.5, §16 (CA-14), §18 (R-13)
 - **Change:** [`node-red-integration`](../../openspec/changes/node-red-integration/) · **Specs:** `e2e-node-red` (Node-RED 5) · `delivery` (compose de integração)
-- **Fora do repositório:** `~/Desktop/DEV/node-red/` (`node-red-data/` + README)
+- **Fora do repositório:** `~/Desktop/DEV/node-red-local/` (`node-red-data/` + README)
 
 - [x] `/opsx:propose node-red-integration`
-- [ ] RF-N01 E2E com Node-RED 5.0.9
-- [ ] RF-N02 compose de integração com a rede `agent-server-net`
-- [ ] RF-N03 pasta `~/Desktop/DEV/node-red/` sem referência ao Agent Server
-- [ ] RF-N04 instruções de integração no README do Node-RED
-- [ ] RF-N05 seção de integração no README do monorepo
+- [x] RF-N01 E2E com Node-RED 5.0.9
+- [x] RF-N02 compose de integração com a rede `agent-server-net`
+- [x] RF-N03 pasta `~/Desktop/DEV/node-red-local/` sem referência ao Agent Server
+- [x] RF-N04 instruções de integração no README do Node-RED
+- [x] RF-N05 seção de integração no README do monorepo
 - [ ] `/opsx:archive` + commit
 
 ### 013 — Armazenamento dos assistants e listagem no front ✅
@@ -530,7 +536,7 @@ Fecham o projeto (master §16).
 - [x] CA-11 ciclo síncrono pelo front-web → 011
 - [ ] CA-12 mesmo assistant em 3 tipos de provedor → 009 (OpenAI ✅; Anthropic e Gemini aguardam chaves)
 - [x] CA-13 `docker compose up --build` sobe front e back; ciclo pelo front sem chave no navegador → 011
-- [ ] CA-14 flow no Node-RED 5 do projeto separado completa C1–C8 pela rede compartilhada → 012
+- [x] CA-14 flow no Node-RED 5 do projeto separado completa C1–C8 pela rede compartilhada → 012 (orders e retry com OpenAI real, 2026-11-05)
 - [x] CA-15 assistant cadastrado pelo `/v1` aparece no front e sobrevive a restart → 013
 - [x] CA-16 mensagens com assistants diferentes respondem cada uma com o seu, inclusive na mesma thread, e aparecem agrupadas no menu → 014
 - [x] CA-17 `declared`: assistant só com `calculate` faz a conta e não recebe `get_current_datetime` → 015

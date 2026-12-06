@@ -1,0 +1,241 @@
+# Spec Delta
+
+## Purpose
+
+Permite que um assistant atenda pessoas no Telegram sem um integrador externo: o servidor recebe a mensagem, executa o assistant, envia a resposta e mostra o estado de cada etapa.
+
+## ADDED Requirements
+
+### Requirement: Cadastro de canal
+O sistema SHALL permitir criar, listar, ler, editar e apagar canais em `/channels`, com nome, token do bot, `assistant_id`, grupo exigido (opcional), texto de recusa, texto de falha e a opção de mostrar o bot digitando (ligada por padrão). Ao criar ou trocar o token, o sistema confere o token no Telegram e guarda o id e o nome de usuário do bot. Todo canal nasce inativo.
+
+#### Scenario: Criar canal
+- **WHEN** o cliente envia `POST /channels` com um token válido e um assistant existente
+- **THEN** a resposta traz o canal com id `chn_...`, o nome de usuário do bot e o estado `inactive`
+
+#### Scenario: Token recusado
+- **WHEN** o Telegram recusa o token informado
+- **THEN** a resposta é 400, cita o campo `bot_token` e nenhum canal é criado
+
+#### Scenario: Assistant inexistente
+- **WHEN** o `assistant_id` informado não existe
+- **THEN** a resposta é 400, cita `assistant_id` e nada é gravado
+
+#### Scenario: Bot já cadastrado
+- **WHEN** outro canal já usa o mesmo bot
+- **THEN** a resposta é 409 e nenhum canal é criado
+
+#### Scenario: Trocar token com canal ativo
+- **WHEN** o cliente envia um token novo para um canal ativo
+- **THEN** a resposta é 409 e o canal continua com o token anterior
+
+#### Scenario: Apagar canal
+- **WHEN** o cliente apaga um canal
+- **THEN** o bot deixa de ser atendido, os contatos e as mensagens do canal são removidos e as threads continuam existindo
+
+### Requirement: Proteção do token do bot
+O sistema SHALL gravar o token do bot cifrado com a chave de `AGENT_SECRETS_KEY`. O token nunca aparece inteiro em respostas da API, nem em mensagens de erro ou logs; a API mostra só o começo (parte do id público do bot) e os 4 últimos caracteres, para reconhecê-lo. Sem a chave, o servidor sobe normalmente e só o uso de canais fica indisponível.
+
+#### Scenario: Leitura do canal
+- **WHEN** o cliente lê um canal
+- **THEN** a resposta não contém o token inteiro, só a indicação de que ele está configurado e as suas pontas, como `123456…WXYZ`
+
+#### Scenario: Chave ausente
+- **WHEN** `AGENT_SECRETS_KEY` não está definida e o cliente tenta criar um canal
+- **THEN** a resposta é 400 com uma mensagem que cita `AGENT_SECRETS_KEY`
+
+#### Scenario: Chave trocada
+- **WHEN** o servidor sobe com uma chave diferente da que cifrou o token de um canal ativo
+- **THEN** o servidor sobe e esse canal fica em `error`, pedindo o token de novo
+
+### Requirement: Ativação do canal
+O sistema SHALL ativar e desativar canais por `POST /channels/{id}/activate` e `POST /channels/{id}/deactivate`. Se o bot tiver um webhook registrado, a ativação só o remove com `replace_webhook: true`. Desativar interrompe o recebimento, e as mensagens já recebidas terminam de ser processadas.
+
+#### Scenario: Ativar
+- **WHEN** o cliente ativa o canal de um bot sem webhook
+- **THEN** o canal passa a receber mensagens e o estado chega a `connected`
+
+#### Scenario: Bot com webhook
+- **WHEN** o bot tem um webhook e o cliente ativa o canal sem `replace_webhook`
+- **THEN** a resposta é 409, informa que outra integração usa o bot e o webhook continua registrado
+
+#### Scenario: Substituir webhook
+- **WHEN** o cliente repete a ativação com `replace_webhook: true`
+- **THEN** o webhook é removido, sem descartar as mensagens pendentes, e o canal é ativado
+
+### Requirement: Estado da conexão
+Cada canal SHALL informar o estado da conexão: `inactive`, `connecting`, `connected` ou `error`, com a descrição do último erro. Falhas temporárias são repetidas com espera crescente. Um token recusado para as tentativas até que o canal seja ativado de novo.
+
+#### Scenario: Telegram fora do ar
+- **WHEN** o Telegram não responde e depois volta
+- **THEN** o canal mostra `error` durante a falha e volta a `connected` sem ação do usuário
+
+#### Scenario: Bot em uso por outro processo
+- **WHEN** outro processo consulta as mensagens do mesmo bot
+- **THEN** o canal mostra `error` com uma descrição que cita o conflito
+
+#### Scenario: Token revogado
+- **WHEN** o token é revogado com o canal ativo
+- **THEN** o canal fica em `error` e as tentativas param
+
+### Requirement: Recebimento de mensagens
+O canal ativo SHALL registrar cada mensagem de texto recebida em chat privado antes de confirmá-la ao Telegram, e processá-la uma única vez. Mensagens de grupos, edições e conteúdo que não é texto são ignorados.
+
+#### Scenario: Texto em chat privado
+- **WHEN** uma pessoa envia um texto ao bot
+- **THEN** a mensagem aparece no acompanhamento do canal e segue para a execução
+
+#### Scenario: Entrega repetida
+- **WHEN** o Telegram entrega a mesma mensagem duas vezes
+- **THEN** só um registro e uma resposta são criados
+
+#### Scenario: Mensagem de grupo
+- **WHEN** alguém escreve num grupo em que o bot está
+- **THEN** nada é registrado nem respondido
+
+### Requirement: Acesso por grupo
+Com um grupo exigido, o canal SHALL atender só quem participa dele, conferindo a participação no Telegram e reutilizando o resultado por no máximo 10 minutos. Sem grupo exigido, atende qualquer pessoa.
+
+#### Scenario: Participante
+- **WHEN** um participante do grupo envia uma mensagem
+- **THEN** a mensagem é aceita e o assistant é executado
+
+#### Scenario: Não participante
+- **WHEN** quem não participa do grupo envia uma mensagem
+- **THEN** a pessoa recebe o texto de recusa, a etapa 1 fica `rejected` e nenhuma thread ou run é criada
+
+#### Scenario: Consulta impossível
+- **WHEN** o Telegram não permite ao bot consultar o grupo
+- **THEN** a etapa 1 fica `failed` com o motivo, a pessoa recebe o texto de falha e o assistant não é executado
+
+### Requirement: Thread do contato
+O sistema SHALL manter uma thread por contato em cada canal, criada na primeira mensagem aceita. Trocar o assistant do canal inicia uma thread nova com cada contato na mensagem seguinte, e as anteriores continuam existindo. As threads de canal são threads comuns, visíveis nas rotas existentes.
+
+#### Scenario: Segunda mensagem
+- **WHEN** um contato já atendido envia outra mensagem
+- **THEN** o assistant recebe o histórico da conversa anterior
+
+#### Scenario: Assistant trocado
+- **WHEN** o assistant do canal é trocado e um contato já atendido envia outra mensagem
+- **THEN** o novo assistant responde em uma thread nova, sem o histórico do anterior
+
+#### Scenario: Mesma pessoa em dois canais
+- **WHEN** a mesma pessoa escreve para os bots de dois canais
+- **THEN** cada canal usa uma thread própria
+
+#### Scenario: Thread apagada
+- **WHEN** a thread do contato foi apagada e ele envia outra mensagem
+- **THEN** uma thread nova é criada e a mensagem é respondida
+
+### Requirement: Execução do assistant
+Cada mensagem aceita SHALL gerar uma run do assistant do canal na thread do contato. O sistema processa uma mensagem por vez por contato, na ordem de chegada, e contatos diferentes em paralelo. Durante a execução, o Telegram mostra o bot digitando, se a opção do canal estiver ligada.
+
+#### Scenario: Digitando desligado
+- **WHEN** a opção está desligada e um contato envia uma mensagem
+- **THEN** a resposta chega sem que o bot apareça digitando
+
+#### Scenario: Mensagens seguidas
+- **WHEN** um contato envia duas mensagens antes da primeira resposta
+- **THEN** a segunda fica `queued` até a primeira terminar, e as duas são respondidas na ordem
+
+#### Scenario: Contatos diferentes
+- **WHEN** a run de um contato demora e outro contato envia uma mensagem
+- **THEN** o segundo é atendido sem esperar o primeiro
+
+#### Scenario: Thread ocupada por outro cliente
+- **WHEN** a thread tem uma run ativa criada pelo `/v1`
+- **THEN** a mensagem espera essa run terminar antes de ser executada
+
+#### Scenario: Run esperando tool do cliente
+- **WHEN** a run fica em `requires_action` e o resultado é enviado por `submit_tool_outputs`
+- **THEN** a run continua e a resposta final é enviada ao contato
+
+### Requirement: Envio da resposta
+Quando a run termina `completed`, o canal SHALL enviar ao contato o texto da resposta daquela run, em partes de até 4096 caracteres, na ordem. Negrito, itálico, código, títulos, listas, citações e links em Markdown aparecem com a formatação do Telegram; se ele recusar a formatação, o texto vai sem ela. Quando o Telegram pede espera, o canal aguarda o tempo indicado e tenta de novo, até 3 vezes.
+
+#### Scenario: Resposta com Markdown
+- **WHEN** a resposta é `O pedido **A-1001** foi enviado`
+- **THEN** o contato vê "A-1001" em negrito, sem asteriscos
+
+#### Scenario: Resposta curta
+- **WHEN** a run termina com um texto de 200 caracteres
+- **THEN** o contato recebe uma mensagem com esse texto e a etapa 3 fica `sent`
+
+#### Scenario: Resposta longa
+- **WHEN** a resposta tem 9000 caracteres
+- **THEN** o contato recebe o texto completo em mais de uma mensagem, na ordem
+
+#### Scenario: Contato bloqueou o bot
+- **WHEN** o Telegram recusa o envio porque o contato bloqueou o bot
+- **THEN** a etapa 3 fica `failed` com o motivo
+
+### Requirement: Aviso quando não há resposta
+Quando a run termina em `failed`, `cancelled`, `expired` ou `incomplete`, não pode ser criada ou não produz texto, o canal SHALL enviar ao contato o texto de falha. O aviso não traz detalhes técnicos.
+
+#### Scenario: Run falhou
+- **WHEN** a run termina `failed`
+- **THEN** o contato recebe o texto de falha, a etapa 3 fica `notice_sent` e o erro aparece só no acompanhamento
+
+#### Scenario: Assistant apagado
+- **WHEN** o assistant do canal foi apagado e chega uma mensagem
+- **THEN** o contato recebe o texto de falha e o acompanhamento mostra que o assistant não existe
+
+### Requirement: Acompanhamento das mensagens
+`GET /channels/{id}/messages` SHALL listar as mensagens do canal, da mais nova para a mais antiga, com paginação por `limit` e `after`. Cada item traz o contato, o texto, o horário, os ids de thread e run e o estado das três etapas: mensagem, run e saída.
+
+#### Scenario: Mensagem respondida
+- **WHEN** uma mensagem foi respondida
+- **THEN** o item mostra a etapa 1 `accepted`, a run `completed` e a etapa 3 `sent`
+
+#### Scenario: Run em andamento
+- **WHEN** a run ainda está em execução
+- **THEN** o item mostra o status atual da run e a etapa 3 `pending`
+
+#### Scenario: Canal inexistente
+- **WHEN** o cliente lista as mensagens de um canal que não existe
+- **THEN** a resposta é 404
+
+### Requirement: Cancelar mensagem
+`POST /channels/{id}/messages/{messageId}/cancel` SHALL cancelar uma mensagem em fila ou com run ativa. O contato recebe o texto de falha, e a próxima mensagem dele segue normalmente.
+
+#### Scenario: Run ativa
+- **WHEN** o cliente cancela uma mensagem com run `in_progress`
+- **THEN** a run termina `cancelled`, a resposta do modelo não é enviada e o contato recebe o texto de falha
+
+#### Scenario: Mensagem em fila
+- **WHEN** o cliente cancela uma mensagem que ainda não tem run
+- **THEN** nenhuma run é criada para ela
+
+#### Scenario: Mensagem terminada
+- **WHEN** o cliente cancela uma mensagem já respondida
+- **THEN** a resposta é 409 e nada muda
+
+### Requirement: Tentar de novo
+`POST /channels/{id}/messages/{messageId}/retry` SHALL repetir só a etapa que falhou. Se a run terminou `completed` e o envio falhou, envia as partes que faltam, sem nova run. Se a run não terminou `completed`, cria uma nova run, sem repetir a mensagem do usuário na thread. Nova run só vale para a última mensagem do contato.
+
+#### Scenario: Envio falhou
+- **WHEN** a run terminou `completed`, o envio falhou e o cliente tenta de novo
+- **THEN** a resposta já gerada é enviada e nenhuma run é criada
+
+#### Scenario: Run falhou
+- **WHEN** a run falhou e o cliente tenta de novo
+- **THEN** uma nova run é criada, a thread tem a mensagem do usuário uma única vez e o item passa a mostrar a nova run
+
+#### Scenario: Contato já enviou outra mensagem
+- **WHEN** a run falhou, o contato enviou outra mensagem depois e o cliente tenta repetir a primeira
+- **THEN** a resposta é 409 e nenhuma run é criada
+
+#### Scenario: Mensagem respondida
+- **WHEN** o cliente tenta repetir uma mensagem já respondida
+- **THEN** a resposta é 409
+
+### Requirement: Retenção das mensagens de canal
+O sistema SHALL apagar uma vez por dia as mensagens de canal terminadas há mais tempo que `AGENT_CHANNELS_RETENTION` (padrão 30 dias). Apagar uma thread apaga também as mensagens de canal ligadas a ela.
+
+#### Scenario: Mensagem antiga
+- **WHEN** uma mensagem terminou há 31 dias, com a retenção padrão
+- **THEN** ela deixa de aparecer no acompanhamento, e a thread do contato continua existindo
+
+#### Scenario: Thread apagada
+- **WHEN** o cliente apaga a thread de um contato
+- **THEN** as mensagens de canal dessa thread deixam de aparecer

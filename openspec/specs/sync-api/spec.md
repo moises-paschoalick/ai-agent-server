@@ -25,7 +25,7 @@ O sistema SHALL devolver em `GET /threads` 200 com a lista dos ids de todas as c
 - **THEN** a lista contém o `conversation_id` criado
 
 ### Requirement: Histórico de conversa existente
-O sistema SHALL devolver em `GET /threads/{id}/history` 200 com as mensagens visíveis da conversa (do usuário e respostas de texto do assistente), em ordem de criação, cada uma com `role` e `content`; tool calls e resultados de tool não aparecem.
+O sistema SHALL devolver em `GET /threads/{id}/history` 200 com as mensagens visíveis da conversa (do usuário e respostas de texto do assistente), em ordem de criação, cada uma com `role`, `content` e `images` (lista vazia quando a mensagem não tem imagem); tool calls e resultados de tool não aparecem. Cada item de `images` é o caminho `/media/{id}` da imagem guardada, ou o data URL quando a mensagem foi gravada antes do armazenamento de mídia, com a imagem embutida.
 
 #### Scenario: Thread nova sem mensagens
 - **WHEN** o cliente consulta o histórico de uma thread recém-criada
@@ -34,6 +34,16 @@ O sistema SHALL devolver em `GET /threads/{id}/history` 200 com as mensagens vis
 #### Scenario: Conversa com system tool
 - **WHEN** o usuário envia uma mensagem, o modelo usa `get_current_datetime` e depois responde em texto
 - **THEN** o histórico tem exatamente duas mensagens: a do usuário e a resposta em texto
+
+#### Scenario: Mensagem com imagem
+- **WHEN** o usuário enviou "o que tem aqui?" com uma imagem PNG e o modelo respondeu
+- **THEN** a mensagem do usuário no histórico tem `content` "o que tem aqui?" e `images` com um caminho `/media/med_...`
+- **AND** `GET` desse caminho devolve a imagem PNG enviada
+- **AND** a resposta do modelo tem `images` vazia
+
+#### Scenario: Mensagem antiga com imagem embutida
+- **WHEN** a thread tem uma mensagem gravada antes do armazenamento de mídia, com a imagem embutida
+- **THEN** o `images` dessa mensagem traz o data URL `data:image/png;base64,...` da imagem, como antes
 
 ### Requirement: Conversa inexistente responde 404
 O sistema SHALL responder 404 no formato de erro síncrono, com `code` `not_found`, a qualquer operação sobre uma conversa que não existe, sem criá-la implicitamente.
@@ -64,7 +74,7 @@ O sistema SHALL remover a conversa em `DELETE /threads/{id}` e responder 200 com
 - **THEN** a resposta é 404 com `code` `not_found`
 
 ### Requirement: Chat responde com o modelo
-O sistema SHALL responder a `POST /chat` com `{"conversation_id","prompt"}` (ambos obrigatórios, senão 400) gravando a mensagem do usuário e executando o motor do agente com o modelo e o prompt de sistema globais e o catálogo de tools. Uma resposta em texto devolve 200 `{"type":"message","content":"<texto>","metadata":{"latency_ms","total_tokens","model"}}`.
+O sistema SHALL responder a `POST /chat` com `{"conversation_id","prompt","images"?}` gravando a mensagem do usuário e executando o motor do agente com o modelo e o prompt de sistema globais e o catálogo de tools. `conversation_id` é obrigatório, e a mensagem precisa de `prompt` ou de pelo menos uma imagem em `images` (senão 400). Uma resposta em texto devolve 200 `{"type":"message","content":"<texto>","metadata":{"latency_ms","total_tokens","model"}}`.
 
 #### Scenario: Resposta do modelo
 - **WHEN** o cliente envia `POST /chat` numa conversa existente e o modelo responde "Olá!"
@@ -77,6 +87,14 @@ O sistema SHALL responder a `POST /chat` com `{"conversation_id","prompt"}` (amb
 
 #### Scenario: Campo antigo
 - **WHEN** o cliente envia `{"conversationId":"thread_x","prompt":"oi"}`
+- **THEN** a resposta é 400 com `code` `invalid_request`
+
+#### Scenario: Só imagem
+- **WHEN** o cliente envia `{"conversation_id":"thread_x","images":["data:image/png;base64,..."]}`, sem `prompt`
+- **THEN** a mensagem do usuário é gravada com a imagem e sem texto, e o modelo responde normalmente
+
+#### Scenario: Sem prompt e sem imagem
+- **WHEN** o cliente envia `{"conversation_id":"thread_x","images":[]}`
 - **THEN** a resposta é 400 com `code` `invalid_request`
 
 ### Requirement: Limite de rodadas no chat
@@ -224,7 +242,7 @@ Provedores sem chave não entram. Como as demais rotas, exige a API key.
 - **THEN** a resposta é 404 e o modelo não é chamado
 
 ### Requirement: Resumo das threads
-O sistema SHALL expor `GET /threads/summaries` → 200 com `[{conversation_id, created_at, assistant_id, title, message_count, last_activity_at}]`, da atividade mais recente para a mais antiga. Datas em segundos; `last_activity_at` é a última mensagem ou `created_at`. `assistant_id` é o do assistant que respondeu por último (por `/chat` ou por uma run do `/v1`), senão null. `title` é a primeira mensagem do usuário (até 80 caracteres) ou null; `message_count` conta as mensagens visíveis.
+O sistema SHALL expor `GET /threads/summaries` → 200 com `[{conversation_id, created_at, assistant_id, title, message_count, last_activity_at}]`, da atividade mais recente para a mais antiga. Datas em segundos; `last_activity_at` é a última mensagem ou `created_at`. `assistant_id` é o do assistant que respondeu por último (por `/chat` ou por uma run do `/v1`), senão null. `title` é o texto da primeira mensagem do usuário (até 80 caracteres), `[image]` quando ela só tem imagem, ou null; `message_count` conta as mensagens visíveis.
 
 #### Scenario: Thread do front
 - **WHEN** o cliente cria uma thread e envia "qual o tempo em Campinas?" com um `assistant_id`
@@ -237,6 +255,10 @@ O sistema SHALL expor `GET /threads/summaries` → 200 com `[{conversation_id, c
 #### Scenario: Thread vazia
 - **WHEN** a thread não tem mensagens
 - **THEN** `title` é null, `message_count` é 0 e `last_activity_at` é igual a `created_at`
+
+#### Scenario: Primeira mensagem só com imagem
+- **WHEN** a primeira mensagem do usuário tem uma imagem e nenhum texto
+- **THEN** o `title` do resumo é `[image]`
 
 ### Requirement: Resposta em streaming
 `POST /chat` e `POST /tools/result` SHALL aceitar o campo opcional `stream` (booleano).
@@ -292,3 +314,26 @@ O `metadata` das respostas `message` SHALL trazer `ttft_ms`, com e sem streaming
 #### Scenario: TTFT com streaming
 - **WHEN** o cliente envia `POST /chat` com `stream: true` e o modelo demora para terminar
 - **THEN** o `message` final tem `ttft_ms` menor que `latency_ms`
+
+### Requirement: Validação de imagens da mensagem
+Cada imagem de uma mensagem SHALL ser um data URL base64 de `image/png`, `image/jpeg`, `image/webp` ou `image/gif`, com até 5 MB depois de decodificada, e cada mensagem tem no máximo 4 imagens. Fora disso, a resposta é 400 `invalid_request` com o motivo, e nada é gravado. Vale para `POST /chat`, com ou sem streaming, e para as mensagens do `/v1`.
+
+#### Scenario: Tipo não suportado
+- **WHEN** o cliente envia uma imagem `data:image/bmp;base64,...`
+- **THEN** a resposta é 400 com `code` `invalid_request`, a mensagem cita os tipos aceitos e o histórico não muda
+
+#### Scenario: Imagem grande demais
+- **WHEN** o cliente envia uma imagem PNG de 6 MB
+- **THEN** a resposta é 400 com `code` `invalid_request` e a mensagem cita o limite de 5 MB
+
+#### Scenario: Imagens demais
+- **WHEN** o cliente envia 5 imagens na mesma mensagem
+- **THEN** a resposta é 400 com `code` `invalid_request` e a mensagem cita o limite de 4
+
+#### Scenario: Base64 inválido
+- **WHEN** o cliente envia `data:image/png;base64,` seguido de texto que não é base64
+- **THEN** a resposta é 400 com `code` `invalid_request`
+
+#### Scenario: URL externa
+- **WHEN** o cliente envia `https://exemplo.com/foto.png` como imagem
+- **THEN** a resposta é 400 com `code` `invalid_request` e a mensagem diz que só data URLs são aceitos
