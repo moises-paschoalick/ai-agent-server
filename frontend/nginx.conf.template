@@ -23,6 +23,8 @@ server {
 
     location /api/ {
         proxy_pass ${BACKEND_URL}/;
+        # A /chat message with 4 images of 5 MB is about 27 MB in base64 (the nginx default is 1 MB)
+        client_max_body_size 30m;
         # Replaces whatever the browser sent, including its basic auth credentials
         proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
         proxy_set_header Host $proxy_host;

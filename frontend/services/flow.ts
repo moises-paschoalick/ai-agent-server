@@ -1,0 +1,171 @@
+import type { Edge, Node } from '@xyflow/react';
+import { formatDuration } from './files';
+import type { AudioReply, Channel, ChannelMessage, ChannelMessagePage } from '../types';
+
+export type Step = 'message' | 'run' | 'output';
+export type Tone = 'ok' | 'active' | 'error' | 'idle';
+
+export type StepNode = Node<
+  {
+    step: Step;
+    title: string;
+    /** How the step is configured, one line each. */
+    lines: string[];
+    /** State of the selected message in this step; null without one. */
+    status: string | null;
+    error: string | null;
+  },
+  'step'
+>;
+
+const OK = ['accepted', 'completed', 'sent', 'connected'];
+const ACTIVE = ['queued', 'reading', 'in_progress', 'requires_action', 'cancelling', 'sending', 'connecting'];
+const ERROR = ['failed', 'rejected', 'cancelled', 'expired', 'incomplete', 'notice_sent', 'error'];
+
+export function toneOf(status: string | null): Tone {
+  if (!status) return 'idle';
+  if (OK.includes(status)) return 'ok';
+  if (ACTIVE.includes(status)) return 'active';
+  return ERROR.includes(status) ? 'error' : 'idle';
+}
+
+/** Status of each step as shown; a message refused in step 1 has no run, and a run may fail to be created. */
+export function stepsOf(m: ChannelMessage): Record<Step, { status: string; error: string | null }> {
+  const noRun = m.run.error ? 'failed' : ['queued', 'reading', 'accepted'].includes(m.message.status) ? 'pending' : 'skipped';
+  return {
+    message: m.message,
+    run: { status: m.run.status ?? noRun, error: m.run.error },
+    output: m.output,
+  };
+}
+
+/** "Audio 0:04", "Image" or "PDF"; null for a text message. */
+export function mediaLabel(m: ChannelMessage): string | null {
+  if (!m.media) return null;
+  if (m.media.type === 'image') return 'Image';
+  if (m.media.type === 'document') return 'PDF';
+  const s = m.media.duration;
+  return s === null ? 'Audio' : `Audio ${formatDuration(s)}`;
+}
+
+const readsLine = (c: Channel) => {
+  const media = [c.transcription_model && 'audio', c.image_model && 'images', c.read_pdf && 'PDF'].filter(Boolean);
+  return media.length ? `Reads ${['text', ...media.slice(0, -1)].join(', ')} and ${media[media.length - 1]}` : 'Reads only text';
+};
+
+const ANSWERS: Record<AudioReply, string> = {
+  never: 'Answers in text',
+  on_audio: 'Answers audio with text and audio',
+  always: 'Answers in text and audio',
+};
+
+/** The fixed flow of a channel, with the path of the selected message, if any. */
+export function toFlow(channel: Channel, assistantName: string | null, message: ChannelMessage | null): { nodes: StepNode[]; edges: Edge[] } {
+  const steps = message && stepsOf(message);
+  const node = (step: Step, index: number, title: string, lines: string[]): StepNode => ({
+    id: step,
+    type: 'step',
+    position: { x: index * 340, y: 0 },
+    data: { step, title, lines, status: steps?.[step].status ?? null, error: steps?.[step].error ?? null },
+  });
+  const edge = (source: Step, target: Step, travelled: boolean, moving: boolean): Edge => ({
+    id: `${source}-${target}`,
+    source,
+    target,
+    animated: moving,
+    focusable: false,
+    style: { stroke: travelled ? '#10b981' : '#4b5563', strokeWidth: travelled ? 2.5 : 1.5 },
+  });
+  const reachedRun = steps?.message.status === 'accepted';
+  const reachedOutput = reachedRun && steps?.output.status !== 'pending';
+  return {
+    nodes: [
+      node('message', 0, '1. Message', [
+        `@${channel.bot.username}`,
+        channel.required_group_id ? `Only members of ${channel.required_group_id}` : 'Anyone can write',
+        readsLine(channel),
+        ...(channel.keep_files ? ['Keeps the files received'] : []),
+        channel.typing ? 'Shows "typing…"' : 'Does not show "typing…"',
+      ]),
+      node('run', 1, '2. Run', [assistantName ?? `Assistant not found: ${channel.assistant_id}`, 'One thread per contact']),
+      node('output', 2, '3. Output', [ANSWERS[channel.audio_reply], `Without one: "${channel.failure_text}"`]),
+    ],
+    edges: [
+      edge('message', 'run', reachedRun, reachedRun && toneOf(steps!.run.status) === 'active'),
+      edge('run', 'output', !!reachedOutput, steps?.output.status === 'sending'),
+    ],
+  };
+}
+
+export interface LoadedMessages {
+  items: ChannelMessage[];
+  hasMore: boolean;
+}
+
+/** The refreshed first page, keeping the older messages already loaded below it. */
+export function refreshMessages(current: LoadedMessages, first: ChannelMessagePage): LoadedMessages {
+  const last = first.has_more ? current.items.findIndex((m) => m.id === first.last_id) : -1;
+  const older = last < 0 ? [] : current.items.slice(last + 1);
+  return older.length ? { items: [...first.data, ...older], hasMore: current.hasMore } : { items: first.data, hasMore: first.has_more };
+}
+
+/** Body of the channel form: an empty token is not sent, so the current one is kept. */
+export function channelBody(form: ChannelForm): Record<string, unknown> {
+  return {
+    name: form.name.trim(),
+    assistant_id: form.assistantId,
+    required_group_id: form.groupId.trim() || null,
+    refusal_text: form.refusalText,
+    failure_text: form.failureText,
+    typing: form.typing,
+    transcription_model: form.transcriptionModel?.trim() || null,
+    image_model: form.imageModel || null,
+    read_pdf: form.readPdf,
+    keep_files: form.keepFiles,
+    audio_reply: form.audioReply,
+    ...(form.audioReply === 'never' ? {} : { speech_model: form.speechModel.trim(), speech_voice: form.speechVoice.trim() }),
+    ...(form.token.trim() ? { bot_token: form.token.trim() } : {}),
+  };
+}
+
+export interface ChannelForm {
+  name: string;
+  token: string;
+  assistantId: string;
+  groupId: string;
+  refusalText: string;
+  failureText: string;
+  typing: boolean;
+  /** null: off. Empty: on, with the model still to be chosen. */
+  transcriptionModel: string | null;
+  imageModel: string | null;
+  readPdf: boolean;
+  keepFiles: boolean;
+  audioReply: AudioReply;
+  speechModel: string;
+  speechVoice: string;
+}
+
+/** Suggestions only: GET /v1/models does not list audio models, and any name can be typed. */
+export const TRANSCRIPTION_MODELS = ['openai:gpt-4o-mini-transcribe', 'openai:gpt-4o-transcribe', 'openai:whisper-1'];
+export const SPEECH_MODELS = ['openai:gpt-4o-mini-tts', 'openai:tts-1', 'openai:tts-1-hd'];
+export const SPEECH_VOICES = ['alloy', 'ash', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer'];
+
+export function toChannelForm(channel: Channel | null, assistantId: string | null): ChannelForm {
+  return {
+    name: channel?.name ?? '',
+    token: '',
+    assistantId: channel?.assistant_id ?? assistantId ?? '',
+    groupId: channel?.required_group_id ?? '',
+    refusalText: channel?.refusal_text ?? '',
+    failureText: channel?.failure_text ?? '',
+    typing: channel?.typing ?? true,
+    transcriptionModel: channel?.transcription_model ?? null,
+    imageModel: channel?.image_model ?? null,
+    readPdf: channel?.read_pdf ?? false,
+    keepFiles: channel?.keep_files ?? false,
+    audioReply: channel?.audio_reply ?? 'never',
+    speechModel: channel?.speech_model ?? SPEECH_MODELS[0],
+    speechVoice: channel?.speech_voice ?? SPEECH_VOICES[0],
+  };
+}

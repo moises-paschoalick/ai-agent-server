@@ -37,4 +37,37 @@ class AgentLlmPropertiesTest {
         assertThat(properties.aliases().get("fast").model()).isEqualTo("openrouter:meta-llama/llama-3.3-70b-instruct:free");
         assertThat(properties.aliases().get("fast").temperature()).isEqualTo(0.2);
     }
+
+    @Test
+    void discoveryDefaultsWhenNothingIsSet() {
+        AgentLlmProperties properties = new Binder(new MapConfigurationPropertySource(Map.of(
+                "agent.llm.default", "openai:m",
+                "agent.llm.providers.openai.type", "openai-compatible")))
+                .bindOrCreate("agent.llm", AgentLlmProperties.class);
+
+        assertThat(properties.discovery()).isEqualTo(AgentLlmProperties.Discovery.DEFAULTS);
+        assertThat(properties.discovery().enabled()).isTrue();
+        assertThat(properties.discovery().ttl()).isEqualTo(Duration.ofHours(1));
+        assertThat(properties.discovery().failureTtl()).isEqualTo(Duration.ofMinutes(1));
+        assertThat(properties.discovery().timeout()).isEqualTo(Duration.ofSeconds(5));
+        assertThat(properties.discovers("openai")).isTrue();
+    }
+
+    @Test
+    void bindsDiscoveryAndTheProviderOverride() {
+        AgentLlmProperties properties = new Binder(new MapConfigurationPropertySource(Map.of(
+                "agent.llm.default", "openai:m",
+                "agent.llm.discovery.enabled", "false",
+                "agent.llm.discovery.ttl", "10m",
+                "agent.llm.providers.openai.type", "openai-compatible",
+                "agent.llm.providers.openrouter.type", "openai-compatible",
+                "agent.llm.providers.openrouter.discover", "true")))
+                .bindOrCreate("agent.llm", AgentLlmProperties.class);
+
+        assertThat(properties.discovery().enabled()).isFalse();
+        assertThat(properties.discovery().ttl()).isEqualTo(Duration.ofMinutes(10));
+        assertThat(properties.discovery().failureTtl()).isEqualTo(Duration.ofMinutes(1));
+        assertThat(properties.discovers("openai")).isFalse();
+        assertThat(properties.discovers("openrouter")).isTrue();
+    }
 }

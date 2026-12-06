@@ -4,7 +4,9 @@ import ai.agent.memory.ConversationStore;
 import ai.agent.memory.StoredMessage;
 import ai.agent.support.StubChatModel;
 import com.jayway.jsonpath.JsonPath;
+import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.TimeoutException;
 import dev.langchain4j.model.output.TokenUsage;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +17,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+
+import java.util.Base64;
+import java.util.Collections;
 
 import static ai.agent.support.StubChatModel.call;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +40,8 @@ class ChatControllerTest {
     private StubChatModel model;
     @Autowired
     private ConversationStore conversations;
+    @Autowired
+    private ai.agent.media.MediaStore media;
 
     private String threadId;
 
@@ -123,5 +130,71 @@ class ChatControllerTest {
     void timeoutReturns504() throws Exception {
         model.enqueueFailure(new TimeoutException("slow"));
         chat("oi").andExpect(status().isGatewayTimeout()).andExpect(jsonPath("$.error.code").value("timeout"));
+    }
+
+    private static final String PNG = "data:image/png;base64,iVBORw0KGgo=";
+
+    private ResultActions chatJson(String fields) throws Exception {
+        return mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"conversation_id\":\"" + threadId + "\"," + fields + "}"));
+    }
+
+    @Test
+    void promptWithImageIsStoredAndSentToTheModel() throws Exception {
+        model.enqueueText("Um gato.");
+        chatJson("\"prompt\":\"o que é isto?\",\"images\":[\"" + PNG + "\"]")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("Um gato."));
+
+        StoredMessage user = conversations.messages(threadId).getFirst();
+        assertThat(user.content()).isEqualTo("o que é isto?");
+        assertThat(user.images()).singleElement().satisfies(image -> {
+            assertThat(image.mimeType()).isEqualTo("image/png");
+            assertThat(media.find(image.mediaId())).hasValueSatisfying(c -> assertThat(c.bytes())
+                    .isEqualTo(java.util.Base64.getDecoder().decode("iVBORw0KGgo=")));
+        });
+        assertThat(((UserMessage) model.requests().getFirst().messages().getFirst()).contents())
+                .last().isInstanceOf(ImageContent.class);
+    }
+
+    @Test
+    void imageWithoutPromptIsAccepted() throws Exception {
+        model.enqueueText("Uma foto.");
+        chatJson("\"images\":[\"" + PNG + "\"]").andExpect(status().isOk());
+
+        StoredMessage user = conversations.messages(threadId).getFirst();
+        assertThat(user.content()).isEmpty();
+        assertThat(user.images()).hasSize(1);
+    }
+
+    @Test
+    void noPromptAndNoImageIsRejected() throws Exception {
+        chatJson("\"images\":[]")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid_request"));
+    }
+
+    @Test
+    void invalidImageIsRejectedAndNothingIsWritten() throws Exception {
+        chatJson("\"prompt\":\"oi\",\"images\":[\"data:image/bmp;base64,Qk0=\"]")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid_request"))
+                .andExpect(jsonPath("$.error.message").value(org.hamcrest.Matchers.containsString("image/png")));
+        chatJson("\"prompt\":\"oi\",\"images\":[\"https://exemplo.com/foto.png\"]")
+                .andExpect(status().isBadRequest());
+
+        assertThat(conversations.messages(threadId)).isEmpty();
+        assertThat(model.requests()).isEmpty();
+    }
+
+    @Test
+    void fourImagesOfAlmostFiveMegabytesFitInOneRequest() throws Exception {
+        String big = "data:image/png;base64," + Base64.getEncoder().encodeToString(new byte[5 * 1024 * 1024 - 1024]);
+        String images = String.join(",", Collections.nCopies(4, "\"" + big + "\""));
+        model.enqueueText("ok");
+
+        chatJson("\"prompt\":\"quatro\",\"images\":[" + images + "]").andExpect(status().isOk());
+
+        assertThat(conversations.messages(threadId).getFirst().images()).hasSize(4);
     }
 }

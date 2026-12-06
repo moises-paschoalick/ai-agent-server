@@ -45,6 +45,19 @@ describe('apiService', () => {
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'GET', headers: undefined, body: undefined });
   });
 
+  it('sends images only when the message has some', async () => {
+    const fetchMock = answer(200, { type: 'message', content: 'ok' });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiService.sendMessage('thread_1', 'o que é isto?', null, { images: ['data:image/png;base64,AAA'] });
+    await apiService.sendMessage('thread_1', 'oi', null);
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      conversation_id: 'thread_1', prompt: 'o que é isto?', images: ['data:image/png;base64,AAA'],
+    });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ conversation_id: 'thread_1', prompt: 'oi' });
+  });
+
   it('sends the assistant of the message to /chat, and nothing when there is none', async () => {
     const fetchMock = answer(200, { type: 'message', content: 'oi' });
     vi.stubGlobal('fetch', fetchMock);
@@ -71,7 +84,17 @@ describe('apiService', () => {
   it('reports an unreachable backend', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
 
-    await expect(apiService.getModels()).rejects.toMatchObject({ status: 0, message: 'Backend unreachable. Is it running?' });
+    await expect(apiService.listModels()).rejects.toMatchObject({ status: 0, message: 'Backend unreachable. Is it running?' });
+  });
+
+  it('lists the models of GET /v1/models', async () => {
+    const model = { id: 'openrouter:google/gemini-3-flash-preview', object: 'model', created: 0, owned_by: 'openrouter',
+      display_name: 'Gemini 3 Flash Preview', context_window: 1048576, favorite: false };
+    const fetchMock = answer(200, { object: 'list', data: [model] });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiService.listModels()).resolves.toEqual([model]);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/models');
   });
 
   it('encodes path segments', async () => {
@@ -177,6 +200,17 @@ describe('apiService', () => {
       });
       expect(pieces).toEqual(['Olá ', 'mundo']);
       expect(reply).toEqual({ type: 'message', content: 'Olá mundo', metadata: { ttft_ms: 5 } });
+    });
+
+    it('streams a message with images in the images field', async () => {
+      const fetchMock = sse('event: message\ndata: {"type":"message","content":"Um gato."}\n\n');
+      vi.stubGlobal('fetch', fetchMock);
+
+      await apiService.sendMessageStream('thread_1', '', null, () => {}, undefined, { images: ['data:image/png;base64,AAA'] });
+
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+        conversation_id: 'thread_1', prompt: '', images: ['data:image/png;base64,AAA'], stream: true,
+      });
     });
 
     it('resolves with a tool_call and streams the tool result too', async () => {

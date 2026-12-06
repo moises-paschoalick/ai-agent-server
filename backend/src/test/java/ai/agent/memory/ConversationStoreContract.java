@@ -202,4 +202,27 @@ public abstract class ConversationStoreContract {
         assertThat(info).isEqualTo(store.thread(id));
         assertThat(info.metadata()).containsOnly(Map.entry("user", "u-1"), Map.entry("channel", "node-red"));
     }
+
+    @Test
+    protected void userMessageKeepsItsImagesAfterReopening() {
+        String id = store.create();
+        List<MessageImage> images = List.of(new MessageImage("image/png", "iVBORw0KGgo="), new MessageImage("image/jpeg", "/9j/4AAQ"));
+        store.append(id, StoredMessage.user(id, "", images));
+
+        List<StoredMessage> messages = reopen().messages(id);
+        assertThat(messages).singleElement().satisfies(m -> {
+            assertThat(m.content()).isEmpty();
+            assertThat(m.images()).isEqualTo(images);
+        });
+    }
+
+    @Test
+    void threadStartedWithOnlyAnImageIsTitledImage() {
+        String id = store.create();
+        store.append(id, StoredMessage.user(id, "", List.of(new MessageImage("image/png", "iVBORw0KGgo="))));
+        store.append(id, StoredMessage.user(id, "e agora?"));
+
+        assertThat(reopen().summaries()).filteredOn(s -> s.id().equals(id)).singleElement()
+                .satisfies(s -> assertThat(s.title()).isEqualTo("[image]"));
+    }
 }

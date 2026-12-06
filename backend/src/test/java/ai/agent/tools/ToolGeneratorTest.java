@@ -77,4 +77,10 @@ class ToolGeneratorTest {
         assertThatThrownBy(() -> generator.parse("{\"name\":\"ping\",\"parameters\":{\"type\":\"string\"}}"))
                 .isInstanceOf(ToolGenerator.InvalidTool.class).hasMessageContaining("object");
     }
+
+    @Test
+    void internalToolNameIsRefused() {
+        assertThatThrownBy(() -> generator.parse("{\"name\":\"generate_image\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}"))
+                .hasMessageContaining("internal tool");
+    }
 }

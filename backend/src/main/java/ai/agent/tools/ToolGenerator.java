@@ -1,5 +1,6 @@
 package ai.agent.tools;
 
+import ai.agent.tools.internal.InternalToolExecutor;
 import ai.agent.engine.LlmFailures;
 import ai.agent.errors.ApiException;
 import ai.agent.errors.LlmUpstreamException;
@@ -110,6 +111,9 @@ public class ToolGenerator {
         if (systemTools.isSystem(name)) {
             throw new InvalidTool("'" + name + "' is the name of a system tool, choose another name");
         }
+        if (InternalToolExecutor.RESERVED.contains(name)) {
+            throw new InvalidTool("'" + name + "' is the name of an internal tool, choose another name");
+        }
         Object description = object.get("description");
         if (description != null && !(description instanceof String)) {
             throw new InvalidTool("description must be a string");
@@ -140,7 +144,8 @@ public class ToolGenerator {
     }
 
     private String systemPrompt() {
-        String reserved = String.join(", ", systemTools.definitions().stream().map(ToolDefinition::name).toList());
+        String reserved = String.join(", ", java.util.stream.Stream.concat(
+                systemTools.definitions().stream().map(ToolDefinition::name), InternalToolExecutor.RESERVED.stream().sorted()).toList());
         return """
                 You design function tools for an AI assistant. The user describes what a tool should do; \
                 answer with only one JSON object, no text around it:

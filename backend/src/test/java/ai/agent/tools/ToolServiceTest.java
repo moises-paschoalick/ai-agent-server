@@ -23,4 +23,16 @@ class ToolServiceTest {
         assertThat(service.specifications()).extracting(ToolSpecification::name)
                 .containsExactly("get_weather", "get_order_status", "list_orders", "calculate", "convert_timezone", "date_calc", "get_current_datetime");
     }
+
+    @Test
+    void internalToolNameIsReservedEvenWhileTheToolIsOff() {
+        Clock clock = Clock.systemUTC();
+        ToolService service = new ToolService(new FileToolRepository(dir.toString(), clock),
+                new SystemToolExecutor(clock, "UTC"));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.create(
+                        new ToolDefinition.Request("generate_image", null, null, null)))
+                .isInstanceOf(ai.agent.errors.ConflictException.class);
+        assertThat(service.list()).extracting(ToolView::name).doesNotContain("generate_image");
+    }
 }

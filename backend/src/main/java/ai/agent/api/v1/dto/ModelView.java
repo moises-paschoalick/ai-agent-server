@@ -1,0 +1,23 @@
+package ai.agent.api.v1.dto;
+
+import ai.agent.llm.ModelEntry;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.annotation.JsonNaming;
+
+import java.util.List;
+
+/**
+ * OpenAI "model" object plus the fields the selector uses: {@code display_name},
+ * {@code context_window} and {@code input_modalities} (null when unknown) and {@code favorite}.
+ */
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+@JsonInclude(JsonInclude.Include.ALWAYS)
+public record ModelView(String id, String object, long created, String ownedBy, String displayName,
+                        Integer contextWindow, boolean favorite, List<String> inputModalities) {
+
+    public static ModelView of(ModelEntry entry) {
+        return new ModelView(entry.id(), "model", entry.created(), entry.ownedBy(), entry.displayName(),
+                entry.contextWindow(), entry.favorite(), entry.inputModalities());
+    }
+}

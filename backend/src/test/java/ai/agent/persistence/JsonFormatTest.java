@@ -1,5 +1,8 @@
 package ai.agent.persistence;
 
+import ai.agent.memory.MessageImage;
+import ai.agent.media.MediaKind;
+import ai.agent.memory.MessageFile;
 import ai.agent.memory.StoredMessage;
 import ai.agent.memory.ToolCall;
 import org.junit.jupiter.api.Test;
@@ -26,7 +29,43 @@ class JsonFormatTest {
 
         assertThat(Json.read(v1, StoredMessage.class)).isEqualTo(new StoredMessage("msg_1", "thread_1",
                 StoredMessage.Role.ASSISTANT, "", List.of(new ToolCall("call_1", "get_order_status", "{\"order_id\":\"A-1001\"}")),
-                null, null, "turn_1", "run_1", "asst_1", 1_793_000_000L, Map.of("k", "v")));
+                null, null, "turn_1", "run_1", "asst_1", 1_793_000_000L, Map.of("k", "v"), List.of(), List.of()));
+    }
+
+    @Test
+    void storedMessageWithFiles() {
+        String v3 = """
+                {"id":"msg_4","threadId":"thread_1","role":"USER","content":"","toolCalls":[],"createdAt":1793000000,"metadata":{},"images":[],
+                 "files":[{"name":"nota.pdf","kind":"DOCUMENT","mimeType":"application/pdf","mediaId":"med_1","text":"Total"}]}
+                """;
+
+        StoredMessage message = Json.read(v3, StoredMessage.class);
+        assertThat(message.files()).containsExactly(new MessageFile("nota.pdf", MediaKind.DOCUMENT, "application/pdf", "med_1", "Total"));
+        assertThat(Json.read(Json.write(message), StoredMessage.class)).isEqualTo(message);
+    }
+
+    @Test
+    void storedMessageWithImages() {
+        String v2 = """
+                {"id":"msg_3","threadId":"thread_1","role":"USER","content":"o que é isto?","toolCalls":[],
+                 "toolCallId":null,"toolName":null,"turnId":null,"runId":null,"assistantId":null,
+                 "createdAt":1793000000,"metadata":{},"images":[{"mimeType":"image/png","data":"iVBORw0KGgo="}]}
+                """;
+
+        StoredMessage read = Json.read(v2, StoredMessage.class);
+        assertThat(read.images()).containsExactly(new MessageImage("image/png", "iVBORw0KGgo="));
+        assertThat(Json.read(Json.write(read), StoredMessage.class)).isEqualTo(read);
+    }
+
+    @Test
+    void storedMessageWithMediaReferences() {
+        StoredMessage message = StoredMessage.user("thread_1", "e isto?",
+                List.of(MessageImage.stored("image/png", "med_1"), MessageImage.stored("image/jpeg", "med_2")));
+
+        String json = Json.write(message);
+
+        assertThat(json).contains("\"mediaId\":\"med_1\"").doesNotContain("\"stored\"").doesNotContain("base64");
+        assertThat(Json.read(json, StoredMessage.class)).isEqualTo(message);
     }
 
     @Test
@@ -39,6 +78,7 @@ class JsonFormatTest {
         assertThat(read.content()).isEqualTo("oi");
         assertThat(read.toolCalls()).isEmpty();
         assertThat(read.metadata()).isEmpty();
+        assertThat(read.images()).isEmpty();
     }
 
     @Test

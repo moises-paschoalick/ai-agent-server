@@ -51,6 +51,6 @@ public final class PostgresTestDatabase {
     }
 
     public static void truncate(PostgresDatabase db) {
-        db.jdbc().sql("TRUNCATE assistants, tools, threads, messages, runs, audit_events RESTART IDENTITY CASCADE").update();
+        db.jdbc().sql("TRUNCATE assistants, tools, threads, messages, media, runs, audit_events, channels, channel_contacts, channel_messages RESTART IDENTITY CASCADE").update();
     }
 }

@@ -12,6 +12,14 @@ import ai.agent.memory.ConversationStore;
 import ai.agent.memory.StoredMessage;
 import ai.agent.memory.ToolCall;
 import ai.agent.tools.SchemaConverter;
+import ai.agent.media.MediaItem;
+import ai.agent.media.MediaResolver;
+import ai.agent.media.MediaStore;
+import ai.agent.memory.MessageImage;
+import ai.agent.tools.internal.GeneratedMedia;
+import ai.agent.tools.internal.InternalToolCall;
+import ai.agent.tools.internal.InternalToolExecutor;
+import ai.agent.tools.internal.InternalToolResult;
 import ai.agent.tools.SystemToolExecutor;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
@@ -46,15 +54,29 @@ public class AgentRunner {
     private final SystemToolExecutor systemTools;
     private final int maxToolRounds;
     private final AuditLog audit;
+    private final MediaResolver media;
+    private final InternalToolExecutor internalTools;
+    private final MediaStore mediaStore;
 
     @Autowired
     public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
-                       @Value("${agent.engine.max-tool-rounds:10}") int maxToolRounds, AuditLog audit) {
+                       @Value("${agent.engine.max-tool-rounds:10}") int maxToolRounds, AuditLog audit,
+                       MediaResolver media, InternalToolExecutor internalTools, MediaStore mediaStore) {
         this.conversations = conversations;
         this.gateway = gateway;
         this.systemTools = systemTools;
         this.maxToolRounds = maxToolRounds;
         this.audit = audit;
+        this.media = media;
+        this.internalTools = internalTools;
+        this.mediaStore = mediaStore;
+    }
+
+    /** Without media nor internal tools (tests). */
+    public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
+                       int maxToolRounds, AuditLog audit) {
+        this(conversations, gateway, systemTools, maxToolRounds, audit, MediaResolver.inlineOnly(),
+                InternalToolExecutor.none(), null);
     }
 
     /** Without an audit trail (tests). */
@@ -68,6 +90,9 @@ public class AgentRunner {
         List<ToolSpecification> tools = new ArrayList<>(config.tools());
         systemTools.definitions().stream()
                 .filter(t -> config.systemTools().allows(t.name()))
+                .forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
+        internalTools.definitions().stream()
+                .filter(t -> config.internalTools().allows(t.name()))
                 .forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
         Set<String> dynamicNames = config.tools().stream().map(ToolSpecification::name).collect(Collectors.toSet());
 
@@ -83,7 +108,8 @@ public class AgentRunner {
             long start = System.nanoTime();
             AtomicLong firstPiece = new AtomicLong();
             try {
-                List<ChatMessage> messages = MessageMapper.toChatMessages(config.instructions(), conversations.messages(threadId));
+                List<ChatMessage> messages = MessageMapper.toChatMessages(config.instructions(),
+                        conversations.messages(threadId), media::base64);
                 LlmResult result = ctx.listener() == null
                         ? gateway.chat(config.model(), messages, tools, config.options())
                         : gateway.stream(config.model(), messages, tools, config.options(), piece -> {
@@ -115,8 +141,9 @@ public class AgentRunner {
             AiMessage ai = response.aiMessage();
             if (!ai.hasToolExecutionRequests()) {
                 String text = ai.text() == null ? "" : ai.text();
-                conversations.append(threadId, StoredMessage.assistantText(threadId, text, ctx.runId(), ctx.assistantId()));
-                return new RunOutcome.MessageOutcome(text, usage, rounds, model);
+                List<MessageImage> images = generatedSinceLastVisible(threadId);
+                conversations.append(threadId, StoredMessage.assistantText(threadId, text, ctx.runId(), ctx.assistantId(), images));
+                return new RunOutcome.MessageOutcome(text, usage, rounds, model, images);
             }
 
             String turnId = Ids.newId("turn_");
@@ -131,6 +158,10 @@ public class AgentRunner {
                     String result = executeSystemTool(call);
                     auditTool(threadId, ctx, call.name(), "system", millisSince(toolStart));
                     record(threadId, call, result, turnId, ctx);
+                } else if (internalTools.isInternal(call.name()) && config.internalTools().allows(call.name())) {
+                    long toolStart = System.nanoTime();
+                    runInternalTool(threadId, call, turnId, ctx);
+                    auditTool(threadId, ctx, call.name(), "internal", millisSince(toolStart));
                 } else if (dynamicNames.contains(call.name())) {
                     auditTool(threadId, ctx, call.name(), "client", null);
                     pending.add(call);
@@ -181,6 +212,53 @@ public class AgentRunner {
         } catch (RuntimeException e) {
             return "Error: " + e.getMessage();
         }
+    }
+
+    /**
+     * Runs an internal tool: its media goes to the media store, and its result (text plus a line with
+     * the media ids, never the bytes) is recorded with references to that media.
+     */
+    private void runInternalTool(String threadId, ToolCall call, String turnId, RunContext ctx) {
+        InternalToolResult result;
+        try {
+            result = internalTools.execute(call.name(),
+                    new InternalToolCall(threadId, call.argumentsJson(), imagesSinceLastUserMessage(threadId)));
+        } catch (RuntimeException e) {
+            result = InternalToolResult.failure(e.getMessage() == null ? "the tool failed." : e.getMessage());
+        }
+        List<MessageImage> stored = new ArrayList<>();
+        for (GeneratedMedia generated : result.media()) {
+            MediaItem item = mediaStore.save(threadId, generated.kind(), generated.mimeType(), generated.bytes());
+            stored.add(MessageImage.stored(item.mimeType(), item.id()));
+        }
+        String text = stored.isEmpty() ? result.text() : result.text() + "\nGenerated: "
+                + stored.stream().map(i -> i.mediaId() + " (" + i.mimeType() + ")").collect(Collectors.joining(", "));
+        conversations.append(threadId, StoredMessage.toolResult(threadId, call, text, turnId, ctx.runId(), stored));
+    }
+
+    /** Images of tool results since the last user message (the per-message limit of internal tools). */
+    private int imagesSinceLastUserMessage(String threadId) {
+        List<StoredMessage> history = conversations.messages(threadId);
+        int count = 0;
+        for (int i = history.size() - 1; i >= 0 && history.get(i).role() != StoredMessage.Role.USER; i--) {
+            if (history.get(i).role() == StoredMessage.Role.TOOL) {
+                count += history.get(i).images().size();
+            }
+        }
+        return count;
+    }
+
+    /** Images of tool results after the last visible message, in order: they go with the answer being recorded. */
+    private List<MessageImage> generatedSinceLastVisible(String threadId) {
+        List<StoredMessage> history = conversations.messages(threadId);
+        int start = history.size();
+        while (start > 0 && !history.get(start - 1).visible()) {
+            start--;
+        }
+        return history.subList(start, history.size()).stream()
+                .filter(m -> m.role() == StoredMessage.Role.TOOL)
+                .flatMap(m -> m.images().stream())
+                .toList();
     }
 
     private void record(String threadId, ToolCall call, String result, String turnId, RunContext ctx) {

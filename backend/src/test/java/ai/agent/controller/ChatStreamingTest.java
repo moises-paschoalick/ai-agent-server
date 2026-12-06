@@ -208,7 +208,7 @@ class ChatStreamingTest {
         streaming.delayBetweenPieces(20);
         LeavingResponse response = new LeavingResponse(1);
 
-        controller.chat(new ChatPromptRequest(threadId, "oi", null, true), response);
+        controller.chat(new ChatPromptRequest(threadId, "oi", null, true, null, null, null, null), response);
 
         org.awaitility.Awaitility.await().until(() -> streaming.cancelled() == 1);
         assertThat(conversations.messages(threadId)).extracting(StoredMessage::content).containsExactly("oi");
@@ -253,5 +253,16 @@ class ChatStreamingTest {
                 }
             };
         }
+    }
+
+    @Test
+    void streamingKeepsTheImagesOfTheMessage() throws Exception {
+        model.enqueueText("Um gato.");
+
+        MvcResult result = send("/chat", "{\"conversation_id\":\"" + threadId
+                + "\",\"prompt\":\"o que é isto?\",\"images\":[\"data:image/png;base64,iVBORw0KGgo=\"],\"stream\":true}");
+
+        assertThat(events(result)).last().extracting(Event::name).isEqualTo("message");
+        assertThat(conversations.messages(threadId).getFirst().images()).hasSize(1);
     }
 }

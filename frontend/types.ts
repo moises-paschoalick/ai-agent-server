@@ -15,10 +15,22 @@ export interface ToolDefinition {
   is_system?: boolean;
 }
 
+/** An audio or PDF of a user message; `url` and `text` are null until the server has read it. */
+export interface MessageFile {
+  name: string;
+  type: 'audio' | 'document';
+  url: string | null;
+  /** What the assistant got from the file. */
+  text: string | null;
+}
+
 export interface Message {
   id: string;
   role: MessageRole;
   content: string;
+  /** Images of a user message, as data URLs. */
+  images?: string[];
+  files?: MessageFile[];
   timestamp: number;
   toolDetails?: {
     toolName: string;
@@ -104,4 +116,78 @@ export interface AssistantForm {
   topP: string;
   tools: string; // JSON: list in the OpenAI format
   metadata: string; // JSON object
+}
+
+/** Item of GET /v1/models: `id` is the value for `model`; favorites come first. */
+export interface ModelInfo {
+  id: string;
+  owned_by: string;
+  display_name: string | null;
+  context_window: number | null;
+  favorite: boolean;
+  /** Release date in Unix seconds, 0 when unknown. */
+  created?: number;
+  /** What the model reads ("text", "image", "file"...); null when the provider does not say. */
+  input_modalities?: string[] | null;
+}
+
+/** A step of a channel message, or the connection of a channel; `error` says why it failed. */
+export interface StepState {
+  status: string;
+  error: string | null;
+}
+
+export type AudioReply = 'never' | 'on_audio' | 'always';
+
+/** A Telegram bot answered by an assistant: GET /channels. The token is write-only. */
+export interface Channel {
+  id: string;
+  name: string;
+  bot: { id: number; username: string };
+  /** Start and end of the token, such as 123456…WXYZ; null when the server cannot read it. */
+  bot_token_hint: string | null;
+  assistant_id: string;
+  required_group_id: string | null;
+  refusal_text: string;
+  failure_text: string;
+  /** Shows the bot typing while the assistant answers. */
+  typing: boolean;
+  /** "provider:model" that reads each kind of message; null ignores it. */
+  transcription_model: string | null;
+  image_model: string | null;
+  /** When the answer also goes as a voice message. */
+  audio_reply: AudioReply;
+  speech_model: string | null;
+  speech_voice: string | null;
+  /** PDFs are read; scanned pages need image_model. */
+  read_pdf: boolean;
+  /** The files received are stored until their message is deleted. */
+  keep_files: boolean;
+  active: boolean;
+  connection: StepState;
+}
+
+/** A message received by a channel and its three steps: GET /channels/{id}/messages. */
+export interface ChannelMessage {
+  id: string;
+  created_at: number; // seconds
+  contact: { id: string; name: string };
+  /** What the assistant gets; for files, only the caption until they are read. */
+  text: string;
+  /** null in a text message; duration in seconds, for audio; url null when the file was not kept. */
+  media: { type: 'audio' | 'image' | 'document'; duration: number | null; name: string | null; url: string | null } | null;
+  thread_id: string | null;
+  message: StepState;
+  run: { id: string | null; status: string | null; error: string | null; tool_calls: { id: string; name: string; arguments: string }[] };
+  output: StepState;
+  /** The voice message sent after the text; null when it was not asked for. */
+  audio: StepState | null;
+  can_cancel: boolean;
+  can_retry: boolean;
+}
+
+export interface ChannelMessagePage {
+  data: ChannelMessage[];
+  last_id: string | null;
+  has_more: boolean;
 }

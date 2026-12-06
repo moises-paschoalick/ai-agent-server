@@ -8,6 +8,11 @@ import ai.agent.audit.AuditingRunStore;
 import ai.agent.audit.AuditingToolRepository;
 import ai.agent.audit.InMemoryAuditLog;
 import ai.agent.assistants.FileAssistantRepository;
+import ai.agent.channels.ChannelStore;
+import ai.agent.channels.InMemoryChannelStore;
+import ai.agent.media.InMemoryMediaStore;
+import ai.agent.media.MediaConversationStore;
+import ai.agent.media.MediaStore;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.InMemoryConversationStore;
 import ai.agent.runs.InMemoryRunStore;
@@ -54,13 +59,24 @@ public class StoreConfiguration {
         }
 
         @Bean
-        ConversationStore conversationStore(AuditLog audit) {
-            return new AuditingConversationStore(new InMemoryConversationStore(), audit);
+        MediaStore mediaStore(Clock clock) {
+            return new InMemoryMediaStore(clock);
+        }
+
+        @Bean
+        ConversationStore conversationStore(AuditLog audit, MediaStore media) {
+            return new AuditingConversationStore(new MediaConversationStore(new InMemoryConversationStore(), media), audit);
         }
 
         @Bean
         RunStore runStore(AuditLog audit) {
             return new AuditingRunStore(new InMemoryRunStore(), audit);
+        }
+
+        @Bean
+        ChannelStore channelStore(@Value("${agent.data-dir:./data}") String dataDir, Clock clock, ConversationStore conversations,
+                                  MediaStore media) {
+            return new InMemoryChannelStore(dataDir, clock, conversations::exists, media::delete);
         }
 
         @Bean
@@ -92,13 +108,24 @@ public class StoreConfiguration {
         }
 
         @Bean
-        ConversationStore conversationStore(PostgresDatabase database, Clock clock, AuditLog audit) {
-            return new AuditingConversationStore(new PostgresConversationStore(database, clock), audit);
+        MediaStore mediaStore(PostgresDatabase database, Clock clock) {
+            return new PostgresMediaStore(database, clock);
+        }
+
+        @Bean
+        ConversationStore conversationStore(PostgresDatabase database, Clock clock, AuditLog audit, MediaStore media) {
+            return new AuditingConversationStore(
+                    new MediaConversationStore(new PostgresConversationStore(database, clock), media), audit);
         }
 
         @Bean
         RunStore runStore(PostgresDatabase database, Clock clock, AuditLog audit) {
             return new AuditingRunStore(new PostgresRunStore(database, clock), audit);
+        }
+
+        @Bean
+        ChannelStore channelStore(PostgresDatabase database) {
+            return new PostgresChannelStore(database);
         }
 
         /** Before the web server takes requests: import the files, then close what the last process left running. */

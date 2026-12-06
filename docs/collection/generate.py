@@ -1,0 +1,1378 @@
+#!/usr/bin/env python3
+"""
+Generates the API reference of the Agent Server from one source:
+
+  openapi.yaml                          OpenAPI 3.0 (import into Theneo, Swagger UI, Redoc...)
+  agent-server.postman_collection.json  Postman collection v2.1 (import into Postman or Theneo)
+  agent-server.postman_environment.json Postman environment template (the API key stays empty)
+  api-reference.md                      the same reference and the usage instructions in one Markdown file
+
+Run from anywhere:  python3 docs/collection/generate.py
+Edit ENDPOINTS below when a route changes, then run it again. Never put a real key in this file.
+"""
+import json
+import re
+import uuid
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+PROD_URL = "https://agent-server-production-3922.up.railway.app"
+LOCAL_URL = "http://localhost:8080"
+NODE_RED_URL = "http://localhost:1880"
+
+INTRO = """\
+Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations:
+
+* **Sync API** (`/chat`, `/threads`, `/tools`...): one call per user message; the answer is either a
+  message or a **client tool call** that you execute and send back with `POST /tools/result`.
+  Optional streaming with server-sent events (`"stream": true`).
+* **OpenAI-compatible API** (`/v1`): assistants, threads, messages and runs with polling, in the format
+  of the OpenAI Assistants API. Function tools pause the run in `requires_action` until you call
+  `submit_tool_outputs`.
+
+## Authentication
+
+Every route except `GET /health` needs an API key (one of the server's `AGENT_API_KEYS`):
+
+```
+Authorization: Bearer <your-api-key>
+```
+
+A missing or wrong key answers `401` with `code: invalid_api_key`. On the hosted single image, a
+non-`/v1` route called **without** the header falls through to the playground and answers an HTML
+`401` from nginx, so always send the header.
+
+## Errors
+
+Outside `/v1` errors are `{"error": {"message", "code"}}`; under `/v1` they follow OpenAI:
+`{"error": {"message", "type", "param", "code"}}`.
+
+| Status | code | When |
+|---|---|---|
+| 400 | `invalid_request` | missing or invalid field (`param` names it under `/v1`) |
+| 401 | `invalid_api_key` | missing or wrong API key |
+| 404 | `not_found` | unknown thread, run, assistant, message, tool or route |
+| 405 | `method_not_allowed` | wrong HTTP method |
+| 409 | `conflict` | name already taken, system tool changed, or no pending tool call |
+| 429 | `rate_limit_exceeded` | the model provider's rate limit |
+| 502 | `server_error` | the model provider failed |
+| 503 | `service_unavailable` | the database is unreachable (`AGENT_STORE=postgres`) |
+| 504 | `timeout` | the model call timed out |
+
+## Models
+
+A `model` value is an alias, `provider:model` (`openai:gpt-5.4-mini`, `anthropic:...`, `gemini:...`,
+`openrouter:...`, `xai:...`) or a plain name sent to the default provider. `GET /v1/models` lists the
+favorites configured on the server (default model, aliases, `AGENT_<PROVIDER>_MODELS`) followed by the
+models each active provider publishes, discovered from its own API and cached for an hour
+(`AGENT_LLM_DISCOVERY=false` turns discovery off). `GET /models` lists only the configured ones.
+"""
+
+# ---------------------------------------------------------------- examples (synthetic, never real data)
+
+THREAD_ID = "thread_8fK2mQ1xZr7LpA3sVb9nCd4E"
+ASST_ID = "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs"
+RUN_ID = "run_Po2cKgF1BotHLiThX1gkBi1w"
+MSG_ID = "msg_5izGudaDxQEqVUiHeEYHMLqi"
+CALL_ID = "call_SUpexq2oXWtvquUeqz0JkquK"
+T0 = 1794524506
+
+WEATHER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "city": {"type": "string", "description": "City name, e.g. Campinas"},
+        "unit": {"type": "string", "description": "Temperature unit", "enum": ["celsius", "fahrenheit"]},
+    },
+    "required": ["city"],
+}
+WEATHER_FN = {"type": "function", "function": {
+    "name": "get_weather", "description": "Get the current weather for a city",
+    "parameters": WEATHER_SCHEMA, "strict": None}}
+
+ASSISTANT = {
+    "id": ASST_ID, "object": "assistant", "created_at": T0, "name": "Weather helper",
+    "description": "Answers weather questions", "model": "openai:gpt-5.4-mini",
+    "instructions": "Use get_weather when asked about the weather. Be brief.",
+    "tools": [WEATHER_FN], "tool_resources": {}, "metadata": {"team": "docs"},
+    "temperature": 0.3, "top_p": None, "response_format": None,
+}
+THREAD = {"id": THREAD_ID, "object": "thread", "created_at": T0, "metadata": {"source": "docs"}, "tool_resources": {}}
+
+
+def message(mid, role, text, run_id=None, asst=None, at=T0):
+    return {"id": mid, "object": "thread.message", "created_at": at, "thread_id": THREAD_ID,
+            "status": "completed", "incomplete_details": None, "completed_at": at, "incomplete_at": None,
+            "role": role, "content": [{"type": "text", "text": {"value": text, "annotations": []}}],
+            "assistant_id": asst, "run_id": run_id, "attachments": [], "metadata": {}}
+
+
+USER_MSG = message("msg_mWTbzza2ChzlLISCNJRb8Vrr", "user", "How is the weather in Campinas?")
+ASST_MSG = message(MSG_ID, "assistant", "It is **27°C and sunny** in Campinas.", RUN_ID, ASST_ID, T0 + 4)
+
+
+def run(status, **extra):
+    r = {"id": RUN_ID, "object": "thread.run", "created_at": T0, "thread_id": THREAD_ID,
+         "assistant_id": ASST_ID, "status": status, "required_action": None, "last_error": None,
+         "expires_at": T0 + 600, "started_at": None, "cancelled_at": None, "failed_at": None,
+         "completed_at": None, "incomplete_details": None, "model": "openai:gpt-5.4-mini",
+         "instructions": ASSISTANT["instructions"], "tools": [WEATHER_FN], "metadata": {}, "usage": None,
+         "temperature": None, "top_p": None, "max_prompt_tokens": None, "max_completion_tokens": None,
+         "truncation_strategy": {"type": "auto", "last_messages": None}, "response_format": "auto",
+         "tool_choice": "auto", "parallel_tool_calls": True}
+    r.update(extra)
+    return r
+
+
+RUN_QUEUED = run("queued")
+RUN_ACTION = run("requires_action", started_at=T0, required_action={
+    "type": "submit_tool_outputs", "submit_tool_outputs": {"tool_calls": [
+        {"id": CALL_ID, "type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"Campinas\"}"}}]}})
+RUN_DONE = run("completed", started_at=T0, completed_at=T0 + 4,
+               usage={"prompt_tokens": 412, "completion_tokens": 18, "total_tokens": 430})
+RUN_CANCELLED = run("cancelled", started_at=T0, cancelled_at=T0 + 2,
+                    usage={"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0})
+
+
+def v1_list(items):
+    return {"object": "list", "data": items, "first_id": items[0]["id"] if items else None,
+            "last_id": items[-1]["id"] if items else None, "has_more": False}
+
+
+def err(message, code, v1=False, param=None, type_="invalid_request_error"):
+    e = {"message": message}
+    if v1:
+        e.update(type=type_, param=param)
+    e["code"] = code
+    return {"error": e}
+
+
+REPLY_MESSAGE = {"type": "message", "content": "17 × 23 = 391",
+                 "metadata": {"latency_ms": 2431, "ttft_ms": 2431, "total_tokens": 1643, "model": "gpt-5.4-mini-2026-03-17"}}
+REPLY_TOOL = {"type": "tool_call", "tool": "get_weather", "tool_input": {"city": "Campinas", "unit": "celsius"},
+              "tool_call_id": "call_wDZtDWxOyUCPK7K6AAyz7SCw"}
+SSE_EXAMPLE = (
+    'event: delta\ndata: {"content":"Hi"}\n\n'
+    'event: delta\ndata: {"content":", how are you"}\n\n'
+    'event: delta\ndata: {"content":"?"}\n\n'
+    'event: message\ndata: {"type":"message","content":"Hi, how are you?",'
+    '"metadata":{"latency_ms":1083,"ttft_ms":1004,"total_tokens":851,"model":"gpt-5.4-mini-2026-03-17"}}\n\n'
+)
+TOOL_WEATHER = {"name": "get_weather", "description": "Get the current weather for a city",
+                "parameters": WEATHER_SCHEMA, "strict": False, "kind": "dynamic"}
+TOOL_CALC = {"name": "calculate", "description": "Evaluates an arithmetic expression",
+             "parameters": {"type": "object", "properties": {"expression": {"type": "string"}}, "required": ["expression"]},
+             "strict": False, "kind": "system"}
+TOOL_DOCS = {"name": "get_loyalty_points", "description": "Returns the loyalty points balance of a customer by CPF",
+             "parameters": {"type": "object", "properties": {"cpf": {"type": "string", "description": "Customer CPF, with or without punctuation"}},
+                            "required": ["cpf"]}, "strict": False}
+AUDIT_EVENT = {"id": 136, "at": "2026-11-12T18:04:44.145Z", "type": "llm_call", "thread_id": THREAD_ID,
+               "run_id": None, "assistant_id": ASST_ID, "api_key_hash": "77a5efc608e0",
+               "model": "openai:gpt-5.4-mini-2026-03-17", "latency_ms": 2465, "ttft_ms": 2266,
+               "prompt_tokens": 1547, "completion_tokens": 30, "total_tokens": 1577, "tool_name": None,
+               "outcome": "message", "error_code": None, "detail": {}}
+
+# 1x1 PNG, the smallest valid image for the examples
+MEDIA_ID = "med_4fGh7KlPq2RtVwXy9ZaBc3De"
+TINY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+
+# ---------------------------------------------------------------- schemas (OpenAPI components)
+
+S = lambda name: {"$ref": f"#/components/schemas/{name}"}
+STR, INT, NUM, BOOL = {"type": "string"}, {"type": "integer"}, {"type": "number"}, {"type": "boolean"}
+NSTR = {"type": "string", "nullable": True}
+METADATA = {"type": "object", "additionalProperties": {"type": "string"},
+            "description": "Up to 16 keys; keys up to 64 characters, values up to 512."}
+JSON_SCHEMA = {"type": "object", "additionalProperties": True, "description": "JSON Schema of the arguments (type: object)."}
+
+
+def obj(props, required=None, desc=None):
+    o = {"type": "object", "properties": props}
+    if required:
+        o["required"] = required
+    if desc:
+        o["description"] = desc
+    return o
+
+
+SCHEMAS = {
+    "Error": obj({"error": obj({"message": STR, "code": STR}, ["message", "code"])}, ["error"],
+                 "Error of the sync API (outside /v1)."),
+    "V1Error": obj({"error": obj({"message": STR, "type": STR, "param": NSTR, "code": STR},
+                                 ["message", "type", "code"])}, ["error"], "Error of the /v1 API (OpenAI format)."),
+    "ChatRequest": obj({
+        "conversation_id": {**STR, "description": "Thread id from POST /threads (or /v1/threads)."},
+        "prompt": {**STR, "description": "The user's message. Optional with at least one image or file."},
+        "images": {"type": "array", "maxItems": 4, "items": {**STR, "description": "data:image/png|jpeg|webp|gif;base64,..."},
+                   "description": "Optional images of the message, as base64 data URLs: PNG, JPEG, WebP or GIF, up to 5 MB "
+                                  "each and 4 per message. Sent to the model on this and every later turn; external URLs are refused."},
+        "files": {"type": "array", "maxItems": 4, "items": obj({
+            "name": STR, "data": {**STR, "description": "data:application/pdf;base64,... or data:audio/...;base64,..."}}, ["name", "data"]),
+                  "description": "Optional audio (MP3, M4A, OGG, WAV, WebM or FLAC, up to 20 MB) and PDF (up to 10 MB and 100 pages), "
+                                 "20 MB in total with the images. The assistant gets the text of each file, not the file."},
+        "transcription_model": {**STR, "description": "Required to send audio: turns it into text, as `openai:model`."},
+        "image_model": {**STR, "description": "Reads the scanned pages of the PDFs (up to 10 each), as `provider:model`. Without it, they are marked as not read."},
+        "assistant_id": {**STR, "description": "Optional. Answers with this assistant's model, instructions and tools; without it, the global model, system prompt and tool catalog are used."},
+        "stream": {**BOOL, "default": False, "description": "true answers with server-sent events."},
+    }, ["conversation_id"]),
+    "ChatMetadata": obj({"latency_ms": INT, "ttft_ms": {**INT, "description": "Time to the first piece of text."},
+                         "total_tokens": INT, "model": STR}),
+    "MessageReply": obj({"type": {"type": "string", "enum": ["message"]}, "content": STR, "metadata": S("ChatMetadata"),
+                         "images": {"type": "array", "items": STR,
+                                    "description": "`/media/{id}` paths of the images of the answer (generated by "
+                                                   "`generate_image`); left out when the answer has none."}},
+                        ["type", "content"]),
+    "ToolCallReply": obj({"type": {"type": "string", "enum": ["tool_call"]}, "tool": STR,
+                          "tool_input": {"description": "Arguments as a JSON object (or the raw string when not valid JSON)."},
+                          "tool_call_id": STR}, ["type", "tool", "tool_call_id"],
+                         "The model wants a dynamic tool: run it on your side and send the result to POST /tools/result."),
+    "ChatReply": {"oneOf": [S("MessageReply"), S("ToolCallReply")], "discriminator": {"propertyName": "type"}},
+    "ToolResultRequest": obj({
+        "conversation_id": STR,
+        "tool_name": {**STR, "description": "Must match the pending tool call."},
+        "tool_output": {**STR, "description": "The tool's result as text (JSON as a string works well); \"\" for an empty result."},
+        "tool_call_id": {**STR, "description": "Optional; the oldest pending call is used when omitted."},
+        "stream": {**BOOL, "default": False},
+    }, ["conversation_id", "tool_name", "tool_output"]),
+    "ConversationId": obj({"conversation_id": STR}, ["conversation_id"]),
+    "HistoryItem": obj({"role": {"type": "string", "enum": ["user", "assistant"]}, "content": STR,
+                        "images": {"type": "array", "items": STR, "description": "Images of the message (empty when none): "
+                                   "`/media/{id}` paths (GET them with the API key), or data URLs for images stored "
+                                   "before the media store."},
+                        "files": {"type": "array", "description": "Audio and PDF of the message (empty when none).", "items": obj({
+                            "name": STR, "type": {"type": "string", "enum": ["audio", "document"]},
+                            "url": {**STR, "description": "`/media/{id}` path of the original."},
+                            "text": {**STR, "description": "What the assistant got from the file."}})}}),
+    "ThreadSummary": obj({"conversation_id": STR, "created_at": INT, "assistant_id": NSTR,
+                          "title": {**NSTR, "description": "Start of the first user message."},
+                          "message_count": INT, "last_activity_at": INT}),
+    "MessageText": obj({"message": STR}),
+    "ModelValue": obj({"model": STR}, ["model"]),
+    "Model": obj({
+        "id": {**STR, "description": "Value for `model`: `provider:model` or an alias."},
+        "object": {"type": "string", "enum": ["model"]},
+        "created": {**INT, "description": "Unix seconds; 0 when unknown."},
+        "owned_by": {**STR, "description": "Provider id, or `alias`."},
+        "display_name": {**NSTR, "description": "Name given by the provider (for an alias, its target)."},
+        "context_window": {**INT, "nullable": True, "description": "Input tokens, when the provider says."},
+        "favorite": {**BOOL, "description": "Default model, alias or model declared in the configuration."},
+        "input_modalities": {"type": "array", "items": STR, "nullable": True,
+                             "description": "What the model reads (`text`, `image`, `file`, ...): from the provider "
+                                            "when it says (OpenRouter), else from the model family; null when unknown."},
+    }, ["id", "object", "created", "owned_by", "display_name", "context_window", "favorite", "input_modalities"]),
+    "ModelList": obj({"object": {"type": "string", "enum": ["list"]}, "data": {"type": "array", "items": S("Model")}},
+                     ["object", "data"], "Not paginated, like OpenAI's list of models."),
+    "SystemPrompt": obj({"system_prompt": STR}, ["system_prompt"]),
+    "JokeRequest": obj({"adjective": {**STR, "maxLength": 100}, "content": {**STR, "maxLength": 100}},
+                       desc="Both optional; a random term is picked when missing."),
+    "JokeResponse": obj({"adjective": STR, "content": STR, "joke": STR, "provider": STR, "model": STR, "latency_ms": INT}),
+    "ToolRequest": obj({"name": {**STR, "description": "1 to 64 letters, digits, '_' or '-'. Optional on PUT, where it must match the path."},
+                        "description": STR, "parameters": JSON_SCHEMA, "strict": {**BOOL, "default": False}}),
+    "Tool": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA, "strict": BOOL,
+                 "kind": {"type": "string", "enum": ["dynamic", "system", "internal"],
+                          "description": "system tools run on the server; dynamic tools are executed by the client; "
+                                         "internal tools (`generate_image`) run on the server and call a paid provider. "
+                                         "They are listed only when configured (`AGENT_IMAGE_MODEL`), and assistants get "
+                                         "them only when they declare a function with that name."}}),
+    "GenerateToolRequest": obj({"description": {**STR, "description": "What the tool should do, in plain language."},
+                                "model": {**STR, "description": "Optional model for the generation."}}, ["description"]),
+    "GeneratedTool": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA}),
+    "AssistantTool": obj({"type": {"type": "string", "enum": ["function"]},
+                          "function": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA,
+                                           "strict": {**BOOL, "nullable": True}}, ["name"])}, ["type", "function"]),
+    "AssistantRequest": obj({
+        "model": {**STR, "description": "Required on create."}, "name": NSTR, "description": NSTR,
+        "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
+        "metadata": METADATA, "temperature": {**NUM, "nullable": True}, "top_p": {**NUM, "nullable": True},
+        "response_format": {"description": "Kept as sent and ignored."},
+    }),
+    "Assistant": obj({
+        "id": STR, "object": {"type": "string", "enum": ["assistant"]}, "created_at": INT, "name": NSTR,
+        "description": NSTR, "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
+        "tool_resources": {"type": "object"}, "metadata": METADATA, "temperature": {**NUM, "nullable": True},
+        "top_p": {**NUM, "nullable": True}, "response_format": {"nullable": True},
+    }),
+    "MessageInput": obj({
+        "role": {"type": "string", "enum": ["user", "assistant"]},
+        "content": {"description": "A string, or a list of text parts `{\"type\":\"text\",\"text\":\"...\"}` and, in user "
+                                   "messages, image parts `{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64,...\"}}` "
+                                   "(PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored).",
+                    "oneOf": [STR, {"type": "array", "items": {"oneOf": [
+                        obj({"type": {"type": "string", "enum": ["text"]}, "text": STR}, ["type", "text"]),
+                        obj({"type": {"type": "string", "enum": ["image_url"]},
+                             "image_url": obj({"url": STR, "detail": STR}, ["url"])}, ["type", "image_url"])]}}]},
+        "metadata": METADATA,
+    }, ["role", "content"], "Attachments, image files and external image URLs are not supported."),
+    "ThreadRequest": obj({"messages": {"type": "array", "items": S("MessageInput")}, "metadata": METADATA}),
+    "Thread": obj({"id": STR, "object": {"type": "string", "enum": ["thread"]}, "created_at": INT,
+                   "metadata": METADATA, "tool_resources": {"type": "object"}}),
+    "Message": obj({
+        "id": STR, "object": {"type": "string", "enum": ["thread.message"]}, "created_at": INT, "thread_id": STR,
+        "status": STR, "incomplete_details": {"nullable": True}, "completed_at": INT, "incomplete_at": {**INT, "nullable": True},
+        "role": {"type": "string", "enum": ["user", "assistant"]},
+        "content": {"type": "array", "description": "A text part (when the message has text), then one `image_url` part per image.",
+                    "items": obj({"type": {"type": "string", "enum": ["text", "image_url"]},
+                                  "text": obj({"value": STR, "annotations": {"type": "array", "items": {}}}),
+                                  "image_url": obj({"url": STR, "detail": STR})}, ["type"])},
+        "assistant_id": NSTR, "run_id": NSTR, "attachments": {"type": "array", "items": {}}, "metadata": METADATA,
+    }),
+    "RunRequest": obj({
+        "assistant_id": {**STR, "description": "Required: the assistant that answers."},
+        "model": {**STR, "description": "Overrides the assistant's model."},
+        "instructions": {**STR, "description": "Replaces the assistant's instructions."},
+        "additional_instructions": {**STR, "description": "Appended to the instructions."},
+        "additional_messages": {"type": "array", "items": S("MessageInput")},
+        "tools": {"type": "array", "items": S("AssistantTool"), "description": "Replaces the assistant's tools."},
+        "tool_choice": {"description": "auto | none | required | {type:function,function:{name}}"},
+        "parallel_tool_calls": BOOL, "temperature": NUM, "top_p": NUM, "metadata": METADATA,
+        "stream": {**BOOL, "description": "Not supported: true answers 400. Poll the run instead."},
+    }, ["assistant_id"]),
+    "CreateThreadAndRunRequest": {"allOf": [S("RunRequest"), obj({"thread": S("ThreadRequest")})]},
+    "ToolCall": obj({"id": STR, "type": {"type": "string", "enum": ["function"]},
+                     "function": obj({"name": STR, "arguments": {**STR, "description": "JSON string sent by the model."}})}),
+    "Run": obj({
+        "id": STR, "object": {"type": "string", "enum": ["thread.run"]}, "created_at": INT, "thread_id": STR,
+        "assistant_id": STR,
+        "status": {"type": "string", "enum": ["queued", "in_progress", "requires_action", "cancelling",
+                                              "cancelled", "failed", "completed", "incomplete", "expired"]},
+        "required_action": {"nullable": True, **obj({"type": {"type": "string", "enum": ["submit_tool_outputs"]},
+                                                      "submit_tool_outputs": obj({"tool_calls": {"type": "array", "items": S("ToolCall")}})})},
+        "last_error": {"nullable": True, **obj({"code": STR, "message": STR})},
+        "expires_at": {**INT, "nullable": True}, "started_at": {**INT, "nullable": True},
+        "cancelled_at": {**INT, "nullable": True}, "failed_at": {**INT, "nullable": True},
+        "completed_at": {**INT, "nullable": True}, "incomplete_details": {"nullable": True, **obj({"reason": STR})},
+        "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
+        "metadata": METADATA,
+        "usage": {"nullable": True, "description": "null until the run is terminal.",
+                  **obj({"prompt_tokens": INT, "completion_tokens": INT, "total_tokens": INT})},
+        "temperature": {**NUM, "nullable": True}, "top_p": {**NUM, "nullable": True},
+        "max_prompt_tokens": {**INT, "nullable": True}, "max_completion_tokens": {**INT, "nullable": True},
+        "truncation_strategy": obj({"type": STR, "last_messages": {**INT, "nullable": True}}),
+        "response_format": STR, "tool_choice": {}, "parallel_tool_calls": {**BOOL, "nullable": True},
+    }),
+    "SubmitToolOutputsRequest": obj({"tool_outputs": {"type": "array", "items": obj(
+        {"tool_call_id": STR, "output": {**STR, "description": "The tool's result (objects are sent as JSON text)."}},
+        ["tool_call_id", "output"])}}, ["tool_outputs"],
+        "One output for every tool call listed in required_action."),
+    "Deleted": obj({"id": STR, "object": {**STR, "example": "thread.deleted"}, "deleted": BOOL}),
+    "AuditEvent": obj({
+        "id": INT, "at": {"type": "string", "format": "date-time"},
+        "type": {**STR, "description": "e.g. llm_call, tool_call, media_call, run_status, thread_created, assistant_created..."},
+        "thread_id": NSTR, "run_id": NSTR, "assistant_id": NSTR,
+        "api_key_hash": {**STR, "description": "Hash of the caller's key (never the key)."},
+        "model": NSTR, "latency_ms": {**INT, "nullable": True}, "ttft_ms": {**INT, "nullable": True},
+        "prompt_tokens": {**INT, "nullable": True}, "completion_tokens": {**INT, "nullable": True},
+        "total_tokens": {**INT, "nullable": True}, "tool_name": NSTR, "outcome": NSTR, "error_code": NSTR,
+        "detail": {"type": "object"},
+    }, desc="Never carries message text, tool arguments or results, instructions or keys."),
+}
+
+
+def list_of(item_schema):
+    return obj({"object": {"type": "string", "enum": ["list"]}, "data": {"type": "array", "items": S(item_schema)},
+                "first_id": NSTR, "last_id": NSTR, "has_more": BOOL})
+
+
+# ---------------------------------------------------------------- endpoints
+
+CHANNEL = {"id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj", "object": "channel", "type": "telegram", "created_at": T0, "name": "Support",
+           "bot": {"id": 123456789, "username": "example_support_bot"}, "bot_token_set": True, "bot_token_hint": "123456…WXYZ", "assistant_id": ASST_ID,
+           "required_group_id": None, "refusal_text": "You do not have access to this service.",
+           "failure_text": "Sorry, I could not answer now. Please try again.", "typing": True,
+           "transcription_model": "openai:gpt-4o-mini-transcribe", "image_model": None, "audio_reply": "never", "speech_model": None,
+           "speech_voice": None, "read_pdf": False, "keep_files": False, "active": False,
+           "connection": {"status": "inactive", "error": None}}
+CHANNEL_ON = {**CHANNEL, "active": True, "connection": {"status": "connected", "error": None}}
+CHANNEL_MSG = {"id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F", "object": "channel.message", "created_at": T0,
+               "contact": {"id": "987654321", "name": "Ana Lima"}, "text": "How is the weather in Campinas?",
+               "media": {"type": "audio", "duration": 4, "name": None, "url": None}, "thread_id": THREAD_ID,
+               "message": {"status": "accepted", "error": None},
+               "run": {"id": RUN_ID, "status": "completed", "error": None, "tool_calls": []},
+               "output": {"status": "sent", "error": None}, "audio": None, "can_cancel": False, "can_retry": False}
+CHANNEL_MSG_RUNNING = {**CHANNEL_MSG, "run": {**CHANNEL_MSG["run"], "status": "in_progress"},
+                       "output": {"status": "pending", "error": None}, "can_cancel": True}
+
+
+def e409(example):
+    return {"status": "409", "desc": "Conflict", "schema": S("Error"), "example": example}
+
+
+_step = lambda *values: obj({"status": {"type": "string", "enum": list(values)}, "error": NSTR})
+CHANNEL_FIELDS = {
+    "name": {"type": "string", "description": "Up to 100 characters."},
+    "bot_token": {"type": "string", "description": "Token given by @BotFather. Write only: stored encrypted, never returned. "
+                                                   "In an update, missing or empty keeps the current one."},
+    "assistant_id": STR,
+    "required_group_id": {**NSTR, "description": "Telegram group id (or @name): only its members are answered. null answers anyone. "
+                                                 "The bot should be an administrator of the group."},
+    "refusal_text": {"type": "string", "description": "Sent to who is not in the required group."},
+    "typing": {"type": "boolean", "description": "Shows the bot typing while the assistant answers. Default true."},
+    "failure_text": {"type": "string", "description": "Sent when there is no answer (run failed, cancelled, expired...)."},
+    "transcription_model": {**NSTR, "description": "Turns received audio into text, as `openai:model` (only the `openai` provider). null ignores audio."},
+    "image_model": {**NSTR, "description": "Turns received images into text, as `provider:model`; it must read images. null ignores images."},
+    "audio_reply": {"type": "string", "enum": ["never", "on_audio", "always"],
+                    "description": "When the answer also goes as a voice message: never (default), only to who sent audio, or always. "
+                                   "The text is always sent."},
+    "speech_model": {**NSTR, "description": "Turns the answer into voice, as `openai:model`. Required unless audio_reply is never."},
+    "speech_voice": {**NSTR, "description": "Voice of the speech model, such as alloy. Required unless audio_reply is never."},
+    "read_pdf": {"type": "boolean", "description": "Reads received PDFs, up to 10 MB; scanned pages need image_model. Default false (PDFs are ignored)."},
+    "keep_files": {"type": "boolean", "description": "Stores the files received until their message is deleted. Default false (only the text is kept)."},
+}
+SCHEMAS.update({
+    "ChannelRequest": obj(CHANNEL_FIELDS),
+    "Channel": obj({"id": STR, "object": STR, "type": {"type": "string", "enum": ["telegram"]}, "created_at": {"type": "integer"},
+                    "name": STR, "bot": obj({"id": {"type": "integer"}, "username": STR}), "bot_token_set": BOOL,
+                    "bot_token_hint": {**NSTR, "description": "Start and last 4 characters of the token, to recognize it."},
+                    "assistant_id": STR, "required_group_id": NSTR, "refusal_text": STR, "failure_text": STR, "typing": BOOL,
+                    **{f: CHANNEL_FIELDS[f] for f in ("transcription_model", "image_model", "audio_reply", "speech_model", "speech_voice", "read_pdf", "keep_files")},
+                    "active": BOOL,
+                    "connection": _step("inactive", "connecting", "connected", "error")}),
+    "ChannelMessage": obj({
+        "id": STR, "object": STR, "created_at": {"type": "integer"}, "contact": obj({"id": STR, "name": STR}),
+        "text": {"type": "string", "description": "What the assistant gets. For files, the caption until they are read."},
+        "media": {"anyOf": [obj({"type": {"type": "string", "enum": ["audio", "image", "document"]}, "duration": {"type": ["integer", "null"]},
+                                "name": NSTR, "url": {**NSTR, "description": "`/media/{id}` path of the file; null unless keep_files was on."}}), {"type": "null"}],
+                  "description": "What was sent instead of a text; `duration` in seconds, for audio; `name` for documents. null for a text."},
+        "thread_id": NSTR, "message": _step("queued", "reading", "accepted", "rejected", "failed", "cancelled"),
+        "run": obj({"id": NSTR, "status": {**NSTR, "description": "Status of the /v1 run; null without a run."}, "error": NSTR,
+                    "tool_calls": {"type": "array", "description": "Calls to answer with submit_tool_outputs, in requires_action.",
+                                   "items": obj({"id": STR, "name": STR, "arguments": STR})}}),
+        "output": _step("pending", "sending", "sent", "notice_sent", "failed"),
+        "audio": {"anyOf": [_step("pending", "sent", "failed", "skipped"), {"type": "null"}],
+                  "description": "The voice message sent after the text; a failure here does not fail `output`. null when not asked for."},
+        "can_cancel": BOOL, "can_retry": BOOL}),
+})
+
+# Path parameters use {name} and map to Postman variables {{var}}.
+PATH_VARS = {
+    "conversationId": ("conversation_id", "Thread id of the sync API (POST /threads)."),
+    "threadId": ("thread_id", "Thread id (thread_...)."),
+    "runId": ("run_id", "Run id (run_...)."),
+    "messageId": ("message_id", "Message id (msg_...)."),
+    "assistantId": ("assistant_id", "Assistant id (asst_...)."),
+    "name": ("tool_name", "Tool name."),
+    "channelId": ("channel_id", "Channel id (chn_...)."),
+    "channelMessageId": ("channel_message_id", "Channel message id (chm_...)."),
+    "mediaId": ("media_id", "Media id (med_...), the last segment of a `/media/{id}` path of the history."),
+}
+PAGINATION = [
+    ("limit", "integer", "1 to 100, default 20.", "20"),
+    ("order", "string", "desc (default) or asc, by creation time.", "desc"),
+    ("after", "string", "Cursor: id to start after.", None),
+    ("before", "string", "Cursor: id to end before.", None),
+]
+GLOBAL_WARNING = ("\n\n> ⚠️ Changes a **global** setting of the server for every client (kept in memory until "
+                  "restart). Avoid running it against production while others use it.")
+
+
+def ok(schema, example, status="200", desc="OK", content_type="application/json"):
+    return {"status": status, "desc": desc, "schema": schema, "example": example, "content_type": content_type}
+
+
+def e400(example, v1=False):
+    return {"status": "400", "desc": "Invalid request", "schema": S("V1Error" if v1 else "Error"), "example": example}
+
+
+def e404(what, v1=False):
+    return {"status": "404", "desc": "Not found", "schema": S("V1Error" if v1 else "Error"),
+            "example": err("No tool found with name 'does_not_exist'." if what == "tool"
+                           else f"No {what} found with id '{what}_nope'.", "not_found", v1)}
+
+
+FOLDERS = [
+    ("Health and diagnostics", "Checks that need no data: liveness and a real model call.", [
+        dict(id="health", name="Health check", method="GET", path="/health", auth=False,
+             desc="Liveness check of the backend. Open (no API key) and does not call the model.",
+             responses=[ok(obj({"status": STR}), {"status": "UP"})]),
+        dict(id="jokeGet", name="Random joke (LLM check)", method="GET", path="/ai/joke",
+             desc="Asks the model for a joke on random terms: a quick end-to-end check of the provider. "
+                  "Reports which model answered and the latency.",
+             query=[("model", "string", "Optional model (alias, provider:model or plain name).", None)],
+             responses=[ok(S("JokeResponse"), {"adjective": "short", "content": "programmers",
+                                               "joke": "Why did the programmer go to the doctor? Too many **bugs**!",
+                                               "provider": "openai", "model": "gpt-5.4-mini-2026-03-17", "latency_ms": 1848})]),
+        dict(id="jokePost", name="Joke on a topic (LLM check)", method="POST", path="/ai/joke",
+             desc="Same as the GET, choosing the terms. Both fields are optional (up to 100 characters).",
+             query=[("model", "string", "Optional model.", None)],
+             body={"adjective": "short", "content": "programmers"}, body_schema=S("JokeRequest"),
+             responses=[ok(S("JokeResponse"), {"adjective": "short", "content": "programmers",
+                                               "joke": "Why did the programmer go to the doctor? Too many **bugs**!",
+                                               "provider": "openai", "model": "gpt-5.4-mini-2026-03-17", "latency_ms": 1848}),
+                        e400(err("adjective must have at most 100 characters", "invalid_request"))]),
+    ]),
+    ("Chat (sync API)", """\
+One call per user message. Flow:
+
+1. `POST /threads` creates a conversation and returns `conversation_id` (saved to `{{conversation_id}}`).
+2. `POST /chat` sends a message. The answer is either `type: message` or `type: tool_call`.
+3. On `tool_call`, run the tool on your side and send the result with `POST /tools/result`; the answer is
+   again a message or another tool call.
+
+System tools (`calculate`, `get_current_datetime`, `date_calc`, `convert_timezone`) run on the server
+and never reach the client. Calls on the same thread are serialized (a second call waits for the first),
+and a thread with an active `/v1` run does not accept `/chat` messages (`400`).""", [
+        dict(id="createSyncThread", name="Create thread", method="POST", path="/threads",
+             desc="Creates an empty conversation. A thread belongs to no assistant: each `/chat` message "
+                  "can name the assistant that answers.",
+             save={"conversation_id": "conversation_id"},
+             responses=[ok(S("ConversationId"), {"conversation_id": THREAD_ID})]),
+        dict(id="listSyncThreads", name="List thread ids", method="GET", path="/threads",
+             desc="Ids of every conversation (also the ones created through `/v1`).",
+             responses=[ok({"type": "array", "items": STR}, [THREAD_ID, "thread_JS2CMpgPnVqjCtwqCCD1mDiZ"])]),
+        dict(id="listThreadSummaries", name="List thread summaries", method="GET", path="/threads/summaries",
+             desc="Conversations with title (start of the first user message), assistant, message count and "
+                  "last activity; used by the playground's sidebar.",
+             responses=[ok({"type": "array", "items": S("ThreadSummary")}, [
+                 {"conversation_id": THREAD_ID, "created_at": T0, "assistant_id": ASST_ID,
+                  "title": "How is the weather in Campinas?", "message_count": 4, "last_activity_at": T0 + 60}])]),
+        dict(id="chat", name="Send message", method="POST", path="/chat",
+             desc="Sends the user's message and answers with the model's reply, or with a client tool call. "
+                  "With `assistant_id`, the assistant's model, instructions and tools answer; without it, "
+                  "the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).",
+             body={"conversation_id": "{{conversation_id}}", "prompt": "What is 17 * 23?"},
+             postman_body={"conversation_id": "{{conversation_id}}", "prompt": "How is the weather in Campinas?"},
+             body_schema=S("ChatRequest"),
+             responses=[ok(S("ChatReply"), REPLY_MESSAGE, desc="A message, or a tool call (see the next example)"),
+                        e400(err("conversation_id and prompt (or images or files) are required", "invalid_request")),
+                        e404("thread")],
+             extra_examples=[("Tool call reply", {"conversation_id": "{{conversation_id}}", "prompt": "How is the weather in Campinas?"}, REPLY_TOOL),
+                             ("Reply with a generated image (AGENT_IMAGE_MODEL set)",
+                              {"conversation_id": "{{conversation_id}}", "prompt": "Draw an orange cat"},
+                              {"type": "message", "content": "Here is your orange cat.",
+                               "metadata": {"latency_ms": 18450, "ttft_ms": 18450, "total_tokens": 612, "model": "gpt-5.4-mini-2026-03-17"},
+                               "images": [f"/media/{MEDIA_ID}"]}),
+                             ("Message with an image", {"conversation_id": "{{conversation_id}}", "prompt": "What is in this image?",
+                                                        "images": [TINY_PNG]},
+                              {"type": "message", "content": "A single white pixel.",
+                               "metadata": {"latency_ms": 1840, "ttft_ms": 1650, "total_tokens": 290, "model": "google/gemini-3-flash-preview"}}),
+                             ("Message with a PDF", {"conversation_id": "{{conversation_id}}", "prompt": "What is the total?",
+                                                     "files": [{"name": "invoice.pdf", "data": "data:application/pdf;base64,JVBERi0xLjQK..."}]},
+                              {"type": "message", "content": "The total is $382.50.",
+                               "metadata": {"latency_ms": 1320, "ttft_ms": 1180, "total_tokens": 240, "model": "gpt-5.4-mini-2026-03-17"}})],
+             save_tool_call=True),
+        dict(id="chatStream", name="Send message (streaming)", method="POST", path="/chat",
+             desc="Same as above with `\"stream\": true`: the answer is `text/event-stream`. Each `delta` event "
+                  "carries a piece of text; the stream ends with exactly one `message`, `tool_call` or `error` "
+                  "event, whose data is the same JSON as the non-streaming reply. A failure before the first "
+                  "event is an ordinary JSON error. Closing the connection cancels the generation.",
+             body={"conversation_id": "{{conversation_id}}", "prompt": "Say hi in a few words", "stream": True},
+             body_schema=S("ChatRequest"), headers=[("Accept", "text/event-stream")],
+             responses=[ok({"type": "string"}, SSE_EXAMPLE, desc="Server-sent events", content_type="text/event-stream")],
+             openapi_skip=True),
+        dict(id="toolResult", name="Send tool result", method="POST", path="/tools/result",
+             desc="Sends the result of the client tool call returned by `/chat` and continues the answer. "
+                  "`tool_call_id` is optional (the oldest pending call is used). Accepts `\"stream\": true` "
+                  "like `/chat`.",
+             body={"conversation_id": "{{conversation_id}}", "tool_name": "get_weather",
+                   "tool_call_id": "{{tool_call_id}}", "tool_output": "{\"temp_c\":27,\"condition\":\"sunny\"}"},
+             body_schema=S("ToolResultRequest"),
+             responses=[ok(S("ChatReply"), {"type": "message", "content": "It is **27°C** and **sunny** in Campinas right now.",
+                                           "metadata": {"latency_ms": 597, "ttft_ms": 597, "total_tokens": 853, "model": "gpt-5.4-mini-2026-03-17"}}),
+                        e400(err("tool_name is required", "invalid_request")), e404("thread"),
+                        {"status": "409", "desc": "No pending tool call", "schema": S("Error"),
+                         "example": err(f"No pending tool call in conversation '{THREAD_ID}'.", "conflict")}]),
+        dict(id="threadHistory", name="Thread history", method="GET", path="/threads/{conversationId}/history",
+             desc="Visible messages of the conversation (user and assistant text), oldest first. `images` lists "
+                  "the `/media/{id}` path of each image of the message (see **Get media**); messages stored "
+                  "before the media store keep their images as data URLs. `files` lists the audio and PDF, with the text taken from each. Tool calls and results are not shown.",
+             responses=[ok({"type": "array", "items": S("HistoryItem")}, [
+                 {"role": "user", "content": "What is in this image?", "images": [f"/media/{MEDIA_ID}"], "files": []},
+                 {"role": "assistant", "content": "A single white pixel.", "images": [], "files": []}]),
+                 e404("thread")],
+             save_media_id=True),
+        dict(id="getMedia", name="Get media", method="GET", path="/media/{mediaId}",
+             desc="Bytes of a media file of a thread (an image, audio or PDF of a message), with its own `Content-Type`. "
+                  "The content of an id never changes, so the answer is cached (`Cache-Control: private, "
+                  "max-age=31536000, immutable`). Media is created only through messages and is deleted with its "
+                  "thread. In Postman, `{{media_id}}` is saved by **Thread history** when a message has an image; "
+                  "without one this request answers 404.",
+             responses=[ok({"type": "string", "format": "binary"}, None, desc="The file", content_type="image/png"),
+                        {"status": "404", "desc": "Not found", "schema": S("Error"),
+                         "example": err("No media found with id 'med_nope'.", "not_found")}],
+             postman_test="pm.test('Status is 200, or 404 when no message had an image', () => "
+                          "pm.expect([200, 404]).to.include(pm.response.code));"),
+        dict(id="deleteSyncThread", name="Delete thread", method="DELETE", path="/threads/{conversationId}",
+             desc="Deletes the conversation and its messages.",
+             responses=[ok(S("MessageText"), {"message": "Thread deleted"}), e404("thread")]),
+    ]),
+    ("Settings", "Global model and system prompt used by `/chat` when no `assistant_id` is sent.", [
+        dict(id="listModels", name="List models", method="GET", path="/models",
+             desc="Models configured on the server: default model, aliases and `AGENT_<PROVIDER>_MODELS`. "
+                  "`GET /v1/models` also lists the models discovered from the providers.",
+             responses=[ok({"type": "array", "items": STR}, ["openai:gpt-5.4-mini", "anthropic:claude-sonnet-4-5"])]),
+        dict(id="getModel", name="Get global model", method="GET", path="/model",
+             desc="Model used by `/chat` without an assistant.",
+             responses=[ok(S("ModelValue"), {"model": "openai:gpt-5.4-mini"})]),
+        dict(id="setModel", name="Set global model", method="PUT", path="/model",
+             desc="Changes the model used by `/chat` without an assistant." + GLOBAL_WARNING,
+             body={"model": "openai:gpt-5.4-mini"}, body_schema=S("ModelValue"),
+             responses=[ok(S("ModelValue"), {"model": "openai:gpt-5.4-mini"})]),
+        dict(id="getSystemPrompt", name="Get system prompt", method="GET", path="/system-prompt",
+             desc="System prompt used by `/chat` without an assistant (empty = none).",
+             responses=[ok(S("SystemPrompt"), {"system_prompt": "You are a helpful assistant. Answer in Portuguese."})]),
+        dict(id="setSystemPrompt", name="Set system prompt", method="PUT", path="/system-prompt",
+             desc="Changes the system prompt used by `/chat` without an assistant." + GLOBAL_WARNING,
+             body={"system_prompt": "You are a helpful assistant. Answer in Portuguese."}, body_schema=S("SystemPrompt"),
+             responses=[ok(S("SystemPrompt"), {"system_prompt": "You are a helpful assistant. Answer in Portuguese."})]),
+    ]),
+    ("Tools catalog", """\
+Tools the model can call in `/chat` without an assistant. `dynamic` tools are created here and executed by
+the client (they come back as `tool_call`); `system` tools are built in, run on the server and cannot be
+changed. `parameters` is a JSON Schema of type `object`.
+
+> ⚠️ The catalog is global: create, update and delete affect every client.""", [
+        dict(id="listTools", name="List tools", method="GET", path="/tools",
+             desc="Every tool, dynamic and system.", responses=[ok({"type": "array", "items": S("Tool")}, [TOOL_WEATHER, TOOL_CALC])]),
+        dict(id="getTool", name="Get tool", method="GET", path="/tools/{name}", var_defaults={"tool_name": "get_weather"},
+             desc="One tool by name.",
+             responses=[ok(S("Tool"), TOOL_WEATHER),
+                        {"status": "404", "desc": "Not found", "schema": S("Error"),
+                         "example": err("No tool found with name 'does_not_exist'.", "not_found")}]),
+        dict(id="createTool", name="Create tool", method="POST", path="/tools",
+             desc="Creates a dynamic tool. The name must be unique (`409` otherwise) and `parameters` a valid "
+                  "JSON Schema of type `object` (empty schema when omitted).",
+             body=TOOL_DOCS, body_schema=S("ToolRequest"), save={"tool_name": "name"},
+             responses=[ok(S("Tool"), {**TOOL_DOCS, "kind": "dynamic"}, status="201", desc="Created"),
+                        e400(err("Tool name must have 1 to 64 letters, digits, '_' or '-', got 'loyalty points'", "invalid_request")),
+                        {"status": "409", "desc": "Name taken", "schema": S("Error"),
+                         "example": err("A tool named 'get_loyalty_points' already exists.", "conflict")}]),
+        dict(id="generateTool", name="Generate tool with AI", method="POST", path="/tools/generate",
+             desc="Asks the model to draft a tool (name, description and JSON Schema) from a description. "
+                  "Nothing is saved: review it and send it to `POST /tools`.",
+             body={"description": "Returns the loyalty points balance of a customer by CPF"},
+             body_schema=S("GenerateToolRequest"),
+             responses=[ok(S("GeneratedTool"), {k: TOOL_DOCS[k] for k in ("name", "description", "parameters")}),
+                        e400(err("description is required", "invalid_request"))]),
+        dict(id="updateTool", name="Update tool", method="PUT", path="/tools/{name}", var_defaults={"tool_name": "get_loyalty_points"},
+             desc="Replaces description, parameters and strict of a dynamic tool. System tools cannot be changed.",
+             body={k: TOOL_DOCS[k] for k in ("description", "parameters", "strict")}, body_schema=S("ToolRequest"),
+             responses=[ok(S("Tool"), {**TOOL_DOCS, "kind": "dynamic"}), e404("tool"),
+                        {"status": "409", "desc": "System tool", "schema": S("Error"),
+                         "example": err("System tool 'calculate' cannot be changed or removed.", "conflict")}]),
+        dict(id="deleteTool", name="Delete tool", method="DELETE", path="/tools/{name}", var_defaults={"tool_name": "get_loyalty_points"},
+             desc="Deletes a dynamic tool. System tools cannot be deleted.",
+             responses=[ok(S("MessageText"), {"message": "Tool deleted"}), e404("tool"),
+                        {"status": "409", "desc": "System tool", "schema": S("Error"),
+                         "example": err("System tool 'calculate' cannot be changed or removed.", "conflict")}]),
+    ]),
+    ("Models (/v1)", "Models a client can use in `model`, in the OpenAI format.", [
+        dict(id="listModelsV1", name="List models (v1)", method="GET", path="/v1/models",
+             desc="Favorites first (default model, aliases, declared models; `favorite: true`), then the chat "
+                  "models each active provider publishes, grouped by provider. A provider that fails or takes "
+                  "longer than `AGENT_LLM_DISCOVERY_TIMEOUT` contributes only its declared models.",
+             responses=[ok(S("ModelList"), {"object": "list", "data": [
+                 {"id": "openai:gpt-5.4-mini", "object": "model", "created": 1773700000, "owned_by": "openai",
+                  "display_name": None, "context_window": None, "favorite": True,
+                  "input_modalities": ["text", "image"]},
+                 {"id": "fast", "object": "model", "created": 0, "owned_by": "alias",
+                  "display_name": "openrouter:google/gemini-3-flash-preview", "context_window": 1048576, "favorite": True,
+                  "input_modalities": ["text", "image", "file"]},
+                 {"id": "openrouter:google/gemini-3-flash-preview", "object": "model", "created": 1765000000,
+                  "owned_by": "openrouter", "display_name": "Google: Gemini 3 Flash Preview",
+                  "context_window": 1048576, "favorite": False, "input_modalities": ["text", "image", "file"]}]})]),
+    ]),
+    ("Assistants (/v1)", "Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.", [
+        dict(id="createAssistant", name="Create assistant", method="POST", path="/v1/assistants",
+             desc="Creates an assistant. `model` is required; only `function` tools are kept.",
+             body={k: ASSISTANT[k] for k in ("name", "description", "model", "instructions", "tools", "metadata", "temperature")},
+             body_schema=S("AssistantRequest"), save={"assistant_id": "id"},
+             responses=[ok(S("Assistant"), ASSISTANT), e400(err("model is required", "invalid_request", True, "model"), True)]),
+        dict(id="listAssistants", name="List assistants", method="GET", path="/v1/assistants", query=PAGINATION,
+             desc="Assistants, newest first by default, with cursor pagination.",
+             responses=[ok(list_of("Assistant"), v1_list([ASSISTANT]))]),
+        dict(id="getAssistant", name="Get assistant", method="GET", path="/v1/assistants/{assistantId}",
+             desc="One assistant.", responses=[ok(S("Assistant"), ASSISTANT), e404("assistant", True)]),
+        dict(id="updateAssistant", name="Update assistant", method="POST", path="/v1/assistants/{assistantId}",
+             desc="Changes only the fields sent (OpenAI uses POST for updates).",
+             body={"instructions": "Use get_weather when asked about the weather. Answer in Portuguese."},
+             body_schema=S("AssistantRequest"),
+             responses=[ok(S("Assistant"), {**ASSISTANT, "instructions": "Use get_weather when asked about the weather. Answer in Portuguese."}),
+                        e404("assistant", True)]),
+        dict(id="deleteAssistant", name="Delete assistant", method="DELETE", path="/v1/assistants/{assistantId}",
+             desc="Deletes the assistant.",
+             responses=[ok(S("Deleted"), {"id": ASST_ID, "object": "assistant.deleted", "deleted": True}), e404("assistant", True)]),
+    ]),
+    ("Threads (/v1)", "Conversations in the OpenAI format; the same conversations as the sync API's `/threads`.", [
+        dict(id="createThread", name="Create thread", method="POST", path="/v1/threads",
+             desc="Creates a thread, optionally with initial messages and metadata.",
+             body={"metadata": {"source": "docs"}, "messages": [{"role": "user", "content": "How is the weather in Campinas?"}]},
+             body_schema=S("ThreadRequest"), save={"thread_id": "id"},
+             responses=[ok(S("Thread"), THREAD), e400(err("role must be 'user' or 'assistant'", "invalid_request", True, "role"), True)]),
+        dict(id="getThread", name="Get thread", method="GET", path="/v1/threads/{threadId}",
+             desc="One thread.", responses=[ok(S("Thread"), THREAD), e404("thread", True)]),
+        dict(id="updateThread", name="Update thread", method="POST", path="/v1/threads/{threadId}",
+             desc="Replaces the metadata (other fields are ignored).",
+             body={"metadata": {"source": "docs", "customer": "1234"}}, body_schema=obj({"metadata": METADATA}),
+             responses=[ok(S("Thread"), {**THREAD, "metadata": {"source": "docs", "customer": "1234"}}), e404("thread", True)]),
+        dict(id="deleteThread", name="Delete thread", method="DELETE", path="/v1/threads/{threadId}",
+             desc="Deletes the thread, its messages and runs.",
+             responses=[ok(S("Deleted"), {"id": THREAD_ID, "object": "thread.deleted", "deleted": True}), e404("thread", True)]),
+    ]),
+    ("Messages (/v1)", "Visible messages of a thread (user and assistant text). Adding a message while a run is active answers `400`.", [
+        dict(id="createMessage", name="Add message", method="POST", path="/v1/threads/{threadId}/messages",
+             desc="Adds a message to the thread. `content` is a string or a list of parts: text, and in user "
+                  "messages `image_url` parts with base64 data URLs (shown back as `image_url` parts).",
+             body={"role": "user", "content": "Please answer in one short sentence."}, body_schema=S("MessageInput"), save={"message_id": "id"},
+             responses=[ok(S("Message"), message("msg_Qz8YhN2wKc5TfR1pLm7XaB3d", "user", "Please answer in one short sentence.")),
+                        e400(err("content is required", "invalid_request", True, "content"), True), e404("thread", True)]),
+        dict(id="listMessages", name="List messages", method="GET", path="/v1/threads/{threadId}/messages",
+             query=PAGINATION + [("run_id", "string", "Only the messages created by this run.", None)],
+             desc="Messages of the thread, newest first by default.", save_first_message=True,
+             responses=[ok(list_of("Message"), v1_list([USER_MSG, ASST_MSG]))]),
+        dict(id="getMessage", name="Get message", method="GET", path="/v1/threads/{threadId}/messages/{messageId}",
+             desc="One message.", responses=[ok(S("Message"), ASST_MSG), e404("message", True)]),
+    ]),
+    ("Runs (/v1)", """\
+A run makes the assistant answer the thread. It runs in the background: poll `GET .../runs/{run_id}`
+until a terminal status (`completed`, `failed`, `cancelled`, `incomplete`, `expired`).
+
+When the model calls a function tool the run stops in `requires_action`; send one output per call with
+`submit_tool_outputs` before `expires_at` (10 minutes by default) and keep polling. Streaming is not
+supported in `/v1`.""", [
+        dict(id="createRun", name="Create run", method="POST", path="/v1/threads/{threadId}/runs",
+             desc="Starts a run on the thread. Answers right away with `status: queued`.",
+             body={"assistant_id": "{{assistant_id}}"}, body_schema=S("RunRequest"), save={"run_id": "id"},
+             responses=[ok(S("Run"), RUN_QUEUED),
+                        e400(err("Streaming is not supported.", "invalid_request", True, "stream"), True),
+                        e404("thread", True)]),
+        dict(id="createThreadAndRun", name="Create thread and run", method="POST", path="/v1/threads/runs",
+             desc="Creates a thread (messages, metadata) and starts a run in one call. Nothing is created when "
+                  "the run is invalid.",
+             body={"assistant_id": "{{assistant_id}}", "thread": {"messages": [{"role": "user", "content": "How is the weather in Campinas?"}]}},
+             body_schema=S("CreateThreadAndRunRequest"), save={"run_id": "id", "thread_id": "thread_id"},
+             delete_previous_thread=True,
+             responses=[ok(S("Run"), RUN_QUEUED), e400(err("assistant_id is required", "invalid_request", True, "assistant_id"), True)]),
+        dict(id="listRuns", name="List runs", method="GET", path="/v1/threads/{threadId}/runs", query=PAGINATION,
+             desc="Runs of the thread, newest first by default.", responses=[ok(list_of("Run"), v1_list([RUN_DONE]))]),
+        dict(id="getRun", name="Get run (poll)", method="GET", path="/v1/threads/{threadId}/runs/{runId}",
+             poll=True,
+             desc="Current state of the run. In `requires_action`, `required_action.submit_tool_outputs.tool_calls` "
+                  "lists the calls to answer (the first id is saved to `{{tool_call_id}}`).",
+             save_required_call=True,
+             responses=[ok(S("Run"), RUN_ACTION, desc="requires_action (other states in the examples)"), e404("run", True)],
+             extra_examples=[("Completed run", None, RUN_DONE)]),
+        dict(id="submitToolOutputs", name="Submit tool outputs", method="POST", path="/v1/threads/{threadId}/runs/{runId}/submit_tool_outputs",
+             poll=True,
+             desc="Answers the tool calls of a run in `requires_action`: one output per call, matching ids. "
+                  "The run goes back to `queued`.",
+             body={"tool_outputs": [{"tool_call_id": "{{tool_call_id}}", "output": "{\"temp_c\":27,\"condition\":\"sunny\"}"}]},
+             body_schema=S("SubmitToolOutputsRequest"),
+             responses=[ok(S("Run"), {**RUN_QUEUED, "started_at": T0}),
+                        e400(err('Runs in status "completed" do not accept tool outputs.', "invalid_request", True), True)]),
+        dict(id="cancelRun", name="Cancel run", method="POST", path="/v1/threads/{threadId}/runs/{runId}/cancel",
+             desc="Cancels a run that has not finished.",
+             responses=[ok(S("Run"), RUN_CANCELLED),
+                        e400(err("Cannot cancel run with status 'completed'.", "invalid_request", True), True)]),
+    ]),
+    ("Channels", """\
+A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
+when turned on, audio, images and PDF), runs the assistant
+in the contact's thread and sends the answer. Needs `AGENT_SECRETS_KEY` in the server and a bot created with
+@BotFather (in Postman, put its token in the `bot_token` variable). Every message shows its three steps:
+`message`, `run` and `output`.""", [
+        dict(id="createChannel", name="Create channel", method="POST", path="/channels",
+             desc="Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.",
+             body={"name": "Support", "bot_token": "{{bot_token}}", "assistant_id": "{{assistant_id}}"}, body_schema=S("ChannelRequest"),
+             save={"channel_id": "id"},
+             responses=[ok(S("Channel"), CHANNEL), e400(err("bot_token was refused by Telegram: Unauthorized", "invalid_request")),
+                        e409(err("The bot @example_support_bot is already used by the channel 'Support'.", "conflict"))]),
+        dict(id="listChannels", name="List channels", method="GET", path="/channels", desc="Every channel, in creation order.",
+             responses=[ok({"type": "array", "items": S("Channel")}, [CHANNEL_ON])]),
+        dict(id="getChannel", name="Get channel", method="GET", path="/channels/{channelId}",
+             desc="One channel, with the state of its connection.", responses=[ok(S("Channel"), CHANNEL_ON), e404("channel")]),
+        dict(id="updateChannel", name="Update channel", method="POST", path="/channels/{channelId}",
+             desc="Changes only the fields sent. The token can only be changed while the channel is inactive.",
+             body={"failure_text": "Sorry, I could not answer now. Please try again."}, body_schema=S("ChannelRequest"),
+             responses=[ok(S("Channel"), CHANNEL_ON), e404("channel"),
+                        e409(err("Deactivate the channel before changing bot_token.", "conflict"))]),
+        dict(id="activateChannel", name="Activate channel", method="POST", path="/channels/{channelId}/activate",
+             desc="Starts receiving messages. A bot with a webhook (another integration) is refused, unless "
+                  "`replace_webhook` is true: the webhook is removed and that integration stops receiving.",
+             body={"replace_webhook": False}, body_schema=obj({"replace_webhook": BOOL}),
+             responses=[ok(S("Channel"), {**CHANNEL_ON, "connection": {"status": "connecting", "error": None}}), e404("channel"),
+                        e409(err("Another integration receives the messages of this bot through a webhook. "
+                                 "Send replace_webhook: true to remove it and activate the channel.", "conflict"))]),
+        dict(id="listChannelMessages", name="List channel messages", method="GET", path="/channels/{channelId}/messages",
+             desc="Messages received, newest first, with the state of each step. Finished messages are kept for "
+                  "`AGENT_CHANNELS_RETENTION` (30 days by default).",
+             query=[q for q in PAGINATION if q[0] in ("limit", "after")],
+             responses=[ok(list_of("ChannelMessage"), v1_list([CHANNEL_MSG])), e404("channel")]),
+        dict(id="cancelChannelMessage", name="Cancel channel message", method="POST",
+             path="/channels/{channelId}/messages/{channelMessageId}/cancel",
+             desc="Cancels a message waiting or with an active run. The contact gets the failure text.",
+             responses=[ok(S("ChannelMessage"), {**CHANNEL_MSG_RUNNING, "run": {**CHANNEL_MSG["run"], "status": "cancelling"},
+                                                 "can_cancel": False}),
+                        e409(err("This message can no longer be cancelled.", "conflict"))]),
+        dict(id="retryChannelMessage", name="Try channel message again", method="POST",
+             path="/channels/{channelId}/messages/{channelMessageId}/retry",
+             desc="Repeats only what failed: the delivery, when the run completed; otherwise a new run (only for the "
+                  "last message of the contact).",
+             responses=[ok(S("ChannelMessage"), CHANNEL_MSG_RUNNING),
+                        e409(err("Only a message that ended without an answer can be tried again.", "conflict"))]),
+        dict(id="deactivateChannel", name="Deactivate channel", method="POST", path="/channels/{channelId}/deactivate",
+             desc="Stops receiving. Messages already received are still answered.", responses=[ok(S("Channel"), CHANNEL), e404("channel")]),
+        dict(id="deleteChannel", name="Delete channel", method="DELETE", path="/channels/{channelId}",
+             desc="Deletes the channel, its contacts and messages. The threads are kept.",
+             responses=[ok(S("Deleted"), {"id": CHANNEL["id"], "object": "channel.deleted", "deleted": True}), e404("channel")]),
+    ]),
+    ("Audit", "Audit trail of model and tool calls and of changes, newest first.", [
+        dict(id="auditEvents", name="List audit events", method="GET", path="/audit/events",
+             desc="Audit events with optional filters. Events never carry message text, tool arguments or "
+                  "results, instructions or keys.",
+             query=[("thread_id", "string", "Filter by thread.", None), ("run_id", "string", "Filter by run.", None),
+                    ("assistant_id", "string", "Filter by assistant.", None),
+                    ("type", "string", "Filter by type, e.g. llm_call, tool_call, run_status.", None),
+                    ("since", "string", "ISO-8601 instant, e.g. 2026-11-01T12:00:00Z.", None),
+                    ("limit", "integer", "1 to 500, default 50.", "50")],
+             responses=[ok({"type": "array", "items": S("AuditEvent")}, [AUDIT_EVENT]),
+                        e400(err("since must be an ISO-8601 instant, like 2026-11-01T12:00:00Z", "invalid_request"))]),
+    ]),
+]
+
+# Postman only: the Node-RED flows of the local E2E stack (docker compose -f docker-compose.e2e.yml).
+NODE_RED_FOLDER = ("Node-RED E2E flows (local)", """\
+Flows of the end-to-end suite, reachable while the E2E stack runs
+(`docker compose -f docker-compose.e2e.yml up`, see `e2e/README.md`). Each flow drives the Agent Server
+with a mock model and answers PASS/FAIL details. They use `{{nodeRedUrl}}` and need no API key.""", [
+    dict(id="e2eOrders", name="E2E orders flow", method="POST", path="/e2e/orders", auth=False, base="nodeRedUrl",
+         desc="Orders support: client tool cycle with `get_order_status`."),
+    dict(id="e2eWeather", name="E2E weather flow", method="POST", path="/e2e/weather", auth=False, base="nodeRedUrl",
+         desc="Weather assistant: `/v1` run with `requires_action` and `submit_tool_outputs`."),
+    dict(id="e2eRetry", name="E2E retry flow", method="POST", path="/e2e/retry", auth=False, base="nodeRedUrl",
+         desc="Retries after a model error."),
+])
+
+# ---------------------------------------------------------------- OpenAPI
+
+
+def build_openapi():
+    paths = {}
+    for folder, _, eps in FOLDERS:
+        for ep in eps:
+            if ep.get("openapi_skip"):
+                continue
+            op = {"tags": [folder], "operationId": ep["id"], "summary": ep["name"], "description": ep["desc"]}
+            if ep.get("auth") is False:
+                op["security"] = []
+            params = []
+            for seg in ep["path"].split("/"):
+                if seg.startswith("{"):
+                    pname = seg[1:-1]
+                    var, d = PATH_VARS[pname]
+                    params.append({"name": pname, "in": "path", "required": True, "description": d,
+                                   "schema": STR, "example": example_id(var, ep)})
+            for qn, qt, qd, qex in ep.get("query", []):
+                p = {"name": qn, "in": "query", "required": False, "description": qd, "schema": {"type": qt}}
+                if qex is not None:
+                    p["example"] = int(qex) if qt == "integer" else qex
+                params.append(p)
+            if params:
+                op["parameters"] = params
+            if "body" in ep:
+                op["requestBody"] = {"required": True, "content": {"application/json": {
+                    "schema": ep["body_schema"], "example": openapi_value(ep["body"])}}}
+            op["responses"] = {}
+            for r in ep.get("responses", []):
+                media = {"schema": r["schema"]} if r["example"] is None else {"schema": r["schema"], "example": r["example"]}
+                op["responses"][r["status"]] = {"description": r["desc"], "content": {r.get("content_type", "application/json"): media}}
+            if ep["id"] == "chat":
+                # streaming variant documented on the same operation
+                op["description"] += ("\n\nWith `\"stream\": true` the answer is `text/event-stream`: `delta` events with "
+                                      "pieces of text, then exactly one `message`, `tool_call` or `error` event whose data "
+                                      "is the same JSON as the non-streaming reply. Closing the connection cancels it.")
+                c = op["responses"]["200"]["content"]
+                c["application/json"]["examples"] = {
+                    "message": {"summary": "Message", "value": REPLY_MESSAGE},
+                    "tool_call": {"summary": "Client tool call", "value": REPLY_TOOL}}
+                del c["application/json"]["example"]
+                c["text/event-stream"] = {"schema": {"type": "string"}, "example": SSE_EXAMPLE}
+            if ep.get("auth") is not False:
+                op["responses"]["401"] = {"$ref": "#/components/responses/Unauthorized"}
+            paths.setdefault(ep["path"], {})[ep["method"].lower()] = op
+    return {
+        "openapi": "3.0.3",
+        "info": {"title": "Agent Server API", "version": "1.0.0", "description": INTRO,
+                 "license": {"name": "See LICENSE in the repository"}},
+        "servers": [{"url": PROD_URL, "description": "Production (Railway)"},
+                    {"url": LOCAL_URL, "description": "Local (docker compose or ./gradlew bootRun)"}],
+        "security": [{"bearerAuth": []}],
+        "tags": [{"name": f, "description": d} for f, d, _ in FOLDERS],
+        "paths": paths,
+        "components": {
+            "securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer",
+                                               "description": "One of the server's AGENT_API_KEYS."}},
+            "responses": {"Unauthorized": {"description": "Missing or wrong API key", "content": {"application/json": {
+                "schema": {"oneOf": [S("Error"), S("V1Error")]},
+                "example": err("Missing API key. Send Authorization: Bearer <key>.", "invalid_api_key")}}}},
+            "schemas": SCHEMAS,
+        },
+    }
+
+
+def example_id(var, ep):
+    return (ep.get("var_defaults") or {}).get(var) or {
+        "conversation_id": THREAD_ID, "thread_id": THREAD_ID, "run_id": RUN_ID, "message_id": MSG_ID,
+        "assistant_id": ASST_ID, "tool_name": "get_weather", "media_id": MEDIA_ID, "channel_id": CHANNEL["id"],
+        "channel_message_id": CHANNEL_MSG["id"]}[var]
+
+
+def openapi_value(v):
+    """Replaces Postman {{vars}} in examples with realistic ids."""
+    s = json.dumps(v)
+    for var in ("conversation_id", "thread_id", "run_id", "message_id", "assistant_id", "tool_call_id"):
+        s = s.replace("{{%s}}" % var, {"tool_call_id": CALL_ID}.get(var) or example_id(var, {}))
+    return json.loads(s.replace("{{bot_token}}", "<token from @BotFather>"))
+
+
+# ---------------------------------------------------------------- Postman
+
+
+def pid(seed):
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "agent-server/" + seed))
+
+
+def postman_url(ep, query_values=True):
+    base = ep.get("base", "baseUrl")
+    segs = []
+    for seg in ep["path"].strip("/").split("/"):
+        segs.append("{{%s}}" % PATH_VARS[seg[1:-1]][0] if seg.startswith("{") else seg)
+    raw = "{{%s}}/%s" % (base, "/".join(segs))
+    url = {"raw": raw, "host": ["{{%s}}" % base], "path": segs}
+    q = []
+    for qn, _, qd, qex in ep.get("query", []):
+        q.append({"key": qn, "value": qex or "", "description": qd, "disabled": qex is None})
+    if q:
+        url["query"] = q
+        enabled = [f"{x['key']}={x['value']}" for x in q if not x["disabled"]]
+        if enabled:
+            url["raw"] += "?" + "&".join(enabled)
+    return url
+
+
+def test_script(ep):
+    lines = []
+    statuses = [r["status"] for r in ep.get("responses", []) if r["status"].startswith("2")] or ["200"]
+    lines += [ep.get("postman_test") or f"pm.test('Status is {statuses[0]}', () => pm.response.to.have.status({statuses[0]}));"]
+    sets = []
+    for var, field in (ep.get("save") or {}).items():
+        sets.append(f"if (body && body.{field}) pm.collectionVariables.set('{var}', body.{field});")
+    if ep.get("save_tool_call"):
+        sets.append("if (body && body.type === 'tool_call') pm.collectionVariables.set('tool_call_id', body.tool_call_id);")
+    if ep.get("save_required_call"):
+        sets.append("const calls = body && body.required_action && body.required_action.submit_tool_outputs.tool_calls;")
+        sets.append("if (calls && calls.length) pm.collectionVariables.set('tool_call_id', calls[0].id);")
+    if ep.get("save_first_message"):
+        sets.append("if (body && body.data && body.data.length) pm.collectionVariables.set('message_id', body.data[0].id);")
+    if ep.get("save_media_id"):
+        sets.append("const media = Array.isArray(body) && body.flatMap(m => m.images || []).find(u => u.startsWith('/media/'));")
+        sets.append("if (media) pm.collectionVariables.set('media_id', media.split('/').pop());")
+    if ep.get("delete_previous_thread"):
+        lines.insert(0, "// Deletes the thread of the earlier requests before this one replaces {{thread_id}}.")
+        sets.insert(0, "const previous = pm.collectionVariables.get('thread_id');")
+        sets.insert(1, "if (previous && body && body.thread_id && previous !== body.thread_id) pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}/v1/threads/') + previous, method: 'DELETE', header: { Authorization: 'Bearer ' + pm.variables.get('apiKey') } }, () => {});")
+    if sets:
+        lines.append("let body; try { body = pm.response.json(); } catch (e) { body = null; }")
+        lines += sets
+    if ep.get("poll"):
+        lines += POLL_SCRIPT
+    return [{"listen": "test", "script": {"type": "text/javascript", "exec": lines}}]
+
+
+# Waits (up to ~40 s) while the run is queued or in progress, so the Collection Runner can go on.
+POLL_SCRIPT = """
+const pending = ['queued', 'in_progress', 'cancelling'];
+const runUrl = pm.variables.replaceIn('{{baseUrl}}/v1/threads/{{thread_id}}/runs/{{run_id}}');
+const auth = { Authorization: 'Bearer ' + pm.variables.get('apiKey') };
+function poll(attempt) {
+  pm.sendRequest({ url: runUrl, method: 'GET', header: auth }, (error, res) => {
+    if (error) { console.log(error); return; }
+    const run = res.json();
+    if (pending.includes(run.status) && attempt < 20) { setTimeout(() => poll(attempt + 1), 2000); return; }
+    console.log('Run status:', run.status);
+    pm.collectionVariables.set('run_status', run.status);
+    const calls = run.required_action && run.required_action.submit_tool_outputs.tool_calls;
+    if (calls && calls.length) pm.collectionVariables.set('tool_call_id', calls[0].id);
+  });
+}
+poll(0);""".strip("\n").split("\n")
+
+
+def postman_request(ep, body=None):
+    req = {"method": ep["method"], "header": [], "url": postman_url(ep), "description": ep["desc"]}
+    if ep.get("auth") is False:
+        req["auth"] = {"type": "noauth"}
+    for k, v in ep.get("headers", []):
+        req["header"].append({"key": k, "value": v})
+    b = ep.get("postman_body", ep.get("body")) if body is None else body
+    if b is not None:
+        req["header"].append({"key": "Content-Type", "value": "application/json"})
+        req["body"] = {"mode": "raw", "raw": json.dumps(b, indent=2, ensure_ascii=False),
+                       "options": {"raw": {"language": "json"}}}
+    return req
+
+
+def postman_response(ep, name, status, example, content_type="application/json", body=None):
+    codes = {"200": "OK", "201": "Created", "400": "Bad Request", "401": "Unauthorized", "404": "Not Found", "409": "Conflict"}
+    return {
+        "id": pid(f"{ep['id']}/{name}"), "name": name, "originalRequest": postman_request(ep, body),
+        "status": codes.get(status, ""), "code": int(status),
+        "_postman_previewlanguage": "json" if content_type == "application/json" else "text",
+        "header": [{"key": "Content-Type", "value": content_type}],
+        "body": "" if example is None else example if isinstance(example, str) else json.dumps(example, indent=2, ensure_ascii=False),
+    }
+
+
+def postman_item(ep):
+    responses = [postman_response(ep, f"{r['status']} {r['desc']}", r["status"], r["example"], r.get("content_type", "application/json"))
+                 for r in ep.get("responses", [])]
+    for name, body, ex in ep.get("extra_examples", []):
+        responses.append(postman_response(ep, name, "200", ex, body=body))
+    return {"id": pid(ep["id"]), "name": ep["name"], "request": postman_request(ep),
+            "response": responses, "event": test_script(ep) if ep.get("responses") else []}
+
+
+# Order of the Postman collection: runnable top to bottom with the Collection Runner (create, use,
+# then delete in Cleanup). The OpenAPI file keeps the reference order of FOLDERS.
+POSTMAN_ORDER = [
+    ("Health and diagnostics", ["health", "jokeGet", "jokePost"]),
+    ("Settings", ["listModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
+    ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "getMedia",
+                         "listSyncThreads", "listThreadSummaries", "deleteSyncThread"]),
+    ("Tools catalog", ["listTools", "generateTool", "createTool", "getTool", "updateTool"]),
+    ("Models (/v1)", ["listModelsV1"]),
+    ("Assistants (/v1)", ["createAssistant", "listAssistants", "getAssistant", "updateAssistant"]),
+    ("Threads (/v1)", ["createThread", "getThread", "updateThread"]),
+    ("Messages (/v1)", ["createMessage", "listMessages", "getMessage"]),
+    ("Runs (/v1)", ["createRun", "getRun", "submitToolOutputs", "listRuns", "createThreadAndRun", "cancelRun"]),
+    ("Audit", ["auditEvents"]),
+    ("Cleanup", ["deleteThread", "deleteAssistant", "deleteTool"]),
+    # After Cleanup: needs a real bot, so it is not part of the runnable flow
+    ("Channels", ["createChannel", "listChannels", "getChannel", "updateChannel", "activateChannel", "listChannelMessages",
+                  "cancelChannelMessage", "retryChannelMessage", "deactivateChannel", "deleteChannel"]),
+]
+CLEANUP_DESC = "Deletes what the requests above created: the last `/v1` thread, the assistant and the dynamic tool."
+
+
+def build_postman():
+    by_id = {e["id"]: (f, d, e) for f, d, eps in FOLDERS for e in eps}
+    descs = {f: d for f, d, _ in FOLDERS}
+    ordered = [i for _, ids in POSTMAN_ORDER for i in ids]
+    assert sorted(ordered) == sorted(by_id), set(by_id) ^ set(ordered)
+    items = [{"id": pid("folder/" + f), "name": f, "description": descs.get(f, CLEANUP_DESC),
+              "item": [postman_item(by_id[i][2]) for i in ids]} for f, ids in POSTMAN_ORDER]
+    f, d, eps = NODE_RED_FOLDER
+    items.append({"id": pid("folder/" + f), "name": f, "description": d, "item": [postman_item(e) for e in eps]})
+    variables = [("baseUrl", PROD_URL), ("nodeRedUrl", NODE_RED_URL), ("conversation_id", ""), ("thread_id", ""),
+                 ("assistant_id", ""), ("run_id", ""), ("message_id", ""), ("tool_call_id", ""), ("tool_name", "get_weather"), ("run_status", ""),
+                 ("media_id", ""), ("bot_token", ""), ("channel_id", ""), ("channel_message_id", "")]
+    quick = """
+
+## Quick start in Postman
+
+1. Import this collection and `agent-server.postman_environment.json`.
+2. In the environment, set `apiKey` (current value only, so it is not synced) and pick `baseUrl`.
+3. Sync API: run **Create thread** → **Send message**. On a `tool_call`, run **Send tool result**.
+4. `/v1`: **Create assistant** → **Create thread** → **Create run** → **Get run (poll)** (waits until
+   `requires_action` or a final status) → **Submit tool outputs** (waits until done) → **List messages**.
+
+Ids returned by the create calls are saved to collection variables automatically, so the whole collection
+also runs top to bottom in the Collection Runner; **Cleanup** deletes what it created.
+Uncheck **Channels** in the runner: it needs a real Telegram bot and an existing assistant.
+
+> ⚠️ **Set global model** and **Set system prompt** change the server for everyone. Skip them in the
+> runner when pointing at production."""
+    return {
+        "info": {"_postman_id": pid("collection"), "name": "Agent Server API",
+                 "description": INTRO + quick,
+                 "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+        "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{apiKey}}", "type": "string"}]},
+        "item": items,
+        "variable": [{"key": k, "value": v, "type": "string"} for k, v in variables],
+    }
+
+
+def build_environment():
+    return {
+        "id": pid("environment"), "name": "Agent Server",
+        "values": [
+            {"key": "baseUrl", "value": PROD_URL, "type": "default", "enabled": True},
+            {"key": "apiKey", "value": "", "type": "secret", "enabled": True},
+            {"key": "nodeRedUrl", "value": NODE_RED_URL, "type": "default", "enabled": True},
+        ],
+        "_postman_variable_scope": "environment",
+    }
+
+
+# ---------------------------------------------------------------- Markdown (single-file reference)
+
+POSTMAN_VARS = [
+    ("baseUrl", "environment", "API address; production by default, `http://localhost:8080` locally"),
+    ("apiKey", "environment", "your key (one of `AGENT_API_KEYS`); fill **Current value** only"),
+    ("nodeRedUrl", "environment", "Node-RED of the E2E stack, `http://localhost:1880`"),
+    ("conversation_id", "collection", "saved by **Create thread** (sync API)"),
+    ("thread_id", "collection", "saved by **Create thread** (/v1) and **Create thread and run**"),
+    ("assistant_id", "collection", "saved by **Create assistant**"),
+    ("run_id", "collection", "saved by **Create run** and **Create thread and run**"),
+    ("message_id", "collection", "saved by **Add message** and **List messages**"),
+    ("tool_call_id", "collection", "saved by **Send message** (on `tool_call`) and **Get run (poll)**"),
+    ("tool_name", "collection", "`get_weather` by default; saved by **Create tool**"),
+    ("media_id", "collection", "saved by **Thread history** when a message has an image"),
+    ("bot_token", "collection", "token of a test bot, for **Create channel**; fill **Current value** only"),
+    ("channel_id", "collection", "saved by **Create channel**"),
+    ("channel_message_id", "collection", "copy it from **List channel messages**"),
+    ("run_status", "collection", "last status seen by the polling scripts"),
+]
+
+
+def md_type(raw):
+    s = raw
+    while isinstance(s, dict) and "$ref" in s:
+        s = SCHEMAS[s["$ref"].split("/")[-1]]
+    if not isinstance(s, dict):
+        return "any"
+    if s.get("type") == "array":
+        it = s.get("items", {})
+        t = "array of " + (it["$ref"].split("/")[-1] if "$ref" in it else it.get("type", "any"))
+    elif "oneOf" in s:
+        t = " \\| ".join(o["$ref"].split("/")[-1] if "$ref" in o else o.get("type", "any") for o in s["oneOf"])
+    else:
+        t = s.get("type") or (raw["$ref"].split("/")[-1] if "$ref" in raw else "any")
+    if s.get("nullable"):
+        t += ", nullable"
+    return t
+
+
+def md_resolve(raw):
+    s = raw
+    while "$ref" in s:
+        s = SCHEMAS[s["$ref"].split("/")[-1]]
+    if "allOf" in s:
+        out = {"type": "object", "properties": {}, "required": []}
+        for part in s["allOf"]:
+            r = md_resolve(part)
+            out["properties"].update(r.get("properties", {}))
+            out["required"] += r.get("required", [])
+        return out
+    return s
+
+
+def md_fields(raw, prefix="", depth=0):
+    """Rows (name, type, required, description) of an object schema, nested fields with dotted names."""
+    s = md_resolve(raw)
+    rows, req = [], set(s.get("required", []))
+    for name, prop in s.get("properties", {}).items():
+        d = md_resolve(prop) if "$ref" in prop else prop
+        desc = d.get("description") or prop.get("description") or ""
+        if d.get("enum"):
+            desc = (desc + " " if desc else "") + "One of: " + ", ".join(f"`{v}`" for v in d["enum"]) + "."
+        if "default" in d:
+            desc = (desc + " " if desc else "") + f"Default `{json.dumps(d['default'])}`."
+        rows.append((prefix + name, md_type(prop), name in req, desc))
+        child = d.get("items") if d.get("type") == "array" else prop
+        if depth < 2 and isinstance(child, dict):
+            c = md_resolve(child) if "$ref" in child or "allOf" in child else child
+            if c.get("properties") and c is not s:
+                rows += md_fields(c, prefix + name + ("[]." if d.get("type") == "array" else "."), depth + 1)
+    return rows
+
+
+def md_cell(text):
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def md_curl(ep):
+    path = ep["path"]
+    for seg in path.split("/"):
+        if seg.startswith("{"):
+            path = path.replace(seg, example_id(PATH_VARS[seg[1:-1]][0], ep))
+    q = [f"{n}={ex}" for n, _, _, ex in ep.get("query", []) if ex is not None]
+    base = "$NODE_RED_URL" if ep.get("base") == "nodeRedUrl" else "$BASE_URL"
+    url = base + path + ("?" + "&".join(q) if q else "")
+    body = ep.get("body")
+    stream = isinstance(body, dict) and body.get("stream") is True
+    lines = [f"curl {'-N ' if stream else ''}-X {ep['method']} \"{url}\""]
+    if ep.get("auth") is not False:
+        lines.append('-H "Authorization: Bearer $AGENT_API_KEY"')
+    if body is not None:
+        lines.append('-H "Content-Type: application/json"')
+        lines.append("-d '" + json.dumps(openapi_value(body), indent=2, ensure_ascii=False).replace("'", "'\\''") + "'")
+    return " \\\n  ".join(lines)
+
+
+def md_endpoint(ep, number):
+    out = [f"### {number} {ep['name']}", "", f"`{ep['method']} {ep['path']}`" +
+           (" · no API key" if ep.get("auth") is False else " · requires `Authorization: Bearer`"), "", ep["desc"], ""]
+    path_params = [seg[1:-1] for seg in ep["path"].split("/") if seg.startswith("{")]
+    if path_params:
+        out += ["**Path parameters**", "", "| Name | Postman variable | Description |", "| --- | --- | --- |"]
+        out += [f"| `{n}` | `{{{{{PATH_VARS[n][0]}}}}}` | {md_cell(PATH_VARS[n][1])} |" for n in path_params] + [""]
+    if ep.get("query"):
+        out += ["**Query parameters**", "", "| Name | Type | Description |", "| --- | --- | --- |"]
+        out += [f"| `{n}` | {t} | {md_cell(d)} |" for n, t, d, _ in ep["query"]] + [""]
+    if "body_schema" in ep:
+        out += ["**Request body** (`application/json`)", "", "| Field | Type | Required | Description |", "| --- | --- | --- | --- |"]
+        out += [f"| `{n}` | {md_cell(t)} | {'yes' if r else ''} | {md_cell(d)} |" for n, t, r, d in md_fields(ep["body_schema"])] + [""]
+    out += ["**Example request**", "", "```bash", md_curl(ep), "```", ""]
+    saves = list((ep.get("save") or {}).keys())
+    if ep.get("save_tool_call") or ep.get("save_required_call"):
+        saves.append("tool_call_id")
+    if ep.get("save_first_message"):
+        saves.append("message_id")
+    if ep.get("save_media_id"):
+        saves.append("media_id")
+    if ep.get("poll"):
+        out += ["In Postman, the test script polls the run every 2 s (up to ~40 s) until it leaves "
+                "`queued`/`in_progress`, then saves `tool_call_id` and `run_status`.", ""]
+    if saves:
+        out += ["In Postman this request saves " + ", ".join(f"`{{{{{v}}}}}`" for v in dict.fromkeys(saves)) + ".", ""]
+    if ep.get("responses"):
+        out += ["**Responses**", ""]
+        for r in ep["responses"]:
+            out += [f"`{r['status']}` {r['desc']}", ""]
+            if r.get("content_type") == "text/event-stream":
+                out += ["```text", r["example"].rstrip(), "```", ""]
+            elif r["example"] is None:
+                out += [f"The file's bytes, with `Content-Type` `{r['content_type']}` (or the type of the stored file).", ""]
+            else:
+                out += ["```json", json.dumps(r["example"], indent=2, ensure_ascii=False), "```", ""]
+        for name, _, example in ep.get("extra_examples", []):
+            out += [f"`200` {name}", "", "```json", json.dumps(example, indent=2, ensure_ascii=False), "```", ""]
+    return out
+
+
+def build_markdown():
+    folders = FOLDERS + [NODE_RED_FOLDER]
+    out = [
+        "<!-- Generated by docs/collection/generate.py: edit that file and run it again. -->",
+        "",
+        "# Agent Server API: collections and reference",
+        "",
+        "Everything about the API collections of this project in one file: what each file is, how to use it in "
+        "Postman and Theneo, and every endpoint with its parameters, body, a `curl` example and the responses. "
+        "All ids and data in the examples are synthetic.",
+        "",
+        "## Contents",
+        "",
+        "- [1. Files](#1-files)",
+        "- [2. Postman](#2-postman)",
+        "- [3. Theneo and the Try it console](#3-theneo-and-the-try-it-console)",
+        "- [4. Keeping the files up to date](#4-keeping-the-files-up-to-date)",
+        "- [5. Overview of the API](#5-overview-of-the-api)",
+        "- [6. Endpoints at a glance](#6-endpoints-at-a-glance)",
+    ]
+    for i, (f, _, _) in enumerate(folders, start=7):
+        anchor = re.sub(r"[^a-z0-9 -]", "", f"{i}. {f}".lower()).replace(" ", "-")
+        out.append(f"- [{i}. {f}](#{anchor})")
+    out += ["", "## 1. Files", "", "All in `docs/collection/`:", "",
+            "| File | What it is | Use it in |", "| --- | --- | --- |",
+            "| `openapi.yaml` | OpenAPI 3.0, grouped by resource, with schemas, examples and errors | Theneo, Swagger UI, Redoc, code generators |",
+            "| `agent-server.postman_collection.json` | Postman collection v2.1, ordered as a runnable flow, with test scripts | Postman (Collection Runner), Theneo |",
+            "| `agent-server.postman_environment.json` | environment template: `baseUrl`, `apiKey` (empty), `nodeRedUrl` | Postman |",
+            "| `api-reference.md` | this file | reading, docs sites, onboarding |",
+            "| `generate.py` | the single source of the four files above | editing |",
+            "", "Never put a real API key in any of these files: requests use `{{apiKey}}` (Postman) or `$AGENT_API_KEY` (shell).",
+            "", "## 2. Postman", "", "### 2.1 Import", "",
+            "1. **File → Import** and drop `agent-server.postman_collection.json` and `agent-server.postman_environment.json`.",
+            "2. Select the **Agent Server** environment (top right).",
+            "3. Set `apiKey` in **Current value** only. Postman does not sync current values, so the key stays on your machine.",
+            f"4. `baseUrl` points at production (`{PROD_URL}`). Change it to `{LOCAL_URL}` for a local server.",
+            "", "Authentication is configured once on the collection (`Bearer {{apiKey}}`); every request inherits it, "
+            "except **Health check** and the Node-RED flows, which need no key.",
+            "", "### 2.2 Variables", "", "| Variable | Scope | What it holds |", "| --- | --- | --- |"]
+    out += [f"| `{{{{{k}}}}}` | {sc} | {d} |" for k, sc, d in POSTMAN_VARS]
+    out += ["", "The test script of each create request saves the returned id, so the next requests work without copying ids by hand.",
+            "", "### 2.3 Order of the collection", "",
+            "The collection is ordered as a flow that runs top to bottom (the OpenAPI file keeps a by-resource order):", ""]
+    by_id = {e["id"]: e for _, _, eps in FOLDERS for e in eps}
+    for i, (f, ids) in enumerate(POSTMAN_ORDER, start=1):
+        out.append(f"{i}. **{f}**: " + " → ".join(by_id[x]["name"] for x in ids))
+    out.append(f"{len(POSTMAN_ORDER) + 1}. **{NODE_RED_FOLDER[0]}**: " + " → ".join(e["name"] for e in NODE_RED_FOLDER[2]))
+    out += ["", "### 2.4 Typical flows by hand", "",
+            "**Sync API with a client tool:**", "",
+            "1. Chat (sync API) → **Create thread** (saves `conversation_id`).",
+            "2. **Send message**. The answer is `type: message` (done) or `type: tool_call` (saves `tool_call_id`).",
+            "3. On `tool_call`, run the tool on your side and send its result with **Send tool result**. Repeat until a `message`.",
+            "4. **Thread history** shows the conversation; **Delete thread** removes it.",
+            "", "**OpenAI-compatible `/v1` with polling:**", "",
+            "1. **Create assistant** (saves `assistant_id`).",
+            "2. **Create thread** with the first user message (saves `thread_id`).",
+            "3. **Create run** (saves `run_id`), then **Get run (poll)**, which waits while the run is `queued`/`in_progress`.",
+            "4. If the status is `requires_action`, **Submit tool outputs** with one output per call (uses `tool_call_id`), and it waits again.",
+            "5. When the run is `completed`, **List messages** shows the assistant's answer.",
+            "", "### 2.5 Collection Runner", "",
+            "1. Right-click the collection → **Run collection**.",
+            "2. Pick the **Agent Server** environment.",
+            "3. Uncheck **Set global model** and **Set system prompt** when `baseUrl` is production: they change the server for every client.",
+            "4. Uncheck the **Node-RED E2E flows (local)** folder unless the E2E stack is running.",
+            "5. Run. **Cleanup** deletes the `/v1` thread, the assistant and the tool the run created; "
+            "**Create thread and run** deletes the earlier `/v1` thread before replacing `{{thread_id}}`.",
+            "", "### 2.6 Node-RED E2E flows", "",
+            "Start the E2E stack with `docker compose -f docker-compose.e2e.yml up` (see `e2e/README.md`). "
+            "The flows answer at `{{nodeRedUrl}}` (`http://localhost:1880` by default) and drive the Agent Server with a mock model.",
+            "", "## 3. Theneo and the Try it console", "",
+            "1. In Theneo, create a project → **Import API** → upload `openapi.yaml`, or point it at the raw file URL on GitHub so later imports pick up changes. The Postman collection also imports, but the OpenAPI file carries the schemas.",
+            "2. Theneo builds one section per tag (Health and diagnostics, Chat, Settings, Tools catalog, Assistants, Threads, Messages, Runs, Audit), with descriptions, schemas and an example for each response code.",
+            "3. **Try it** offers the spec's two `servers` (production and `localhost:8080`) and asks for the bearer token (`bearerAuth`). Readers paste their own key; never save a key in the settings of a public doc.",
+            "4. After changing a route, regenerate the files (section 4) and re-import or sync `openapi.yaml`.",
+            "",
+            "The paschoalick.com site has the same reference with its own Try it (`docs/` of the site, built from `openapi.yaml`).",
+            "",
+            "**CORS:** a Try it console calls the API from the reader's browser. The API must answer with "
+            "`Access-Control-Allow-Origin` for the docs origin (for example `https://paschoalick.com`); otherwise the browser "
+            "blocks the call and only Postman and `curl` work. That is a backend setting (a CORS policy in `SecurityConfig`) "
+            "or a request proxy on the docs platform.",
+            "", "## 4. Keeping the files up to date", "",
+            "```bash", "python3 docs/collection/generate.py   # needs PyYAML", "```", "",
+            "Edit `FOLDERS` (endpoints, bodies, examples), `SCHEMAS` (OpenAPI schemas) or `POSTMAN_ORDER` (order of the collection) in `generate.py`, "
+            "then run it. It rewrites `openapi.yaml`, the Postman collection and environment, and this file.",
+            "", "## 5. Overview of the API", "",
+            "Base URLs:", "", f"- Production: `{PROD_URL}`", f"- Local: `{LOCAL_URL}`", "",
+            "In the `curl` examples below, set:", "",
+            "```bash", f"export BASE_URL={PROD_URL}", "export AGENT_API_KEY=...        # one of the server's AGENT_API_KEYS",
+            f"export NODE_RED_URL={NODE_RED_URL}   # only for the Node-RED flows", "```", ""]
+    out += [line.replace("## ", "### 5.x ", 1) if line.startswith("## ") else line for line in INTRO.rstrip().split("\n")]
+    out += ["", "## 6. Endpoints at a glance", "", "| Group | Method | Path | Name |", "| --- | --- | --- | --- |"]
+    for f, _, eps in folders:
+        out += [f"| {f} | `{e['method']}` | `{e['path']}` | {e['name']} |" for e in eps]
+    out.append("")
+    for i, (f, d, eps) in enumerate(folders, start=7):
+        out += [f"## {i}. {f}", "", d, ""]
+        for j, ep in enumerate(eps, start=1):
+            out += md_endpoint(ep, f"{i}.{j}")
+    text = "\n".join(out)
+    # number the INTRO subsections
+    n = [0]
+    def num(m):
+        n[0] += 1
+        return f"### 5.{n[0]} "
+    return re.sub(r"^### 5\.x ", num, text, flags=re.M).rstrip() + "\n"
+
+
+class Dumper(yaml.SafeDumper):
+    pass
+
+
+def _str(dumper, data):
+    style = "|" if "\n" in data else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", data, style=style)
+
+
+Dumper.add_representer(str, _str)
+Dumper.ignore_aliases = lambda *_: True
+
+
+def main():
+    (HERE / "openapi.yaml").write_text(
+        "# Generated by docs/collection/generate.py: edit that file and run it again.\n"
+        + yaml.dump(build_openapi(), Dumper=Dumper, sort_keys=False, allow_unicode=True, width=120))
+    (HERE / "agent-server.postman_collection.json").write_text(
+        json.dumps(build_postman(), indent=2, ensure_ascii=False) + "\n")
+    (HERE / "agent-server.postman_environment.json").write_text(
+        json.dumps(build_environment(), indent=2, ensure_ascii=False) + "\n")
+    (HERE / "api-reference.md").write_text(build_markdown())
+    print("Wrote openapi.yaml, agent-server.postman_collection.json, agent-server.postman_environment.json, api-reference.md")
+
+
+if __name__ == "__main__":
+    main()

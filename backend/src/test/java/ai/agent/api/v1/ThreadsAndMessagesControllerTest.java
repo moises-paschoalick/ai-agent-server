@@ -138,9 +138,9 @@ class ThreadsAndMessagesControllerTest {
     @Test
     void unsupportedContentIsRejected() throws Exception {
         String id = newThread();
-        addMessage(id, "{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"http://x\"}}]}")
+        addMessage(id, "{\"role\":\"user\",\"content\":[{\"type\":\"image_file\",\"image_file\":{\"file_id\":\"f\"}}]}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.message").value("Content type 'image_url' is not supported."));
+                .andExpect(jsonPath("$.error.message").value("Content type 'image_file' is not supported."));
         addMessage(id, "{\"role\":\"user\",\"content\":\"x\",\"attachments\":[{\"file_id\":\"f\"}]}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.param").value("attachments"));
@@ -212,5 +212,73 @@ class ThreadsAndMessagesControllerTest {
         mvc.perform(post("/v1/threads").header("OpenAI-Beta", "assistants=v2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.object").value("thread"));
+    }
+
+    private static final String PNG = "data:image/png;base64,iVBORw0KGgo=";
+
+    @Test
+    void userMessageWithTextAndImage() throws Exception {
+        String id = newThread();
+        addMessage(id, "{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"o que é isto?\"},"
+                + "{\"type\":\"image_url\",\"image_url\":{\"url\":\"" + PNG + "\",\"detail\":\"high\"}}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].type").value("text"))
+                .andExpect(jsonPath("$.content[0].text.value").value("o que é isto?"))
+                .andExpect(jsonPath("$.content[0].image_url").doesNotExist())
+                .andExpect(jsonPath("$.content[1].type").value("image_url"))
+                .andExpect(jsonPath("$.content[1].image_url.url").value(PNG))
+                .andExpect(jsonPath("$.content[1].image_url.detail").value("auto"))
+                .andExpect(jsonPath("$.content[1].text").doesNotExist());
+
+        assertThat(conversations.messages(id).getFirst().images()).singleElement()
+                .satisfies(i -> assertThat(i.inMediaStore()).as("stored as media").isTrue());
+        mvc.perform(get("/v1/threads/{id}/messages", id))
+                .andExpect(jsonPath("$.data[0].content[1].image_url.url").value(PNG));
+    }
+
+    @Test
+    void userMessageWithOnlyAnImageHasOnlyTheImagePart() throws Exception {
+        addMessage(newThread(), "{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"" + PNG + "\"}}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].type").value("image_url"));
+    }
+
+    @Test
+    void imagesThatCannotBeAccepted() throws Exception {
+        String id = newThread();
+        addMessage(id, "{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"https://exemplo.com/foto.png\"}}]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.param").value("content"));
+        addMessage(id, "{\"role\":\"assistant\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"" + PNG + "\"}}]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.param").value("content"));
+        addMessage(id, "{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/bmp;base64,Qk0=\"}}]}")
+                .andExpect(status().isBadRequest());
+        addMessage(id, "{\"role\":\"user\",\"content\":[{\"type\":\"image_url\"}]}")
+                .andExpect(status().isBadRequest());
+
+        assertThat(conversations.messages(id)).isEmpty();
+    }
+
+    @Test
+    void threadWithAnInvalidImageIsNotCreated() throws Exception {
+        int before = conversations.ids().size();
+        postJson("/v1/threads", "{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\","
+                + "\"image_url\":{\"url\":\"data:image/bmp;base64,Qk0=\"}}]}]}")
+                .andExpect(status().isBadRequest());
+
+        assertThat(conversations.ids()).hasSize(before);
+    }
+
+    @Test
+    void threadCreatedWithAnImageMessage() throws Exception {
+        String id = JsonPath.read(postJson("/v1/threads", "{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\","
+                + "\"image_url\":{\"url\":\"" + PNG + "\"}}]}]}").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+
+        assertThat(conversations.messages(id).getFirst().images()).singleElement()
+                .satisfies(i -> assertThat(i.inMediaStore()).as("stored as media").isTrue());
     }
 }

@@ -2,6 +2,7 @@ package ai.agent.controller;
 
 
 import ai.agent.memory.ConversationStore;
+import ai.agent.media.MediaResolver;
 import ai.agent.memory.StoredMessage;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.RequiredArgsConstructor;
@@ -17,8 +18,14 @@ public class ThreadController {
 
     private final ConversationStore conversations;
 
-    /** Visible message of the sync history. */
-    public record HistoryItem(String role, String content) {}
+    /**
+     * Visible message of the sync history; {@code images} (empty without images) are "/media/{id}" paths,
+     * or data URLs for images stored inline before the media store.
+     */
+    public record HistoryItem(String role, String content, List<String> images, List<FileView> files) {}
+
+    /** An audio or PDF of the message: {@code url} is the "/media/{id}" of the original, {@code text} what was read from it. */
+    public record FileView(String name, String type, String url, String text) {}
 
     /** A thread belongs to no assistant: each /chat message says which one answers (as /v1 runs do). */
     @PostMapping
@@ -50,7 +57,9 @@ public class ThreadController {
     public List<HistoryItem> history(@PathVariable String conversationId) {
         return conversations.messages(conversationId).stream()
                 .filter(StoredMessage::visible)
-                .map(m -> new HistoryItem(m.role().name().toLowerCase(), m.content()))
+                .map(m -> new HistoryItem(m.role().name().toLowerCase(), m.content(),
+                        m.images().stream().map(MediaResolver::historyUrl).toList(),
+                        m.files().stream().map(f -> new FileView(f.name(), f.kind().value(), MediaResolver.url(f.mediaId()), f.text())).toList()))
                 .toList();
     }
 

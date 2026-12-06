@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { AssistantConfig, ToolDefinition } from '../types';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AssistantConfig, ModelInfo, ToolDefinition } from '../types';
 import { Plus, Settings, Trash2, Save, FileJson, Lock, Eye, Maximize2, PanelLeftClose } from 'lucide-react';
 import JsonEditor from './JsonEditor';
 import Modal from './Modal';
 import ToolGenerator from './ToolGenerator';
-import { modelOptions, toAssistantTool, toAssistantToolDefinitions } from '../services/mappers';
+import ModelSelect from './ModelSelect';
+import { ReadingModels } from '../services/files';
+import { TRANSCRIPTION_MODELS } from '../services/flow';
+import { inCategory, toAssistantTool, toAssistantToolDefinitions } from '../services/mappers';
 
 interface SidebarProps {
   config: AssistantConfig;
@@ -18,12 +21,15 @@ interface SidebarProps {
   onUpdateTool: (name: string, toolDef: any) => Promise<void>;
   onDeleteTool: (name: string) => Promise<void>;
   onSaveSystemPrompt: (prompt: string) => Promise<void>;
-  availableModels: string[];
+  availableModels: ModelInfo[];
   onModelChange: (model: string) => Promise<void>;
   onClose: () => void;
   /** Answers shown as they are generated (server-sent events) or whole. */
   streamResponses: boolean;
   onStreamResponsesChange: (on: boolean) => void;
+  /** Models that read audio and scanned PDFs sent in the chat. */
+  readingModels: ReadingModels;
+  onReadingModelsChange: (models: ReadingModels) => void;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -41,7 +47,10 @@ const Sidebar: React.FC<SidebarProps> = ({
   onClose,
   streamResponses,
   onStreamResponsesChange,
+  readingModels,
+  onReadingModelsChange,
 }) => {
+  const imageModels = useMemo(() => availableModels.filter((m) => inCategory(m, 'image') || inCategory(m, 'ocr')), [availableModels]);
   const [isToolModalOpen, setIsToolModalOpen] = useState(false);
   const [editingToolId, setEditingToolId] = useState<string | null>(null);
   const [isReadOnly, setIsReadOnly] = useState(false);
@@ -187,7 +196,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       <div className="p-4 border-b border-[#2d2d2d] flex items-center justify-between">
         <div className="flex items-center space-x-2">
           <Settings className="w-5 h-5 text-emerald-500" />
-          <h2 className="text-lg font-bold">Configuração</h2>
+          <h2 className="text-lg font-bold">Configuration</h2>
         </div>
         <button onClick={onClose} title="Close panel" className="p-1.5 rounded transition text-gray-400 hover:bg-[#2d2d2d]">
           <PanelLeftClose className="w-4 h-4" />
@@ -204,15 +213,12 @@ const Sidebar: React.FC<SidebarProps> = ({
           </p>
           <div>
             <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Model</label>
-            <select
+            <ModelSelect
+              models={availableModels}
               value={model}
-              onChange={(e) => changeModel(e.target.value)}
-              className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm font-mono appearance-none"
-            >
-              {modelOptions(availableModels, model).map(m => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-            </select>
+              onChange={changeModel}
+              className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm"
+            />
           </div>
           <label className="flex items-center justify-between gap-2 text-xs text-gray-400 cursor-pointer select-none">
             <span className="font-semibold uppercase tracking-wider">Stream responses</span>
@@ -254,6 +260,43 @@ const Sidebar: React.FC<SidebarProps> = ({
               onChange={(e) => setInstructions(e.target.value)}
               className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm resize-y"
               placeholder="Define rules for the assistant..."
+            />
+          </div>
+        </section>
+
+        {/* Files sent in the chat */}
+        <section className="space-y-3">
+          <div>
+            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Files in the chat</h3>
+            <p className="text-[10px] text-gray-500 mt-1">
+              For every conversation in this browser. The file goes to the provider of the model, and each use is a paid call.
+            </p>
+          </div>
+          <label className="block">
+            <span className="block text-xs text-gray-400 mb-1">Transcribes audio</span>
+            <input
+              id="chat-transcription-model"
+              list="chat-transcription-models"
+              value={readingModels.transcription}
+              onChange={(e) => onReadingModelsChange({ ...readingModels, transcription: e.target.value })}
+              placeholder="Choose a model"
+              spellCheck={false}
+              className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm font-mono"
+            />
+            <datalist id="chat-transcription-models">{TRANSCRIPTION_MODELS.map((m) => <option key={m} value={m} />)}</datalist>
+          </label>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs text-gray-400">Reads scanned PDF pages</span>
+              {readingModels.image && (
+                <button type="button" onClick={() => onReadingModelsChange({ ...readingModels, image: '' })} className="text-[10px] text-gray-500 hover:text-white">Clear</button>
+              )}
+            </div>
+            <ModelSelect
+              models={imageModels}
+              value={readingModels.image}
+              onChange={(image) => onReadingModelsChange({ ...readingModels, image })}
+              className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm"
             />
           </div>
         </section>

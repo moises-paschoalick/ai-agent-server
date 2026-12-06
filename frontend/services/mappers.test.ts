@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendTool,
+  checkImage,
   applyDelta,
   declaredSystemTools,
   fromAssistantForm,
   groupThreads,
+  filterModels,
+  formatContext,
+  mediaSrc,
+  mergeHistory,
+  replyImages,
+  inCategory,
+  modelCategories,
+  modelPage,
+  modelSections,
+  providerSite,
+  sortModels,
+  modelFromId,
   modelOptions,
   shortId,
   timeAgo,
@@ -19,7 +32,7 @@ import {
   finishStream,
   toggleSystemTool,
 } from './mappers';
-import { MessageRole, Thread } from '../types';
+import { Message, MessageRole, Thread } from '../types';
 
 describe('mappers', () => {
   it('thread summaries: seconds become ms and the name falls back to the short id', () => {
@@ -84,10 +97,81 @@ describe('mappers', () => {
     expect(tools[1]).toMatchObject({ name: 'get_order_status', description: '', is_system: false, inputStructure: '{}' });
   });
 
+  const model = (id: string, owned_by: string, favorite = false, display_name: string | null = null) =>
+    ({ id, owned_by, display_name, context_window: null, favorite });
+  const mini = model('openai:gpt-5.4-mini', 'openai', true);
+  const fast = model('fast', 'alias', true, 'openrouter:google/gemini-3-flash-preview');
+  const gemini = model('openrouter:google/gemini-3-flash-preview', 'openrouter', false, 'Google: Gemini 3 Flash Preview');
+  const llama = model('openrouter:meta-llama/llama-3.3-70b-instruct:free', 'openrouter');
+  const gpt55 = model('openai:gpt-5.5', 'openai');
+
   it('the current model is offered even when it is not listed', () => {
-    expect(modelOptions(['openai:gpt-5.4-mini', 'fast'], 'fast')).toEqual(['openai:gpt-5.4-mini', 'fast']);
-    expect(modelOptions(['openai:gpt-5.4-mini'], 'stub:other')).toEqual(['stub:other', 'openai:gpt-5.4-mini']);
-    expect(modelOptions(['openai:gpt-5.4-mini'], '')).toEqual(['openai:gpt-5.4-mini']);
+    expect(modelOptions([mini, fast], 'fast')).toEqual([mini, fast]);
+    expect(modelOptions([mini], 'stub:other')).toEqual([modelFromId('stub:other'), mini]);
+    expect(modelOptions([mini], '')).toEqual([mini]);
+    expect(modelFromId('stub:other')).toEqual(model('stub:other', 'stub'));
+    expect(modelFromId('plain')).toMatchObject({ owned_by: 'other', favorite: false });
+  });
+
+  it('filters models by id or display name, ignoring case', () => {
+    const all = [mini, fast, gemini, llama];
+    expect(filterModels(all, 'GEMINI-3')).toEqual([fast, gemini]);
+    expect(filterModels(all, 'flash preview')).toEqual([gemini]);
+    expect(filterModels(all, '  ')).toEqual(all);
+    expect(filterModels(all, 'nothing')).toEqual([]);
+  });
+
+  it('sorts favorites in their order, then the newest, then by id', () => {
+    const old = { ...model('openai:gpt-4o', 'openai'), created: 100 };
+    const recent = { ...model('openai:gpt-5.5', 'openai'), created: 900 };
+    const undated = model('openai:a-model', 'openai');
+    expect(sortModels([undated, old, mini, recent])).toEqual([mini, recent, old, undated]);
+  });
+
+  it('one section per provider, aliases first', () => {
+    expect(modelSections([mini, gemini, fast, gpt55, llama]).map((s) => [s.provider, s.models.map((m) => m.id)])).toEqual([
+      ['alias', ['fast']],
+      ['openai', ['openai:gpt-5.4-mini', 'openai:gpt-5.5']],
+      ['openrouter', ['openrouter:google/gemini-3-flash-preview', 'openrouter:meta-llama/llama-3.3-70b-instruct:free']],
+    ]);
+  });
+
+  it('tells text, image and OCR models apart by their inputs and family', () => {
+    const vision = (id: string) => ({ ...model(id, 'openrouter'), input_modalities: ['text', 'image'] });
+    expect(modelCategories(llama)).toEqual(['text']);
+    expect(modelCategories({ ...llama, input_modalities: ['text'] })).toEqual(['text']);
+    expect(modelCategories(vision('openrouter:meta-llama/llama-4-scout'))).toEqual(['image']);
+    expect(modelCategories(vision('openrouter:google/gemini-3-flash-preview'))).toEqual(['image', 'ocr']);
+    expect(modelCategories(vision('openrouter:qwen/qwen2.5-vl-72b-instruct'))).toEqual(['image', 'ocr']);
+    expect(modelCategories(model('openrouter:mistralai/mistral-ocr', 'openrouter'))).toEqual(['text', 'ocr']);
+    expect(inCategory(llama, 'all')).toBe(true);
+    expect(inCategory(llama, 'image')).toBe(false);
+  });
+
+  it('links each model to its page on the provider site', () => {
+    expect(modelPage(gemini)).toBe('https://openrouter.ai/google/gemini-3-flash-preview');
+    expect(modelPage(mini)).toBe('https://platform.openai.com/docs/models/gpt-5.4-mini');
+    expect(modelPage(model('anthropic:claude-sonnet-4-5', 'anthropic'))).toBe(providerSite('anthropic'));
+    expect(modelPage(fast)).toBeNull();
+    expect(modelPage(model('stub:x', 'stub'))).toBeNull();
+  });
+
+  it('history images from the media store go through the /api proxy', () => {
+    expect(mediaSrc('/media/med_x')).toBe('/api/media/med_x');
+    expect(mediaSrc('data:image/png;base64,iVBORw0KGgo=')).toBe('data:image/png;base64,iVBORw0KGgo=');
+  });
+
+  it('images of a reply go through the /api proxy, and a reply without images has none', () => {
+    expect(replyImages({ type: 'message', content: 'x', images: ['/media/med_a'] })).toEqual(['/api/media/med_a']);
+    expect(replyImages({ type: 'message', content: 'x' })).toBeUndefined();
+    expect(replyImages({ type: 'message', content: 'x', images: [] })).toBeUndefined();
+  });
+
+  it('formats context windows', () => {
+    expect(formatContext(1048576)).toBe('1M');
+    expect(formatContext(2000000)).toBe('2M');
+    expect(formatContext(200000)).toBe('200K');
+    expect(formatContext(null)).toBeNull();
   });
 
   const weather = {
@@ -261,6 +345,11 @@ describe('streamed answers', () => {
     expect(after[1]).toMatchObject({ content: 'Olá mundo', streaming: false, metadata: { ttft_ms: 410 } });
   });
 
+  it('the final message brings the generated images', () => {
+    const after = finishStream([user, draft], 'a1', { type: 'message', content: 'Pronto.', images: ['/media/med_x'] });
+    expect(after[1]).toMatchObject({ content: 'Pronto.', images: ['/api/media/med_x'] });
+  });
+
   it('a tool call drops the empty draft, or keeps the text that came before it', () => {
     expect(finishStream([user, draft], 'a1', { type: 'tool_call', tool: 't' })).toEqual([user]);
     expect(finishStream([user, { ...draft, content: 'Vou consultar.' }], 'a1', { type: 'tool_call' })[1])
@@ -272,5 +361,30 @@ describe('streamed answers', () => {
       .toMatchObject({ content: 'meio ', streaming: false, error: 'The model took too long.' });
     expect(failStream([user, draft], 'a1')).toEqual([user]);
   });
-});
 
+  it('checks the type, size and count of an image before attaching it', () => {
+    expect(checkImage({ type: 'image/png', size: 1000 }, 0)).toBeNull();
+    expect(checkImage({ type: 'image/gif', size: 5 * 1024 * 1024 }, 3)).toBeNull();
+    expect(checkImage({ type: 'image/bmp', size: 1000 }, 0)).toBe('Only PNG, JPEG, WebP and GIF images can be attached.');
+    expect(checkImage({ type: 'image/jpeg', size: 6 * 1024 * 1024 }, 0)).toBe('Each image must be at most 5 MB.');
+    expect(checkImage({ type: 'image/png', size: 1000 }, 4)).toBe('At most 4 images per message.');
+  });
+
+  it('history written by another client is added without losing what is on the screen', () => {
+    const msg = (id: string, role: MessageRole, content: string, extra: Partial<Message> = {}): Message => ({ id, role, content, timestamp: 0, ...extra });
+    const { USER, ASSISTANT, TOOL_CALL, TOOL_RESULT } = MessageRole;
+    const shown = [
+      msg('1', USER, 'oi'), msg('2', TOOL_CALL, 'Calling'), msg('3', TOOL_RESULT, 'Result'), msg('4', ASSISTANT, 'olá', { metadata: { latency_ms: 1 } }),
+    ];
+    const history = [msg('hist-0', USER, 'oi'), msg('hist-1', ASSISTANT, 'olá')];
+
+    expect(mergeHistory(shown, history)).toBe(shown);
+    const more = [...history, msg('hist-2', USER, 'oi'), msg('hist-3', ASSISTANT, 'olá')];
+    expect(mergeHistory(shown, more).map((m) => m.id)).toEqual(['1', '2', '3', '4', 'hist-2', 'hist-3']);
+    // An answer that failed here was never stored: it stays
+    const failed = [msg('1', USER, 'oi'), msg('2', ASSISTANT, 'ol', { error: 'x' })];
+    expect(mergeHistory(failed, [history[0], msg('hist-1', USER, 'e aí')]).map((m) => m.id)).toEqual(['1', '2', 'hist-1']);
+    expect(mergeHistory([msg('1', USER, 'outra')], history)).toBe(history);
+    expect(mergeHistory([], history)).toEqual(history);
+  });
+});

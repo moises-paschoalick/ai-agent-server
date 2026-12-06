@@ -1,4 +1,4 @@
-import { AssistantDetail, AssistantForm, AssistantSummary, AssistantToolView, Message, Thread, ThreadGroup, ToolDefinition } from '../types';
+import { AssistantDetail, AssistantForm, AssistantSummary, AssistantToolView, Message, MessageFile, MessageRole, ModelInfo, Thread, ThreadGroup, ToolDefinition } from '../types';
 
 /** Short form of a thread id for labels: thread_abc...xyz → abc…xyz. */
 export function shortId(id: string): string {
@@ -138,20 +138,117 @@ export function toAssistantTool(name: string, description: string, parameters: u
   return { type: 'function', function: { name, description, parameters } };
 }
 
-/** GET /tools: system tools (kind "system") run on the server and are read-only in the UI. */
+/** GET /tools: system and internal tools (kind "system" / "internal") run on the server and are read-only in the UI. */
 export function toTools(views: any[]): ToolDefinition[] {
   return views.map((t) => ({
     id: t.name,
     name: t.name,
     description: t.description ?? '',
     inputStructure: JSON.stringify(t.parameters ?? {}, null, 2),
-    is_system: t.kind === 'system',
+    is_system: t.kind === 'system' || t.kind === 'internal',
   }));
 }
 
+/** A model known only by its id (the current value, or one typed in the selector). */
+export function modelFromId(id: string): ModelInfo {
+  const colon = id.indexOf(':');
+  return { id, owned_by: colon > 0 ? id.slice(0, colon) : 'other', display_name: null, context_window: null, favorite: false };
+}
+
 /** Options of the model selector: the listed models, plus the current one when it is not listed. */
-export function modelOptions(models: string[], current: string): string[] {
-  return current && !models.includes(current) ? [current, ...models] : models;
+export function modelOptions(models: ModelInfo[], current: string): ModelInfo[] {
+  return current && !models.some((m) => m.id === current) ? [modelFromId(current), ...models] : models;
+}
+
+/** Models whose id or display name contains the query, ignoring case (an empty query keeps all). */
+export function filterModels(models: ModelInfo[], query: string): ModelInfo[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return models;
+  return models.filter((m) => m.id.toLowerCase().includes(q) || (m.display_name ?? '').toLowerCase().includes(q));
+}
+
+export type ModelCategory = 'all' | 'text' | 'image' | 'ocr';
+
+/** Vision models known for reading documents and text in images, besides any id containing "ocr". */
+const OCR_MODELS = /ocr|qwen[^/]*-vl|pixtral|gemini-(2\.5|3)|gpt-5|claude-(sonnet|opus)|mistral-(medium|small)-3/i;
+
+/** Categories of a model: "image" reads images, "ocr" is an image model good at text in images, "text" reads text only. */
+export function modelCategories(m: ModelInfo): Exclude<ModelCategory, 'all'>[] {
+  const image = (m.input_modalities ?? []).includes('image');
+  const ocr = /ocr/i.test(m.id) || (image && OCR_MODELS.test(m.id));
+  if (!image) return ocr ? ['text', 'ocr'] : ['text'];
+  return ocr ? ['image', 'ocr'] : ['image'];
+}
+
+export function inCategory(m: ModelInfo, category: ModelCategory): boolean {
+  return category === 'all' || modelCategories(m).includes(category);
+}
+
+/** Favorites in their order, then the newest, then by id. */
+export function sortModels(models: ModelInfo[]): ModelInfo[] {
+  return models
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => {
+      if (a.m.favorite !== b.m.favorite) return a.m.favorite ? -1 : 1;
+      if (a.m.favorite) return a.i - b.i;
+      const byDate = (b.m.created ?? 0) - (a.m.created ?? 0);
+      return byDate !== 0 ? byDate : a.m.id.localeCompare(b.m.id);
+    })
+    .map(({ m }) => m);
+}
+
+export interface ModelSection {
+  provider: string;
+  models: ModelInfo[];
+}
+
+/** One section per `owned_by` (aliases first, then in order of appearance), each sorted by `sortModels`. */
+export function modelSections(models: ModelInfo[]): ModelSection[] {
+  const byProvider = new Map<string, ModelInfo[]>();
+  for (const m of models) {
+    const list = byProvider.get(m.owned_by) ?? [];
+    list.push(m);
+    byProvider.set(m.owned_by, list);
+  }
+  const providers = [...byProvider.keys()].sort((a, b) => (a === 'alias' ? -1 : b === 'alias' ? 1 : 0));
+  return providers.map((provider) => ({ provider, models: sortModels(byProvider.get(provider)!) }));
+}
+
+const PROVIDERS: Record<string, { label: string; site?: string; model?: (name: string) => string }> = {
+  alias: { label: 'Aliases' },
+  openai: {
+    label: 'OpenAI',
+    site: 'https://platform.openai.com/docs/models',
+    model: (n) => `https://platform.openai.com/docs/models/${n}`,
+  },
+  anthropic: { label: 'Anthropic', site: 'https://docs.anthropic.com/en/docs/about-claude/models/overview' },
+  gemini: { label: 'Google Gemini', site: 'https://ai.google.dev/gemini-api/docs/models' },
+  openrouter: { label: 'OpenRouter', site: 'https://openrouter.ai/models', model: (n) => `https://openrouter.ai/${n}` },
+  xai: { label: 'xAI', site: 'https://docs.x.ai/docs/models', model: (n) => `https://docs.x.ai/docs/models/${n}` },
+};
+
+export function providerLabel(provider: string): string {
+  return PROVIDERS[provider]?.label ?? provider;
+}
+
+/** The provider's model catalog page, if known. */
+export function providerSite(provider: string): string | null {
+  return PROVIDERS[provider]?.site ?? null;
+}
+
+/** The model's own page on the provider's site, else the provider's catalog; null for aliases and unknown providers. */
+export function modelPage(m: ModelInfo): string | null {
+  const known = PROVIDERS[m.owned_by];
+  if (!known?.site) return null;
+  const name = m.id.slice(m.owned_by.length + 1);
+  return known.model && m.id.startsWith(`${m.owned_by}:`) ? known.model(name) : known.site;
+}
+
+/** 1048576 → "1M", 200000 → "200K". */
+export function formatContext(tokens: number | null): string | null {
+  if (!tokens) return null;
+  if (tokens >= 1_000_000) return `${+(tokens / 1_000_000).toFixed(1)}M`;
+  return `${Math.round(tokens / 1000)}K`;
 }
 
 /** GET /v1/assistants item: created_at comes in seconds. */
@@ -268,8 +365,14 @@ export function finishStream(messages: Message[], id: string, reply: any): Messa
     return messages.flatMap(m => (m.id !== id ? [m] : m.content ? [{ ...m, streaming: false }] : []));
   }
   return messages.map(m => (m.id === id
-    ? { ...m, content: reply?.content ?? m.content, metadata: reply?.metadata, streaming: false }
+    ? { ...m, content: reply?.content ?? m.content, metadata: reply?.metadata, streaming: false, images: replyImages(reply) }
     : m));
+}
+
+/** Images of a `message` reply (generated by internal tools), ready for <img src>; undefined when none. */
+export function replyImages(reply: any): string[] | undefined {
+  const images: string[] = Array.isArray(reply?.images) ? reply.images : [];
+  return images.length ? images.map(mediaSrc) : undefined;
 }
 
 /** Marks the streamed message `id` as failed, keeping what was already shown; drops it when empty and there is no error to show. */
@@ -285,3 +388,60 @@ export function failStream(messages: Message[], id: string, error?: string): Mes
   });
 }
 
+/** Limits of the images of one message (the backend checks the same). */
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_IMAGES = 4;
+
+/** Why this file cannot be attached next to `attached` images, or null when it can. */
+export function checkImage(file: { type: string; size: number }, attached: number): string | null {
+  if (attached >= MAX_IMAGES) return `At most ${MAX_IMAGES} images per message.`;
+  if (!IMAGE_TYPES.includes(file.type)) return 'Only PNG, JPEG, WebP and GIF images can be attached.';
+  if (file.size > MAX_IMAGE_BYTES) return 'Each image must be at most 5 MB.';
+  return null;
+}
+
+/** Base path of the backend behind the proxy (Vite in dev, nginx in the image), as in services/api.ts. */
+const API_BASE = '/api';
+
+/** History image → <img src>: a "/media/{id}" path goes through the proxy (which adds the key); data URLs stay. */
+export function mediaSrc(url: string): string {
+  return url.startsWith('/media/') ? `${API_BASE}${url}` : url;
+}
+
+/** GET /threads/{id}/history as chat messages. */
+export function toMessages(history: any[]): Message[] {
+  return history.map((h, idx) => ({
+    id: `hist-${idx}`,
+    role: h.role as MessageRole,
+    content: h.content || h.prompt || '',
+    images: h.images?.length ? h.images.map(mediaSrc) : undefined,
+    files: h.files?.length ? h.files.map((f: MessageFile) => ({ ...f, url: f.url && mediaSrc(f.url) })) : undefined,
+    timestamp: Date.now(), // Real backend should provide timestamp
+    toolDetails: h.tool ? {
+      toolName: h.tool,
+      toolCallId: h.tool_call_id,
+      toolInput: h.tool_input,
+      toolOutput: h.tool_output
+    } : undefined
+  }));
+}
+
+/**
+ * What is on the screen plus the messages another client (a channel, /v1) wrote to the thread. The history has
+ * only texts, so the tool calls and metadata on the screen are kept. Returns `shown` itself when nothing is new.
+ */
+export function mergeHistory(shown: Message[], history: Message[]): Message[] {
+  const isText = (m: Message) => (m.role === MessageRole.USER || m.role === MessageRole.ASSISTANT) && !m.error;
+  let at = 0;
+  let known = 0;
+  while (known < history.length) {
+    const next = shown.findIndex((m, i) => i >= at && m.role === history[known].role && m.content === history[known].content);
+    if (next < 0) break;
+    at = next + 1;
+    known++;
+  }
+  if (known === history.length) return shown;
+  // Texts the history does not have in this place: the screen diverged, so the history wins
+  return shown.slice(at).some(isText) ? history : [...shown, ...history.slice(known)];
+}

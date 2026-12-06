@@ -5,6 +5,7 @@ import ai.agent.api.v1.dto.MessageView;
 import ai.agent.common.ListQuery;
 import ai.agent.common.Page;
 import ai.agent.errors.NotFoundException;
+import ai.agent.media.MediaResolver;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.StoredMessage;
 import ai.agent.runs.RunGuard;
@@ -22,11 +23,13 @@ public class MessagesController {
     private final ConversationStore conversations;
     private final ThreadLocks locks;
     private final RunGuard guard;
+    private final MediaResolver media;
 
-    public MessagesController(ConversationStore conversations, ThreadLocks locks, RunGuard guard) {
+    public MessagesController(ConversationStore conversations, ThreadLocks locks, RunGuard guard, MediaResolver media) {
         this.conversations = conversations;
         this.locks = locks;
         this.guard = guard;
+        this.media = media;
     }
 
     @PostMapping
@@ -37,7 +40,7 @@ public class MessagesController {
             guard.noActiveRunForMessage(threadId);
             conversations.append(threadId, message);
         });
-        return MessageView.of(message);
+        return MessageView.of(message, media);
     }
 
     @GetMapping
@@ -52,7 +55,7 @@ public class MessagesController {
                 .filter(StoredMessage::visible)
                 .filter(m -> runId == null || runId.equals(m.runId()))
                 .toList();
-        return ListResponse.of(Page.of(visible, StoredMessage::id, query).map(MessageView::of));
+        return ListResponse.of(Page.of(visible, StoredMessage::id, query).map(m -> MessageView.of(m, media)));
     }
 
     @GetMapping("/{messageId}")
@@ -61,7 +64,7 @@ public class MessagesController {
                 .filter(StoredMessage::visible)
                 .filter(m -> m.id().equals(messageId))
                 .findFirst()
-                .map(MessageView::of)
+                .map(m -> MessageView.of(m, media))
                 .orElseThrow(() -> new NotFoundException("No message found with id '" + messageId + "'."));
     }
 }

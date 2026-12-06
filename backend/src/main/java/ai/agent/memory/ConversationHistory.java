@@ -13,6 +13,8 @@ import java.util.Set;
 public final class ConversationHistory {
 
     public static final int TITLE_LENGTH = 80;
+    /** Title of a thread whose first user message is only images. */
+    static final String IMAGE_TITLE = "[image]";
 
     /** Most recent activity first, then newest thread, then id. */
     public static final Comparator<ConversationStore.ThreadSummary> SUMMARY_ORDER =
@@ -36,7 +38,9 @@ public final class ConversationHistory {
                 count++;
             }
             if (title == null && message.role() == StoredMessage.Role.USER && message.content() != null) {
-                title = message.content().length() > TITLE_LENGTH ? message.content().substring(0, TITLE_LENGTH) : message.content();
+                title = message.content().isBlank() && !message.files().isEmpty() ? message.files().getFirst().name()
+                        : message.content().isBlank() && !message.images().isEmpty() ? IMAGE_TITLE
+                        : message.content().length() > TITLE_LENGTH ? message.content().substring(0, TITLE_LENGTH) : message.content();
             }
             if (message.role() == StoredMessage.Role.ASSISTANT) {
                 lastAssistant = message.assistantId();

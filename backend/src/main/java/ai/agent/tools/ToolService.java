@@ -4,6 +4,8 @@ import ai.agent.errors.ConflictException;
 import ai.agent.errors.NotFoundException;
 import ai.agent.errors.ValidationException;
 import dev.langchain4j.agent.tool.ToolSpecification;
+import ai.agent.tools.internal.InternalToolExecutor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -11,27 +13,41 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Catalog rules: unique names across dynamic and system tools, system tools are read-only.
+ * Catalog rules: unique names across dynamic, system and internal tools (internal names are reserved
+ * even while the tool is off); system and active internal tools are read-only.
  */
 @Service
 public class ToolService {
 
     private final ToolRepository repository;
     private final SystemToolExecutor systemTools;
+    private final InternalToolExecutor internalTools;
 
-    public ToolService(ToolRepository repository, SystemToolExecutor systemTools) {
+    @Autowired
+    public ToolService(ToolRepository repository, SystemToolExecutor systemTools, InternalToolExecutor internalTools) {
         this.repository = repository;
         this.systemTools = systemTools;
+        this.internalTools = internalTools;
+    }
+
+    /** Without internal tools (tests). */
+    public ToolService(ToolRepository repository, SystemToolExecutor systemTools) {
+        this(repository, systemTools, InternalToolExecutor.none());
     }
 
     public List<ToolView> list() {
         List<ToolView> views = new ArrayList<>();
         repository.findAll().forEach(t -> views.add(ToolView.of(t, ToolKind.DYNAMIC)));
         systemTools.definitions().forEach(t -> views.add(ToolView.of(t, ToolKind.SYSTEM)));
+        internalTools.definitions().forEach(t -> views.add(ToolView.of(t, ToolKind.INTERNAL)));
         return views;
     }
 
     public ToolView get(String name) {
+        var internal = internalTools.definitions().stream().filter(t -> t.name().equals(name)).findFirst();
+        if (internal.isPresent()) {
+            return ToolView.of(internal.get(), ToolKind.INTERNAL);
+        }
         return systemTools.definitions().stream()
                 .filter(t -> t.name().equals(name))
                 .findFirst()
@@ -44,7 +60,7 @@ public class ToolService {
     public ToolView create(ToolDefinition.Request request) {
         String name = request.name();
         SchemaValidator.validateName(name);
-        if (systemTools.isSystem(name) || repository.find(name).isPresent()) {
+        if (systemTools.isSystem(name) || internalTools.isReserved(name) || repository.find(name).isPresent()) {
             throw new ConflictException("A tool named '" + name + "' already exists.");
         }
         ToolDefinition tool = validated(request.toDefinition(name));
@@ -90,6 +106,9 @@ public class ToolService {
     private void rejectSystem(String name) {
         if (systemTools.isSystem(name)) {
             throw new ConflictException("System tool '" + name + "' cannot be changed or removed.");
+        }
+        if (internalTools.isInternal(name)) {
+            throw new ConflictException("Internal tool '" + name + "' cannot be changed or removed.");
         }
     }
 

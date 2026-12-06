@@ -1,6 +1,7 @@
 // Every call goes to /api on this origin; the proxy (Vite in dev, nginx in the container)
 // forwards it to the backend and adds the API key, which never reaches the browser.
 import { readSse } from './sse';
+import type { Channel, ChannelMessage, ChannelMessagePage, MessageFile, ModelInfo } from '../types';
 
 const BASE_URL = '/api';
 
@@ -83,23 +84,30 @@ async function streamRequest(path: string, body: object, onDelta: (text: string)
   return final.data;
 }
 
+/** Body of POST /chat; `extra` is what attachmentsBody makes of the images and files. */
+function chatBody(conversation_id: string, prompt: string, assistantId: string | null | undefined, extra: Record<string, unknown>) {
+  return {
+    conversation_id,
+    prompt,
+    ...(assistantId ? { assistant_id: assistantId } : {}),
+    ...extra,
+  };
+}
+
 export const apiService = {
   createThread: () => request<{ conversation_id: string }>('/threads', { method: 'POST' }),
 
   getThreadSummaries: () => request<any[]>('/threads/summaries'),
 
   getThreadHistory: (threadId: string) =>
-    request<{ role: string; content: string }[]>(`/threads/${encodeURIComponent(threadId)}/history`),
+    request<{ role: string; content: string; images?: string[]; files?: MessageFile[] }[]>(`/threads/${encodeURIComponent(threadId)}/history`),
 
   deleteThread: (threadId: string) =>
     request<{ message: string }>(`/threads/${encodeURIComponent(threadId)}`, { method: 'DELETE' }),
 
   /** With an assistant, this message runs with its model, prompt and tools (as a /v1 run); the thread belongs to none. */
-  sendMessage: (conversation_id: string, prompt: string, assistantId?: string | null) =>
-    request<any>('/chat', {
-      method: 'POST',
-      body: { conversation_id, prompt, ...(assistantId ? { assistant_id: assistantId } : {}) },
-    }),
+  sendMessage: (conversation_id: string, prompt: string, assistantId?: string | null, extra: Record<string, unknown> = {}) =>
+    request<any>('/chat', { method: 'POST', body: chatBody(conversation_id, prompt, assistantId, extra) }),
 
   sendToolResult: (conversation_id: string, tool_name: string, tool_output: string, tool_call_id?: string) =>
     request<any>('/tools/result', {
@@ -109,8 +117,8 @@ export const apiService = {
 
   /** sendMessage answered in pieces (see streamRequest). */
   sendMessageStream: (conversation_id: string, prompt: string, assistantId: string | null | undefined,
-                      onDelta: (text: string) => void, signal?: AbortSignal) =>
-    streamRequest('/chat', { conversation_id, prompt, ...(assistantId ? { assistant_id: assistantId } : {}) }, onDelta, signal),
+                      onDelta: (text: string) => void, signal?: AbortSignal, extra: Record<string, unknown> = {}) =>
+    streamRequest('/chat', chatBody(conversation_id, prompt, assistantId, extra), onDelta, signal),
 
   /** sendToolResult answered in pieces (see streamRequest). */
   sendToolResultStream: (conversation_id: string, tool_name: string, tool_output: string, tool_call_id: string | undefined,
@@ -139,7 +147,8 @@ export const apiService = {
   updateSystemPrompt: (system_prompt: string) =>
     request<{ system_prompt: string }>('/system-prompt', { method: 'PUT', body: { system_prompt } }),
 
-  getModels: () => request<string[]>('/models'),
+  /** GET /v1/models: favorites first, then the models discovered from the providers. */
+  listModels: async (): Promise<ModelInfo[]> => (await request<{ data: ModelInfo[] }>('/v1/models')).data ?? [],
 
   getCurrentModel: () => request<{ model: string }>('/model'),
 
@@ -172,4 +181,39 @@ export const apiService = {
 
   deleteAssistant: (id: string) =>
     request<{ id: string; deleted: boolean }>(`/v1/assistants/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  listChannels: () => request<Channel[]>('/channels'),
+
+  createChannel: (body: Record<string, unknown>) => request<Channel>('/channels', { method: 'POST', body }),
+
+  /** Partial update: fields left out of the body keep their value. */
+  updateChannel: (id: string, body: Record<string, unknown>) =>
+    request<Channel>(`/channels/${encodeURIComponent(id)}`, { method: 'POST', body }),
+
+  deleteChannel: (id: string) => request<{ deleted: boolean }>(`/channels/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  /** 409 when another integration uses the bot through a webhook, unless `replaceWebhook`. */
+  activateChannel: (id: string, replaceWebhook = false) =>
+    request<Channel>(`/channels/${encodeURIComponent(id)}/activate`, { method: 'POST', body: { replace_webhook: replaceWebhook } }),
+
+  deactivateChannel: (id: string) => request<Channel>(`/channels/${encodeURIComponent(id)}/deactivate`, { method: 'POST' }),
+
+  /** Newest first. */
+  listChannelMessages: (id: string, after?: string) =>
+    request<ChannelMessagePage>(
+      `/channels/${encodeURIComponent(id)}/messages?limit=50${after ? `&after=${encodeURIComponent(after)}` : ''}`,
+    ),
+
+  cancelChannelMessage: (id: string, messageId: string) =>
+    request<ChannelMessage>(`/channels/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/cancel`, { method: 'POST' }),
+
+  retryChannelMessage: (id: string, messageId: string) =>
+    request<ChannelMessage>(`/channels/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/retry`, { method: 'POST' }),
+
+  /** Answers every tool call of a run in requires_action at once, as the backend requires. */
+  submitToolOutputs: (threadId: string, runId: string, outputs: { tool_call_id: string; output: string }[]) =>
+    request<any>(`/v1/threads/${encodeURIComponent(threadId)}/runs/${encodeURIComponent(runId)}/submit_tool_outputs`, {
+      method: 'POST',
+      body: { tool_outputs: outputs },
+    }),
 };

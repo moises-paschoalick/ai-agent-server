@@ -4,6 +4,7 @@ import ai.agent.llm.CachingLlmProvider;
 import ai.agent.llm.CallOptions;
 import ai.agent.llm.LlmProvider;
 import ai.agent.llm.LlmProviderFactory;
+import ai.agent.llm.ModelLister;
 import ai.agent.llm.ProviderSettings;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
@@ -23,6 +24,11 @@ public class GeminiProviderFactory implements LlmProviderFactory {
     @Override
     public String type() {
         return TYPE;
+    }
+
+    @Override
+    public ModelLister modelLister(ProviderSettings settings) {
+        return new GeminiModelLister(settings);
     }
 
     @Override

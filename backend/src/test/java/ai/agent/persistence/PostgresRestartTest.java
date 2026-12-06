@@ -150,4 +150,31 @@ class PostgresRestartTest {
         assertThat(threads.body()).doesNotContain("jdbc").doesNotContain(PostgresTestDatabase.container().getPassword());
         assertThat(send("GET", "/health", null).statusCode()).isEqualTo(200);
     }
+
+    @Test
+    void imageOfAMessageSurvivesARestart() throws Exception {
+        PostgresTestDatabase.fresh();
+        start();
+        String png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+        String conversation = JsonPath.read(ok("POST", "/threads", null), "$.conversation_id");
+        model().enqueueText("Um pixel branco.");
+        ok("POST", "/chat", "{\"conversation_id\":\"" + conversation + "\",\"prompt\":\"o que é?\",\"images\":[\"data:image/png;base64,"
+                + png + "\"]}");
+        String path = JsonPath.read(ok("GET", "/threads/" + conversation + "/history", null), "$[0].images[0]");
+
+        restart();
+
+        HttpResponse<byte[]> media = http.send(HttpRequest.newBuilder(URI.create(base + path))
+                .header("Authorization", "Bearer " + DefaultApiKeyMockMvc.TEST_API_KEY).build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(media.statusCode()).isEqualTo(200);
+        assertThat(media.headers().firstValue("Content-Type")).contains("image/png");
+        assertThat(media.body()).isEqualTo(java.util.Base64.getDecoder().decode(png));
+
+        model().enqueueText("Branco.");
+        ok("POST", "/chat", "{\"conversation_id\":\"" + conversation + "\",\"prompt\":\"e a cor?\"}");
+        dev.langchain4j.data.message.UserMessage first = (dev.langchain4j.data.message.UserMessage) model().lastRequest().messages().stream()
+                .filter(dev.langchain4j.data.message.UserMessage.class::isInstance).findFirst().orElseThrow();
+        assertThat(first.contents()).last().isInstanceOfSatisfying(dev.langchain4j.data.message.ImageContent.class,
+                image -> assertThat(image.image().base64Data()).isEqualTo(png));
+    }
 }

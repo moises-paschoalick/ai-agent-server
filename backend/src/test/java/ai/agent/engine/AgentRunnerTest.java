@@ -3,6 +3,7 @@ package ai.agent.engine;
 import ai.agent.llm.CallOptions;
 import ai.agent.llm.LlmGateway;
 import ai.agent.memory.ConversationStore;
+import ai.agent.memory.MessageImage;
 import ai.agent.memory.StoredMessage;
 import ai.agent.memory.ToolCall;
 import ai.agent.support.StubChatModel;
@@ -11,10 +12,12 @@ import ai.agent.tools.ToolService;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.AuthenticationException;
+import dev.langchain4j.exception.InvalidRequestException;
 import dev.langchain4j.exception.RateLimitException;
 import dev.langchain4j.exception.TimeoutException;
 import dev.langchain4j.model.output.TokenUsage;
@@ -280,5 +283,41 @@ class AgentRunnerTest {
         assertThat(outcome).isInstanceOf(RunOutcome.CancelledOutcome.class);
         assertThat(model.requests()).hasSize(1);
         assertThat(history()).hasSize(1);
+    }
+
+    @Test
+    void imageIsSentAgainOnTheNextTurn() {
+        String id = conversations.create();
+        conversations.append(id, StoredMessage.user(id, "o que é isto?", List.of(new MessageImage("image/png", "iVBORw0KGgo="))));
+        model.enqueueText("Um gato.");
+        runner.run(id, config, RunContext.sync());
+        conversations.append(id, StoredMessage.user(id, "e a cor?"));
+        model.enqueueText("Laranja.");
+        runner.run(id, config, RunContext.sync());
+
+        assertThat(conversations.messages(id).getFirst().images().getFirst().inMediaStore()).isTrue();
+        List<ChatMessage> second = model.requests().get(1).messages();
+        assertThat(second).hasSize(3);
+        assertThat(((UserMessage) second.get(0)).contents()).hasSize(2)
+                .last().isInstanceOfSatisfying(ImageContent.class, image -> {
+                    assertThat(image.image().base64Data()).isEqualTo("iVBORw0KGgo=");
+                    assertThat(image.image().mimeType()).isEqualTo("image/png");
+                });
+        assertThat(((AiMessage) second.get(1)).text()).isEqualTo("Um gato.");
+        assertThat(((UserMessage) second.get(2)).singleText()).isEqualTo("e a cor?");
+    }
+
+    @Test
+    void providerRefusingTheImageFailsLikeAnyProviderErrorAndKeepsTheMessage() {
+        String id = conversations.create();
+        conversations.append(id, StoredMessage.user(id, "o que é isto?", List.of(new MessageImage("image/png", "iVBORw0KGgo="))));
+        model.enqueueFailure(new InvalidRequestException("model does not support image input"));
+
+        assertThat(runner.run(id, config, RunContext.sync())).isInstanceOfSatisfying(RunOutcome.FailedOutcome.class, o -> {
+            assertThat(o.code()).isEqualTo("server_error");
+            assertThat(o.message()).doesNotContain("image input");
+        });
+        assertThat(conversations.messages(id)).singleElement()
+                .satisfies(m -> assertThat(m.images()).hasSize(1));
     }
 }

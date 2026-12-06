@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import AssistantEditor from './AssistantEditor';
-import { AssistantSummary } from '../types';
+import { AssistantSummary, ModelInfo } from '../types';
 import { ApiError, apiService } from '../services/api';
 
 interface AssistantPickerProps {
-  models: string[];
+  models: ModelInfo[];
   assistants: AssistantSummary[];
   /** null = "no assistant": the chat uses the global prompt, model and tools. */
   selectedId: string | null;

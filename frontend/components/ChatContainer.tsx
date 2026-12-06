@@ -2,11 +2,18 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Message, MessageRole } from '../types';
 import MessageItem from './MessageItem';
-import { Send, Terminal, Loader2, PanelLeftOpen, Code } from 'lucide-react';
+import { Send, Terminal, Loader2, PanelLeftOpen, Code, FileText, Mic, Paperclip, Square, Trash2, X } from 'lucide-react';
+import { useRecorder } from '../hooks/useRecorder';
+import { ACCEPTED, Attachment, checkFile, formatDuration, formatSize, kindOf } from '../services/files';
+import AudioPlayer from './AudioPlayer';
 
 interface ChatContainerProps {
   messages: Message[];
-  onSendMessage: (text: string) => void;
+  /** False when the message was not stored: its text and attachments come back to the box. */
+  onSendMessage: (text: string, attachments: Attachment[]) => Promise<boolean>;
+  /** Whether there is a model to transcribe audio. */
+  canTranscribe: boolean;
+  onChooseTranscription: () => void;
   onToolSubmit: (toolName: string, output: string, toolCallId?: string) => void;
   isLoading: boolean;
   currentThreadId: string | null;
@@ -16,21 +23,29 @@ interface ChatContainerProps {
   threadMenu: React.ReactNode;
   /** Set while the left panel is closed: shows the button that opens it. */
   onOpenSidebar?: () => void;
+  onOpenChannels: () => void;
 }
 
 const ChatContainer: React.FC<ChatContainerProps> = ({ 
   messages, 
   onSendMessage, 
+  canTranscribe,
+  onChooseTranscription,
   onToolSubmit, 
   isLoading, 
   currentThreadId,
   isDebugMode,
   onToggleDebug,
   threadMenu,
-  onOpenSidebar
+  onOpenSidebar,
+  onOpenChannels
 }) => {
   const [inputValue, setInputValue] = useState('');
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const [attachError, setAttachError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -38,11 +53,72 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
     }
   }, [messages, isLoading]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const readAsDataUrl = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+
+  /** Attaches what fits; the first refused file says why, and what was attached or typed stays. */
+  const addFiles = async (files: File[]) => {
+    let refusal: string | null = null;
+    const added: Attachment[] = [];
+    for (const file of files) {
+      const reason = checkFile(file, [...attachments, ...added]);
+      if (reason) {
+        refusal ??= reason;
+        continue;
+      }
+      try {
+        added.push({ id: `${Date.now()}-${Math.random()}`, kind: kindOf(file)!, name: file.name, size: file.size, data: await readAsDataUrl(file) });
+      } catch {
+        refusal ??= `Could not read ${file.name}.`;
+      }
+    }
+    setAttachError(refusal);
+    if (added.length) setAttachments((prev) => [...prev, ...added]);
+  };
+
+  const recorder = useRecorder((file) => addFiles([file]), setAttachError);
+  const isRecording = recorder.seconds !== null;
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const files = Array.from(e.clipboardData.files as FileList).filter((f: File) => kindOf(f));
+    if (files.length) {
+      e.preventDefault();
+      addFiles(files);
+    }
+  };
+
+  const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes('Files');
+  const handleDrop = (e: React.DragEvent) => {
+    if (!hasFiles(e)) return;
     e.preventDefault();
-    if (inputValue.trim() && !isLoading) {
-      onSendMessage(inputValue);
-      setInputValue('');
+    setIsDragging(false);
+    if (!isLoading) addFiles(Array.from(e.dataTransfer.files as FileList));
+  };
+
+  const removeAttachment = (id: string) => {
+    setAttachments((prev) => prev.filter((a) => a.id !== id));
+    setAttachError(null);
+  };
+
+  const needsTranscription = !canTranscribe && attachments.some((a) => a.kind === 'audio');
+  const canSend = (inputValue.trim() !== '' || attachments.length > 0) && !isLoading && !isRecording && !needsTranscription;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSend) return;
+    const text = inputValue;
+    const sent = attachments;
+    setInputValue('');
+    setAttachments([]);
+    setAttachError(null);
+    if (!await onSendMessage(text, sent)) {
+      setInputValue((current) => current || text);
+      setAttachments((current) => (current.length ? current : sent));
     }
   };
 
@@ -66,6 +142,14 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
               <span>Processando...</span>
             </div>
           )}
+          <button
+            onClick={onOpenChannels}
+            title="Channels: answer on Telegram"
+            className="flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border border-sky-500/40 bg-sky-500/10 text-xs font-medium text-sky-300 hover:bg-sky-500/20 hover:border-sky-400 hover:text-white transition"
+          >
+            <Send className="w-3.5 h-3.5" />
+            Channels
+          </button>
           <button
             onClick={onToggleDebug}
             title="Toggle Debug Mode"
@@ -111,22 +195,108 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
       </div>
 
       {/* Input */}
-      <div className="p-4 border-t border-[#2d2d2d] bg-[#111]">
+      <div
+        onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); setIsDragging(true); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setIsDragging(false); }}
+        onDrop={handleDrop}
+        className={`p-4 border-t ${isDragging ? 'border-emerald-500 bg-emerald-500/10' : 'border-[#2d2d2d] bg-[#111]'}`}
+      >
+        {(attachments.length > 0 || attachError) && (
+          <div className="max-w-4xl mx-auto mb-2 space-y-1">
+            {attachments.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {attachments.map((a) => (
+                  <div key={a.id} className="relative">
+                    {a.kind === 'image' ? (
+                      <img src={a.data} alt={a.name} className="h-16 w-16 object-cover rounded-md border border-[#2d2d2d]" />
+                    ) : (
+                      <div className="h-16 max-w-sm px-3 flex items-center gap-2.5 rounded-md border border-[#2d2d2d] bg-[#1a1a1a]">
+                        {a.kind === 'audio' ? <Mic className="w-4 h-4 shrink-0 text-violet-300" aria-hidden /> : <FileText className="w-4 h-4 shrink-0 text-red-300" aria-hidden />}
+                        <span className="min-w-0 text-xs">
+                          <span className="block truncate text-gray-200" title={a.name}>{a.name}</span>
+                          <span className="block text-gray-500">{formatSize(a.size)}</span>
+                        </span>
+                        {a.kind === 'audio' && <AudioPlayer src={a.data} />}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeAttachment(a.id)}
+                      title={`Remove ${a.name}`}
+                      className="absolute -top-1.5 -right-1.5 bg-[#2d2d2d] hover:bg-red-600 text-white rounded-full p-0.5 shadow"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {attachError && <p role="alert" className="text-[11px] text-red-400">{attachError}</p>}
+            {needsTranscription && (
+              <p className="text-[11px] text-amber-400">
+                Audio needs a transcription model.{' '}
+                <button type="button" onClick={onChooseTranscription} className="underline hover:text-white">Choose one in the panel</button>
+              </p>
+            )}
+          </div>
+        )}
         <form 
           onSubmit={handleSubmit}
           className="max-w-4xl mx-auto flex items-center bg-[#212121] border border-[#2d2d2d] rounded-xl focus-within:border-emerald-500/50 focus-within:ring-1 focus-within:ring-emerald-500/20 transition group"
         >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept={ACCEPTED}
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              addFiles(e.target.files ? Array.from(e.target.files as FileList) : []);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isLoading || isRecording}
+            title="Attach images, PDF or audio (or drop them here)"
+            className="ml-2 p-2 rounded-lg text-gray-400 hover:text-white hover:bg-[#2d2d2d] disabled:opacity-50 transition"
+          >
+            <Paperclip className="w-5 h-5" />
+          </button>
+          {isRecording ? (
+            <div className="flex items-center gap-1 text-red-400" role="status">
+              <button type="button" onClick={recorder.stop} title="Stop recording" className="p-2 rounded-lg hover:bg-[#2d2d2d] hover:text-white transition">
+                <Square className="w-4 h-4 fill-current" />
+              </button>
+              <span className="text-xs font-mono tabular-nums animate-pulse">{formatDuration(recorder.seconds!)}</span>
+              <button type="button" onClick={recorder.discard} title="Discard recording" className="p-2 rounded-lg text-gray-400 hover:bg-[#2d2d2d] hover:text-white transition">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => { setAttachError(null); recorder.start(); }}
+              disabled={isLoading}
+              title="Record audio"
+              className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-[#2d2d2d] disabled:opacity-50 transition"
+            >
+              <Mic className="w-5 h-5" />
+            </button>
+          )}
           <input 
             type="text" 
+            onPaste={handlePaste}
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             disabled={isLoading}
             placeholder={!currentThreadId ? "Escreva para começar uma nova thread..." : "Enter your message..."}
-            className="flex-1 bg-transparent px-5 py-4 outline-none text-sm placeholder-gray-500 disabled:opacity-50"
+            className="flex-1 bg-transparent px-3 py-4 outline-none text-sm placeholder-gray-500 disabled:opacity-50"
           />
           <button 
             type="submit"
-            disabled={!inputValue.trim() || isLoading}
+            disabled={!canSend}
             className="px-5 py-2 mr-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-[#2d2d2d] disabled:text-gray-600 rounded-lg text-white font-semibold flex items-center space-x-2 transition-all active:scale-95 shadow-lg"
           >
             <span>Run</span>

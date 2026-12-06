@@ -3,6 +3,8 @@ package ai.agent.api.v1;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.StoredMessage;
 import ai.agent.support.StubChatModel;
+import dev.langchain4j.data.message.ImageContent;
+import dev.langchain4j.data.message.UserMessage;
 import com.jayway.jsonpath.JsonPath;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.SystemMessage;
@@ -270,5 +272,23 @@ class RunsControllerTest {
         mvc.perform(post("/v1/threads/{t}/runs/{r}/cancel", threadId, runId)).andExpect(status().isOk());
         api.postJson("/v1/threads/{t}/messages", "{\"role\":\"user\",\"content\":\"e agora?\"}", threadId)
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void additionalMessageWithAnImageReachesTheModel() throws Exception {
+        model.enqueueText("Um gato.");
+        String runId = JsonPath.read(api.body(api.createRun(threadId, "{\"assistant_id\":\"" + assistantId + "\","
+                + "\"additional_messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"o que é isto?\"},"
+                + "{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64,iVBORw0KGgo=\"}}]}]}")), "$.id");
+        api.awaitStatus(threadId, runId, "completed");
+
+        assertThat(conversations.messages(threadId)).filteredOn(m -> !m.images().isEmpty()).singleElement()
+                .satisfies(m -> {
+                    assertThat(m.content()).isEqualTo("o que é isto?");
+                    assertThat(m.images().getFirst().inMediaStore()).isTrue();
+                });
+        assertThat(model.requests().getFirst().messages()).filteredOn(UserMessage.class::isInstance)
+                .map(UserMessage.class::cast).last()
+                .satisfies(sent -> assertThat(sent.contents()).hasSize(2).last().isInstanceOf(ImageContent.class));
     }
 }

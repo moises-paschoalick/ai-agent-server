@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatContainer from './components/ChatContainer';
 import Toast from './components/Toast';
@@ -7,9 +7,14 @@ import HistoryView from './components/HistoryView';
 import AssistantPicker from './components/AssistantPicker';
 import ThreadMenu from './components/ThreadMenu';
 import { useAssistants } from './hooks/useAssistants';
-import { AssistantConfig, Message, MessageRole, Thread, ToolDefinition } from './types';
+import { AssistantConfig, Message, MessageRole, ModelInfo, Thread, ToolDefinition } from './types';
 import { apiService, StreamError } from './services/api';
-import { applyDelta, failStream, finishStream, modelOptions, toThreads, toTools } from './services/mappers';
+import { applyDelta, failStream, finishStream, modelOptions, replyImages, toThreads, toTools, mergeHistory, toMessages } from './services/mappers';
+import { Attachment, ReadingModels, attachmentsBody, loadReadingModels, saveReadingModels, sentFiles, storedMessage } from './services/files';
+import { useVisiblePolling } from './hooks/useVisiblePolling';
+
+// Loaded only when opened: it brings the flow library
+const ChannelsView = lazy(() => import('./components/ChannelsView'));
 
 const STREAM_KEY = 'agentServer.streamResponses';
 
@@ -34,6 +39,7 @@ const App: React.FC = () => {
   const [currentThreadId, setCurrentThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [view, setView] = useState<'chat' | 'channels'>('chat');
   const [error, setError] = useState<string | null>(null);
   const [isDebugMode, setIsDebugMode] = useState(false);
   // Stream answers as they are generated (remembered in this browser; on by default)
@@ -55,6 +61,13 @@ const App: React.FC = () => {
     }
   };
 
+  // Models that read the files of the chat (remembered in this browser)
+  const [readingModels, setReadingModels] = useState<ReadingModels>(loadReadingModels);
+  const changeReadingModels = (models: ReadingModels) => {
+    setReadingModels(models);
+    saveReadingModels(models);
+  };
+
   // Leaving the thread stops an answer still streaming; the backend then stops generating it
   const stopStream = () => {
     streamAbort.current?.abort();
@@ -67,7 +80,7 @@ const App: React.FC = () => {
   const [historyMessages, setHistoryMessages] = useState<any[]>([]);
 
   // Models State
-  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [availableModels, setAvailableModels] = useState<ModelInfo[]>([]);
 
   // /v1 assistants: the selected one scopes the sidebar fields and new threads
   const assistants = useAssistants();
@@ -120,9 +133,9 @@ const App: React.FC = () => {
   // Load models and tools independently: a failure in one does not hide the other
   useEffect(() => {
     const loadModels = async () => {
-      let models: string[] = [];
+      let models: ModelInfo[] = [];
       try {
-        models = await apiService.getModels();
+        models = await apiService.listModels();
       } catch (err) {
         console.error("Failed to load models", err);
       }
@@ -237,6 +250,23 @@ const App: React.FC = () => {
     handleSelectThread(thread.conversation_id);
   };
 
+  // A thread of a channel may be newer than the list in the menu
+  const handleOpenChannelThread = async (threadId: string) => {
+    try {
+      const fresh: Thread[] = toThreads(await apiService.getThreadSummaries());
+      setThreads(fresh);
+      setView('chat');
+      const thread = fresh.find(t => t.conversation_id === threadId);
+      if (thread) {
+        handleOpenThread(thread);
+      } else {
+        setError('This thread no longer exists.');
+      }
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to open the thread.'));
+    }
+  };
+
   // Handle switching threads and loading history
   const handleSelectThread = async (threadId: string) => {
     try {
@@ -244,26 +274,38 @@ const App: React.FC = () => {
       stopStream();
       setCurrentThreadId(threadId);
       const history = await apiService.getThreadHistory(threadId);
-      // Map API history to internal Message interface
-      const mappedHistory = history.map((h: any, idx: number) => ({
-        id: `hist-${idx}`,
-        role: h.role as MessageRole,
-        content: h.content || h.prompt || '',
-        timestamp: Date.now(), // Real backend should provide timestamp
-        toolDetails: h.tool ? {
-          toolName: h.tool,
-          toolCallId: h.tool_call_id,
-          toolInput: h.tool_input,
-          toolOutput: h.tool_output
-        } : undefined
-      }));
-      setMessages(mappedHistory);
+      setMessages(toMessages(history));
     } catch (err) {
       setError(errorMessage(err, 'Erro ao carregar histórico da thread.'));
     } finally {
       setIsLoading(false);
     }
   };
+
+  // Other clients write to the same threads (Telegram channels, /v1): the menu and the open conversation follow them.
+  // Nothing changes while an answer is arriving or a tool call waits for its result here.
+  const chat = { threadId: currentThreadId, messages, busy: isLoading || messages[messages.length - 1]?.role === MessageRole.TOOL_CALL };
+  const latestChat = useRef(chat);
+  latestChat.current = chat;
+  const syncedThread = useRef('');
+  const followOtherClients = async () => {
+    if (view !== 'chat' || chat.busy) return;
+    try {
+      const fresh: Thread[] = toThreads(await apiService.getThreadSummaries());
+      setThreads(fresh);
+      const open = fresh.find(t => t.conversation_id === chat.threadId);
+      const state = open ? `${open.conversation_id}:${open.messageCount}` : '';
+      if (!open || state === syncedThread.current) return;
+      const history = toMessages(await apiService.getThreadHistory(open.conversation_id));
+      const now = latestChat.current;
+      if (now.busy || now.threadId !== chat.threadId || now.messages !== chat.messages) return; // next time
+      syncedThread.current = state;
+      setMessages(mergeHistory(now.messages, history));
+    } catch (err) {
+      console.error("Failed to refresh the conversation", err);
+    }
+  };
+  useVisiblePolling(followOtherClients, 3000, `${view}:${currentThreadId}`);
 
   const handleDeleteThread = async (threadId: string) => {
     if (!confirm('Are you sure you want to delete this thread?')) return;
@@ -327,16 +369,21 @@ const App: React.FC = () => {
     }
   };
 
-  // Handle sending user message
-  const handleSendMessage = async (prompt: string) => {
+  // Sends a user message; false when it was not stored, so the message box gives it back
+  const handleSendMessage = async (prompt: string, attachments: Attachment[]): Promise<boolean> => {
     // Without an open thread, the first message creates one
     const threadId = currentThreadId ?? await createThread();
-    if (!threadId) return;
+    if (!threadId) return false;
+    setError(null);
 
+    const images = attachments.filter(a => a.kind === 'image').map(a => a.data);
+    const extra = attachmentsBody(attachments, readingModels);
     const userMessage: Message = {
       id: Date.now().toString(),
       role: MessageRole.USER,
       content: prompt,
+      images: images.length ? images : undefined,
+      files: sentFiles(attachments),
       timestamp: Date.now()
     };
 
@@ -346,12 +393,27 @@ const App: React.FC = () => {
     try {
       // The selected assistant answers this message (null: the global settings)
       await answer(
-        (onDelta, signal) => apiService.sendMessageStream(threadId, prompt, assistants.selectedId, onDelta, signal),
-        () => apiService.sendMessage(threadId, prompt, assistants.selectedId),
+        (onDelta, signal) => apiService.sendMessageStream(threadId, prompt, assistants.selectedId, onDelta, signal, extra),
+        () => apiService.sendMessage(threadId, prompt, assistants.selectedId, extra),
         'Erro interno ao processar a requisição. Verifique o backend.');
+      return userMessage.files ? await settleFiles(threadId, userMessage) : true;
     } finally {
       setIsLoading(false);
       fetchThreads();
+    }
+  };
+
+  /** Shows the files as the server stored them; a message it could not read was not stored and leaves the screen. */
+  const settleFiles = async (threadId: string, sent: Message): Promise<boolean> => {
+    try {
+      const stored = storedMessage(toMessages(await apiService.getThreadHistory(threadId)), sent);
+      setMessages(prev => (stored
+        ? prev.map(m => (m.id === sent.id ? { ...m, files: stored.files } : m))
+        : prev.filter(m => m.id !== sent.id)));
+      return stored !== null;
+    } catch (err) {
+      console.error('Failed to refresh the files', err);
+      return true;
     }
   };
 
@@ -420,7 +482,8 @@ const App: React.FC = () => {
         role: MessageRole.ASSISTANT,
         content: response.content || response.text || "Sem resposta do servidor.",
         timestamp: Date.now(),
-        metadata: response.metadata
+        metadata: response.metadata,
+        images: replyImages(response)
       };
       setMessages(prev => [...prev, assistantMessage]);
     }
@@ -458,6 +521,8 @@ const App: React.FC = () => {
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#0b0b0b] relative">
+      {/* The chat stays mounted behind the channels, so the conversation and a streaming answer go on */}
+      <div className={view === 'chat' ? 'contents' : 'hidden'}>
       {/* Sidebar - Config: slides out to the left; inert while closed so it is not tabbable */}
       <div
         className={`shrink-0 flex overflow-hidden transition-[width] duration-300 ease-in-out ${isSidebarOpen ? 'w-80' : 'w-0'}`}
@@ -486,6 +551,8 @@ const App: React.FC = () => {
         onSaveSystemPrompt={handleSaveSystemPrompt}
         streamResponses={streamResponses}
         onStreamResponsesChange={toggleStreamResponses}
+        readingModels={readingModels}
+        onReadingModelsChange={changeReadingModels}
         availableModels={availableModels}
         onModelChange={handleModelChange}
         onClose={() => setIsSidebarOpen(false)}
@@ -497,6 +564,11 @@ const App: React.FC = () => {
         <ChatContainer
           messages={messages}
           onSendMessage={handleSendMessage}
+          canTranscribe={readingModels.transcription.trim() !== ''}
+          onChooseTranscription={() => {
+            setIsSidebarOpen(true);
+            setTimeout(() => document.getElementById('chat-transcription-model')?.focus(), 350); // after the panel slides in
+          }}
           onToolSubmit={handleToolSubmit}
           isLoading={isLoading}
           currentThreadId={currentThreadId}
@@ -516,6 +588,7 @@ const App: React.FC = () => {
             />
           }
           onOpenSidebar={isSidebarOpen ? undefined : () => setIsSidebarOpen(true)}
+          onOpenChannels={() => setView('channels')}
         />
       </div>
 
@@ -526,6 +599,21 @@ const App: React.FC = () => {
           history={historyMessages}
           onClose={() => setShowHistory(false)}
         />
+      )}
+
+      </div>
+
+      {view === 'channels' && (
+        <Suspense fallback={<p className="m-auto text-sm text-gray-500">Loading...</p>}>
+          <ChannelsView
+            assistants={assistants.assistants}
+            models={availableModels}
+            onReloadAssistants={assistants.reload}
+            onBack={() => setView('chat')}
+            onOpenThread={handleOpenChannelThread}
+            onError={setError}
+          />
+        </Suspense>
       )}
 
       {/* Error Toasts */}

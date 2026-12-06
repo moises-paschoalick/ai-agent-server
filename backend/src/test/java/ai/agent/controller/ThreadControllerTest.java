@@ -1,5 +1,6 @@
 package ai.agent.controller;
 
+import ai.agent.support.StubChatModel;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,8 @@ class ThreadControllerTest {
 
     @Autowired
     private MockMvc mvc;
+    @Autowired
+    private StubChatModel model;
 
     private String createThread() throws Exception {
         String body = mvc.perform(post("/threads"))
@@ -90,5 +93,31 @@ class ThreadControllerTest {
         mvc.perform(delete("/threads/thread_inexistente"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("not_found"));
+    }
+
+    @Test
+    void historyReturnsTheImagesOfEachMessage() throws Exception {
+        String id = createThread();
+        model.enqueueText("Um gato.");
+        mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"conversation_id\":\"" + id + "\",\"prompt\":\"o que é isto?\",\"images\":[\"data:image/png;base64,iVBORw0KGgo=\"]}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/threads/{id}/history", id))
+                .andExpect(jsonPath("$[0].content").value("o que é isto?"))
+                .andExpect(jsonPath("$[0].images[0]").value(org.hamcrest.Matchers.matchesPattern("/media/med_[A-Za-z0-9]{24}")))
+                .andExpect(jsonPath("$[1].content").value("Um gato."))
+                .andExpect(jsonPath("$[1].images").isEmpty());
+    }
+
+    @Test
+    void imageStoredInlineBeforeTheMediaStoreComesAsADataUrl() {
+        ai.agent.memory.InMemoryConversationStore raw = new ai.agent.memory.InMemoryConversationStore();
+        String id = raw.create();
+        raw.append(id, ai.agent.memory.StoredMessage.user(id, "antiga",
+                java.util.List.of(ai.agent.memory.MessageImage.inline("image/png", "iVBORw0KGgo="))));
+
+        assertThat(new ThreadController(raw).history(id)).singleElement()
+                .satisfies(item -> assertThat(item.images()).containsExactly("data:image/png;base64,iVBORw0KGgo="));
     }
 }

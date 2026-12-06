@@ -32,6 +32,8 @@ public record AuditEvent(
         Map<String, Object> detail) {
 
     public static final String LLM_CALL = "llm_call";
+    /** A transcription, image reading or speech of a channel; {@code detail} says which. */
+    public static final String MEDIA_CALL = "media_call";
     public static final String TOOL_CALL = "tool_call";
     public static final String RUN_STATUS = "run_status";
     public static final String THREAD_DELETED = "thread_deleted";

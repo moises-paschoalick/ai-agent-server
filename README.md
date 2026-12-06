@@ -122,7 +122,10 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_STORE` | `memory` | where data is kept: `memory` (conversations and runs in memory, assistants and tools in `AGENT_DATA_DIR`) or `postgres` (everything in PostgreSQL, see [Storage](#storage)) |
 | `DATABASE_URL` | (empty) | PostgreSQL for `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (as Railway gives it) or `jdbc:postgresql://...`; the password is never logged |
 | `AGENT_AUDIT_RETENTION` | `90d` | audit events older than this are deleted once a day |
-| `AGENT_DATA_DIR` | `./data` | directory of `tools.json` and `assistants.json` (git-ignored); with `postgres`, only read for the first import |
+| `AGENT_DATA_DIR` | `./data` | directory of `tools.json`, `assistants.json` and `channels.json` (git-ignored); with `postgres`, only read for the first import |
+| `AGENT_SECRETS_KEY` | (empty) | encrypts the Telegram bot tokens: 32 bytes in base64 (`openssl rand -base64 32`). Needed only for [channels](#telegram-channels) |
+| `AGENT_CHANNELS_RETENTION` | `30d` | channel messages finished longer ago than this are deleted once a day; the threads stay |
+| `AGENT_CHANNELS_MAX_AUDIO` | `10m` | longer audios sent to a channel are refused without calling the model |
 | `AGENT_TIMEZONE` | `America/Sao_Paulo` | time zone of the date and time system tools |
 | `AGENT_SYSTEM_TOOLS_MODE` | `all` | system tools in executions with an assistant: `all` = every one; `declared` = only those the assistant declares (see [System tools](#system-tools)) |
 | `AGENT_ASSISTANTS_PERSIST` | `true` | `/v1` assistants saved in `data/assistants.json`; `false` keeps them in memory only (use for real/sensitive data) |
@@ -185,6 +188,45 @@ The frontend only calls `/api` on its own origin. Its dev server proxies `/api/*
 
 At the top of the sidebar, the **Assistant** dropdown lists every `/v1` assistant, newest first, with buttons to create (+), edit (✎) and delete (🗑, asks for confirmation). Create and edit open an editor with every field: name, description, model, instructions, temperature, top_p, tools (JSON list in the OpenAI format, as in an export) and metadata; when editing, also the copyable id and the JSON as saved. It goes through the same `/v1` routes as any client. With an assistant picked, the model, system instructions and tools of the sidebar are that assistant's and save to it; "Sem assistant" shows the global settings. Every message goes with the picked `assistant_id`. The thread menu in the chat header lists every thread (`GET /threads/summaries`) grouped by the last assistant that answered, Node-RED threads included, with search; opening a thread picks that assistant, and picking an assistant opens its most recent thread. Debug mode (`</>`) is at the right of the chat header. Anyone who opens the frontend can read, change and delete every assistant, so protect it before exposing it (see [Railway](#railway)).
 
+### Telegram channels
+
+A channel connects a Telegram bot to an assistant, without Node-RED or any other tool in between. Open **Channels** in the chat header: each channel is a flow of three steps (**1. Message**, **2. Run**, **3. Output**), and every message received is listed with the state of each step.
+
+1. Set `AGENT_SECRETS_KEY` (`openssl rand -base64 32`) and restart the server. Keep the key: with another one, every bot token must be typed again.
+2. On Telegram, talk to **@BotFather**, send `/newbot` and copy the token.
+3. In **Channels**, create a channel with the token and an assistant, then **Activate**. Write to the bot: the message shows up on the screen and the answer on Telegram.
+4. Optional: click **1. Message** and set a **required group**, so that only its members are answered. Add the bot to the group as an administrator and use the group id (a negative number, `-100...` for supergroups) or, for a public group, `@name`. Without a group, anyone who finds the bot is answered and every message uses the model.
+
+How it works:
+
+- **Only outgoing calls** (long polling): no public address or webhook is needed. Only private messages are answered: text and, when turned on, audio, images and PDF.
+- **One thread per contact**, kept between messages. Choosing another assistant in **2. Run** starts a new one with each contact, because in the old one the model tends to go on as the previous assistant; the old threads are kept. Messages of the same contact are answered one at a time, in order; contacts do not wait for each other.
+- **Formatting:** bold, italic, code, headings, lists, quotes and links written in Markdown show as Telegram formatting; tables stay as text.
+- **Typing:** the contact sees "typing…" while the assistant answers; turn it off in **1. Message**.
+- **Audio, images and PDF:** off until you turn them on (see below).
+- **No answer** (run failed, cancelled or expired): the contact gets the failure text of the channel, never the technical error, which is on the screen.
+- **Cancel** stops a message waiting or running. **Retry** repeats only what failed: the delivery, or the run (only for the last message of the contact).
+- **Client tools:** the run waits in `requires_action` and the screen asks for the results, until `AGENT_RUN_EXPIRES`.
+- **Restart:** with `AGENT_STORE=postgres`, waiting messages are answered afterwards. With `memory`, channels are kept (`channels.json`), but contacts and messages are lost with the threads. Telegram keeps messages not received for up to 24 hours.
+- **One server per bot:** two servers polling the same bot conflict, and the channel shows the error.
+
+**Audio, images and PDF.** Each channel chooses what it reads and with which models:
+
+| Step | Option | Model |
+| --- | --- | --- |
+| **1. Message** | **Understand audio**: voice messages and audio files are transcribed, and the transcription is the message | `openai:...`, for example `openai:gpt-4o-mini-transcribe` |
+| **1. Message** | **Read images**: the assistant gets the caption, the text in the image and a short description, not the image, so it does not need vision | any configured `provider:model` that reads images |
+| **1. Message** | **Read PDF**: the assistant gets the caption and the text of the document | none for pages with text; scanned pages use the image model, one call per page |
+| **1. Message** | **Keep the files received**: the original can be played or opened on the screen | none |
+| **3. Output** | **Answer in audio**: never (default), only to who sends audio, or always. The text always goes first | `openai:...` and a voice, for example `openai:gpt-4o-mini-tts` and `alloy` |
+
+- **Limits:** audio up to `AGENT_CHANNELS_MAX_AUDIO` (10 minutes) and 20 MB; images (photos, PNG, JPEG and WebP files) up to 5 MB; PDF as in [Files in the chat](#files-in-the-chat). Answers over 4096 characters go only as text. Each photo of an album is a separate message.
+- **Cost:** every transcription, image and voice is a paid call, besides the run. Each one is a `media_call` in `GET /audit/events`.
+- **Privacy:** audio, images and scanned pages go to the provider of the chosen model. The server keeps only the text taken from them, unless **Keep the files received** is on: the files then stay in the storage until their message is deleted (`AGENT_CHANNELS_RETENTION`, or with the channel or the thread). The voice answers are never kept.
+- **Failures:** a file that could not be read sends the failure text, and **Retry** reads it again. If only the voice fails, the contact already has the text, and the reason is on the screen.
+
+**Moving a bot from Node-RED:** try the channel with a separate bot first. Then turn off the flow that uses the real bot and activate the channel with its token. If the flow used a webhook, the screen asks before replacing it; if it used polling, turn the flow off first, or both compete for the messages. Contacts start new threads. To go back, deactivate the channel and turn the flow on again.
+
 ### Docker
 
 **Single image** (one container, lowest hosting cost): the root `Dockerfile` puts the backend and the playground behind one nginx on one port, with data in `/data` or in PostgreSQL. See [`docs/deployment.md`](docs/deployment.md), which also covers using your own PostgreSQL server and scaling.
@@ -210,6 +252,33 @@ Without Compose:
 docker build -t agent-server backend
 docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agent-server-data:/app/data agent-server
 ```
+
+### Integration with Node-RED
+
+A Node-RED of your own (or any other container) can call the server by name over a Docker network with a fixed name. [`docker-compose.integration.yml`](docker-compose.integration.yml) adds that network to backend and frontend; the main compose alone never uses it. The network is external: create it once, and a `down` of either side never removes it, so each side starts and stops on its own.
+
+```bash
+docker network create agent-server-net || true      # once; AGENT_NETWORK changes the name
+docker compose -f docker-compose.yml -f docker-compose.integration.yml up --build
+```
+
+On the Node-RED side, join the same network and point the flows at the backend's service name. Flows written for the OpenAI Assistants API change only these values (see [Migrating a client from OpenAI](#migrating-a-client-from-openai)):
+
+```bash
+docker run -d --name node-red-local --network agent-server-net -p 1880:1880 \
+  -v "$PWD/node-red-data:/data" \
+  -e ASSISTANTS_BASE_URL=http://backend:8080/v1 \
+  -e ASSISTANTS_API_KEY=<one of AGENT_API_KEYS> \
+  -e ASSISTANT_ID=asst_... \
+  nodered/node-red:5.0.9
+```
+
+- **Base URL:** `http://backend:8080/v1` inside the network. `localhost` there is the Node-RED container itself; from the host it stays `http://localhost:8080/v1`.
+- **Key:** one of `AGENT_API_KEYS`, sent as `Authorization: Bearer <key>`.
+- **Port 3000 taken** (e.g. by another local tool): `FRONTEND_PORT=3001 docker compose -f docker-compose.yml -f docker-compose.integration.yml up --build`.
+- **`network agent-server-net declared as external, but could not be found`:** run the `docker network create` above.
+
+The flows of [`e2e/node-red/`](e2e/node-red/) and [`examples/node-red/`](examples/node-red/) work this way; the E2E suite itself runs on its own network with a mock LLM (see [`e2e/README.md`](e2e/README.md)).
 
 ### Railway
 
@@ -258,6 +327,8 @@ API_KEY=<a key from AGENT_API_KEYS> e2e/smoke-providers.sh \
 
 ## 🔌 Endpoints
 
+Full reference with request and response examples: [`docs/collection/`](docs/collection/), with an OpenAPI file (`openapi.yaml`, for Theneo, Swagger UI and similar tools) and a Postman collection you can run end to end.
+
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/health` | open liveness check → `{"status":"UP"}` (no key needed) |
@@ -266,7 +337,7 @@ API_KEY=<a key from AGENT_API_KEYS> e2e/smoke-providers.sh \
 | `GET` | `/threads/summaries` | every conversation, latest activity first: `conversation_id`, `created_at`, `assistant_id` (the last assistant that answered), `title` (first user message, 80 chars), `message_count`, `last_activity_at` |
 | `GET` | `/threads/{id}/history` | messages of a conversation (404 if unknown) |
 | `DELETE` | `/threads/{id}` | delete → `{"message":"Thread deleted"}` (404 if unknown) |
-| `POST` | `/chat` | `{"conversation_id","prompt","assistant_id"?}` → `message` or `tool_call` (see below); 404 if the conversation or the assistant does not exist; 429/502/504 on LLM errors |
+| `POST` | `/chat` | `{"conversation_id","prompt","assistant_id"?,"images"?,"files"?}` ([files](#files-in-the-chat)) → `message` or `tool_call` (see below); 404 if the conversation or the assistant does not exist; 429/502/504 on LLM errors |
 | `POST` | `/tools/result` | `{"conversation_id","tool_name","tool_output","tool_call_id"?}` → next `tool_call` or the resumed answer |
 | `GET` / `PUT` | `/system-prompt` | `{"system_prompt"}` used by `/chat` without `assistant_id` (in memory; `""` = none) |
 | `GET` / `PUT` | `/model` | `{"model"}` used by `/chat` without `assistant_id` (in memory; `""` = `AGENT_LLM_DEFAULT`) |
@@ -277,6 +348,11 @@ API_KEY=<a key from AGENT_API_KEYS> e2e/smoke-providers.sh \
 | `PUT` | `/tools/{name}` | replace a dynamic tool (name cannot change) |
 | `DELETE` | `/tools/{name}` | delete a dynamic tool → `{"message":"Tool deleted"}` |
 | `POST` | `/tools/generate` | `{"description","model"?}` → a tool suggested by the model, `{"name","description","parameters"}`; nothing is saved |
+| `GET` / `POST` | `/channels` | list or create [Telegram channels](#telegram-channels) (only the start and end of the token are returned) |
+| `GET` / `POST` / `DELETE` | `/channels/{id}` | get, change (only the fields sent) or delete a channel |
+| `POST` | `/channels/{id}/activate`, `/channels/{id}/deactivate` | start or stop receiving; 409 if the bot has a webhook, unless `{"replace_webhook":true}` |
+| `GET` | `/channels/{id}/messages` | messages received, newest first, with the state of `message`, `run` and `output`; `limit` and `after` |
+| `POST` | `/channels/{id}/messages/{id}/cancel`, `.../retry` | cancel a message or try it again; 409 when not possible |
 | `GET` | `/audit/events` | audit trail, newest first; filters `thread_id`, `run_id`, `assistant_id`, `type`, `since` (ISO-8601) and `limit` (1–500, default 50); see [Audit trail](#audit-trail) |
 
 ```bash
@@ -330,6 +406,28 @@ curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools/resu
   -d "{\"conversation_id\":\"$ID\",\"tool_name\":\"get_order_status\",\"tool_output\":\"shipped\"}"
 # -> {"type":"message","content":"Your order A-1001 has been shipped.", ...}
 ```
+
+### Files in the chat
+
+`files` sends audio (MP3, M4A, OGG, WAV, WebM or FLAC) and PDF in a `/chat` message, with or without `prompt` and streaming. Each file becomes text before the assistant is called, so the assistant needs no special model, and the text stays in the conversation for the next questions.
+
+```bash
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/chat -H "Content-Type: application/json" -d @- <<EOF
+{"conversation_id": "$THREAD", "prompt": "What is the total?",
+ "files": [{"name": "invoice.pdf", "data": "data:application/pdf;base64,$(base64 -w0 invoice.pdf)"}]}
+EOF
+```
+
+| File | Read by | Limits |
+| --- | --- | --- |
+| Audio | `transcription_model`, required: `openai:...`, for example `openai:gpt-4o-mini-transcribe` | 20 MB |
+| PDF page with text | the server, without a model | 10 MB and 100 pages per PDF; the text is cut at 100,000 characters |
+| Scanned PDF page | `image_model`, any `provider:model` that reads images; without it, the page is marked as not read | 10 scanned pages per PDF, one paid call each |
+
+- **Limits of a message:** 4 files, and 20 MB counting the images.
+- **Failure:** when a file cannot be read, the answer is an error with its name and the reason, and nothing is stored.
+- **Storage:** the original is kept with the thread and deleted with it. `GET /threads/{id}/history` lists each file with its `/media/{id}` path and the text taken from it. On `/v1`, the message has that text as its content.
+- **In the playground:** attach, drop or record a file in the message box, and choose the models under **Files in the chat**, in the left panel. Recording needs HTTPS or `localhost`.
 
 ### How `/chat` works
 
@@ -531,6 +629,7 @@ backend/src/main/java/ai/agent/
 ├── api/v1/           /v1 controllers (assistants, threads, messages, runs) and DTOs
 ├── assistants/        Assistant model and rules; AssistantRepository (file implementation: data/assistants.json)
 ├── audit/             audit trail: AuditLog (memory), decorators of the stores, GET /audit/events, retention job
+├── channels/          Telegram channels: ChannelConnections (polling), ChannelProcessor (one worker per contact), telegram/ client
 ├── common/            Ids, pagination (ListQuery/Page), metadata rules, AtomicJsonFile
 ├── configuration/     AgentLlmProperties (agent.llm.*), Clock bean, run executor and scheduling
 ├── controller/        Chat, Thread controllers
@@ -548,12 +647,13 @@ backend/src/main/java/ai/agent/
 
 With `AGENT_STORE=memory`, conversations (threads) and runs are kept in memory and are lost on restart, and tools and assistants are saved under `data/`; with `postgres`, all of it is in the database.
 
-Outside `backend/src/`: `backend/Dockerfile`, `Dockerfile` and `docker/single/` (single image: backend + frontend behind nginx), `docker-compose.yml` (backend + frontend), `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, `backend/src/test/resources/contract/` (contract fixtures), and [`examples/`](examples/) (client examples: n8n flows, Node-RED, Python, JavaScript, Java).
+Outside `backend/src/`: `backend/Dockerfile`, `Dockerfile` and `docker/single/` (single image: backend + frontend behind nginx), `docker-compose.yml` (backend + frontend), `docker-compose.integration.yml` (shared network for Node-RED and other projects), `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, `backend/src/test/resources/contract/` (contract fixtures), and [`examples/`](examples/) (client examples: n8n flows, Node-RED, Python, JavaScript, Java).
 
 ```
 frontend/
 ├── App.tsx, components/   playground UI (sidebar: model, prompt, tools, threads; chat with tool calls)
 ├── services/api.ts        client of the sync API, always through /api on the same origin
+├── services/flow.ts       channel and message → nodes and edges of the flow (tested with Vitest)
 ├── services/mappers.ts    backend responses → UI types (tested with Vitest)
 ├── vite.config.ts         dev server and its /api proxy with the API key
 ├── nginx.conf.template    container: static files + /api proxy (+ optional basic auth)

@@ -3,7 +3,7 @@ package ai.agent.tools;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 public enum ToolKind {
-    DYNAMIC, SYSTEM;
+    DYNAMIC, SYSTEM, INTERNAL;
 
     @JsonValue
     public String json() {

@@ -30,7 +30,8 @@ http {
         listen ${PORT};
         server_name _;
         root /usr/share/nginx/html;
-        client_max_body_size 10m;
+        # A /chat message with 4 images of 5 MB is about 27 MB in base64
+        client_max_body_size 30m;
 
         # Basic auth on the playground; off when FRONTEND_USER/FRONTEND_PASSWORD are not set
         auth_basic "${AUTH_REALM}";

@@ -1,0 +1,270 @@
+package ai.agent.channels;
+
+import ai.agent.assistants.AssistantService;
+import ai.agent.channels.MediaSettings.AudioReply;
+import ai.agent.channels.telegram.TelegramClient;
+import ai.agent.channels.telegram.TelegramException;
+import ai.agent.common.Ids;
+import ai.agent.errors.ApiException;
+import ai.agent.errors.ConflictException;
+import ai.agent.errors.NotFoundException;
+import ai.agent.errors.ValidationException;
+import ai.agent.media.MediaReader;
+import ai.agent.security.SecretCipher;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+
+import java.time.Clock;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
+
+/** Channel rules: the token is checked with Telegram and stored encrypted, and one bot belongs to one channel. */
+@Service
+public class ChannelService {
+
+    static final String DEFAULT_REFUSAL = "Você não tem acesso a este atendimento.";
+    static final String DEFAULT_FAILURE = "Desculpe, não consegui responder agora. Tente novamente.";
+
+    private static final int MAX_NAME = 100;
+    /** Real tokens have over 40 characters; a short one would be mostly shown by its hint. */
+    private static final int MIN_HINTED_TOKEN = 30;
+    private static final Pattern GROUP = Pattern.compile("-?\\d{1,19}|@\\w+");
+
+    private final ChannelStore store;
+    private final ChannelConnections connections;
+    private final TelegramClient telegram;
+    private final AssistantService assistants;
+    private final MediaReader media;
+    private final SecretCipher cipher;
+    private final Clock clock;
+
+    public ChannelService(ChannelStore store, ChannelConnections connections, TelegramClient telegram, AssistantService assistants,
+                          MediaReader media, SecretCipher cipher, Clock clock) {
+        this.store = store;
+        this.connections = connections;
+        this.telegram = telegram;
+        this.assistants = assistants;
+        this.media = media;
+        this.cipher = cipher;
+        this.clock = clock;
+    }
+
+    public List<Channel> list() {
+        return store.channels();
+    }
+
+    public Channel get(String id) {
+        return store.channel(id).orElseThrow(() -> new NotFoundException("No channel found with id '" + id + "'."));
+    }
+
+    public synchronized Channel create(JsonNode body) {
+        JsonNode json = object(body);
+        requireKey();
+        Channel channel = withFields(new Channel(Ids.newId("chn_"), clock.instant().getEpochSecond(), null, 0, null, null, null, null,
+                DEFAULT_REFUSAL, DEFAULT_FAILURE, false, true, MediaSettings.NONE), json);
+        if (text(json, "bot_token") == null) {
+            throw new ValidationException("bot_token is required", "bot_token");
+        }
+        channel = withToken(channel, text(json, "bot_token"));
+        store.saveChannel(channel);
+        return channel;
+    }
+
+    /**
+     * Changes only the fields present in the body; an empty bot_token keeps the current one. Another assistant
+     * starts new threads: in the old ones, the model tends to go on as the previous assistant.
+     */
+    public synchronized Channel update(String id, JsonNode body) {
+        JsonNode json = object(body);
+        Channel current = get(id);
+        Channel channel = withFields(current, json);
+        if (text(json, "bot_token") != null) {
+            if (current.active()) {
+                throw new ConflictException("Deactivate the channel before changing bot_token.");
+            }
+            requireKey();
+            channel = withToken(channel, text(json, "bot_token"));
+        }
+        store.saveChannel(channel);
+        if (!channel.assistantId().equals(current.assistantId())) {
+            store.clearContactThreads(id);
+        }
+        return channel;
+    }
+
+    public synchronized void delete(String id) {
+        get(id);
+        connections.stop(id);
+        store.deleteChannel(id);
+    }
+
+    public synchronized Channel activate(String id, boolean replaceWebhook) {
+        Channel channel = get(id);
+        String token;
+        try {
+            token = cipher.decrypt(channel.id(), channel.encryptedToken());
+        } catch (SecretCipher.UnreadableSecretException e) {
+            throw new ConflictException(e.getMessage() + " Set the bot token again.");
+        }
+        try {
+            if (telegram.hasWebhook(token)) {
+                if (!replaceWebhook) {
+                    throw new ConflictException("Another integration receives the messages of this bot through a webhook. "
+                            + "Send replace_webhook: true to remove it and activate the channel.");
+                }
+                telegram.deleteWebhook(token);
+            }
+        } catch (TelegramException e) {
+            throw refused(e);
+        }
+        Channel active = channel.withActive(true);
+        store.saveChannel(active);
+        connections.start(active);
+        return active;
+    }
+
+    /** Stops receiving; messages already received are still answered. */
+    public synchronized Channel deactivate(String id) {
+        Channel inactive = get(id).withActive(false);
+        store.saveChannel(inactive);
+        connections.stop(id);
+        return inactive;
+    }
+
+    /** Start (the bot id, which is public) and last 4 characters of the token, to recognize it; null when it cannot be read. */
+    public String tokenHint(Channel channel) {
+        try {
+            String token = cipher.decrypt(channel.id(), channel.encryptedToken());
+            return token.length() < MIN_HINTED_TOKEN ? "…" : token.substring(0, 6) + "…" + token.substring(token.length() - 4);
+        } catch (SecretCipher.UnreadableSecretException e) {
+            return null;
+        }
+    }
+
+    private Channel withFields(Channel c, JsonNode json) {
+        String name = json.has("name") ? text(json, "name") : c.name();
+        if (name == null) {
+            throw new ValidationException("name is required", "name");
+        }
+        if (name.length() > MAX_NAME) {
+            throw new ValidationException("name must have at most " + MAX_NAME + " characters", "name");
+        }
+        String assistantId = json.has("assistant_id") ? text(json, "assistant_id") : c.assistantId();
+        if (assistantId == null) {
+            throw new ValidationException("assistant_id is required", "assistant_id");
+        }
+        if (!assistantId.equals(c.assistantId())) {
+            try {
+                assistants.get(assistantId);
+            } catch (NotFoundException e) {
+                throw new ValidationException("assistant_id: " + e.getMessage(), "assistant_id");
+            }
+        }
+        String group = json.has("required_group_id") ? text(json, "required_group_id") : c.requiredGroupId();
+        if (group != null && !GROUP.matcher(group).matches()) {
+            throw new ValidationException("required_group_id must be a Telegram group id (such as -1001234567890) or @name", "required_group_id");
+        }
+        return c.withMedia(media(json, c.media())).withTyping(flag(json, "typing", c.typing())).withName(name).withAssistantId(assistantId).withRequiredGroupId(group)
+                .withRefusalText(notice(json, "refusal_text", c.refusalText(), DEFAULT_REFUSAL))
+                .withFailureText(notice(json, "failure_text", c.failureText(), DEFAULT_FAILURE));
+    }
+
+    private MediaSettings media(JsonNode json, MediaSettings current) {
+        String transcription = model(json, "transcription_model", current.transcriptionModel(), m -> media.checkAudioModel(m, "transcription_model"));
+        String image = model(json, "image_model", current.imageModel(), m -> media.checkImageModel(m, "image_model"));
+        String speech = model(json, "speech_model", current.speechModel(), m -> media.checkAudioModel(m, "speech_model"));
+        String voice = json.has("speech_voice") ? text(json, "speech_voice") : current.speechVoice();
+        AudioReply reply = json.has("audio_reply") ? audioReply(text(json, "audio_reply")) : current.audioReply();
+        if (reply != AudioReply.NEVER && speech == null) {
+            throw new ValidationException("speech_model is required to answer in audio", "speech_model");
+        }
+        if (reply != AudioReply.NEVER && voice == null) {
+            throw new ValidationException("speech_voice is required to answer in audio", "speech_voice");
+        }
+        return new MediaSettings(transcription, image, reply, speech, voice,
+                flag(json, "read_pdf", current.readPdf()), flag(json, "keep_files", current.keepFiles()));
+    }
+
+    /** Only a new value is checked, so a provider turned off later does not block the other changes. */
+    private static String model(JsonNode json, String field, String current, Consumer<String> check) {
+        String value = json.has(field) ? text(json, field) : current;
+        if (value != null && !value.equals(current)) {
+            check.accept(value);
+        }
+        return value;
+    }
+
+    private static boolean flag(JsonNode json, String field, boolean current) {
+        if (json.has(field) && !json.path(field).isBoolean()) {
+            throw new ValidationException(field + " must be true or false", field);
+        }
+        return json.has(field) ? json.path(field).asBoolean() : current;
+    }
+
+    private static AudioReply audioReply(String value) {
+        return value == null ? AudioReply.NEVER : Arrays.stream(AudioReply.values()).filter(r -> r.json().equals(value)).findFirst()
+                .orElseThrow(() -> new ValidationException("audio_reply must be never, on_audio or always", "audio_reply"));
+    }
+
+    private static String notice(JsonNode json, String field, String current, String byDefault) {
+        if (!json.has(field)) {
+            return current;
+        }
+        String value = text(json, field);
+        if (value != null && value.length() > TelegramClient.MAX_TEXT) {
+            throw new ValidationException(field + " must have at most " + TelegramClient.MAX_TEXT + " characters", field);
+        }
+        return value == null ? byDefault : value;
+    }
+
+    private Channel withToken(Channel channel, String token) {
+        TelegramClient.Bot bot;
+        try {
+            bot = telegram.getMe(token);
+        } catch (TelegramException e) {
+            throw refused(e);
+        }
+        store.channels().stream().filter(c -> c.botId() == bot.id() && !c.id().equals(channel.id())).findFirst().ifPresent(c -> {
+            throw new ConflictException("The bot @" + bot.username() + " is already used by the channel '" + c.name() + "'.");
+        });
+        return channel.withBotId(bot.id()).withBotUsername(bot.username()).withEncryptedToken(cipher.encrypt(channel.id(), token));
+    }
+
+    private void requireKey() {
+        if (!cipher.available()) {
+            throw new ValidationException("Channels need AGENT_SECRETS_KEY to store the bot token (generate one with: openssl rand -base64 32).");
+        }
+    }
+
+    private static ApiException refused(TelegramException e) {
+        return e.invalidToken()
+                ? new ValidationException("bot_token was refused by Telegram: " + e.getMessage(), "bot_token")
+                : new ApiException(HttpStatus.BAD_GATEWAY, "server_error", "server_error", "Telegram: " + e.getMessage());
+    }
+
+    private static JsonNode object(JsonNode body) {
+        if (body == null) {
+            return JsonNodeFactory.instance.objectNode();
+        }
+        if (!body.isObject()) {
+            throw new ValidationException("The body must be a JSON object.");
+        }
+        return body;
+    }
+
+    /** Stripped text, or null when the field is missing, null or blank. */
+    private static String text(JsonNode json, String field) {
+        JsonNode value = json.get(field);
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isString()) {
+            throw new ValidationException(field + " must be a string", field);
+        }
+        return value.asString().isBlank() ? null : value.asString().strip();
+    }
+}

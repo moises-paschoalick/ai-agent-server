@@ -6,8 +6,11 @@ import ai.agent.assistants.AssistantToolPolicy;
 import ai.agent.dto.ChatReply;
 import ai.agent.dto.ToolResultRequest;
 import ai.agent.engine.AgentRunner;
+import ai.agent.media.MediaResolver;
 import ai.agent.engine.LlmFailures;
+import ai.agent.engine.InternalToolSelection;
 import ai.agent.engine.RunConfig;
+import ai.agent.engine.SystemToolSelection;
 import ai.agent.engine.RunContext;
 import ai.agent.engine.RunOutcome;
 import ai.agent.engine.StreamListener;
@@ -17,6 +20,7 @@ import ai.agent.llm.CallOptions;
 import ai.agent.llm.CancelSignal;
 import ai.agent.errors.ValidationException;
 import ai.agent.memory.ConversationStore;
+import ai.agent.memory.MessageImage;
 import ai.agent.memory.StoredMessage;
 import ai.agent.memory.ToolCall;
 import ai.agent.runs.RunGuard;
@@ -46,9 +50,11 @@ public class ChatService {
     private final RunGuard guard;
     private final AssistantRepository assistants;
     private final AssistantToolPolicy toolPolicy;
+    private final ChatFiles chatFiles;
 
     public ChatService(ConversationStore conversations, AgentRunner runner, ToolService tools, ChatSettings settings,
-                       ThreadLocks locks, RunGuard guard, AssistantRepository assistants, AssistantToolPolicy toolPolicy) {
+                       ThreadLocks locks, RunGuard guard, AssistantRepository assistants, AssistantToolPolicy toolPolicy,
+                       ChatFiles chatFiles) {
         this.conversations = conversations;
         this.runner = runner;
         this.tools = tools;
@@ -57,6 +63,7 @@ public class ChatService {
         this.guard = guard;
         this.assistants = assistants;
         this.toolPolicy = toolPolicy;
+        this.chatFiles = chatFiles;
     }
 
     /**
@@ -69,10 +76,28 @@ public class ChatService {
 
     /** With a {@code stream}, the model's text goes to it as it is generated (null: no streaming). */
     public ChatReply chat(String conversationId, String prompt, String assistantId, Stream stream) {
+        return chat(conversationId, prompt, List.of(), ChatFiles.Request.NONE, assistantId, stream);
+    }
+
+    /**
+     * User message with images and files, already validated. The files are read before the lock, which a slow model
+     * would hold; what would refuse the message is checked first, so nothing is read (and paid) for nothing.
+     */
+    public ChatReply chat(String conversationId, String prompt, List<MessageImage> images, ChatFiles.Request files, String assistantId,
+                          Stream stream) {
         conversations.thread(conversationId);
+        List<ChatFiles.ReadFile> read;
+        if (files.files().isEmpty()) {
+            read = List.of();
+        } else {
+            guard.noActiveRunForMessage(conversationId);
+            String id = blankToNull(assistantId);
+            configFor(id, missing(id));
+            read = chatFiles.read(files, conversationId, id);
+        }
         return locks.withLock(conversationId, () -> {
             guard.noActiveRunForMessage(conversationId);
-            return chatLocked(conversationId, prompt, assistantId, stream);
+            return chatLocked(conversationId, prompt, images, read, assistantId, stream);
         });
     }
 
@@ -88,12 +113,21 @@ public class ChatService {
         });
     }
 
-    private ChatReply chatLocked(String conversationId, String prompt, String assistantId, Stream stream) {
-        String id = assistantId == null || assistantId.isBlank() ? null : assistantId;
-        RunConfig config = configFor(id, "No assistant found with id '" + id + "'.");
+    private ChatReply chatLocked(String conversationId, String prompt, List<MessageImage> images, List<ChatFiles.ReadFile> files,
+                                 String assistantId, Stream stream) {
+        String id = blankToNull(assistantId);
+        RunConfig config = configFor(id, missing(id));
         conversations.closePendingToolCalls(conversationId, AgentRunner.NOT_EXECUTED);
-        conversations.append(conversationId, StoredMessage.user(conversationId, prompt));
+        conversations.append(conversationId, StoredMessage.user(conversationId, prompt, images, chatFiles.store(conversationId, files)));
         return execute(conversationId, id, config, 0, stream);
+    }
+
+    private static String blankToNull(String assistantId) {
+        return assistantId == null || assistantId.isBlank() ? null : assistantId;
+    }
+
+    private static String missing(String assistantId) {
+        return "No assistant found with id '" + assistantId + "'.";
     }
 
     /**
@@ -103,12 +137,14 @@ public class ChatService {
      */
     private RunConfig configFor(String assistantId, String notFoundMessage) {
         if (assistantId == null) {
-            return new RunConfig(settings.systemPrompt(), settings.model(), tools.dynamicSpecifications());
+            return new RunConfig(settings.systemPrompt(), settings.model(), tools.dynamicSpecifications(),
+                    CallOptions.defaults(), SystemToolSelection.all(), InternalToolSelection.all());
         }
         Assistant assistant = assistants.find(assistantId).orElseThrow(() -> new NotFoundException(notFoundMessage));
         AssistantToolPolicy.ExecutionTools executionTools = toolPolicy.resolve(assistant.tools());
         return new RunConfig(assistant.instructions(), assistant.model(), executionTools.clientTools(),
-                new CallOptions(assistant.temperature(), assistant.topP(), null, false), executionTools.systemTools());
+                new CallOptions(assistant.temperature(), assistant.topP(), null, false), executionTools.systemTools(),
+                executionTools.internalTools());
     }
 
     private ChatReply toolResultLocked(ToolResultRequest request, Stream stream) {
@@ -164,7 +200,8 @@ public class ChatService {
 
         return switch (outcome) {
             case RunOutcome.MessageOutcome message ->
-                    ChatReply.MessageReply.of(message.text(), metadata(latencyMs, ttftMs, message.usage(), message.model()));
+                    ChatReply.MessageReply.of(message.text(), metadata(latencyMs, ttftMs, message.usage(), message.model()),
+                            message.images().stream().map(MediaResolver::historyUrl).toList());
             case RunOutcome.ToolCallsOutcome calls -> toolCallReply(calls.pending().getFirst());
             case RunOutcome.IncompleteOutcome incomplete ->
                     ChatReply.MessageReply.of(incomplete.text(), metadata(latencyMs, ttftMs, incomplete.usage(), incomplete.model()));

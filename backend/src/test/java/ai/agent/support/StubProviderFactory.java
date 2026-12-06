@@ -2,12 +2,16 @@ package ai.agent.support;
 
 import ai.agent.llm.CallOptions;
 import ai.agent.llm.LlmProvider;
+import ai.agent.llm.DiscoveredModel;
 import ai.agent.llm.LlmProviderFactory;
+import ai.agent.llm.ModelLister;
 import ai.agent.llm.ProviderSettings;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 /**
  * Provider type "stub" for tests: every model name is served by the shared {@link StubChatModel}
@@ -29,6 +33,15 @@ public class StubProviderFactory implements LlmProviderFactory {
     @Override
     public String type() {
         return TYPE;
+    }
+
+    /** Fixed published list: two chat models (one also the default) and an embedding model. */
+    @Override
+    public ModelLister modelLister(ProviderSettings settings) {
+        return () -> List.of(
+                new DiscoveredModel("stub-model", "Stub Model", 1000, 1700000000L, true, List.of("text", "image")),
+                new DiscoveredModel("discovered-chat", null, null, 0, true),
+                new DiscoveredModel("stub-embedding", null, null, 0, false));
     }
 
     @Override

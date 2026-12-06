@@ -3,15 +3,16 @@ import { ChevronDown, ChevronRight, Copy, Lock, Plus, Save, Sparkles } from 'luc
 import Modal from './Modal';
 import JsonEditor from './JsonEditor';
 import ToolGenerator from './ToolGenerator';
-import { AssistantForm } from '../types';
+import ModelSelect from './ModelSelect';
+import { AssistantForm, ModelInfo } from '../types';
 import { apiService } from '../services/api';
-import { appendTool, declaredSystemTools, fromAssistantForm, modelOptions, toAssistantForm, toAssistantTool, toggleSystemTool } from '../services/mappers';
+import { appendTool, declaredSystemTools, fromAssistantForm, toAssistantForm, toAssistantTool, toggleSystemTool } from '../services/mappers';
 
 interface AssistantEditorProps {
   isOpen: boolean;
   /** The /v1 assistant to edit, or null to create one. */
   assistant: any | null;
-  models: string[];
+  models: ModelInfo[];
   onClose: () => void;
   onSaved: (assistant: any) => void;
 }
@@ -25,7 +26,8 @@ const Label: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 /** Create or edit a /v1 assistant. Backend errors stay in the modal, with what was typed. */
 const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, models, onClose, onSaved }) => {
-  const [form, setForm] = useState<AssistantForm>(() => toAssistantForm(assistant, models[0] ?? ''));
+  const [form, setForm] = useState<AssistantForm>(() => toAssistantForm(assistant, models[0]?.id ?? ''));
+  const [initialForm, setInitialForm] = useState(() => JSON.stringify(form));
   const [error, setError] = useState<{ field?: keyof AssistantForm; message: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -34,20 +36,22 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
   const [showGenerator, setShowGenerator] = useState(false);
   const [generatedTool, setGeneratedTool] = useState('');
   const [generatorError, setGeneratorError] = useState<string | null>(null);
-  // System tools of the server (GET /tools, kind "system"): declared as {type:function, function:{name}}
+  // Server-run tools (GET /tools, kind "system" or "internal"): declared as {type:function, function:{name}}
   const [systemTools, setSystemTools] = useState<{ name: string; description: string }[]>([]);
 
   useEffect(() => {
     if (!isOpen) return;
     apiService
       .getTools()
-      .then((tools) => setSystemTools(tools.filter((t) => t.kind === 'system').map((t) => ({ name: t.name, description: t.description ?? '' }))))
+      .then((tools) => setSystemTools(tools.filter((t) => t.kind === 'system' || t.kind === 'internal').map((t) => ({ name: t.name, description: t.description ?? '' }))))
       .catch(() => setSystemTools([]));
   }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
-      setForm(toAssistantForm(assistant, models[0] ?? ''));
+      const initial = toAssistantForm(assistant, models[0]?.id ?? '');
+      setForm(initial);
+      setInitialForm(JSON.stringify(initial));
       setError(null);
       setCopied(false);
       setShowRaw(false);
@@ -92,6 +96,12 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
     }
   };
 
+  // Only Save writes: closing with something typed asks first
+  const isDirty = JSON.stringify(form) !== initialForm;
+  const close = () => {
+    if (!isDirty || window.confirm('Close without saving? What you typed will be lost.')) onClose();
+  };
+
   const copyId = async () => {
     try {
       await navigator.clipboard.writeText(assistant.id);
@@ -105,7 +115,29 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
     error?.field === field ? <p className="text-[11px] text-red-400 mt-1">{error.message}</p> : null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={assistant ? 'Edit Assistant' : 'Create Assistant'}>
+    <Modal
+      isOpen={isOpen}
+      onClose={close}
+      title={assistant ? 'Edit Assistant' : 'Create Assistant'}
+      footer={
+        <div className="flex items-center gap-3">
+          <p role="status" className={`flex-1 min-w-0 text-xs ${error ? 'text-red-400' : 'text-amber-400'}`}>
+            {error ? error.message : isDirty ? 'Not saved yet' : ''}
+          </p>
+          <button onClick={close} className="px-4 py-2 text-sm text-gray-400 hover:text-white transition">
+            Cancel
+          </button>
+          <button
+            onClick={save}
+            disabled={isSaving || !form.model}
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-bold rounded shadow-lg transition flex items-center space-x-2"
+          >
+            <Save className="w-4 h-4" />
+            <span>{isSaving ? 'Saving...' : assistant ? 'Save changes' : 'Create assistant'}</span>
+          </button>
+        </div>
+      }
+    >
       <div className="space-y-4">
         {assistant && (
           <div className="flex items-center gap-2 text-xs">
@@ -117,10 +149,6 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
           </div>
         )}
 
-        {error && !error.field && (
-          <div className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded p-3">{error.message}</div>
-        )}
-
         <div className="grid grid-cols-2 gap-4">
           <div>
             <Label>Name</Label>
@@ -128,13 +156,7 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
           </div>
           <div>
             <Label>Model</Label>
-            <select className={`${inputClass} font-mono`} value={form.model} onChange={(e) => set('model')(e.target.value)}>
-              {modelOptions(models, form.model).map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+            <ModelSelect models={models} value={form.model} onChange={set('model')} className={inputClass} />
           </div>
         </div>
 
@@ -266,20 +288,6 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
             )}
           </div>
         )}
-
-        <div className="flex items-center justify-end space-x-3 pt-4 border-t border-[#2d2d2d]">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-gray-400 hover:text-white transition">
-            Cancel
-          </button>
-          <button
-            onClick={save}
-            disabled={isSaving || !form.model}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-sm font-bold rounded shadow-lg transition flex items-center space-x-2"
-          >
-            <Save className="w-4 h-4" />
-            <span>{isSaving ? 'Saving...' : 'Save'}</span>
-          </button>
-        </div>
       </div>
     </Modal>
   );

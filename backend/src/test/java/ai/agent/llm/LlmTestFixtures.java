@@ -21,17 +21,17 @@ final class LlmTestFixtures {
     }
 
     static AgentLlmProperties.Provider active(String type) {
-        return new AgentLlmProperties.Provider(type, "key", null, null, null, null, null);
+        return new AgentLlmProperties.Provider(type, "key", null, null, null, null, null, null);
     }
 
     static AgentLlmProperties.Provider inactive(String type) {
-        return new AgentLlmProperties.Provider(type, "", null, null, null, null, null);
+        return new AgentLlmProperties.Provider(type, "", null, null, null, null, null, null);
     }
 
     static AgentLlmProperties properties(String defaultModel,
                                          Map<String, AgentLlmProperties.Provider> providers,
                                          Map<String, AgentLlmProperties.Alias> aliases) {
-        return new AgentLlmProperties(defaultModel, 0.3, Duration.ofSeconds(60), 2, providers, aliases);
+        return new AgentLlmProperties(defaultModel, 0.3, Duration.ofSeconds(60), 2, providers, aliases, null);
     }
 
     /** Factory of type "fake" whose providers record every request and requested model. */
@@ -40,6 +40,13 @@ final class LlmTestFixtures {
         final List<String> requestedModels = new ArrayList<>();
         final List<ChatRequest> requests = new ArrayList<>();
         final List<CallOptions> options = new ArrayList<>();
+        final List<ProviderSettings> listerSettings = new ArrayList<>();
+
+        @Override
+        public ModelLister modelLister(ProviderSettings settings) {
+            listerSettings.add(settings);
+            return List::of;
+        }
 
         @Override
         public String type() {

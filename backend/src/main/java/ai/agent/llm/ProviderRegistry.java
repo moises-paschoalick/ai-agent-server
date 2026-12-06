@@ -19,6 +19,7 @@ public class ProviderRegistry {
 
     private final Map<String, String> declaredTypes = new HashMap<>();
     private final Map<String, LlmProvider> active = new HashMap<>();
+    private final Map<String, ModelLister> listers = new HashMap<>();
     private final ModelRef defaultModel;
     private final Map<String, AgentLlmProperties.Alias> aliases;
 
@@ -37,7 +38,12 @@ public class ProviderRegistry {
             }
             declaredTypes.put(id, provider.type());
             if (provider.active()) {
-                active.put(id, factory.create(id, settings(provider, properties)));
+                ProviderSettings settings = settings(provider, properties);
+                active.put(id, factory.create(id, settings));
+                ModelLister lister = properties.discovers(id) ? factory.modelLister(settings) : null;
+                if (lister != null) {
+                    listers.put(id, lister);
+                }
             }
         });
 
@@ -68,6 +74,11 @@ public class ProviderRegistry {
             throw new ValidationException("Provider '" + providerId + "' is not configured.");
         }
         return provider;
+    }
+
+    /** Model listers of the active providers whose discovery is on, by provider id. */
+    public Map<String, ModelLister> modelListers() {
+        return Map.copyOf(listers);
     }
 
     public ModelRef defaultModel() {

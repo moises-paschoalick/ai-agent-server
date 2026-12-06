@@ -1,0 +1,97 @@
+package ai.agent.channels;
+
+import ai.agent.channels.telegram.TelegramUpdate.Media;
+import ai.agent.runs.RunStatus;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.With;
+
+/**
+ * One message received by a channel and how far it went: 1. message ({@code inbound}), 2. run and
+ * 3. output. Every transition goes through {@link ChannelStore#update}.
+ *
+ * @param text          what the assistant gets; until {@code mediaRead}, only the caption of the media
+ * @param userMessageId id the text has (or will have) in the thread, so it is never stored twice
+ * @param attempt       run attempt, from 1; with the id, it identifies the run in the run's metadata
+ * @param runStatus     how the run ended; null while it is active or when it could not be created
+ * @param partsSent     pieces of the answer the contact already received
+ * @param finishedAt    null while there is work to do
+ * @param media         the audio, image or PDF received; null in a text message
+ * @param mediaRead     the text already has what the media says, so it is not read (and paid) again
+ * @param audio         the answer as a voice message, sent after the text; null when it was not asked for
+ * @param mediaId       the received file in the media store; null when the channel does not keep files
+ */
+@With
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record ChannelMessage(
+        String id,
+        String channelId,
+        long botId,
+        long updateId,
+        String contactId,
+        String contactName,
+        String text,
+        long createdAt,
+        String threadId,
+        String userMessageId,
+        Inbound inbound,
+        String inboundError,
+        int attempt,
+        String runId,
+        RunStatus runStatus,
+        String runError,
+        Output output,
+        String outputError,
+        int partsSent,
+        boolean cancelRequested,
+        Long finishedAt,
+        Media media,
+        Boolean mediaRead,
+        Audio audio,
+        String audioError,
+        String mediaId) {
+
+    public ChannelMessage {
+        mediaRead = mediaRead != null && mediaRead;
+    }
+
+    public enum Inbound {
+        /** READING: the file is being downloaded and turned into text. */
+        QUEUED, READING, ACCEPTED, REJECTED, FAILED, CANCELLED;
+
+        /** Not decided yet. */
+        public boolean waiting() {
+            return this == QUEUED || this == READING;
+        }
+
+        public String json() {
+            return name().toLowerCase();
+        }
+    }
+
+    public enum Output {
+        PENDING, SENDING, SENT, NOTICE_SENT, FAILED;
+
+        public String json() {
+            return name().toLowerCase();
+        }
+    }
+
+    public enum Audio {
+        PENDING, SENT, FAILED, SKIPPED;
+
+        public String json() {
+            return name().toLowerCase();
+        }
+    }
+
+    public static ChannelMessage received(String id, Channel channel, long updateId, String contactId, String contactName,
+                                          String text, Media media, long now) {
+        return new ChannelMessage(id, channel.id(), channel.botId(), updateId, contactId, contactName, text, now, null, null,
+                Inbound.QUEUED, null, 1, null, null, null, Output.PENDING, null, 0, false, null,
+                media, false, null, null, null);
+    }
+
+    public boolean finished() {
+        return finishedAt != null;
+    }
+}

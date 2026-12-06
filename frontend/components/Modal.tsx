@@ -6,9 +6,11 @@ interface ModalProps {
     onClose: () => void;
     title: string;
     children: React.ReactNode;
+    /** Actions, always visible below the scrolling content. */
+    footer?: React.ReactNode;
 }
 
-const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
+const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer }) => {
     useEffect(() => {
         const handleEsc = (e: KeyboardEvent) => {
             if (e.key === 'Escape') onClose();
@@ -28,6 +30,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
                     <h2 className="text-lg font-bold text-white">{title}</h2>
                     <button
                         onClick={onClose}
+                        aria-label="Close"
                         className="p-1 text-gray-400 hover:text-white hover:bg-[#2d2d2d] rounded transition"
                     >
                         <X className="w-5 h-5" />
@@ -36,6 +39,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
                 <div className="flex-1 overflow-y-auto p-4">
                     {children}
                 </div>
+                {footer && <div className="shrink-0 p-4 border-t border-[#2d2d2d] bg-[#191919]">{footer}</div>}
             </div>
         </div>
     );

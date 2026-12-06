@@ -64,7 +64,7 @@ The image runs as a non-root user (uid `10001`) and ships no `.env`: settings co
 
 With the default `AGENT_STORE=memory`:
 
-- **kept** in `/data`: assistants (`assistants.json`) and tools (`tools.json`);
+- **kept** in `/data`: assistants (`assistants.json`), tools (`tools.json`) and Telegram channels (`channels.json`, bot tokens encrypted with `AGENT_SECRETS_KEY`);
 - **lost on every restart or redeploy**: threads, messages, runs and the audit trail (the last 1,000 events are kept in memory). Clients get 404 for an old thread and start a new one.
 
 If conversations must survive restarts, use [PostgreSQL](#with-postgresql).

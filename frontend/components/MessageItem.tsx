@@ -2,6 +2,8 @@
 import React, { useState } from 'react';
 import { Message, MessageRole } from '../types';
 import { User, Bot, Wrench, ChevronRight, Copy, Check } from 'lucide-react';
+import MessageFiles from './MessageFiles';
+import Modal from './Modal';
 
 interface MessageItemProps {
   message: Message;
@@ -9,14 +11,23 @@ interface MessageItemProps {
   isDebugMode: boolean;
 }
 
+/** Debug JSON without the image data and long file texts (megabytes would freeze the page). */
+const debugJson = (message: Message) =>
+  JSON.stringify(message, (key, value) => {
+    const short = (v: string, size: number) => (v.length > size ? `${v.slice(0, size)}… (${v.length} chars)` : v);
+    if (key === 'images' && Array.isArray(value)) return value.map((v: string) => short(v, 64));
+    return key === 'text' && typeof value === 'string' ? short(value, 1000) : value;
+  }, 2);
+
 const MessageItem: React.FC<MessageItemProps> = ({ message, onToolSubmit, isDebugMode }) => {
   const isUser = message.role === MessageRole.USER;
   const isTool = message.role === MessageRole.TOOL_CALL || message.role === MessageRole.TOOL_RESULT;
   const [toolOutput, setToolOutput] = useState('');
   const [copied, setCopied] = useState(false);
+  const [zoomed, setZoomed] = useState<string | null>(null);
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(JSON.stringify(message, null, 2));
+    navigator.clipboard.writeText(debugJson(message));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -52,6 +63,19 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, onToolSubmit, isDebu
                 </span>
               </div>
             )}
+
+            {/* Images of the message: thumbnails, enlarged in a modal on click */}
+            {message.images && message.images.length > 0 && (
+              <div className={`flex flex-wrap gap-2 ${message.content ? 'mb-2' : ''} ${isUser ? 'justify-end' : ''}`}>
+                {message.images.map((src, i) => (
+                  <button key={i} type="button" onClick={() => setZoomed(src)} title="Enlarge image" className="block">
+                    <img src={src} alt={`Image ${i + 1}`} className="h-24 max-w-[12rem] object-cover rounded-lg border border-blue-500/30 hover:opacity-90" />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {message.files && <div className={message.content ? 'mb-2' : ''}><MessageFiles files={message.files} /></div>}
 
             {/* Content (with a cursor while the answer is still arriving) */}
             <div className="text-sm leading-relaxed whitespace-pre-wrap">
@@ -123,10 +147,14 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, onToolSubmit, isDebu
       {isDebugMode && (
         <div className="w-full mt-2 p-2 bg-[#050505] border border-emerald-500/20 rounded-lg overflow-x-auto">
           <pre className="text-[10px] text-emerald-500/60 font-mono">
-            {JSON.stringify(message, null, 2)}
+            {debugJson(message)}
           </pre>
         </div>
       )}
+
+      <Modal isOpen={zoomed !== null} onClose={() => setZoomed(null)} title="Image">
+        {zoomed && <img src={zoomed} alt="Enlarged" className="max-w-full max-h-[75vh] mx-auto rounded" />}
+      </Modal>
     </div>
   );
 };

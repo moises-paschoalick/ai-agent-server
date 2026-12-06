@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { channelBody, mediaLabel, refreshMessages, stepsOf, toChannelForm, toFlow, toneOf } from './flow';
+import type { Channel, ChannelMessage } from '../types';
+
+const channel: Channel = {
+  id: 'chn_1', name: 'Atendimento', bot: { id: 1, username: 'teste_bot' }, bot_token_hint: '123456…WXYZ', assistant_id: 'asst_1', required_group_id: null,
+  refusal_text: 'recusa', failure_text: 'falha', typing: true, transcription_model: null, image_model: null, read_pdf: false, keep_files: false, audio_reply: 'never',
+  speech_model: null, speech_voice: null, active: true, connection: { status: 'connected', error: null },
+};
+
+const message = (id: string, inbound: string, run: string | null, output: string, runError: string | null = null): ChannelMessage => ({
+  id, created_at: 1, contact: { id: '7', name: 'Ana' }, text: 'oi', media: null, thread_id: null, message: { status: inbound, error: null },
+  run: { id: null, status: run, error: runError, tool_calls: [] }, output: { status: output, error: null }, audio: null, can_cancel: false, can_retry: false,
+});
+
+const states = (m: ChannelMessage | null) => toFlow(channel, 'Bot', m).nodes.map((n) => n.data.status);
+const travelled = (m: ChannelMessage | null) => toFlow(channel, 'Bot', m).edges.map((e) => e.style?.stroke === '#10b981');
+
+describe('flow', () => {
+  it('has three fixed steps, and only the configuration without a message', () => {
+    const flow = toFlow({ ...channel, required_group_id: '-100' }, 'Bot', null);
+    expect(flow.nodes.map((n) => n.data.title)).toEqual(['1. Message', '2. Run', '3. Output']);
+    expect(flow.edges.map((e) => [e.source, e.target])).toEqual([['message', 'run'], ['run', 'output']]);
+    expect(states(null)).toEqual([null, null, null]);
+    expect(travelled(null)).toEqual([false, false]);
+    expect(flow.nodes[0].data.lines).toContain('Only members of -100');
+    expect(flow.nodes[0].data.lines).toContain('Shows "typing…"');
+    expect(toFlow({ ...channel, typing: false }, 'Bot', null).nodes[0].data.lines).toContain('Does not show "typing…"');
+    expect(flow.nodes[1].data.lines).toContain('Bot');
+    expect(toFlow(channel, null, null).nodes[1].data.lines[0]).toContain('asst_1');
+  });
+
+  it('shows how far the message went', () => {
+    const running = message('1', 'accepted', 'in_progress', 'pending');
+    expect(states(running)).toEqual(['accepted', 'in_progress', 'pending']);
+    expect(travelled(running)).toEqual([true, false]);
+    expect(toFlow(channel, 'Bot', running).edges[0].animated).toBe(true);
+
+    expect(states(message('1', 'rejected', null, 'notice_sent'))).toEqual(['rejected', 'skipped', 'notice_sent']);
+    expect(travelled(message('1', 'rejected', null, 'notice_sent'))).toEqual([false, false]);
+    expect(states(message('1', 'accepted', 'failed', 'notice_sent'))).toEqual(['accepted', 'failed', 'notice_sent']);
+    expect(states(message('1', 'accepted', 'completed', 'failed'))).toEqual(['accepted', 'completed', 'failed']);
+    expect(travelled(message('1', 'accepted', 'completed', 'failed'))).toEqual([true, true]);
+  });
+
+  it('a run that does not exist is pending, failed or skipped', () => {
+    expect(stepsOf(message('1', 'queued', null, 'pending')).run.status).toBe('pending');
+    expect(stepsOf(message('1', 'accepted', null, 'notice_sent', 'No assistant found')).run).toEqual({ status: 'failed', error: 'No assistant found' });
+    expect(stepsOf(message('1', 'cancelled', null, 'notice_sent')).run.status).toBe('skipped');
+    expect([toneOf('sent'), toneOf('queued'), toneOf('expired'), toneOf('pending'), toneOf(null)]).toEqual(['ok', 'active', 'error', 'idle', 'idle']);
+  });
+
+  it('shows which media the channel reads and answers with', () => {
+    const lines = (patch: Partial<Channel>) => toFlow({ ...channel, ...patch }, 'Bot', null).nodes.flatMap((n) => n.data.lines);
+    expect(lines({})).toEqual(expect.arrayContaining(['Reads only text', 'Answers in text']));
+    expect(lines({ transcription_model: 'openai:a' })).toContain('Reads text and audio');
+    expect(lines({ image_model: 'openai:b' })).toContain('Reads text and images');
+    expect(lines({ transcription_model: 'openai:a', image_model: 'openai:b', read_pdf: true, keep_files: true }))
+      .toEqual(expect.arrayContaining(['Reads text, audio, images and PDF', 'Keeps the files received']));
+    expect(lines({ transcription_model: 'openai:a', image_model: 'openai:b', audio_reply: 'always' }))
+      .toEqual(expect.arrayContaining(['Reads text, audio and images', 'Answers in text and audio']));
+  });
+
+  it('names the media of a message and waits while it is read', () => {
+    const m = message('1', 'reading', null, 'pending');
+    expect(mediaLabel(m)).toBeNull();
+    expect(mediaLabel({ ...m, media: { type: 'audio', duration: 64, name: null, url: null } })).toBe('Audio 1:04');
+    expect(mediaLabel({ ...m, media: { type: 'image', duration: null, name: null, url: null } })).toBe('Image');
+    expect(mediaLabel({ ...m, media: { type: 'document', duration: null, name: 'a.pdf', url: null } })).toBe('PDF');
+    expect(stepsOf(m).run.status).toBe('pending');
+    expect(toneOf('reading')).toBe('active');
+  });
+
+  it('the form turns media on and off', () => {
+    const form = toChannelForm({ ...channel, transcription_model: 'openai:a', image_model: 'x:b' }, null);
+    expect(channelBody(form)).toMatchObject({ transcription_model: 'openai:a', image_model: 'x:b' });
+    expect(channelBody({ ...form, transcriptionModel: null, imageModel: null })).toMatchObject({ transcription_model: null, image_model: null });
+    // The suggested voice is only sent when the audio is on: the provider may not be configured
+    expect(channelBody(form)).not.toHaveProperty('speech_model');
+    expect(channelBody({ ...form, audioReply: 'always', speechVoice: ' nova ' })).toMatchObject({
+      audio_reply: 'always', speech_model: 'openai:gpt-4o-mini-tts', speech_voice: 'nova',
+    });
+  });
+
+  it('refreshing the first page keeps the older messages loaded', () => {
+    const m = (id: string, output = 'sent') => message(id, 'accepted', 'completed', output);
+    const ids = (l: { items: ChannelMessage[] }) => l.items.map((i) => i.id);
+    const current = { items: [m('4'), m('3', 'pending'), m('2'), m('1')], hasMore: false };
+
+    const refreshed = refreshMessages(current, { data: [m('5'), m('4'), m('3')], last_id: '3', has_more: true });
+    expect(ids(refreshed)).toEqual(['5', '4', '3', '2', '1']);
+    expect(refreshed.items[2].output.status).toBe('sent');
+    expect(refreshed.hasMore).toBe(false);
+    // A gap between the new page and what was loaded: starts over instead of hiding messages
+    expect(refreshMessages(current, { data: [m('9'), m('8')], last_id: '8', has_more: true })).toEqual({ items: [m('9'), m('8')], hasMore: true });
+    // Messages deleted with their thread leave the list
+    expect(ids(refreshMessages(current, { data: [m('4')], last_id: '4', has_more: false }))).toEqual(['4']);
+  });
+
+  it('the form never carries the current token', () => {
+    const form = toChannelForm(channel, null);
+    expect(form.token).toBe('');
+    expect(channelBody(form)).toEqual({
+      name: 'Atendimento', assistant_id: 'asst_1', required_group_id: null, refusal_text: 'recusa', failure_text: 'falha', typing: true,
+      transcription_model: null, image_model: null, read_pdf: false, keep_files: false, audio_reply: 'never',
+    });
+    expect(channelBody({ ...form, token: ' 1:a ', groupId: ' -100 ' })).toMatchObject({ bot_token: '1:a', required_group_id: '-100' });
+  });
+});

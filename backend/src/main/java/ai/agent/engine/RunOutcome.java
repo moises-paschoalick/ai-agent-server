@@ -1,5 +1,6 @@
 package ai.agent.engine;
 
+import ai.agent.memory.MessageImage;
 import ai.agent.memory.ToolCall;
 import dev.langchain4j.model.output.TokenUsage;
 
@@ -13,7 +14,18 @@ public sealed interface RunOutcome {
     TokenUsage usage();
 
     /** The model answered with text; {@code model} is the name reported by the provider. */
-    record MessageOutcome(String text, TokenUsage usage, int rounds, String model) implements RunOutcome {}
+    /** {@code images}: the generated images attached to the recorded answer (empty when none). */
+    record MessageOutcome(String text, TokenUsage usage, int rounds, String model, List<MessageImage> images)
+            implements RunOutcome {
+
+        public MessageOutcome {
+            images = images == null ? List.of() : List.copyOf(images);
+        }
+
+        public MessageOutcome(String text, TokenUsage usage, int rounds, String model) {
+            this(text, usage, rounds, model, List.of());
+        }
+    }
 
     /** The model asked for client (dynamic) tools; system tools of the same turn were already executed. */
     record ToolCallsOutcome(List<ToolCall> pending, TokenUsage usage, int rounds) implements RunOutcome {}

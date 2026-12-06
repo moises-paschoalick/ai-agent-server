@@ -41,4 +41,27 @@ class AssistantToolPolicyTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("agent.tools.system-mode");
     }
+
+    private static final ai.agent.tools.internal.InternalToolExecutor IMAGE_ON = new ai.agent.tools.internal.InternalToolExecutor(
+            List.of(new ai.agent.tools.internal.GenerateImageTool("1024x1024", 2, java.time.Duration.ofSeconds(1), size -> null)));
+    private static final AssistantTool GENERATE_IMAGE = AssistantTool.function("generate_image", null, null, null);
+
+    @Test
+    void internalToolsOnlyWhenDeclaredEvenInModeAll() {
+        var without = new AssistantToolPolicy(SYSTEM, IMAGE_ON, "all").resolve(TOOLS);
+        var with = new AssistantToolPolicy(SYSTEM, IMAGE_ON, "all")
+                .resolve(List.of(TOOLS.get(0), GENERATE_IMAGE));
+
+        assertThat(without.internalTools().allows("generate_image")).isFalse();
+        assertThat(with.internalTools().allows("generate_image")).isTrue();
+        assertThat(with.clientTools()).extracting("name").containsExactly("get_weather");
+    }
+
+    @Test
+    void declarationOfAnInactiveInternalToolIsNeitherOfferedNorAClientTool() {
+        var tools = new AssistantToolPolicy(SYSTEM, "all").resolve(List.of(TOOLS.get(0), GENERATE_IMAGE));
+
+        assertThat(tools.clientTools()).extracting("name").containsExactly("get_weather");
+        assertThat(tools.internalTools().allows("generate_image")).isFalse();
+    }
 }
