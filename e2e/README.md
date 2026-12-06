@@ -28,7 +28,7 @@ A failing scenario prints `FAIL <scenario>: <failed checks>` plus the summary th
 | --- | --- |
 | `mock-llm` | [`mock-llm/server.mjs`](mock-llm/server.mjs): OpenAI-compatible `/v1/chat/completions`. Its answer depends only on the conversation: a question about an order (e.g. `A-1001`) gets a `get_order_status` call, a question about the weather in a city gets a `get_weather` call, a tool result gets a text quoting it. |
 | `agent-server` | The server, built from the project `Dockerfile`, with the `openai` provider pointed at `mock-llm`. |
-| `node-red` | Before starting, [`scripts/setup.mjs`](scripts/setup.mjs) registers the assistants in [`assistants/`](assistants/) and exports their ids as `ORDERS_ASSISTANT_ID` and `WEATHER_ASSISTANT_ID`. Then Node-RED starts with the three flows. |
+| `node-red` | Node-RED 5 (`nodered/node-red:5.0.9`, exact tag so a new release cannot change the result). Before starting, [`scripts/setup.mjs`](scripts/setup.mjs) registers the assistants in [`assistants/`](assistants/) and exports their ids as `ORDERS_ASSISTANT_ID` and `WEATHER_ASSISTANT_ID`. Then Node-RED starts with the three flows. |
 | `e2e-runner` | [`scripts/run.mjs`](scripts/run.mjs): calls each flow and checks its result. |
 
 Node-RED stays reachable at http://localhost:1880 while the stack is up (`E2E_NODE_RED_PORT` changes the port). To trigger a flow by hand, start the stack without the runner:

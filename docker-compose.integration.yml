@@ -1,0 +1,15 @@
+# Integration override: also joins backend and frontend to a Docker network with a fixed name,
+# so containers of other projects (e.g. a separate Node-RED) call the API as http://backend:8080.
+#   docker network create agent-server-net   # once; the network belongs to neither side
+#   docker compose -f docker-compose.yml -f docker-compose.integration.yml up --build
+# AGENT_NETWORK changes the network name. Without this file the main compose runs as before.
+services:
+  backend:
+    networks: [default, integration]
+  frontend:
+    networks: [default, integration]
+
+networks:
+  integration:
+    name: ${AGENT_NETWORK:-agent-server-net}
+    external: true

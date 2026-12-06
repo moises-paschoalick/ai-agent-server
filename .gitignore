@@ -44,3 +44,6 @@ backend/data/*.json
 ### Frontend (Node) ###
 frontend/node_modules/
 frontend/dist/
+
+### Local API notes (may hold a real key; never commit)
+docs/collection/endpoints.txt

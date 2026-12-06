@@ -35,7 +35,7 @@ services:
   # Registers the fictitious assistants (setup.mjs), exports their ids and starts Node-RED with the flows.
   # Setup runs here and not in a one-shot service because --exit-code-from stops everything when any container exits.
   node-red:
-    image: nodered/node-red:4.0.9
+    image: nodered/node-red:5.0.9
     entrypoint:
       - /bin/bash
       - -c

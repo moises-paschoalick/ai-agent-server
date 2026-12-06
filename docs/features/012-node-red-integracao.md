@@ -2,6 +2,7 @@
 
 **Fase:** 9 · **Depende de:** 009, 011 · **Change OpenSpec sugerida:** `node-red-integration`
 **Fonte:** `docs/prds/master-spec.md` §3 (D-18, D-19), §4 Fase 9, §15.5, §16 (CA-14), §18 (R-13)
+**Status:** implementada em 2026-11-05 (falta o archive). O E2E passa no Node-RED 5.0.9; o CA-14 passou com orders e retry pela rede `agent-server-net`, com a OpenAI real. A pasta é `~/Desktop/DEV/node-red-local/`, porque `~/Desktop/DEV/node-red/` já é outro projeto (template do Node-RED para a Railway).
 
 ## Objetivo
 
@@ -17,7 +18,7 @@ O projeto do Node-RED não conhece o Agent Server: só recebe a base URL, a chav
 **Dentro:**
 - `docker-compose.e2e.yml` com `nodered/node-red:5.0.9`;
 - um compose de integração neste repositório, que sobe backend e frontend numa rede Docker com nome fixo, para outros projetos entrarem;
-- a pasta do projeto Node-RED fora do repositório (`~/Desktop/DEV/node-red/`), só com `node-red-data/` e um README de instruções;
+- a pasta do projeto Node-RED fora do repositório (`~/Desktop/DEV/node-red-local/`), só com `node-red-data/` e um README de instruções;
 - documentação dos dois lados.
 
 **Fora:**
@@ -38,7 +39,7 @@ O projeto do Node-RED não conhece o Agent Server: só recebe a base URL, a chav
 | --- | --- | --- |
 | RF-N01 | E2E com Node-RED 5 | `docker-compose.e2e.yml` com `nodered/node-red:5.0.9`; o E2E passa (orders, weather, retry) |
 | RF-N02 | Compose de integração | Um compose neste repositório sobe backend e frontend ligados a uma rede Docker de nome fixo (`agent-server-net`, configurável), sem mudar o compose principal; o backend é alcançável nessa rede como `backend:8080` |
-| RF-N03 | Projeto Node-RED separado | `~/Desktop/DEV/node-red/` com `node-red-data/` (userDir persistido) e `README.md`; nenhum arquivo cita o Agent Server, este repositório ou caminhos dele |
+| RF-N03 | Projeto Node-RED separado | `~/Desktop/DEV/node-red-local/` com `node-red-data/` (userDir persistido) e `README.md`; nenhum arquivo cita o Agent Server, este repositório ou caminhos dele |
 | RF-N04 | Instruções de integração | O README do Node-RED explica como subir o Node-RED 5 na rede compartilhada, quais variáveis os flows leem (`ASSISTANTS_BASE_URL`, `ASSISTANTS_API_KEY`, `ASSISTANT_ID`), como persistir e fazer backup dos flows e como trocar o destino (outra API compatível) |
 | RF-N05 | Documentação deste lado | README do monorepo com a seção de integração (subir o compose de integração, nome da rede, base URL `http://backend:8080/v1`, conflito de porta com o `mcp-host`) |
 
@@ -69,7 +70,7 @@ O compose de integração cria a rede com nome fixo. O Node-RED entra nela como 
 
 - **alterados:** `docker-compose.e2e.yml`, `README.md`, `e2e/README.md` (versão do Node-RED).
 - **novos:** compose de integração (`docker-compose.integration.yml`).
-- **fora do repositório:** `~/Desktop/DEV/node-red/README.md` e `~/Desktop/DEV/node-red/node-red-data/`.
+- **fora do repositório:** `~/Desktop/DEV/node-red-local/README.md` e `~/Desktop/DEV/node-red-local/node-red-data/`.
 
 ## Riscos
 

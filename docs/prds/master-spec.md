@@ -245,7 +245,7 @@ Cada requisito só é dado como pronto quando o critério de aceite passa num te
 | --- | --- | --- |
 | RF-N01 | E2E com Node-RED 5 | `docker-compose.e2e.yml` com `nodered/node-red:5.0.9`; E2E verde |
 | RF-N02 | Compose de integração | Backend e frontend numa rede Docker de nome fixo (`agent-server-net`); backend alcançável como `backend:8080` |
-| RF-N03 | Projeto Node-RED separado | `~/Desktop/DEV/node-red/` com `node-red-data/` e README; nada cita o Agent Server |
+| RF-N03 | Projeto Node-RED separado | `~/Desktop/DEV/node-red-local/` com `node-red-data/` e README; nada cita o Agent Server |
 | RF-N04 | Instruções de integração | README do Node-RED: subir na rede compartilhada, variáveis dos flows, persistência e backup, troca de destino |
 | RF-N05 | Documentação deste lado | README do monorepo com a seção de integração e o conflito de porta com o `mcp-host` |
 

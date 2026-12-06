@@ -61,7 +61,7 @@ O backend é alcançável como `backend` (nome do serviço), pelo alias que o Co
 
 ### D3. Pasta do Node-RED: `node-red-data/` e README
 
-A pasta é `~/Desktop/DEV/node-red/`, irmã dos outros projetos do usuário. Conteúdo:
+A pasta é `~/Desktop/DEV/node-red-local/`, irmã dos outros projetos do usuário. `~/Desktop/DEV/node-red/` já existe como outro projeto (template do Node-RED para a Railway, com git próprio) e não é tocado: o nome `node-red-local` evita misturar os dois. Conteúdo:
 - **`node-red-data/`:** vazio no início. É montado em `/data`; o Node-RED cria `settings.js`, `flows.json` e `flows_cred.json` na primeira subida. O uid 1000 do container é o mesmo do usuário da máquina, então não há problema de permissão.
 - **`README.md`**, sem citar o Agent Server, com:
   1. o que é a pasta;

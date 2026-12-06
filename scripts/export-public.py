@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Exports the public repository: code and examples, without docs, OpenSpec or tests.
+
+Usage: scripts/export-public.py <public-repo-dir> [ref]   (ref defaults to HEAD)
+
+Only files committed at <ref> and listed in INCLUDE are exported (so .env, data/, build/ and
+node_modules/ never go). Then EXCLUDE is removed, links to private-only paths are rewritten and
+public/ is laid over the result. Everything in <public-repo-dir> except .git is replaced. The
+script fails, leaving the target untouched, if a reference to a private-only path is left.
+Nothing is committed: review with git diff in the public repository.
+"""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+INCLUDE = [
+    "backend", "frontend", "docker", "examples",
+    "Dockerfile", ".dockerignore", "docker-compose.yml", ".env.example",
+    "LICENSE", "README.md", ".gitignore", ".gitattributes",
+]
+
+EXCLUDE = [
+    "backend/src/test", "backend/FLOW.md", "backend/FLOW-TOOLS.md",
+    "frontend/**/*.test.ts", "frontend/**/*.test.tsx",
+    "examples/js", "examples/python",
+]
+
+STREAMING = "README.md#streaming"
+PUBLIC_REPO = "ai-agent-server"
+
+
+def readme(text):
+    edits = [
+        (" The full plan lives in [`docs/prds/master-spec.md`](docs/prds/master-spec.md) and is split into features under [`docs/features/`](docs/features/).", ""),
+        ("e2e/         Node-RED end-to-end suite with a mock LLM, and the provider smoke test\n", ""),
+        ("docs/        Master spec and features      openspec/   Specs and changes (OpenSpec)\n", ""),
+        ("docker-compose.yml      backend + frontend        docker-compose.e2e.yml   E2E suite\n", "docker-compose.yml      backend + frontend\n"),
+        (" checked field by field against contract fixtures and end to end with Node-RED.", " checked field by field against OpenAI's object format."),
+        ("(Vitest for tests; nginx in the container)", "(nginx in the container)"),
+        ("(optional: container run and E2E tests)", "(optional: container run)"),
+        ("- Client examples (curl, JavaScript with `fetch`, Python) and the details: [`docs/streaming-sse.md`](docs/streaming-sse.md).\n", ""),
+        (" The [E2E flows](e2e/README.md) are an example: they were written for the OpenAI Assistants API and run against this server by switching only those variables.", ""),
+        (", `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, `backend/src/test/resources/contract/` (contract fixtures), and", ", `.github/workflows/ci.yml`, and"),
+        ("(client examples: n8n flows, Node-RED, Python, JavaScript, Java)", "(client examples: n8n flows, Node-RED, Java)"),
+        ("backend responses → UI types (tested with Vitest)", "backend responses → UI types"),
+        ("Delivered in OpenSpec changes, in order:", "Delivered, in order:"),
+        ("contract tests, E2E and container. See [`docs/features/check-list.md`](docs/features/check-list.md).", "container."),
+        (" `file_search` with pgvector, and running the E2E suite in CI.", " and `file_search` with pgvector."),
+        ("joined the repository in feature 011, which", "joined the repository later, which"),
+        ("PostgreSQL storage with an audit trail (017) and streaming of `/chat` answers (018).", "PostgreSQL storage with an audit trail and streaming of `/chat` answers."),
+    ]
+    for old, new in edits:
+        text = replace_once(text, old, new, "README.md")
+    # Providers table: the smoke test is not public
+    text = re.sub(r"\| (?:not yet \(\[smoke test\]\(#smoke-test-with-real-providers\)\)|see \[smoke test\]\(#smoke-test-with-real-providers\)) \|", "| not yet |", text)
+    # The Tests section goes whole, up to the next top-level heading
+    text, n = re.subn(r"## 🧪 Tests\n.*?\n(?=## )", "", text, count=1, flags=re.S)
+    if n != 1:
+        sys.exit("README.md: Tests section not found")
+    text = replace_once(text, "# Agent Server (ia-java-spring-langchain4j)", f"# Agent Server ({PUBLIC_REPO})", "README.md")
+    text = text.replace("moises-paschoalick/ai-java-spring-langchain4j", f"moises-paschoalick/{PUBLIC_REPO}")
+    return text.replace("docs/deployment.md", "DEPLOYMENT.md")
+
+
+def deployment(text):
+    return text.replace("](../README.md", "](README.md").replace("](../docker-compose.yml)", "](docker-compose.yml)")
+
+
+def frontend_readme(text):
+    text = replace_once(text, "and was adapted to this backend in feature 011.", "and was adapted to this backend.", "frontend/README.md")
+    return re.sub(r"^npm test .*\n", "", text, flags=re.M)
+
+
+def dockerignore(text):
+    return re.sub(r"^(docs|openspec|e2e)/\n", "", text, flags=re.M)
+
+
+def package_json(text):
+    data = json.loads(text)
+    data["scripts"].pop("test", None)
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def examples_readme(text):
+    text = replace_once(text, "(ver [`docs/streaming-sse.md`](../docs/streaming-sse.md))", f"(ver [Streaming](../{STREAMING}))", "examples/README.md")
+    text = replace_once(text, "| [`python/`](python/) | clientes em Python |\n", "", "examples/README.md")
+    return replace_once(text, "| [`js/`](js/) | clientes em JavaScript (navegador e Node) |\n", "", "examples/README.md")
+
+
+def java_readme(text):
+    return replace_once(text, "[`docs/streaming-sse.md`](../../docs/streaming-sse.md)", f"[Streaming](../../{STREAMING})", "examples/java/README.md")
+
+
+def node_red_readme(text):
+    text = replace_once(text, "ia-java-spring-langchain4j_default", f"{PUBLIC_REPO}_default", "examples/node-red/README.md")
+    return replace_once(
+        text,
+        " Os flows da suíte E2E ficam em [`e2e/node-red/`](../../e2e/node-red/) (pedidos, clima e retentativa) e servem de referência para o ciclo com polling e `submit_tool_outputs`.",
+        "", "examples/node-red/README.md")
+
+
+MIGRATIONS = "backend/src/main/resources/db/migration/"
+
+TRANSFORMS = {
+    # Comments only. These migrations differ from the private repository's, so a database migrated by the
+    # private build needs a one-time "flyway repair" before it runs this one
+    MIGRATIONS + "V1__init.sql": lambda text: replace_once(text, "-- AgentCore storage (", "-- Agent Server storage (", "V1__init.sql"),
+    MIGRATIONS + "V2__audit_ttft.sql": lambda text: replace_once(text, " (feature 018);", ";", "V2__audit_ttft.sql"),
+    "README.md": readme,
+    "Dockerfile": lambda text: replace_once(text, "See docs/deployment.md.", "See DEPLOYMENT.md.", "Dockerfile"),
+    "frontend/README.md": frontend_readme,
+    ".dockerignore": dockerignore,
+    "backend/.dockerignore": dockerignore,
+    "frontend/package.json": package_json,
+    "examples/README.md": examples_readme,
+    "examples/java/README.md": java_readme,
+    "examples/node-red/README.md": node_red_readme,
+}
+
+# Private-only paths and names that must not appear in the export
+FORBIDDEN = re.compile(r"agentcore|ia?-java-spring-langchain4j|docs/|openspec|feature 0\d\d|e2e/|src/test|smoke-providers|master-spec|check-list\.md", re.I)
+SKIP_CHECK = {".gitignore", "frontend/package-lock.json"}
+
+
+def replace_once(text, old, new, name):
+    if text.count(old) != 1:
+        sys.exit(f"{name}: expected text not found, update scripts/export-public.py:\n  {old.strip()[:100]}")
+    return text.replace(old, new)
+
+
+def main():
+    if len(sys.argv) not in (2, 3):
+        sys.exit(__doc__)
+    target = Path(sys.argv[1]).resolve()
+    ref = sys.argv[2] if len(sys.argv) == 3 else "HEAD"
+    if not (target / ".git").is_dir():
+        sys.exit(f"{target} is not a git repository: clone the public repository first")
+    if target == ROOT:
+        sys.exit("the target must be the public repository, not this one")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp)
+        archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", ref, "--", *INCLUDE],
+                                 check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(stage)], input=archive, check=True)
+
+        for pattern in EXCLUDE:
+            for path in stage.glob(pattern):
+                shutil.rmtree(path) if path.is_dir() else path.unlink()
+
+        for name, transform in TRANSFORMS.items():
+            path = stage / name
+            path.write_text(transform(path.read_text(encoding="utf-8")), encoding="utf-8")
+
+        deployment_md = subprocess.run(["git", "-C", str(ROOT), "show", f"{ref}:docs/deployment.md"],
+                                       check=True, capture_output=True, text=True).stdout
+        (stage / "DEPLOYMENT.md").write_text(deployment(deployment_md), encoding="utf-8")
+        shutil.copytree(ROOT / "public", stage, dirs_exist_ok=True)
+
+        leftovers = []
+        for path in sorted(p for p in stage.rglob("*") if p.is_file()):
+            rel = path.relative_to(stage).as_posix()
+            if rel in SKIP_CHECK:
+                continue
+            try:
+                lines = path.read_text(encoding="utf-8").splitlines()
+            except UnicodeDecodeError:
+                continue
+            leftovers += [f"  {rel}:{i}: {line.strip()[:120]}" for i, line in enumerate(lines, 1) if FORBIDDEN.search(line)]
+        if leftovers:
+            sys.exit("References to private-only paths left (target untouched):\n" + "\n".join(leftovers))
+
+        for path in target.iterdir():
+            if path.name != ".git":
+                shutil.rmtree(path) if path.is_dir() else path.unlink()
+        shutil.copytree(stage, target, dirs_exist_ok=True)
+
+    sha = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", ref], check=True, capture_output=True, text=True).stdout.strip()
+    print(f"Exported {ref} ({sha}) to {target}. Review with: git -C {target} status && git -C {target} diff")
+
+
+if __name__ == "__main__":
+    main()
