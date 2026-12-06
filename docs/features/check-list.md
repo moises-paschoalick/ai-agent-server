@@ -38,9 +38,9 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 016 | [Gerador de tools com o modelo](016-gerador-de-tools.md) | `tool-generator` | 015 | 1,5 d | ✅ arquivada em 2026-10-28 |
 | 017 | [Persistência no PostgreSQL e auditoria](017-postgres-persistencia.md) | `postgres-store` | 016 | 3,5 d | ✅ arquivada em 2026-10-28 |
 | 018 | [Streaming das respostas](018-streaming-respostas.md) | `chat-streaming` | 017 | 2,5 d | ✅ arquivada em 2026-10-29 |
-| 019 | [UI de fluxo e canal Telegram](019-ui-flow.md) | `telegram-channel` | 018 | 7 d | 🚧 em implementação desde 2026-12-06 (falta o teste com bot real) |
-| 020 | [Áudio e imagem nos canais](020-midia-nos-canais.md) | `channel-media` | 019 | 5 d | 🚧 em implementação desde 2026-12-06 (falta o teste com bot real) |
-| 021 | [Áudio e PDF no chat](021-arquivos-no-chat.md) | `chat-files` | 020 | 7 d | 🚧 implementada em 2026-12-06 (falta o teste no Telegram com bot real) |
+| 019 | [UI de fluxo e canal Telegram](019-ui-flow.md) | `telegram-channel` | 018 | 7 d | ✅ arquivada em 2026-12-06 (teste com bot real pendente) |
+| 020 | [Áudio e imagem nos canais](020-midia-nos-canais.md) | `channel-media` | 019 | 5 d | ✅ arquivada em 2026-12-06 (teste com bot real pendente) |
+| 021 | [Áudio e PDF no chat](021-arquivos-no-chat.md) | `chat-files` | 020 | 7 d | ✅ arquivada em 2026-12-06 (teste com bot real pendente) |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 

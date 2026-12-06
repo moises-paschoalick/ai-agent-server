@@ -1,6 +1,6 @@
 # 021 — Áudio e PDF no chat
 
-**Depende de:** 020 · **Change OpenSpec:** [`chat-files`](../../openspec/changes/chat-files/) · **Status:** implementada; falta o teste no Telegram com bot real
+**Depende de:** 020 · **Change OpenSpec:** [`chat-files`](../../openspec/changes/archive/2026-12-06-chat-files/) · **Status:** arquivada em 2026-12-06; falta concluir o teste com bot real
 
 ## Objetivo
 
@@ -41,4 +41,4 @@ Enviar áudio e PDF no playground, como já se faz com imagens, ler PDF também 
 | RF-A05 | PDF no Telegram | Com a opção ligada, um PDF é lido e respondido |
 | RF-A06 | Arquivos do canal | Com a opção ligada, o original pode ser aberto na tela e some com a retenção |
 
-Os detalhes técnicos estão em [`design.md`](../../openspec/changes/chat-files/design.md).
+Os detalhes técnicos estão em [`design.md`](../../openspec/changes/archive/2026-12-06-chat-files/design.md).

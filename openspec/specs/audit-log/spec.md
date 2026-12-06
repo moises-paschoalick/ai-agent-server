@@ -76,3 +76,25 @@ Os eventos `llm_call` SHALL trazer `ttft_ms`:
 #### Scenario: Chamada em streaming
 - **WHEN** uma mensagem do `/chat` com `stream: true` recebe resposta em texto
 - **THEN** o evento `llm_call` dessa chamada tem `ttft_ms` menor ou igual a `latency_ms`
+
+### Requirement: Eventos de mídia dos canais
+Cada transcrição, leitura de imagem e geração de voz feita por um canal SHALL gerar um evento `media_call` com a operação, o modelo, a duração da chamada, o resultado e, se já existir, a thread. Quando o provedor informa o uso de tokens, o evento o traz. O evento não guarda a transcrição, o texto lido, a resposta nem o arquivo.
+
+#### Scenario: Transcrição concluída
+- **WHEN** um canal transcreve um áudio
+- **THEN** a auditoria tem um evento `media_call` com a operação `transcription`, o modelo e a duração da chamada, sem o texto
+
+#### Scenario: Geração de voz com erro
+- **WHEN** o provedor recusa a geração de voz
+- **THEN** a auditoria tem um evento `media_call` com a operação `speech` e o código do erro
+
+### Requirement: Eventos de leitura de arquivos no chat
+Cada chamada a um modelo para ler um arquivo do chat SHALL gerar um evento `media_call` com a operação, o modelo, a duração, o resultado e a thread, como nos canais. Cada página escaneada é uma chamada. O evento não guarda o nome do arquivo, o texto nem o conteúdo.
+
+#### Scenario: PDF com duas páginas escaneadas
+- **WHEN** o chat lê um PDF com 2 páginas escaneadas
+- **THEN** a auditoria tem dois eventos `media_call` com a operação `image_reading`
+
+#### Scenario: PDF só com texto
+- **WHEN** o chat lê um PDF com texto em todas as páginas
+- **THEN** nenhum evento `media_call` é criado

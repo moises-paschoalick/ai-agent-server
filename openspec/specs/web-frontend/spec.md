@@ -335,3 +335,181 @@ O proxy de `/api` SHALL aceitar requisições de até 30 MB, tanto na imagem do 
 #### Scenario: Quatro imagens grandes
 - **WHEN** o usuário envia uma mensagem com 4 imagens de quase 5 MB pelo front publicado
 - **THEN** a requisição chega ao backend e não é recusada pelo proxy com 413
+
+### Requirement: Tela de canais
+O front SHALL ter uma tela **Channels**, aberta por um botão no cabeçalho do chat, com a lista de canais e, para cada um, o nome, o bot, o assistant e o estado da conexão. Voltar ao chat mantém a thread e o assistant que estavam abertos.
+
+#### Scenario: Abrir e voltar
+- **WHEN** o usuário abre a tela de canais e volta ao chat
+- **THEN** a conversa aberta antes continua na tela
+
+#### Scenario: Nenhum canal
+- **WHEN** não há canais cadastrados
+- **THEN** a tela explica o que é um canal e oferece a ação de criar
+
+### Requirement: Chat acompanha outros clientes
+Com o chat visível, o front SHALL atualizar a lista de threads e a conversa aberta quando outro cliente, como um canal, escrever nelas. A atualização não interrompe uma resposta que está chegando nem remove da tela chamadas de tool e métricas.
+
+#### Scenario: Mensagem do Telegram com a conversa aberta
+- **WHEN** a thread de um contato está aberta no chat e ele envia uma mensagem
+- **THEN** a mensagem e a resposta aparecem sem recarregar a página
+
+### Requirement: Configuração de canal pelo front
+A tela SHALL permitir criar, editar, ativar, desativar e apagar canais. Na edição, o token salvo aparece só com o começo e o fim, e um botão permite trocá-lo com o canal inativo. A lista de assistants é lida de novo ao abrir o formulário. A etapa **1. Message** tem a opção de mostrar o bot digitando. Apagar pede confirmação, citando o nome do canal.
+
+#### Scenario: Criar canal
+- **WHEN** o usuário informa nome, token e assistant e salva
+- **THEN** o canal aparece na lista, inativo, com o nome de usuário do bot
+
+#### Scenario: Token salvo
+- **WHEN** o usuário abre a etapa **1. Message** de um canal existente
+- **THEN** vê as pontas do token salvo, e salvar sem trocá-lo mantém o token
+
+#### Scenario: Assistant criado em outra aba
+- **WHEN** um assistant é criado fora da tela e o usuário abre a etapa **2. Run**
+- **THEN** o assistant aparece na lista
+
+#### Scenario: Erro do backend
+- **WHEN** o backend recusa o token
+- **THEN** o formulário continua aberto, com o que foi digitado, e mostra a mensagem do backend
+
+#### Scenario: Bot em uso por outra integração
+- **WHEN** o usuário ativa um canal cujo bot tem webhook
+- **THEN** o front avisa que a outra integração deixará de receber mensagens e só substitui o webhook depois da confirmação
+
+### Requirement: Fluxo visual do canal
+A tela do canal SHALL mostrar um fluxo com os nós **1. Message**, **2. Run** e **3. Output**, ligados nessa ordem. A estrutura é fixa: o usuário pode navegar e dar zoom, mas não criar, ligar ou apagar nós. Acionar um nó, com o mouse ou o teclado, abre a configuração da etapa.
+
+#### Scenario: Configurar a etapa da run
+- **WHEN** o usuário aciona o nó **2. Run**, escolhe outro assistant e salva
+- **THEN** o nó mostra o novo assistant, que responde a próxima mensagem recebida
+
+#### Scenario: Configurar o acesso
+- **WHEN** o usuário aciona o nó **1. Message** e informa um grupo exigido
+- **THEN** o nó mostra que o acesso é restrito ao grupo
+
+#### Scenario: Uso pelo teclado
+- **WHEN** o usuário navega até um nó com Tab e pressiona Enter
+- **THEN** a configuração da etapa abre
+
+#### Scenario: Estrutura fixa
+- **WHEN** o usuário seleciona um nó e pressiona Delete ou Backspace
+- **THEN** o fluxo continua com os três nós e as ligações
+
+### Requirement: Mensagem selecionada no fluxo
+Ao escolher uma mensagem na lista, o fluxo SHALL mostrar em cada nó o estado daquela mensagem e destacar o caminho percorrido. Sem mensagem escolhida, os nós mostram só a configuração.
+
+#### Scenario: Run que falhou
+- **WHEN** o usuário escolhe uma mensagem cuja run falhou
+- **THEN** o nó **1. Message** mostra `accepted`, o **2. Run** mostra `failed` e o **3. Output** mostra `notice_sent`
+
+#### Scenario: Mensagem em andamento
+- **WHEN** a run da mensagem escolhida termina com a tela aberta
+- **THEN** os nós passam ao novo estado sem recarregar a página
+
+### Requirement: Acompanhamento das três etapas
+Abaixo do fluxo, a tela do canal SHALL listar cada mensagem em uma linha com três etapas, **1. Message**, **2. Run** e **3. Output**, cada uma com o seu estado em texto, e não só em cor. A lista se atualiza sozinha enquanto a tela está visível e carrega mensagens mais antigas sob demanda.
+
+#### Scenario: Nova mensagem
+- **WHEN** um contato envia uma mensagem com a tela aberta
+- **THEN** a linha aparece e as etapas avançam sem recarregar a página
+
+#### Scenario: Detalhe do erro
+- **WHEN** uma run falhou
+- **THEN** a linha mostra `failed` e o usuário consegue ler o motivo
+
+#### Scenario: Abrir a conversa
+- **WHEN** o usuário aciona abrir a thread em uma linha
+- **THEN** o chat abre com o histórico dessa thread
+
+### Requirement: Ações sobre a mensagem
+Cada linha SHALL oferecer só as ações válidas para o seu estado: cancelar, quando está em fila ou com run ativa, e tentar de novo, quando a run ou o envio falhou. Com a run em `requires_action`, a linha mostra o nome e os argumentos de cada tool e um campo para o resultado.
+
+#### Scenario: Cancelar
+- **WHEN** o usuário cancela uma mensagem com run ativa
+- **THEN** a linha passa a `cancelled` e a ação de cancelar some
+
+#### Scenario: Tentar de novo
+- **WHEN** o usuário tenta de novo uma mensagem cuja run falhou
+- **THEN** a linha mostra a nova run em andamento
+
+#### Scenario: Resultado de tool
+- **WHEN** a run espera duas tools e o usuário informa os dois resultados
+- **THEN** o front envia os dois juntos e a run continua
+
+### Requirement: Configuração de mídia do canal
+A etapa **1. Message** SHALL permitir ligar a leitura de áudio e a de imagem, escolhendo o modelo de cada uma. A etapa **3. Output** SHALL permitir escolher quando responder em áudio, o modelo e a voz. Os nós do fluxo mostram o que está ligado, e a tela avisa que a mídia é enviada ao provedor do modelo e tem custo.
+
+#### Scenario: Ligar a transcrição
+- **WHEN** o usuário liga o áudio em **1. Message**, escolhe o modelo e salva
+- **THEN** o nó mostra que o canal aceita áudio
+
+#### Scenario: Escolher o modelo de imagem
+- **WHEN** o usuário abre a lista de modelos de imagem
+- **THEN** a lista oferece os modelos que aceitam imagem
+
+#### Scenario: Responder em áudio
+- **WHEN** o usuário escolhe responder em áudio em **3. Output**
+- **THEN** os campos de modelo e voz aparecem e são obrigatórios
+
+### Requirement: Mídia no acompanhamento
+A lista de mensagens SHALL indicar, em texto e não só por ícone, quando a mensagem veio de um áudio ou de uma imagem, e mostrar o texto extraído. Uma resposta enviada sem o áudio pedido mostra o motivo.
+
+#### Scenario: Áudio transcrito
+- **WHEN** um áudio foi transcrito
+- **THEN** a linha mostra que a mensagem era um áudio e a sua transcrição
+
+#### Scenario: Áudio de saída falhou
+- **WHEN** a resposta foi enviada em texto e a voz falhou
+- **THEN** a etapa 3 mostra `sent`, e o usuário consegue ler o motivo da falha do áudio
+
+### Requirement: Anexar áudio e PDF
+A caixa de mensagem SHALL aceitar áudio e PDF pelo mesmo botão de anexar imagens e por arrastar e soltar. Cada arquivo aparece com nome, tamanho e ação de remover até o envio. O front recusa antes do envio o que passa dos limites, com o motivo, e mantém o texto e os outros anexos.
+
+#### Scenario: Anexar e enviar
+- **WHEN** o usuário anexa `nota.pdf`, escreve "qual é o total?" e envia
+- **THEN** a conversa mostra a pergunta com o arquivo e, depois, a resposta
+
+#### Scenario: Arquivo não aceito
+- **WHEN** o usuário tenta anexar uma planilha
+- **THEN** o arquivo não é anexado, e o front diz quais tipos são aceitos
+
+#### Scenario: Falha na leitura
+- **WHEN** o servidor não consegue ler o arquivo
+- **THEN** o motivo aparece, e o texto e os anexos voltam para a caixa de mensagem
+
+### Requirement: Gravar áudio
+A caixa de mensagem SHALL permitir gravar pelo microfone, com o tempo visível e as ações de parar e descartar. A gravação vira um anexo, que pode ser ouvido antes do envio. Sem permissão ou sem microfone, o front diz o motivo.
+
+#### Scenario: Gravar e enviar
+- **WHEN** o usuário grava, para, ouve e envia
+- **THEN** o áudio é transcrito e o assistant responde
+
+#### Scenario: Permissão negada
+- **WHEN** o navegador nega o acesso ao microfone
+- **THEN** o front explica que o acesso foi negado, e o resto da tela continua funcionando
+
+### Requirement: Modelos de leitura no painel
+O painel da esquerda SHALL permitir escolher o modelo de transcrição e o modelo que lê páginas escaneadas. A escolha vale para todas as conversas daquele navegador. A tela avisa que o arquivo é enviado ao provedor do modelo e que cada leitura tem custo.
+
+#### Scenario: Áudio sem modelo escolhido
+- **WHEN** o usuário anexa um áudio sem ter escolhido o modelo de transcrição
+- **THEN** o front pede a escolha antes de enviar
+
+### Requirement: Arquivos na conversa
+Cada mensagem SHALL mostrar os seus arquivos: um player para o áudio e um link que abre o PDF. O texto extraído fica recolhido, e o usuário pode abri-lo.
+
+#### Scenario: Abrir a thread de novo
+- **WHEN** o usuário abre uma thread que tem um áudio
+- **THEN** ele consegue ouvir o áudio e ler a transcrição
+
+### Requirement: PDF e arquivos guardados na tela Channels
+A etapa **1. Message** SHALL ter as opções de ler PDF e de guardar os arquivos recebidos, com o aviso de que os arquivos dos contatos ficam no banco até o fim da retenção. Na lista de mensagens, um arquivo guardado pode ser ouvido ou aberto.
+
+#### Scenario: Conferir a transcrição
+- **WHEN** o usuário seleciona uma mensagem de voz de um canal que guarda os arquivos
+- **THEN** a tela mostra o player e a transcrição
+
+#### Scenario: Arquivo não guardado
+- **WHEN** a mensagem veio de um canal que não guarda os arquivos
+- **THEN** a tela mostra só o texto extraído, como hoje

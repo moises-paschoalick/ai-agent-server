@@ -1,6 +1,6 @@
 # 020 — Áudio e imagem nos canais
 
-**Depende de:** 019 · **Change OpenSpec:** [`channel-media`](../../openspec/changes/channel-media/) · **Status:** em implementação (falta o teste com bot real)
+**Depende de:** 019 · **Change OpenSpec:** [`channel-media`](../../openspec/changes/archive/2026-12-06-channel-media/) · **Status:** arquivada em 2026-12-06; falta concluir o teste com bot real
 
 ## Objetivo
 
@@ -38,4 +38,4 @@ Atender no Telegram quem manda áudio ou foto, e poder responder também por voz
 | RF-M05 | Limites e custo | Áudio longo demais é recusado sem chamar o modelo; cada chamada aparece na auditoria |
 | RF-M06 | Falhas | Leitura que falhou pode ser repetida; falha da voz não vira falha da resposta |
 
-Os detalhes técnicos estão em [`design.md`](../../openspec/changes/channel-media/design.md).
+Os detalhes técnicos estão em [`design.md`](../../openspec/changes/archive/2026-12-06-channel-media/design.md).

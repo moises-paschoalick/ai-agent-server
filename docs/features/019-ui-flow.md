@@ -1,6 +1,6 @@
 # 019 — UI de fluxo e canal Telegram
 
-**Depende de:** 018 · **Change OpenSpec:** [`telegram-channel`](../../openspec/changes/telegram-channel/) · **Status:** proposta
+**Depende de:** 018 · **Change OpenSpec:** [`telegram-channel`](../../openspec/changes/archive/2026-12-06-telegram-channel/) · **Status:** arquivada em 2026-12-06; falta concluir o teste com bot real
 
 ## Objetivo
 
@@ -102,4 +102,4 @@ Os pacotes foram comparados no npm em 2026-12-06. O pacote `reactflow` é o nome
 - **Uma instância só:** duas réplicas do backend disputariam o mesmo bot.
 - **Dados pessoais:** o servidor passa a guardar nome, id e mensagens dos contatos, com retenção padrão de 30 dias para os registros do canal. As threads seguem até serem apagadas.
 
-Os detalhes técnicos estão em [`design.md`](../../openspec/changes/telegram-channel/design.md), e as etapas de implementação, em [`tasks.md`](../../openspec/changes/telegram-channel/tasks.md).
+Os detalhes técnicos estão em [`design.md`](../../openspec/changes/archive/2026-12-06-telegram-channel/design.md), e as etapas de implementação, em [`tasks.md`](../../openspec/changes/archive/2026-12-06-telegram-channel/tasks.md).

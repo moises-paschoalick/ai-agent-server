@@ -128,3 +128,14 @@ As mensagens de `POST /v1/threads` (`messages`), `POST /v1/threads/runs` (`threa
 #### Scenario: Thread com imagem inválida
 - **WHEN** o cliente cria uma thread com uma mensagem cuja parte `image_url` é `data:image/bmp;base64,...`
 - **THEN** a resposta é 400 e nenhuma thread é criada
+
+### Requirement: Mensagens com arquivos no /v1
+Uma mensagem do chat com arquivos SHALL aparecer no `/v1` como texto, com o que o usuário escreveu seguido do texto extraído de cada arquivo, igual ao que o assistant recebe. O `/v1` continua recusando `attachments`.
+
+#### Scenario: Consultar a mensagem
+- **WHEN** o cliente lista em `/v1/threads/{id}/messages` uma thread que recebeu um PDF pelo chat
+- **THEN** a mensagem traz a pergunta e o texto do PDF em uma parte de texto
+
+#### Scenario: Run na mesma thread
+- **WHEN** o cliente cria uma run do `/v1` nessa thread
+- **THEN** o assistant tem o texto do PDF
