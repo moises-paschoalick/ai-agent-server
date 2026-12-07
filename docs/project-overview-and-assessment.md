@@ -57,7 +57,7 @@ A snapshot of what the repository delivers today, item by item, and an assessmen
 
 ## 3. Gaps that matter more than the extras
 
-- Runs as a single instance only (see "Known differences from OpenAI" in the README).
+- Runs as a single instance only (see [Known differences from OpenAI](guide/assistants-api.md#known-differences-from-openai)).
 - No RAG (pgvector is on the roadmap).
 - The E2E suite does not run in CI yet.
 - No streaming and no run steps on `/v1`.

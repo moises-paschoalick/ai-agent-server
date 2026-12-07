@@ -1,0 +1,41 @@
+# Telegram channels
+
+[← Back to the README](../../README.md)
+
+A channel connects a Telegram bot to an assistant, without Node-RED or any other tool in between. Open **Channels** in the chat header: each channel is a flow of three steps (**1. Message**, **2. Run**, **3. Output**), and every message received is listed with the state of each step.
+
+1. Set `AGENT_SECRETS_KEY` (`openssl rand -base64 32`) and restart the server. Keep the key: with another one, every bot token must be typed again.
+2. On Telegram, talk to **@BotFather**, send `/newbot` and copy the token.
+3. In **Channels**, create a channel with the token and an assistant, then **Activate**. Write to the bot: the message shows up on the screen and the answer on Telegram.
+4. Optional: click **1. Message** and set a **required group**, so that only its members are answered. Add the bot to the group as an administrator and use the group id (a negative number, `-100...` for supergroups) or, for a public group, `@name`. Without a group, anyone who finds the bot is answered and every message uses the model.
+
+How it works:
+
+- **Only outgoing calls** (long polling): no public address or webhook is needed. Only private messages are answered: text and, when turned on, audio, images and PDF.
+- **One thread per contact**, kept between messages. Choosing another assistant in **2. Run** starts a new one with each contact, because in the old one the model tends to go on as the previous assistant; the old threads are kept. Messages of the same contact are answered one at a time, in order; contacts do not wait for each other.
+- **Choosing the thread:** **2. Run** lists the contacts, and each one can go on in another thread, such as one prepared in the playground with a PDF, or start a new one. It is valid from the next message on. The contact can be told anything that is in the chosen thread, so a thread with the conversation of another contact is refused. After the retention (`AGENT_CHANNELS_RETENTION`), only the current thread of each contact is recognized as theirs.
+- **Formatting:** bold, italic, code, headings, lists, quotes and links written in Markdown show as Telegram formatting; tables stay as text.
+- **Typing:** the contact sees "typing…" while the assistant answers; turn it off in **1. Message**.
+- **Audio, images and PDF:** off until you turn them on (see below).
+- **No answer** (run failed, cancelled or expired): the contact gets the failure text of the channel, never the technical error, which is on the screen.
+- **Cancel** stops a message waiting or running. **Retry** repeats only what failed: the delivery, or the run (only for the last message of the contact).
+- **Client tools:** the run waits in `requires_action` and the screen asks for the results, until `AGENT_RUN_EXPIRES`.
+- **Restart:** with `AGENT_STORE=postgres`, waiting messages are answered afterwards. With `memory`, channels are kept (`channels.json`), but contacts and messages are lost with the threads. Telegram keeps messages not received for up to 24 hours.
+- **One server per bot:** two servers polling the same bot conflict, and the channel shows the error.
+
+**Audio, images and PDF.** Each channel chooses what it reads and with which models:
+
+| Step | Option | Model |
+| --- | --- | --- |
+| **1. Message** | **Understand audio**: voice messages and audio files are transcribed, and the transcription is the message | `openai:...`, for example `openai:gpt-4o-mini-transcribe` |
+| **1. Message** | **Read images**: the assistant gets the caption, the text in the image and a short description, not the image, so it does not need vision | any configured `provider:model` that reads images |
+| **1. Message** | **Read PDF**: the assistant gets the caption and the text of the document | none for pages with text; scanned pages use the image model, one call per page |
+| **1. Message** | **Keep the files received**: the original can be played or opened on the screen | none |
+| **3. Output** | **Answer in audio**: never (default), only to who sends audio, or always. The text always goes first | `openai:...` and a voice, for example `openai:gpt-4o-mini-tts` and `alloy` |
+
+- **Limits:** audio up to `AGENT_CHANNELS_MAX_AUDIO` (10 minutes) and 20 MB; images (photos, PNG, JPEG and WebP files) up to 5 MB; PDF as in [Files in the chat](sync-api.md#files-in-the-chat). Answers over 4096 characters go only as text. Each photo of an album is a separate message.
+- **Cost:** every transcription, image and voice is a paid call, besides the run. Each one is a `media_call` in `GET /audit/events`.
+- **Privacy:** audio, images and scanned pages go to the provider of the chosen model. The server keeps only the text taken from them, unless **Keep the files received** is on: the files then stay in the storage until their message is deleted (`AGENT_CHANNELS_RETENTION`, or with the channel or the thread). The voice answers are never kept.
+- **Failures:** a file that could not be read sends the failure text, and **Retry** reads it again. If only the voice fails, the contact already has the text, and the reason is on the screen.
+
+**Moving a bot from Node-RED:** try the channel with a separate bot first. Then turn off the flow that uses the real bot and activate the channel with its token. If the flow used a webhook, the screen asks before replacing it; if it used polling, turn the flow off first, or both compete for the messages. Contacts start new threads. To go back, deactivate the channel and turn the flow on again.

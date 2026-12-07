@@ -6,7 +6,7 @@ Three ways to run Agent Server, from the cheapest to the most flexible. All of t
 | --- | --- | --- | --- |
 | [Single image](#single-image) | 1 | `/data` volume | lowest cost: a small VPS, one Railway service, a home server |
 | [Single image + PostgreSQL](#with-postgresql) | 1 + the database | PostgreSQL (bundled or your own server) | conversations must survive restarts, or you already run PostgreSQL |
-| [Separate images](../README.md#docker) (`docker-compose.yml`) | 2 (+ the database) | either | frontend and backend on different hosts or domains |
+| [Separate images](guide/running.md#docker) (`docker-compose.yml`) | 2 (+ the database) | either | frontend and backend on different hosts or domains |
 
 ---
 
@@ -46,7 +46,7 @@ So clients use the same URLs as on a standalone backend: `https://<host>/v1` for
 
 ### Variables
 
-Every backend variable from the [README](../README.md#general-settings) works. The ones specific to this image:
+Every backend variable from the [configuration guide](guide/configuration.md#general-settings) works. The ones specific to this image:
 
 | Variable | Default | Use |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ Backup: copy the volume while the container is running, e.g. `docker run --rm -v
 
 ## With PostgreSQL
 
-With `AGENT_STORE=postgres` and `DATABASE_URL`, **everything** goes to PostgreSQL: assistants, tools, threads, messages, runs and the audit trail. A restart or redeploy keeps every conversation. Tables are created by Flyway at startup. See [Storage](../README.md#storage) for what happens to runs that were in progress during a restart.
+With `AGENT_STORE=postgres` and `DATABASE_URL`, **everything** goes to PostgreSQL: assistants, tools, threads, messages, runs and the audit trail. A restart or redeploy keeps every conversation. Tables are created by Flyway at startup. See [Storage](guide/configuration.md#storage) for what happens to runs that were in progress during a restart.
 
 `DATABASE_URL` takes `postgresql://user:password@host:port/db` or `jdbc:postgresql://...`. Query parameters pass through to the JDBC driver, e.g. `?sslmode=require` for managed databases. The password is never logged.
 
@@ -150,7 +150,7 @@ Then start the container with:
 
 **Single image:** one service from this repository, root directory `/`, so Railway builds the root `Dockerfile`.
 
-- Variables: the provider key, `AGENT_API_KEYS`, `FRONTEND_USER` and `FRONTEND_PASSWORD`.
+- Variables: the provider key, `AGENT_API_KEYS`, `FRONTEND_USER` and `FRONTEND_PASSWORD`; for Telegram channels, also `AGENT_SECRETS_KEY` (`openssl rand -base64 32`), always the same one.
 - Add a **volume** mounted at `/data`. Railway mounts volumes as root, so also set `RAILWAY_RUN_UID=0`: the container then starts as root, hands `/data` to its own user and runs the backend and nginx as that user.
 - Health check path: `/health`.
 

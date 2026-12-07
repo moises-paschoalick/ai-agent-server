@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exports the public repository: code and examples, without docs, OpenSpec or tests.
+"""Exports the public repository: code, examples and the guide, without the other docs, OpenSpec or tests.
 
 Usage: scripts/export-public.py <public-repo-dir> [ref]   (ref defaults to HEAD)
 
@@ -20,8 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 INCLUDE = [
-    "backend", "frontend", "docker", "examples",
-    "Dockerfile", ".dockerignore", "docker-compose.yml", ".env.example",
+    "backend", "frontend", "docker", "examples", "docs/guide", ".github/assets",
+    "Dockerfile", ".dockerignore", "docker-compose.yml", "docker-compose.integration.yml", ".env.example",
     "LICENSE", "README.md", ".gitignore", ".gitattributes",
 ]
 
@@ -31,45 +31,63 @@ EXCLUDE = [
     "examples/js", "examples/python",
 ]
 
-STREAMING = "README.md#streaming"
+STREAMING = "docs/guide/sync-api.md#streaming"
 PUBLIC_REPO = "ai-agent-server"
 
 
 def readme(text):
     edits = [
-        (" The full plan lives in [`docs/prds/master-spec.md`](docs/prds/master-spec.md) and is split into features under [`docs/features/`](docs/features/).", ""),
         ("e2e/         Node-RED end-to-end suite with a mock LLM, and the provider smoke test\n", ""),
-        ("docs/        Master spec and features      openspec/   Specs and changes (OpenSpec)\n", ""),
-        ("docker-compose.yml      backend + frontend        docker-compose.e2e.yml   E2E suite\n", "docker-compose.yml      backend + frontend\n"),
-        (" checked field by field against contract fixtures and end to end with Node-RED.", " checked field by field against OpenAI's object format."),
-        ("(Vitest for tests; nginx in the container)", "(nginx in the container)"),
-        ("(optional: container run and E2E tests)", "(optional: container run)"),
-        ("- Client examples (curl, JavaScript with `fetch`, Python) and the details: [`docs/streaming-sse.md`](docs/streaming-sse.md).\n", ""),
-        (" The [E2E flows](e2e/README.md) are an example: they were written for the OpenAI Assistants API and run against this server by switching only those variables.", ""),
-        (", `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, `backend/src/test/resources/contract/` (contract fixtures), and", ", `.github/workflows/ci.yml`, and"),
-        ("(client examples: n8n flows, Node-RED, Python, JavaScript, Java)", "(client examples: n8n flows, Node-RED, Java)"),
-        ("backend responses → UI types (tested with Vitest)", "backend responses → UI types"),
-        ("Delivered in OpenSpec changes, in order:", "Delivered, in order:"),
-        ("contract tests, E2E and container. See [`docs/features/check-list.md`](docs/features/check-list.md).", "container."),
-        (" `file_search` with pgvector, and running the E2E suite in CI.", " and `file_search` with pgvector."),
-        ("joined the repository in feature 011, which", "joined the repository later, which"),
-        ("PostgreSQL storage with an audit trail (017) and streaming of `/chat` answers (018).", "PostgreSQL storage with an audit trail and streaming of `/chat` answers."),
+        ("docs/        Guide, API reference, master spec and features\n", "docs/        Guide\n"),
+        ("openspec/    Specs and changes (OpenSpec)\n", ""),
+        ("| [API reference](docs/collection/) | OpenAPI file and Postman collection |\n", ""),
+        ("tech stack, tests, packages, roadmap", "tech stack, packages, roadmap"),
     ]
     for old, new in edits:
         text = replace_once(text, old, new, "README.md")
-    # Providers table: the smoke test is not public
-    text = re.sub(r"\| (?:not yet \(\[smoke test\]\(#smoke-test-with-real-providers\)\)|see \[smoke test\]\(#smoke-test-with-real-providers\)) \|", "| not yet |", text)
-    # The Tests section goes whole, up to the next top-level heading
-    text, n = re.subn(r"## 🧪 Tests\n.*?\n(?=## )", "", text, count=1, flags=re.S)
-    if n != 1:
-        sys.exit("README.md: Tests section not found")
-    text = replace_once(text, "# Agent Server (ia-java-spring-langchain4j)", f"# Agent Server ({PUBLIC_REPO})", "README.md")
     text = text.replace("moises-paschoalick/ai-java-spring-langchain4j", f"moises-paschoalick/{PUBLIC_REPO}")
     return text.replace("docs/deployment.md", "DEPLOYMENT.md")
 
 
+def guide(name, *edits):
+    """A page of docs/guide: the edits, plus the links to the deployment page, which goes to the root."""
+    def transform(text):
+        for old, new in edits:
+            text = replace_once(text, old, new, name)
+        return text.replace("`docs/deployment.md`", "`DEPLOYMENT.md`").replace("](../deployment.md", "](../../DEPLOYMENT.md")
+    return transform
+
+
+def configuration_guide(text):
+    # Providers table: the smoke test is not public
+    text, n = re.subn(r"\| (?:not yet \(\[smoke test\]\([^)]*\)\)|see \[smoke test\]\([^)]*\)) \|", "| not yet |", text)
+    if n != 4:
+        sys.exit("configuration.md: providers table changed, update scripts/export-public.py")
+    return guide("configuration.md", ("(optional: container run and E2E tests)", "(optional: container run)"))(text)
+
+
+def development_guide(text):
+    # The Tests section goes whole, up to the next heading of its level
+    text, n = re.subn(r"## Tests\n.*?\n(?=## )", "", text, count=1, flags=re.S)
+    if n != 1:
+        sys.exit("development.md: Tests section not found")
+    text = re.sub(r" \(0\d\d\)", "", text)
+    return guide(
+        "development.md",
+        ("(Vitest for tests; nginx in the container)", "(nginx in the container)"),
+        (", `docker-compose.e2e.yml` and `e2e/` (Node-RED E2E with a mock LLM), `.github/workflows/ci.yml`, `backend/src/test/resources/contract/` (contract fixtures), and", ", `.github/workflows/ci.yml`, and"),
+        ("(client examples: n8n flows, Node-RED, Python, JavaScript, Java)", "(client examples: n8n flows, Node-RED, Java)"),
+        ("channel and message → nodes and edges of the flow (tested with Vitest)", "channel and message → nodes and edges of the flow"),
+        ("backend responses → UI types (tested with Vitest)", "backend responses → UI types"),
+        ("Delivered in OpenSpec changes, in order:", "Delivered, in order:"),
+        ("contract tests, E2E and container. See [`docs/features/check-list.md`](../features/check-list.md).", "container."),
+        (" `file_search` with pgvector, and running the E2E suite in CI.", " and `file_search` with pgvector."),
+        ("joined the repository in feature 011, which", "joined the repository later, which"),
+    )(text)
+
+
 def deployment(text):
-    return text.replace("](../README.md", "](README.md").replace("](../docker-compose.yml)", "](docker-compose.yml)")
+    return text.replace("](guide/", "](docs/guide/").replace("](../docker-compose.yml)", "](docker-compose.yml)")
 
 
 def frontend_readme(text):
@@ -113,6 +131,17 @@ TRANSFORMS = {
     MIGRATIONS + "V1__init.sql": lambda text: replace_once(text, "-- AgentCore storage (", "-- Agent Server storage (", "V1__init.sql"),
     MIGRATIONS + "V2__audit_ttft.sql": lambda text: replace_once(text, " (feature 018);", ";", "V2__audit_ttft.sql"),
     "README.md": readme,
+    "docs/guide/configuration.md": configuration_guide,
+    "docs/guide/development.md": development_guide,
+    "docs/guide/running.md": guide("running.md", (
+        "The flows of [`e2e/node-red/`](../../e2e/node-red/) and [`examples/node-red/`](../../examples/node-red/) work this way; the E2E suite itself runs on its own network with a mock LLM (see [`e2e/README.md`](../../e2e/README.md)).",
+        "The flows of [`examples/node-red/`](../../examples/node-red/) work this way.")),
+    "docs/guide/sync-api.md": guide(
+        "sync-api.md",
+        ("Full reference with request and response examples: [`docs/collection/`](../collection/), with an OpenAPI file (`openapi.yaml`, for Theneo, Swagger UI and similar tools) and a Postman collection you can run end to end.\n\n", ""),
+        ("- Client examples (curl, JavaScript with `fetch`, Python) and the details: [`docs/streaming-sse.md`](../streaming-sse.md).\n", "")),
+    "docs/guide/assistants-api.md": guide("assistants-api.md", (
+        " The [E2E flows](../../e2e/README.md) are an example: they were written for the OpenAI Assistants API and run against this server by switching only those variables.", "")),
     "Dockerfile": lambda text: replace_once(text, "See docs/deployment.md.", "See DEPLOYMENT.md.", "Dockerfile"),
     "frontend/README.md": frontend_readme,
     ".dockerignore": dockerignore,
@@ -124,7 +153,9 @@ TRANSFORMS = {
 }
 
 # Private-only paths and names that must not appear in the export
-FORBIDDEN = re.compile(r"agentcore|ia?-java-spring-langchain4j|docs/|openspec|feature 0\d\d|e2e/|src/test|smoke-providers|master-spec|check-list\.md", re.I)
+FORBIDDEN = re.compile(r"agentcore|ia?-java-spring-langchain4j|docs/(?!guide/|\s)|openspec|feature 0\d\d|e2e/|src/test|smoke-providers|master-spec|check-list\.md", re.I)
+# Links to other sites may have a docs/ of their own; links to our repositories are still checked
+OTHER_SITES = re.compile(r"https?://(?!github\.com/moises-paschoalick/)[^\s)'\"`]+")
 SKIP_CHECK = {".gitignore", "frontend/package-lock.json"}
 
 
@@ -172,7 +203,7 @@ def main():
                 lines = path.read_text(encoding="utf-8").splitlines()
             except UnicodeDecodeError:
                 continue
-            leftovers += [f"  {rel}:{i}: {line.strip()[:120]}" for i, line in enumerate(lines, 1) if FORBIDDEN.search(line)]
+            leftovers += [f"  {rel}:{i}: {line.strip()[:120]}" for i, line in enumerate(lines, 1) if FORBIDDEN.search(OTHER_SITES.sub("", line))]
         if leftovers:
             sys.exit("References to private-only paths left (target untouched):\n" + "\n".join(leftovers))
 

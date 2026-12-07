@@ -1,0 +1,78 @@
+# Running and deploying
+
+[← Back to the README](../../README.md)
+
+## Running
+
+```bash
+cd backend && ./gradlew bootRun     # API on http://localhost:8080 (or PORT)
+cd frontend && npm install && npm run dev   # playground on http://localhost:3000
+```
+
+The frontend only calls `/api` on its own origin. Its dev server proxies `/api/*` to `BACKEND_URL` (default `http://localhost:8080`) and adds `Authorization: Bearer $AGENT_API_KEY` there, so the key never reaches the browser and the backend needs no CORS. See [`frontend/README.md`](../../frontend/README.md).
+
+At the top of the sidebar, the **Assistant** dropdown lists every `/v1` assistant, newest first, with buttons to create (+), edit (✎) and delete (🗑, asks for confirmation). Create and edit open an editor with every field: name, description, model, instructions, temperature, top_p, tools (JSON list in the OpenAI format, as in an export) and metadata; when editing, also the copyable id and the JSON as saved. It goes through the same `/v1` routes as any client. With an assistant picked, the model, system instructions and tools of the sidebar are that assistant's and save to it; "Sem assistant" shows the global settings. Every message goes with the picked `assistant_id`. The thread menu in the chat header lists every thread (`GET /threads/summaries`) grouped by the last assistant that answered, Node-RED threads included, with search; opening a thread picks that assistant, and picking an assistant opens its most recent thread. Threads used by a Telegram contact show the contact's name, and reloading the page opens the last thread again. Debug mode (`</>`) is at the right of the chat header. Anyone who opens the frontend can read, change and delete every assistant, so protect it before exposing it (see [Railway](#railway)).
+
+### Docker
+
+**Single image** (one container, lowest hosting cost): the root `Dockerfile` puts the backend and the playground behind one nginx on one port, with data in `/data` or in PostgreSQL. See [`docs/deployment.md`](../deployment.md), which also covers using your own PostgreSQL server and scaling.
+
+```bash
+docker build -t agent-server .
+docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=... -v agent-server-data:/data agent-server
+```
+
+**Separate images**, with Compose:
+
+```bash
+docker compose up --build        # reads .env; frontend on :3000, backend on :8080
+```
+
+The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 21 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agent-server-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. With `--profile postgres`, a `postgres` service (pgvector image, `agent-server-pg` volume, no published port) starts too; set `AGENT_STORE=postgres` and `DATABASE_URL` to use it (see [Storage](configuration.md#storage)). `AGENT_PORT` and `FRONTEND_PORT` change the host ports.
+
+The frontend image (`frontend/Dockerfile`) builds the playground and serves it with nginx, which proxies `/api/` to `BACKEND_URL` with `AGENT_API_KEY`. With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, nginx asks for basic auth on every page and on `/api`.
+
+Without Compose:
+
+```bash
+docker build -t agent-server backend
+docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agent-server-data:/app/data agent-server
+```
+
+### Integration with Node-RED
+
+A Node-RED of your own (or any other container) can call the server by name over a Docker network with a fixed name. [`docker-compose.integration.yml`](../../docker-compose.integration.yml) adds that network to backend and frontend; the main compose alone never uses it. The network is external: create it once, and a `down` of either side never removes it, so each side starts and stops on its own.
+
+```bash
+docker network create agent-server-net || true      # once; AGENT_NETWORK changes the name
+docker compose -f docker-compose.yml -f docker-compose.integration.yml up --build
+```
+
+On the Node-RED side, join the same network and point the flows at the backend's service name. Flows written for the OpenAI Assistants API change only these values (see [Migrating a client from OpenAI](assistants-api.md#migrating-a-client-from-openai)):
+
+```bash
+docker run -d --name node-red-local --network agent-server-net -p 1880:1880 \
+  -v "$PWD/node-red-data:/data" \
+  -e ASSISTANTS_BASE_URL=http://backend:8080/v1 \
+  -e ASSISTANTS_API_KEY=<one of AGENT_API_KEYS> \
+  -e ASSISTANT_ID=asst_... \
+  nodered/node-red:5.0.9
+```
+
+- **Base URL:** `http://backend:8080/v1` inside the network. `localhost` there is the Node-RED container itself; from the host it stays `http://localhost:8080/v1`.
+- **Key:** one of `AGENT_API_KEYS`, sent as `Authorization: Bearer <key>`.
+- **Port 3000 taken** (e.g. by another local tool): `FRONTEND_PORT=3001 docker compose -f docker-compose.yml -f docker-compose.integration.yml up --build`.
+- **`network agent-server-net declared as external, but could not be found`:** run the `docker network create` above.
+
+The flows of [`e2e/node-red/`](../../e2e/node-red/) and [`examples/node-red/`](../../examples/node-red/) work this way; the E2E suite itself runs on its own network with a mock LLM (see [`e2e/README.md`](../../e2e/README.md)).
+
+### Railway
+
+**One service** (single image): root directory `/`, a volume at `/data` and `RAILWAY_RUN_UID=0` (Railway mounts volumes as root), or PostgreSQL instead of the volume. See [`docs/deployment.md`](../deployment.md#railway).
+
+Or **two services** from this repository:
+
+1. **Backend**: root directory `backend`. Railway builds `backend/Dockerfile` and injects `PORT`, which the server uses. Set the variables from [`.env.example`](../../.env.example): at least `AGENT_API_KEYS` and the key of the default provider. For data that survives redeploys, add a PostgreSQL service (the template with pgvector, so RAG can use it later) and set `AGENT_STORE=postgres` and `DATABASE_URL=${{Postgres.DATABASE_URL}}` on the backend: everything, conversations included, goes there, and no volume is needed. Without it (`AGENT_STORE=memory`), add a volume at `/app/data`, or every redeploy erases tools and assistants; conversations are lost on every restart either way. Optional: the health check path `/health`.
+2. **Frontend**: root directory `frontend`. Set `BACKEND_URL` to the backend's private address (e.g. `http://<backend-service>.railway.internal:<port>`), `AGENT_API_KEY` to one of the backend keys and, before giving it a public domain, `FRONTEND_USER` and `FRONTEND_PASSWORD`: anyone who can open the frontend can use the API through its proxy and read, change or delete every assistant.
+
+Run a **single instance**, with either store: the lock per thread, the run worker and the cancel flags are local to the process (see [Scaling](../deployment.md#scaling)). With `memory`, a restart also loses threads and runs (clients get 404 and start a new thread). Keep the database private: it holds conversations and prompts; the audit trail holds neither text nor keys.
