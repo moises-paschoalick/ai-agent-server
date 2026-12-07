@@ -22,6 +22,8 @@
   <a href="#documentation">Documentation</a>
 </p>
 
+<p align="center">🇧🇷 <a href="README.pt-BR.md"><strong>Leia em português</strong></a></p>
+
 <p align="center">
   <img src=".github/assets/demo.gif" alt="Demo: a PDF is read in the playground, the client answers a tool call, and the same conversation goes on in Telegram" width="900" />
 </p>

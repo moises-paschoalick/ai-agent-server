@@ -22,6 +22,8 @@
   <a href="#documentação">Documentação</a>
 </p>
 
+<p align="center">🇺🇸 <a href="README.md"><strong>Read in English</strong></a></p>
+
 <p align="center">
   <img src=".github/assets/demo.gif" alt="Demonstração: um PDF é lido no playground, o cliente responde a uma chamada de tool e a mesma conversa continua no Telegram" width="900" />
 </p>
