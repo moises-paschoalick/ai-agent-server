@@ -1,3 +1,5 @@
+<p align="right"><strong>ENG</strong> | <a href="README.pt-BR.md">PT</a></p>
+
 <h1 align="center">Agent Server</h1>
 
 <p align="center"><strong>Self-hosted server for AI agents, on any model</strong></p>

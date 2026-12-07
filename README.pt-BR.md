@@ -1,0 +1,198 @@
+<p align="right"><a href="README.md">ENG</a> | <strong>PT</strong></p>
+
+<h1 align="center">Agent Server</h1>
+
+<p align="center"><strong>Servidor próprio para agentes de IA, com qualquer modelo</strong></p>
+<p align="center">Uma API para assistants, conversas e tools, compatível com a Assistants API da OpenAI.<br/>Já vem com playground web e bots do Telegram.</p>
+
+<p align="center">
+  <a href="https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml"><img src="https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue?style=flat-square" alt="Licença Apache 2.0" /></a>
+  <img src="https://img.shields.io/badge/Java-21-e76f00?style=flat-square" alt="Java 21" />
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.1-6db33f?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.1" />
+  <img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=black" alt="React 19" />
+</p>
+
+<p align="center">
+  <a href="#início-rápido">Início rápido</a> •
+  <a href="#telegram">Telegram</a> •
+  <a href="#api">API</a> •
+  <a href="#arquitetura">Arquitetura</a> •
+  <a href="#deploy">Deploy</a> •
+  <a href="#documentação">Documentação</a>
+</p>
+
+<p align="center">
+  <img src=".github/assets/demo.gif" alt="Demonstração: um PDF é lido no playground, o cliente responde a uma chamada de tool e a mesma conversa continua no Telegram" width="900" />
+</p>
+
+<p align="center"><sub>O playground com um modelo real e dados fictícios; o lado do Telegram é simulado.</sub></p>
+
+---
+
+## Por que o Agent Server?
+
+| | |
+| --- | --- |
+| 🔁 **Mantenha seu código da Assistants API** | Assistants, threads, messages e runs em `/v1`. Troque o endereço, a chave e o `assistant_id` ([diferenças](docs/guide/assistants-api.md#known-differences-from-openai)) |
+| 🧠 **Qualquer modelo** | OpenAI, Anthropic, Gemini, Grok, OpenRouter e qualquer API compatível com a da OpenAI, escolhidos como `provedor:modelo` |
+| 🔧 **As tools ficam com você** | O servidor pede, o seu sistema executa a tool e responde. Suas credenciais nunca vão para o agente |
+| 💬 **Telegram sem código extra** | Conecte um bot a um assistant pela tela e acompanhe cada mensagem, passo a passo |
+| 📎 **Áudio, imagens e PDF** | Envie pelo playground, pela API ou pelo Telegram. O texto de áudios e PDFs fica na conversa para as próximas perguntas |
+| 🗄️ **Seus dados** | Em memória com arquivos, ou tudo no PostgreSQL, com auditoria das chamadas ao modelo, dos tokens e da latência |
+
+## Início rápido
+
+Você precisa do Docker com Compose v2 e da chave de um provedor de modelos (OpenAI por padrão).
+
+```bash
+cp .env.example .env     # preencha OPENAI_API_KEY, AGENT_API_KEYS e AGENT_API_KEY
+docker compose up --build
+```
+
+`AGENT_API_KEYS` guarda as chaves que os seus clientes enviam (crie uma com `openssl rand -hex 24`), e `AGENT_API_KEY` é a que o playground usa: repita o mesmo valor.
+
+| | |
+| --- | --- |
+| **Playground** | http://localhost:3000 |
+| **API** | http://localhost:8080 |
+
+<details>
+<summary>Rodar sem Docker</summary>
+
+Com Java 21 e Node.js 22, cada comando em um terminal:
+
+```bash
+cd backend && ./gradlew bootRun
+cd frontend && npm install && npm run dev
+```
+
+</details>
+
+## Telegram
+
+1. Defina `AGENT_SECRETS_KEY` no `.env` (`openssl rand -base64 32`) e reinicie o servidor.
+2. Crie um bot com o **@BotFather** no Telegram e copie o token.
+3. No playground, abra **Channels**, crie um canal com o token e um assistant e clique em **Activate**.
+
+```text
+1. Message  →  2. Run  →  3. Output
+```
+
+Não é preciso endereço público nem webhook. Cada contato tem a própria thread, e você pode escolher qual, como uma thread preparada no playground com um PDF. Áudio, imagens, PDF e respostas em voz são ligados em cada canal. Sem um grupo obrigatório, qualquer pessoa que encontrar o bot é respondida, e cada mensagem usa o modelo.
+
+Mais em [Canais do Telegram](docs/guide/telegram.md).
+
+## API
+
+Todas as rotas, menos `/health`, exigem `Authorization: Bearer <uma das AGENT_API_KEYS>`.
+
+### API síncrona: um pedido, uma resposta
+
+```bash
+export KEY=<uma das AGENT_API_KEYS>
+ID=$(curl -s -X POST localhost:8080/threads -H "Authorization: Bearer $KEY" | jq -r .conversation_id)
+
+curl -s localhost:8080/chat -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d "{\"conversation_id\":\"$ID\",\"prompt\":\"Qual é o status do pedido A-1001?\"}"
+# {"type":"tool_call","tool":"get_order_status","tool_input":{"order_id":"A-1001"},"tool_call_id":"call_..."}
+
+curl -s localhost:8080/tools/result -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d "{\"conversation_id\":\"$ID\",\"tool_name\":\"get_order_status\",\"tool_output\":\"enviado\"}"
+# {"type":"message","content":"Seu pedido A-1001 foi enviado.", ...}
+```
+
+Acrescente `"stream": true` para receber o texto enquanto ele é escrito. Veja a [API síncrona](docs/guide/sync-api.md).
+
+### `/v1`: compatível com a Assistants API da OpenAI
+
+1. Cadastre o assistant: envie o JSON exportado da OpenAI para `POST /v1/assistants`.
+2. No seu cliente, troque o endereço para `https://<seu-host>/v1`, a chave para uma das `AGENT_API_KEYS` e o `assistant_id` para o novo.
+
+As runs funcionam por polling, com `requires_action` e `submit_tool_outputs`. Não há streaming nem run steps em `/v1`, e só são aceitas tools do tipo `function`. Veja a [API `/v1`](docs/guide/assistants-api.md).
+
+## Provedores
+
+| Provedor | Modelo | Chave |
+| --- | --- | --- |
+| OpenAI | `openai:...` | `OPENAI_API_KEY` |
+| Anthropic | `anthropic:...` | `ANTHROPIC_API_KEY` |
+| Google Gemini | `gemini:...` | `GEMINI_API_KEY` |
+| xAI (Grok) | `xai:...` | `XAI_API_KEY` |
+| OpenRouter | `openrouter:...` | `OPENROUTER_API_KEY` |
+
+Um provedor fica ativo quando a chave dele está definida. Outras APIs compatíveis com a da OpenAI só precisam de configuração. Quais foram testados com chave real, apelidos e padrões: [Provedores](docs/guide/configuration.md#providers).
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  P[Playground] --> S
+  C["Seu cliente<br/>SDK, n8n, Node-RED"] --> V
+  T[Telegram] <--> H
+  subgraph A[Agent Server]
+    S["API síncrona<br/>/chat"] --> E[Motor do agente]
+    V["API /v1<br/>runs"] --> E
+    H[Canais] --> E
+    E --> R[Roteador de modelos]
+    E --> D[(Memória ou PostgreSQL)]
+  end
+  R --> M["OpenAI, Anthropic, Gemini,<br/>Grok, OpenRouter"]
+```
+
+<details>
+<summary>Estrutura do projeto</summary>
+
+```text
+backend/     Agent Server (Java 21, Spring Boot, LangChain4j, Gradle)
+frontend/    Playground (React, Vite, Tailwind)
+examples/    Clientes: Java, n8n, Node-RED
+e2e/         Testes de ponta a ponta com Node-RED e LLM simulado, e o teste rápido dos provedores
+docs/        Guia, referência da API, especificação geral e features
+openspec/    Specs e changes (OpenSpec)
+Dockerfile   Imagem única: backend e playground em um container
+```
+
+Pacotes e tecnologias: [Desenvolvimento](docs/guide/development.md).
+
+</details>
+
+## Deploy
+
+O `Dockerfile` da raiz põe o backend e o playground em um só container, em uma só porta:
+
+```bash
+docker build -t agent-server .
+docker run -p 8080:8080 -v agent-server-data:/data \
+  -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... \
+  -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=... \
+  agent-server
+```
+
+- **Proteja o playground:** defina `FRONTEND_USER` e `FRONTEND_PASSWORD` antes de expô-lo. Quem o abre pode ler, alterar e apagar todos os assistants.
+- **Guarde as conversas:** use `AGENT_STORE=postgres`. Com o padrão `memory`, reiniciar apaga threads e runs.
+- **Rode uma única instância:** ainda não há suporte a mais réplicas.
+
+Railway, PostgreSQL e escala: [Deploy](docs/deployment.md).
+
+## Documentação
+
+As páginas do guia estão em inglês.
+
+| | |
+| --- | --- |
+| [Configuração](docs/guide/configuration.md) | variáveis, provedores, modelos, armazenamento, auditoria, autenticação |
+| [Execução e deploy](docs/guide/running.md) | execução local, playground, Docker, rede com o Node-RED, Railway |
+| [Canais do Telegram](docs/guide/telegram.md) | configuração, threads, áudio, imagens e PDF, migração de um bot do Node-RED |
+| [API síncrona](docs/guide/sync-api.md) | `/chat`, streaming, arquivos, tools, erros |
+| [API `/v1`](docs/guide/assistants-api.md) | rotas, migração, runs, diferenças em relação à OpenAI |
+| [Referência da API](docs/collection/) | arquivo OpenAPI e coleção do Postman |
+| [Deploy](docs/deployment.md) | imagem única, PostgreSQL, escala |
+| [Desenvolvimento](docs/guide/development.md) | tecnologias, testes, pacotes, roadmap |
+| [Exemplos](examples/) | clientes em Java, n8n e Node-RED |
+
+## Licença
+
+[Apache License 2.0](LICENSE).
+
+O Agent Server é um projeto independente, sem vínculo com a OpenAI nem endosso dela. OpenAI e Assistants API são marcas da OpenAI.

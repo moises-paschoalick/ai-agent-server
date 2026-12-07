@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 INCLUDE = [
     "backend", "frontend", "docker", "examples", "docs/guide", ".github/assets",
     "Dockerfile", ".dockerignore", "docker-compose.yml", "docker-compose.integration.yml", ".env.example",
-    "LICENSE", "README.md", ".gitignore", ".gitattributes",
+    "LICENSE", "README.md", "README.pt-BR.md", ".gitignore", ".gitattributes",
 ]
 
 EXCLUDE = [
@@ -35,18 +35,30 @@ STREAMING = "docs/guide/sync-api.md#streaming"
 PUBLIC_REPO = "ai-agent-server"
 
 
-def readme(text):
-    edits = [
-        ("e2e/         Node-RED end-to-end suite with a mock LLM, and the provider smoke test\n", ""),
-        ("docs/        Guide, API reference, master spec and features\n", "docs/        Guide\n"),
-        ("openspec/    Specs and changes (OpenSpec)\n", ""),
-        ("| [API reference](docs/collection/) | OpenAPI file and Postman collection |\n", ""),
-        ("tech stack, tests, packages, roadmap", "tech stack, packages, roadmap"),
-    ]
-    for old, new in edits:
-        text = replace_once(text, old, new, "README.md")
-    text = text.replace("moises-paschoalick/ai-java-spring-langchain4j", f"moises-paschoalick/{PUBLIC_REPO}")
-    return text.replace("docs/deployment.md", "DEPLOYMENT.md")
+README_EDITS = [
+    ("e2e/         Node-RED end-to-end suite with a mock LLM, and the provider smoke test\n", ""),
+    ("docs/        Guide, API reference, master spec and features\n", "docs/        Guide\n"),
+    ("openspec/    Specs and changes (OpenSpec)\n", ""),
+    ("| [API reference](docs/collection/) | OpenAPI file and Postman collection |\n", ""),
+    ("tech stack, tests, packages, roadmap", "tech stack, packages, roadmap"),
+]
+
+README_PT_EDITS = [
+    ("e2e/         Testes de ponta a ponta com Node-RED e LLM simulado, e o teste rápido dos provedores\n", ""),
+    ("docs/        Guia, referência da API, especificação geral e features\n", "docs/        Guia\n"),
+    ("openspec/    Specs e changes (OpenSpec)\n", ""),
+    ("| [Referência da API](docs/collection/) | arquivo OpenAPI e coleção do Postman |\n", ""),
+    ("tecnologias, testes, pacotes, roadmap", "tecnologias, pacotes, roadmap"),
+]
+
+
+def readme(name, edits):
+    def transform(text):
+        for old, new in edits:
+            text = replace_once(text, old, new, name)
+        text = text.replace("moises-paschoalick/ai-java-spring-langchain4j", f"moises-paschoalick/{PUBLIC_REPO}")
+        return text.replace("docs/deployment.md", "DEPLOYMENT.md")
+    return transform
 
 
 def guide(name, *edits):
@@ -130,7 +142,8 @@ TRANSFORMS = {
     # private build needs a one-time "flyway repair" before it runs this one
     MIGRATIONS + "V1__init.sql": lambda text: replace_once(text, "-- AgentCore storage (", "-- Agent Server storage (", "V1__init.sql"),
     MIGRATIONS + "V2__audit_ttft.sql": lambda text: replace_once(text, " (feature 018);", ";", "V2__audit_ttft.sql"),
-    "README.md": readme,
+    "README.md": readme("README.md", README_EDITS),
+    "README.pt-BR.md": readme("README.pt-BR.md", README_PT_EDITS),
     "docs/guide/configuration.md": configuration_guide,
     "docs/guide/development.md": development_guide,
     "docs/guide/running.md": guide("running.md", (
