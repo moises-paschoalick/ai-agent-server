@@ -25,7 +25,20 @@ public interface ChannelStore {
 
     Optional<ChannelContact> contact(String channelId, String contactId);
 
+    /** The contact who wrote last first, and those without messages at the end; {@code after} is a contact id, or null. */
+    Page<ChannelContact> contacts(String channelId, int limit, String after);
+
+    /** Contacts of every channel that have a thread. */
+    List<ChannelContact> contactsWithThread();
+
+    /** {@code threadId} null: the next message starts a new thread. */
     void setContactThread(String channelId, String contactId, String threadId);
+
+    /** Gives the thread to a contact that has none; the thread the contact ends up with, or empty without the contact. */
+    Optional<String> linkThread(String channelId, String contactId, String threadId);
+
+    /** Whether the thread has channel messages of another person. */
+    boolean usedByOthers(String threadId, String contactId);
 
     /** The next message of every contact starts a new thread; the current ones are kept. */
     void clearContactThreads(String channelId);

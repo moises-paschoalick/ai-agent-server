@@ -8,7 +8,7 @@ import AssistantPicker from './components/AssistantPicker';
 import ThreadMenu from './components/ThreadMenu';
 import { useAssistants } from './hooks/useAssistants';
 import { AssistantConfig, Message, MessageRole, ModelInfo, Thread, ToolDefinition } from './types';
-import { apiService, StreamError } from './services/api';
+import { ApiError, apiService, StreamError } from './services/api';
 import { applyDelta, failStream, finishStream, modelOptions, replyImages, toThreads, toTools, mergeHistory, toMessages } from './services/mappers';
 import { Attachment, ReadingModels, attachmentsBody, loadReadingModels, saveReadingModels, sentFiles, storedMessage } from './services/files';
 import { useVisiblePolling } from './hooks/useVisiblePolling';
@@ -17,6 +17,15 @@ import { useVisiblePolling } from './hooks/useVisiblePolling';
 const ChannelsView = lazy(() => import('./components/ChannelsView'));
 
 const STREAM_KEY = 'agentServer.streamResponses';
+const THREAD_KEY = 'agentServer.currentThread';
+
+const loadThreadId = () => {
+  try {
+    return localStorage.getItem(THREAD_KEY);
+  } catch {
+    return null;
+  }
+};
 
 /** Message of the backend error (error.message) when there is one. */
 const errorMessage = (err: unknown, fallback: string) =>
@@ -36,9 +45,10 @@ const App: React.FC = () => {
 
   // Application State
   const [threads, setThreads] = useState<Thread[]>([]);
-  const [currentThreadId, setCurrentThreadId] = useState<string | null>(null);
+  const [currentThreadId, setCurrentThreadId] = useState<string | null>(loadThreadId);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  // The thread open before the page was reloaded is loaded first (see handleSelectThread)
+  const [isLoading, setIsLoading] = useState(currentThreadId !== null);
   const [view, setView] = useState<'chat' | 'channels'>('chat');
   const [error, setError] = useState<string | null>(null);
   const [isDebugMode, setIsDebugMode] = useState(false);
@@ -267,20 +277,39 @@ const App: React.FC = () => {
     }
   };
 
-  // Handle switching threads and loading history
-  const handleSelectThread = async (threadId: string) => {
+  // Handle switching threads and loading history. A remembered thread that was deleted gives way to a new
+  // conversation; after any other failure it stays open, so the next message does not go to another thread
+  const handleSelectThread = async (threadId: string, remembered = false) => {
     try {
       setIsLoading(true);
       stopStream();
       setCurrentThreadId(threadId);
       const history = await apiService.getThreadHistory(threadId);
-      setMessages(toMessages(history));
+      if (latestChat.current.threadId === threadId) setMessages(toMessages(history)); // another may be open by now
     } catch (err) {
+      if (latestChat.current.threadId !== threadId) return;
+      if (remembered && err instanceof ApiError && err.status === 404) {
+        setCurrentThreadId(null);
+        return;
+      }
       setError(errorMessage(err, 'Erro ao carregar histórico da thread.'));
     } finally {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (currentThreadId) handleSelectThread(currentThreadId, true);
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (currentThreadId) localStorage.setItem(THREAD_KEY, currentThreadId);
+      else localStorage.removeItem(THREAD_KEY);
+    } catch {
+      // storage blocked: the thread is not reopened after a reload
+    }
+  }, [currentThreadId]);
 
   // Other clients write to the same threads (Telegram channels, /v1): the menu and the open conversation follow them.
   // Nothing changes while an answer is arriving or a tool call waits for its result here.

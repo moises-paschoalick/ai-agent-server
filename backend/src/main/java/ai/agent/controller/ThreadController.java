@@ -1,6 +1,8 @@
 package ai.agent.controller;
 
 
+import ai.agent.channels.ChannelContact;
+import ai.agent.channels.ChannelStore;
 import ai.agent.memory.ConversationStore;
 import ai.agent.media.MediaResolver;
 import ai.agent.memory.StoredMessage;
@@ -10,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/threads")
@@ -17,6 +20,7 @@ import java.util.Map;
 public class ThreadController {
 
     private final ConversationStore conversations;
+    private final ChannelStore channels;
 
     /**
      * Visible message of the sync history; {@code images} (empty without images) are "/media/{id}" paths,
@@ -44,12 +48,19 @@ public class ThreadController {
                                     @JsonProperty("assistant_id") String assistantId,
                                     String title,
                                     @JsonProperty("message_count") int messageCount,
-                                    @JsonProperty("last_activity_at") long lastActivityAt) {}
+                                    @JsonProperty("last_activity_at") long lastActivityAt,
+                                    ContactView contact) {}
+
+    /** The channel contact talking in the thread now. */
+    public record ContactView(@JsonProperty("channel_id") String channelId, String id, String name) {}
 
     @GetMapping("/summaries")
     public List<ThreadSummaryView> summaries() {
+        Map<String, ContactView> contacts = channels.contactsWithThread().stream().collect(Collectors.toMap(
+                ChannelContact::threadId, c -> new ContactView(c.channelId(), c.id(), c.name()), (first, other) -> first));
         return conversations.summaries().stream()
-                .map(s -> new ThreadSummaryView(s.id(), s.createdAt(), s.assistantId(), s.title(), s.messageCount(), s.lastActivityAt()))
+                .map(s -> new ThreadSummaryView(s.id(), s.createdAt(), s.assistantId(), s.title(), s.messageCount(), s.lastActivityAt(),
+                        contacts.get(s.id())))
                 .toList();
     }
 

@@ -3,6 +3,7 @@ package ai.agent.channels;
 import ai.agent.api.v1.dto.DeletedResponse;
 import ai.agent.api.v1.dto.ListResponse;
 import ai.agent.channels.ChannelViews.ChannelView;
+import ai.agent.channels.ChannelViews.ContactThreadView;
 import ai.agent.channels.ChannelViews.MessageView;
 import ai.agent.common.ListQuery;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -66,6 +67,20 @@ public class ChannelController {
     @PostMapping("/{id}/deactivate")
     public ChannelView deactivate(@PathVariable String id) {
         return view(channels.deactivate(id));
+    }
+
+    /** Who wrote to the channel, the latest first, with the thread of each one. */
+    @GetMapping("/{id}/contacts")
+    public ListResponse<ContactThreadView> contacts(@PathVariable String id, @RequestParam(required = false) Integer limit,
+                                                    @RequestParam(required = false) String after) {
+        ListQuery query = ListQuery.of(limit, null, after, null);
+        return ListResponse.of(channels.contacts(id, query.limit(), query.after()).map(ContactThreadView::of));
+    }
+
+    @PostMapping("/{id}/contacts/{contactId}")
+    public ContactThreadView updateContact(@PathVariable String id, @PathVariable String contactId,
+                                           @RequestBody(required = false) JsonNode body) {
+        return ContactThreadView.of(channels.updateContact(id, contactId, body));
     }
 
     /** Newest first. */

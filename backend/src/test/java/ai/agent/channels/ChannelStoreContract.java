@@ -181,6 +181,58 @@ public abstract class ChannelStoreContract {
     }
 
     @Test
+    void contactsByTheirLastMessage() {
+        Channel other = channel("chn_2", 20);
+        store.saveChannel(other);
+        store.receive(ChannelMessage.received("chm_0", other, 1, "9", "Bia", "oi", null, 100));
+        for (String[] m : new String[][] {{"chm_1", "1"}, {"chm_2", "2"}, {"chm_3", "3"}, {"chm_4", "4"}, {"chm_5", "1"}}) {
+            receive(m[0], m[0].charAt(4), m[1]);
+        }
+        // The messages of 2 and 3 expire; the contacts stay, at the end
+        finish("chm_2", 10);
+        finish("chm_3", 10);
+        store.deleteFinishedBefore(20);
+
+        Page<ChannelContact> first = store.contacts("chn_1", 3, null);
+        assertThat(first.data()).extracting(ChannelContact::id).containsExactly("1", "4", "2");
+        assertThat(first.hasMore()).isTrue();
+        Page<ChannelContact> last = store.contacts("chn_1", 3, first.lastId());
+        assertThat(last.data()).extracting(ChannelContact::id).containsExactly("3");
+        assertThat(last.hasMore()).isFalse();
+        assertThat(store.contacts("chn_none", 3, null).data()).isEmpty();
+        assertThatThrownBy(() -> store.contacts("chn_1", 3, "9")).isInstanceOf(ValidationException.class);
+    }
+
+    @Test
+    void aThreadIsLinkedOnlyToAContactWithoutOne() {
+        receive("chm_1", 1, "1");
+        String first = conversations().create();
+        String second = conversations().create();
+        assertThat(store.contactsWithThread()).isEmpty();
+
+        assertThat(store.linkThread("chn_1", "1", first)).contains(first);
+        assertThat(store.linkThread("chn_1", "1", second)).contains(first);
+        assertThat(store.linkThread("chn_1", "none", second)).isEmpty();
+        assertThat(store.contactsWithThread()).containsExactly(new ChannelContact("chn_1", "1", "Ana", first));
+
+        conversations().delete(first);
+        assertThat(store.contactsWithThread()).isEmpty();
+        assertThat(store.contacts("chn_1", 1, null).data()).containsExactly(new ChannelContact("chn_1", "1", "Ana", null));
+        assertThat(store.linkThread("chn_1", "1", second)).contains(second);
+    }
+
+    @Test
+    void knowsWhoWroteInAThread() {
+        String thread = conversations().create();
+        receive("chm_1", 1, "1");
+        assertThat(store.usedByOthers(thread, "2")).isFalse();
+        store.update("chm_1", m -> m.withThreadId(thread));
+
+        assertThat(store.usedByOthers(thread, "1")).isFalse();
+        assertThat(store.usedByOthers(thread, "2")).isTrue();
+    }
+
+    @Test
     void deletingAChannelKeepsTheThreads() {
         String thread = conversations().create();
         receive("chm_1", 1, "1");

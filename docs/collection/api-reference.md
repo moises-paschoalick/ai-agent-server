@@ -67,6 +67,7 @@ Authentication is configured once on the collection (`Bearer {{apiKey}}`); every
 | `{{media_id}}` | collection | saved by **Thread history** when a message has an image |
 | `{{bot_token}}` | collection | token of a test bot, for **Create channel**; fill **Current value** only |
 | `{{channel_id}}` | collection | saved by **Create channel** |
+| `{{contact_id}}` | collection | copy it from **List channel contacts** |
 | `{{channel_message_id}}` | collection | copy it from **List channel messages** |
 | `{{run_status}}` | collection | last status seen by the polling scripts |
 
@@ -87,7 +88,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 9. **Runs (/v1)**: Create run → Get run (poll) → Submit tool outputs → List runs → Create thread and run → Cancel run
 10. **Audit**: List audit events
 11. **Cleanup**: Delete thread → Delete assistant → Delete tool
-12. **Channels**: Create channel → List channels → Get channel → Update channel → Activate channel → List channel messages → Cancel channel message → Try channel message again → Deactivate channel → Delete channel
+12. **Channels**: Create channel → List channels → Get channel → Update channel → Activate channel → List channel contacts → Choose contact thread → List channel messages → Cancel channel message → Try channel message again → Deactivate channel → Delete channel
 13. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
 
 ### 2.4 Typical flows by hand
@@ -250,6 +251,8 @@ models each active provider publishes, discovered from its own API and cached fo
 | Channels | `GET` | `/channels/{channelId}` | Get channel |
 | Channels | `POST` | `/channels/{channelId}` | Update channel |
 | Channels | `POST` | `/channels/{channelId}/activate` | Activate channel |
+| Channels | `GET` | `/channels/{channelId}/contacts` | List channel contacts |
+| Channels | `POST` | `/channels/{channelId}/contacts/{contactId}` | Choose contact thread |
 | Channels | `GET` | `/channels/{channelId}/messages` | List channel messages |
 | Channels | `POST` | `/channels/{channelId}/messages/{channelMessageId}/cancel` | Cancel channel message |
 | Channels | `POST` | `/channels/{channelId}/messages/{channelMessageId}/retry` | Try channel message again |
@@ -464,7 +467,8 @@ curl -X GET "$BASE_URL/threads/summaries" \
     "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
     "title": "How is the weather in Campinas?",
     "message_count": 4,
-    "last_activity_at": 1794524566
+    "last_activity_at": 1794524566,
+    "contact": null
   }
 ]
 ```
@@ -3683,7 +3687,128 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/activate" \
 }
 ```
 
-### 16.6 List channel messages
+### 16.6 List channel contacts
+
+`GET /channels/{channelId}/contacts` · requires `Authorization: Bearer`
+
+Who wrote to the channel, the latest first, with the thread of each one.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `limit` | integer | 1 to 100, default 20. |
+| `after` | string | Cursor: id to start after. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts?limit=20" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "987654321",
+      "name": "Ana Lima",
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E"
+    }
+  ],
+  "first_id": "987654321",
+  "last_id": "987654321",
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No channel found with id 'channel_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 16.7 Choose contact thread
+
+`POST /channels/{channelId}/contacts/{contactId}` · requires `Authorization: Bearer`
+
+Sets the thread of the contact's next messages; null starts a new one. The contact can be told anything that is in the thread. A message being answered ends in its own thread.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+| `contactId` | `{{contact_id}}` | Contact id: the Telegram user id. |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `thread_id` | string, nullable | yes | An existing thread, or null to start a new one. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts/987654321" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "thread_id": null
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "987654321",
+  "name": "Ana Lima",
+  "thread_id": null
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "No thread found with id 'thread_x'.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "This thread is used by the contact 'Ana Lima' of the channel 'Support'.",
+    "code": "conflict"
+  }
+}
+```
+
+### 16.8 List channel messages
 
 `GET /channels/{channelId}/messages` · requires `Authorization: Bearer`
 
@@ -3769,7 +3894,7 @@ curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages?limit=20" 
 }
 ```
 
-### 16.7 Cancel channel message
+### 16.9 Cancel channel message
 
 `POST /channels/{channelId}/messages/{channelMessageId}/cancel` · requires `Authorization: Bearer`
 
@@ -3841,7 +3966,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8P
 }
 ```
 
-### 16.8 Try channel message again
+### 16.10 Try channel message again
 
 `POST /channels/{channelId}/messages/{channelMessageId}/retry` · requires `Authorization: Bearer`
 
@@ -3913,7 +4038,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8P
 }
 ```
 
-### 16.9 Deactivate channel
+### 16.11 Deactivate channel
 
 `POST /channels/{channelId}/deactivate` · requires `Authorization: Bearer`
 
@@ -3980,7 +4105,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/deactivate" \
 }
 ```
 
-### 16.10 Delete channel
+### 16.12 Delete channel
 
 `DELETE /channels/{channelId}` · requires `Authorization: Bearer`
 

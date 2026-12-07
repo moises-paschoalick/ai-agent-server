@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, History, MessageSquare, Plus, Search, Trash2 } from 'lucide-react';
+import { ChevronDown, History, MessageSquare, Plus, Search, Trash2, Send } from 'lucide-react';
 import { AssistantSummary, Thread } from '../types';
 import { groupThreads, shortId, timeAgo } from '../services/mappers';
 
@@ -70,6 +70,12 @@ const ThreadMenu: React.FC<ThreadMenuProps> = ({
         title={currentThreadId ?? 'Open the thread menu'}
       >
         <span className="text-sm font-medium truncate">{label}</span>
+        {current?.contact && (
+          <span className="inline-flex items-center gap-1 text-xs text-sky-400 min-w-0 max-w-32 shrink-0" title="Telegram contact talking in this thread">
+            <Send className="w-3 h-3 shrink-0" aria-label="Telegram" />
+            <span className="truncate">{current.contact.name}</span>
+          </span>
+        )}
         <ChevronDown className={`w-4 h-4 text-gray-400 shrink-0 transition ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
@@ -120,6 +126,12 @@ const ThreadMenu: React.FC<ThreadMenuProps> = ({
                     >
                       <MessageSquare className="w-3.5 h-3.5 text-gray-500 shrink-0" />
                       <span className="truncate flex-1">{t.name}</span>
+                      {t.contact && (
+                        <span className="inline-flex items-center gap-1 text-xs text-sky-400 max-w-28 shrink-0" title="Telegram contact talking in this thread">
+                          <Send className="w-3 h-3 shrink-0" aria-label="Telegram" />
+                          <span className="truncate">{t.contact.name}</span>
+                        </span>
+                      )}
                       <span className="text-[10px] text-gray-500 shrink-0 group-hover:invisible">{timeAgo(t.lastActivityAt)}</span>
                     </button>
                     <div className="absolute right-1 hidden group-hover:flex items-center space-x-1 bg-[#212121] pl-1">

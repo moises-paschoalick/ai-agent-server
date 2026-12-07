@@ -36,6 +36,15 @@ final class ChannelViews {
 
     record ContactView(String id, String name) {}
 
+    /** {@code threadId} null: the next message starts a new thread. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record ContactThreadView(String id, String name, String threadId) {
+
+        static ContactThreadView of(ChannelContact c) {
+            return new ContactThreadView(c.id(), c.name(), c.threadId());
+        }
+    }
+
     /** {@code duration} in seconds, only for audio; {@code name} only for documents; {@code url} null when the file was not kept. */
     record MediaView(String type, Integer duration, String name, String url) {}
 

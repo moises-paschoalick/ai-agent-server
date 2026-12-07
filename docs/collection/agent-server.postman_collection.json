@@ -1690,7 +1690,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "[\n  {\n    \"conversation_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n    \"created_at\": 1794524506,\n    \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n    \"title\": \"How is the weather in Campinas?\",\n    \"message_count\": 4,\n    \"last_activity_at\": 1794524566\n  }\n]"
+              "body": "[\n  {\n    \"conversation_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n    \"created_at\": 1794524506,\n    \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n    \"title\": \"How is the weather in Campinas?\",\n    \"message_count\": 4,\n    \"last_activity_at\": 1794524566,\n    \"contact\": null\n  }\n]"
             }
           ],
           "event": [
@@ -5839,6 +5839,324 @@
           ]
         },
         {
+          "id": "2a1971fc-3c8d-5c69-9669-61b51ecb399f",
+          "name": "List channel contacts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/channels/{{channel_id}}/contacts?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channels",
+                "{{channel_id}}",
+                "contacts"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "1 to 100, default 20.",
+                  "disabled": false
+                },
+                {
+                  "key": "after",
+                  "value": "",
+                  "description": "Cursor: id to start after.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Who wrote to the channel, the latest first, with the thread of each one."
+          },
+          "response": [
+            {
+              "id": "d0995cce-464a-507c-9e77-2d6df0bd39df",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/channels/{{channel_id}}/contacts?limit=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "channels",
+                    "{{channel_id}}",
+                    "contacts"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "description": "1 to 100, default 20.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "after",
+                      "value": "",
+                      "description": "Cursor: id to start after.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Who wrote to the channel, the latest first, with the thread of each one."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"987654321\",\n      \"name\": \"Ana Lima\",\n      \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\"\n    }\n  ],\n  \"first_id\": \"987654321\",\n  \"last_id\": \"987654321\",\n  \"has_more\": false\n}"
+            },
+            {
+              "id": "bd47dc9c-1e8a-59e1-9f1e-489e3a104e86",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/channels/{{channel_id}}/contacts?limit=20",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "channels",
+                    "{{channel_id}}",
+                    "contacts"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "description": "1 to 100, default 20.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "after",
+                      "value": "",
+                      "description": "Cursor: id to start after.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Who wrote to the channel, the latest first, with the thread of each one."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No channel found with id 'channel_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "31d6f126-159a-54d8-9763-a73415c9c85a",
+          "name": "Choose contact thread",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/channels/{{channel_id}}/contacts/{{contact_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channels",
+                "{{channel_id}}",
+                "contacts",
+                "{{contact_id}}"
+              ]
+            },
+            "description": "Sets the thread of the contact's next messages; null starts a new one. The contact can be told anything that is in the thread. A message being answered ends in its own thread.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"thread_id\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "424d165e-6c1b-5036-affa-dedc3064fcdb",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/channels/{{channel_id}}/contacts/{{contact_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "channels",
+                    "{{channel_id}}",
+                    "contacts",
+                    "{{contact_id}}"
+                  ]
+                },
+                "description": "Sets the thread of the contact's next messages; null starts a new one. The contact can be told anything that is in the thread. A message being answered ends in its own thread.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"thread_id\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"987654321\",\n  \"name\": \"Ana Lima\",\n  \"thread_id\": null\n}"
+            },
+            {
+              "id": "a42eac06-dbce-58cd-a159-643eb953b4f2",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/channels/{{channel_id}}/contacts/{{contact_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "channels",
+                    "{{channel_id}}",
+                    "contacts",
+                    "{{contact_id}}"
+                  ]
+                },
+                "description": "Sets the thread of the contact's next messages; null starts a new one. The contact can be told anything that is in the thread. A message being answered ends in its own thread.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"thread_id\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No thread found with id 'thread_x'.\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            },
+            {
+              "id": "7bd0595a-49d3-579c-8530-d6983fac4a42",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/channels/{{channel_id}}/contacts/{{contact_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "channels",
+                    "{{channel_id}}",
+                    "contacts",
+                    "{{contact_id}}"
+                  ]
+                },
+                "description": "Sets the thread of the contact's next messages; null starts a new one. The contact can be told anything that is in the thread. A message being answered ends in its own thread.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"thread_id\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"This thread is used by the contact 'Ana Lima' of the channel 'Support'.\",\n    \"code\": \"conflict\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "id": "d6c5065f-d007-5234-90f8-3b85bcebf4f6",
           "name": "List channel messages",
           "request": {
@@ -6504,6 +6822,11 @@
     },
     {
       "key": "channel_message_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "contact_id",
       "value": "",
       "type": "string"
     }

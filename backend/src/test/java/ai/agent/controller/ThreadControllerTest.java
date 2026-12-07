@@ -117,7 +117,7 @@ class ThreadControllerTest {
         raw.append(id, ai.agent.memory.StoredMessage.user(id, "antiga",
                 java.util.List.of(ai.agent.memory.MessageImage.inline("image/png", "iVBORw0KGgo="))));
 
-        assertThat(new ThreadController(raw).history(id)).singleElement()
+        assertThat(new ThreadController(raw, null).history(id)).singleElement()
                 .satisfies(item -> assertThat(item.images()).containsExactly("data:image/png;base64,iVBORw0KGgo="));
     }
 }

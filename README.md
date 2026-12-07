@@ -186,7 +186,7 @@ cd frontend && npm install && npm run dev   # playground on http://localhost:300
 
 The frontend only calls `/api` on its own origin. Its dev server proxies `/api/*` to `BACKEND_URL` (default `http://localhost:8080`) and adds `Authorization: Bearer $AGENT_API_KEY` there, so the key never reaches the browser and the backend needs no CORS. See [`frontend/README.md`](frontend/README.md).
 
-At the top of the sidebar, the **Assistant** dropdown lists every `/v1` assistant, newest first, with buttons to create (+), edit (✎) and delete (🗑, asks for confirmation). Create and edit open an editor with every field: name, description, model, instructions, temperature, top_p, tools (JSON list in the OpenAI format, as in an export) and metadata; when editing, also the copyable id and the JSON as saved. It goes through the same `/v1` routes as any client. With an assistant picked, the model, system instructions and tools of the sidebar are that assistant's and save to it; "Sem assistant" shows the global settings. Every message goes with the picked `assistant_id`. The thread menu in the chat header lists every thread (`GET /threads/summaries`) grouped by the last assistant that answered, Node-RED threads included, with search; opening a thread picks that assistant, and picking an assistant opens its most recent thread. Debug mode (`</>`) is at the right of the chat header. Anyone who opens the frontend can read, change and delete every assistant, so protect it before exposing it (see [Railway](#railway)).
+At the top of the sidebar, the **Assistant** dropdown lists every `/v1` assistant, newest first, with buttons to create (+), edit (✎) and delete (🗑, asks for confirmation). Create and edit open an editor with every field: name, description, model, instructions, temperature, top_p, tools (JSON list in the OpenAI format, as in an export) and metadata; when editing, also the copyable id and the JSON as saved. It goes through the same `/v1` routes as any client. With an assistant picked, the model, system instructions and tools of the sidebar are that assistant's and save to it; "Sem assistant" shows the global settings. Every message goes with the picked `assistant_id`. The thread menu in the chat header lists every thread (`GET /threads/summaries`) grouped by the last assistant that answered, Node-RED threads included, with search; opening a thread picks that assistant, and picking an assistant opens its most recent thread. Threads used by a Telegram contact show the contact's name, and reloading the page opens the last thread again. Debug mode (`</>`) is at the right of the chat header. Anyone who opens the frontend can read, change and delete every assistant, so protect it before exposing it (see [Railway](#railway)).
 
 ### Telegram channels
 
@@ -201,6 +201,7 @@ How it works:
 
 - **Only outgoing calls** (long polling): no public address or webhook is needed. Only private messages are answered: text and, when turned on, audio, images and PDF.
 - **One thread per contact**, kept between messages. Choosing another assistant in **2. Run** starts a new one with each contact, because in the old one the model tends to go on as the previous assistant; the old threads are kept. Messages of the same contact are answered one at a time, in order; contacts do not wait for each other.
+- **Choosing the thread:** **2. Run** lists the contacts, and each one can go on in another thread, such as one prepared in the playground with a PDF, or start a new one. It is valid from the next message on. The contact can be told anything that is in the chosen thread, so a thread with the conversation of another contact is refused. After the retention (`AGENT_CHANNELS_RETENTION`), only the current thread of each contact is recognized as theirs.
 - **Formatting:** bold, italic, code, headings, lists, quotes and links written in Markdown show as Telegram formatting; tables stay as text.
 - **Typing:** the contact sees "typing…" while the assistant answers; turn it off in **1. Message**.
 - **Audio, images and PDF:** off until you turn them on (see below).
@@ -334,7 +335,7 @@ Full reference with request and response examples: [`docs/collection/`](docs/col
 | `GET` | `/health` | open liveness check → `{"status":"UP"}` (no key needed) |
 | `POST` | `/threads` | create a conversation → `{"conversation_id":"thread_..."}` |
 | `GET` | `/threads` | list conversation ids |
-| `GET` | `/threads/summaries` | every conversation, latest activity first: `conversation_id`, `created_at`, `assistant_id` (the last assistant that answered), `title` (first user message, 80 chars), `message_count`, `last_activity_at` |
+| `GET` | `/threads/summaries` | every conversation, latest activity first: `conversation_id`, `created_at`, `assistant_id` (the last assistant that answered), `title` (first user message, 80 chars), `message_count`, `last_activity_at`, `contact` (the Telegram contact using it now: `channel_id`, `id`, `name`; or null) |
 | `GET` | `/threads/{id}/history` | messages of a conversation (404 if unknown) |
 | `DELETE` | `/threads/{id}` | delete → `{"message":"Thread deleted"}` (404 if unknown) |
 | `POST` | `/chat` | `{"conversation_id","prompt","assistant_id"?,"images"?,"files"?}` ([files](#files-in-the-chat)) → `message` or `tool_call` (see below); 404 if the conversation or the assistant does not exist; 429/502/504 on LLM errors |
@@ -351,6 +352,8 @@ Full reference with request and response examples: [`docs/collection/`](docs/col
 | `GET` / `POST` | `/channels` | list or create [Telegram channels](#telegram-channels) (only the start and end of the token are returned) |
 | `GET` / `POST` / `DELETE` | `/channels/{id}` | get, change (only the fields sent) or delete a channel |
 | `POST` | `/channels/{id}/activate`, `/channels/{id}/deactivate` | start or stop receiving; 409 if the bot has a webhook, unless `{"replace_webhook":true}` |
+| `GET` | `/channels/{id}/contacts` | who wrote to the channel, the latest first, with the `thread_id` of each one; `limit` and `after` |
+| `POST` | `/channels/{id}/contacts/{id}` | `{"thread_id"}`: the thread of the contact's next messages, or null to start a new one; 409 if it has the conversation of another contact |
 | `GET` | `/channels/{id}/messages` | messages received, newest first, with the state of `message`, `run` and `output`; `limit` and `after` |
 | `POST` | `/channels/{id}/messages/{id}/cancel`, `.../retry` | cancel a message or try it again; 409 when not possible |
 | `GET` | `/audit/events` | audit trail, newest first; filters `thread_id`, `run_id`, `assistant_id`, `type`, `since` (ISO-8601) and `limit` (1–500, default 50); see [Audit trail](#audit-trail) |

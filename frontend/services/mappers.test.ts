@@ -38,18 +38,18 @@ describe('mappers', () => {
   it('thread summaries: seconds become ms and the name falls back to the short id', () => {
     expect(
       toThreads([
-        { conversation_id: 'thread_abcdefghijklmnopqrstuvwx', created_at: 10, assistant_id: 'asst_1', title: 'oi', message_count: 2, last_activity_at: 20 },
+        { conversation_id: 'thread_abcdefghijklmnopqrstuvwx', created_at: 10, assistant_id: 'asst_1', title: 'oi', message_count: 2, last_activity_at: 20, contact: { channel_id: 'chn_1', id: '7', name: 'Ana' } },
         { conversation_id: 'thread_b', created_at: 5, assistant_id: null, title: null, message_count: 0, last_activity_at: 5 },
       ]),
     ).toEqual([
-      { conversation_id: 'thread_abcdefghijklmnopqrstuvwx', name: 'oi', title: 'oi', assistantId: 'asst_1', messageCount: 2, createdAt: 10000, lastActivityAt: 20000 },
-      { conversation_id: 'thread_b', name: 'b', title: null, assistantId: null, messageCount: 0, createdAt: 5000, lastActivityAt: 5000 },
+      { conversation_id: 'thread_abcdefghijklmnopqrstuvwx', name: 'oi', title: 'oi', assistantId: 'asst_1', messageCount: 2, createdAt: 10000, lastActivityAt: 20000, contact: { channel_id: 'chn_1', id: '7', name: 'Ana' } },
+      { conversation_id: 'thread_b', name: 'b', title: null, assistantId: null, messageCount: 0, createdAt: 5000, lastActivityAt: 5000, contact: null },
     ]);
     expect(shortId('thread_abcdefghijklmnopqrstuvwx')).toBe('abcd…uvwx');
   });
 
   const thread = (id: string, assistantId: string | null, title: string | null, at: number): Thread => ({
-    conversation_id: id, name: title ?? id, title, assistantId, messageCount: 1, createdAt: 0, lastActivityAt: at,
+    conversation_id: id, name: title ?? id, title, assistantId, messageCount: 1, createdAt: 0, lastActivityAt: at, contact: null,
   });
 
   it('groups threads: selected assistant first, then by recent activity, no assistant last', () => {

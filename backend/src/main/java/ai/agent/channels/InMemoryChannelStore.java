@@ -8,6 +8,8 @@ import tools.jackson.core.type.TypeReference;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,9 +73,47 @@ public class InMemoryChannelStore implements ChannelStore {
 
     @Override
     public synchronized Optional<ChannelContact> contact(String channelId, String contactId) {
-        return Optional.ofNullable(contacts.get(new ContactKey(channelId, contactId)))
-                .map(c -> c.threadId() == null || threadExists.test(c.threadId())
-                        ? c : new ChannelContact(c.channelId(), c.id(), c.name(), null));
+        return Optional.ofNullable(contacts.get(new ContactKey(channelId, contactId))).map(this::current);
+    }
+
+    private ChannelContact current(ChannelContact c) {
+        return c.threadId() == null || threadExists.test(c.threadId()) ? c : new ChannelContact(c.channelId(), c.id(), c.name(), null);
+    }
+
+    @Override
+    public synchronized Page<ChannelContact> contacts(String channelId, int limit, String after) {
+        Map<String, Integer> last = new HashMap<>();
+        int position = 0;
+        for (ChannelMessage m : messages.values()) {
+            position++;
+            if (m.channelId().equals(channelId) && alive(m)) {
+                last.put(m.contactId(), position);
+            }
+        }
+        return Page.of(contacts.values().stream().filter(c -> c.channelId().equals(channelId)).map(this::current)
+                        .sorted(Comparator.comparing((ChannelContact c) -> -last.getOrDefault(c.id(), 0)).thenComparing(ChannelContact::id))
+                        .toList(),
+                ChannelContact::id, new ListQuery(limit, true, after, null));
+    }
+
+    @Override
+    public synchronized List<ChannelContact> contactsWithThread() {
+        return contacts.values().stream().map(this::current).filter(c -> c.threadId() != null).toList();
+    }
+
+    @Override
+    public synchronized Optional<String> linkThread(String channelId, String contactId, String threadId) {
+        Optional<ChannelContact> contact = contact(channelId, contactId);
+        if (contact.isPresent() && contact.get().threadId() == null) {
+            setContactThread(channelId, contactId, threadId);
+            return Optional.of(threadId);
+        }
+        return contact.map(ChannelContact::threadId);
+    }
+
+    @Override
+    public synchronized boolean usedByOthers(String threadId, String contactId) {
+        return messages.values().stream().anyMatch(m -> threadId.equals(m.threadId()) && !m.contactId().equals(contactId));
     }
 
     @Override

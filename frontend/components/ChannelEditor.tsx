@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import Modal from './Modal';
+import ContactThreads from './ContactThreads';
 import ModelSelect from './ModelSelect';
 import { AssistantSummary, AudioReply, Channel, ModelInfo } from '../types';
 import { apiService } from '../services/api';
 import { ChannelForm, SPEECH_MODELS, SPEECH_VOICES, Step, TRANSCRIPTION_MODELS, channelBody, toChannelForm } from '../services/flow';
 import { inCategory } from '../services/mappers';
+import { useContactThreads } from '../hooks/useContactThreads';
 
 /** `all` creates or edits the whole channel; a step edits only its fields. */
 export type ChannelSection = 'all' | Step;
@@ -18,6 +20,7 @@ interface ChannelEditorProps {
   models: ModelInfo[];
   onClose: () => void;
   onSaved: (channel: Channel) => void;
+  onOpenThread: (threadId: string) => void;
 }
 
 const TITLES: Record<ChannelSection, string> = { all: 'Edit channel', message: '1. Message', run: '2. Run', output: '3. Output' };
@@ -58,7 +61,7 @@ const AUDIO_REPLIES: { id: AudioReply; label: string }[] = [
 
 const COST = 'Each use is a paid call to the provider of the model';
 
-const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assistants, models, onClose, onSaved }) => {
+const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assistants, models, onClose, onSaved, onOpenThread }) => {
   const [form, setForm] = useState<ChannelForm>(() => toChannelForm(channel, null));
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -76,6 +79,9 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
   const set = (patch: Partial<ChannelForm>) => setForm((prev) => ({ ...prev, ...patch }));
   const shows = (step: Step) => section === 'all' || section === step;
 
+  const contactThreads = useContactThreads(shows('run') && channel ? channel.id : null);
+  const changesAssistant = channel !== null && form.assistantId !== channel.assistant_id;
+
   const imageModels = useMemo(() => models.filter((m) => inCategory(m, 'image') || inCategory(m, 'ocr')), [models]);
 
   const save = async (e: React.FormEvent) => {
@@ -87,7 +93,9 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
     setIsSaving(true);
     try {
       const body = channelBody(form);
-      onSaved(channel ? await apiService.updateChannel(channel.id, body) : await apiService.createChannel(body));
+      const saved = channel ? await apiService.updateChannel(channel.id, body) : await apiService.createChannel(body);
+      if (!changesAssistant) await contactThreads.save();
+      onSaved(saved);
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Failed to save the channel.');
     } finally {
@@ -230,6 +238,9 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
               ))}
             </select>
           </Field>
+        )}
+        {shows('run') && channel && (
+          <ContactThreads channelId={channel.id} state={contactThreads} assistants={assistants} disabled={changesAssistant} onOpenThread={onOpenThread} />
         )}
         {shows('output') && (
           <>

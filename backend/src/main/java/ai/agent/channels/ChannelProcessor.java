@@ -257,8 +257,7 @@ public class ChannelProcessor implements DisposableBean {
         }
         String threadId = contactThread(message);
         if (threadId == null) {
-            threadId = conversations.create(Map.of("channel_id", channel.id()));
-            store.setContactThread(message.channelId(), message.contactId(), threadId);
+            threadId = startThread(channel, message);
         }
         String thread = threadId;
         // The option as it is now: it may have been turned off during the reading
@@ -275,6 +274,19 @@ public class ChannelProcessor implements DisposableBean {
                 files.delete(mediaId); // cancelled or deleted meanwhile: no message would lead to the file
             }
         }
+    }
+
+    /** A thread chosen for the contact meanwhile wins over the new one. */
+    private String startThread(Channel channel, ChannelMessage message) {
+        String created = conversations.create(Map.of("channel_id", channel.id()));
+        String linked = store.linkThread(message.channelId(), message.contactId(), created).orElse(null);
+        if (!created.equals(linked)) {
+            conversations.delete(created);
+        }
+        if (linked == null) {
+            throw new GoneException();
+        }
+        return linked;
     }
 
     private String contactThread(ChannelMessage message) {

@@ -1,7 +1,7 @@
 // Every call goes to /api on this origin; the proxy (Vite in dev, nginx in the container)
 // forwards it to the backend and adds the API key, which never reaches the browser.
 import { readSse } from './sse';
-import type { Channel, ChannelMessage, ChannelMessagePage, MessageFile, ModelInfo } from '../types';
+import type { Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, MessageFile, ModelInfo } from '../types';
 
 const BASE_URL = '/api';
 
@@ -197,6 +197,19 @@ export const apiService = {
     request<Channel>(`/channels/${encodeURIComponent(id)}/activate`, { method: 'POST', body: { replace_webhook: replaceWebhook } }),
 
   deactivateChannel: (id: string) => request<Channel>(`/channels/${encodeURIComponent(id)}/deactivate`, { method: 'POST' }),
+
+  /** The contact who wrote last first. */
+  listChannelContacts: (id: string, after?: string) =>
+    request<ChannelContactPage>(
+      `/channels/${encodeURIComponent(id)}/contacts?limit=50${after ? `&after=${encodeURIComponent(after)}` : ''}`,
+    ),
+
+  /** Thread of the contact's next messages; null starts a new one. 409 when it has the conversation of someone else. */
+  setContactThread: (id: string, contactId: string, threadId: string | null) =>
+    request<ChannelContact>(`/channels/${encodeURIComponent(id)}/contacts/${encodeURIComponent(contactId)}`, {
+      method: 'POST',
+      body: { thread_id: threadId },
+    }),
 
   /** Newest first. */
   listChannelMessages: (id: string, after?: string) =>

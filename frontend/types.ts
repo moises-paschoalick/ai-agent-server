@@ -55,6 +55,13 @@ export interface Thread {
   messageCount: number;
   createdAt: number;
   lastActivityAt: number;
+  contact: ThreadContact | null; // the Telegram contact talking in it now
+}
+
+export interface ThreadContact {
+  channel_id: string;
+  id: string;
+  name: string;
 }
 
 /** Threads of one assistant in the thread menu; assistantId null is "no assistant". */
@@ -165,6 +172,18 @@ export interface Channel {
   keep_files: boolean;
   active: boolean;
   connection: StepState;
+}
+
+/** Who wrote to a channel: GET /channels/{id}/contacts. `thread_id` null: the next message starts a thread. */
+export interface ChannelContact {
+  id: string;
+  name: string;
+  thread_id: string | null;
+}
+
+export interface ChannelContactPage {
+  data: ChannelContact[];
+  has_more: boolean;
 }
 
 /** A message received by a channel and its three steps: GET /channels/{id}/messages. */

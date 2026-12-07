@@ -246,7 +246,9 @@ SCHEMAS = {
                             "text": {**STR, "description": "What the assistant got from the file."}})}}),
     "ThreadSummary": obj({"conversation_id": STR, "created_at": INT, "assistant_id": NSTR,
                           "title": {**NSTR, "description": "Start of the first user message."},
-                          "message_count": INT, "last_activity_at": INT}),
+                          "message_count": INT, "last_activity_at": INT,
+                          "contact": {"anyOf": [obj({"channel_id": STR, "id": STR, "name": STR}), {"type": "null"}],
+                                      "description": "The channel contact talking in the thread now; null when none."}}),
     "MessageText": obj({"message": STR}),
     "ModelValue": obj({"model": STR}, ["model"]),
     "Model": obj({
@@ -390,6 +392,7 @@ CHANNEL_MSG = {"id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F", "object": "channel.message"
                "message": {"status": "accepted", "error": None},
                "run": {"id": RUN_ID, "status": "completed", "error": None, "tool_calls": []},
                "output": {"status": "sent", "error": None}, "audio": None, "can_cancel": False, "can_retry": False}
+CHANNEL_CONTACT = {"id": "987654321", "name": "Ana Lima", "thread_id": THREAD_ID}
 CHANNEL_MSG_RUNNING = {**CHANNEL_MSG, "run": {**CHANNEL_MSG["run"], "status": "in_progress"},
                        "output": {"status": "pending", "error": None}, "can_cancel": True}
 
@@ -428,6 +431,9 @@ SCHEMAS.update({
                     **{f: CHANNEL_FIELDS[f] for f in ("transcription_model", "image_model", "audio_reply", "speech_model", "speech_voice", "read_pdf", "keep_files")},
                     "active": BOOL,
                     "connection": _step("inactive", "connecting", "connected", "error")}),
+    "ChannelContact": obj({"id": {**STR, "description": "Telegram user id."}, "name": STR,
+                           "thread_id": {**NSTR, "description": "null: the next message starts a new thread."}}),
+    "ChannelContactRequest": obj({"thread_id": {**NSTR, "description": "An existing thread, or null to start a new one."}}, ["thread_id"]),
     "ChannelMessage": obj({
         "id": STR, "object": STR, "created_at": {"type": "integer"}, "contact": obj({"id": STR, "name": STR}),
         "text": {"type": "string", "description": "What the assistant gets. For files, the caption until they are read."},
@@ -453,6 +459,7 @@ PATH_VARS = {
     "assistantId": ("assistant_id", "Assistant id (asst_...)."),
     "name": ("tool_name", "Tool name."),
     "channelId": ("channel_id", "Channel id (chn_...)."),
+    "contactId": ("contact_id", "Contact id: the Telegram user id."),
     "channelMessageId": ("channel_message_id", "Channel message id (chm_...)."),
     "mediaId": ("media_id", "Media id (med_...), the last segment of a `/media/{id}` path of the history."),
 }
@@ -525,7 +532,7 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
                   "last activity; used by the playground's sidebar.",
              responses=[ok({"type": "array", "items": S("ThreadSummary")}, [
                  {"conversation_id": THREAD_ID, "created_at": T0, "assistant_id": ASST_ID,
-                  "title": "How is the weather in Campinas?", "message_count": 4, "last_activity_at": T0 + 60}])]),
+                  "title": "How is the weather in Campinas?", "message_count": 4, "last_activity_at": T0 + 60, "contact": None}])]),
         dict(id="chat", name="Send message", method="POST", path="/chat",
              desc="Sends the user's message and answers with the model's reply, or with a client tool call. "
                   "With `assistant_id`, the assistant's model, instructions and tools answer; without it, "
@@ -793,6 +800,17 @@ in the contact's thread and sends the answer. Needs `AGENT_SECRETS_KEY` in the s
              responses=[ok(S("Channel"), {**CHANNEL_ON, "connection": {"status": "connecting", "error": None}}), e404("channel"),
                         e409(err("Another integration receives the messages of this bot through a webhook. "
                                  "Send replace_webhook: true to remove it and activate the channel.", "conflict"))]),
+        dict(id="listChannelContacts", name="List channel contacts", method="GET", path="/channels/{channelId}/contacts",
+             desc="Who wrote to the channel, the latest first, with the thread of each one.",
+             query=[q for q in PAGINATION if q[0] in ("limit", "after")],
+             responses=[ok(list_of("ChannelContact"), v1_list([CHANNEL_CONTACT])), e404("channel")]),
+        dict(id="updateChannelContact", name="Choose contact thread", method="POST", path="/channels/{channelId}/contacts/{contactId}",
+             desc="Sets the thread of the contact's next messages; null starts a new one. The contact can be told anything "
+                  "that is in the thread. A message being answered ends in its own thread.",
+             body={"thread_id": None}, body_schema=S("ChannelContactRequest"),
+             responses=[ok(S("ChannelContact"), {**CHANNEL_CONTACT, "thread_id": None}),
+                        e400(err("No thread found with id 'thread_x'.", "invalid_request")),
+                        e409(err("This thread is used by the contact 'Ana Lima' of the channel 'Support'.", "conflict"))]),
         dict(id="listChannelMessages", name="List channel messages", method="GET", path="/channels/{channelId}/messages",
              desc="Messages received, newest first, with the state of each step. Finished messages are kept for "
                   "`AGENT_CHANNELS_RETENTION` (30 days by default).",
@@ -914,7 +932,7 @@ def example_id(var, ep):
     return (ep.get("var_defaults") or {}).get(var) or {
         "conversation_id": THREAD_ID, "thread_id": THREAD_ID, "run_id": RUN_ID, "message_id": MSG_ID,
         "assistant_id": ASST_ID, "tool_name": "get_weather", "media_id": MEDIA_ID, "channel_id": CHANNEL["id"],
-        "channel_message_id": CHANNEL_MSG["id"]}[var]
+        "channel_message_id": CHANNEL_MSG["id"], "contact_id": CHANNEL_CONTACT["id"]}[var]
 
 
 def openapi_value(v):
@@ -1048,7 +1066,7 @@ POSTMAN_ORDER = [
     ("Audit", ["auditEvents"]),
     ("Cleanup", ["deleteThread", "deleteAssistant", "deleteTool"]),
     # After Cleanup: needs a real bot, so it is not part of the runnable flow
-    ("Channels", ["createChannel", "listChannels", "getChannel", "updateChannel", "activateChannel", "listChannelMessages",
+    ("Channels", ["createChannel", "listChannels", "getChannel", "updateChannel", "activateChannel", "listChannelContacts", "updateChannelContact", "listChannelMessages",
                   "cancelChannelMessage", "retryChannelMessage", "deactivateChannel", "deleteChannel"]),
 ]
 CLEANUP_DESC = "Deletes what the requests above created: the last `/v1` thread, the assistant and the dynamic tool."
@@ -1065,7 +1083,7 @@ def build_postman():
     items.append({"id": pid("folder/" + f), "name": f, "description": d, "item": [postman_item(e) for e in eps]})
     variables = [("baseUrl", PROD_URL), ("nodeRedUrl", NODE_RED_URL), ("conversation_id", ""), ("thread_id", ""),
                  ("assistant_id", ""), ("run_id", ""), ("message_id", ""), ("tool_call_id", ""), ("tool_name", "get_weather"), ("run_status", ""),
-                 ("media_id", ""), ("bot_token", ""), ("channel_id", ""), ("channel_message_id", "")]
+                 ("media_id", ""), ("bot_token", ""), ("channel_id", ""), ("channel_message_id", ""), ("contact_id", "")]
     quick = """
 
 ## Quick start in Postman
@@ -1120,6 +1138,7 @@ POSTMAN_VARS = [
     ("media_id", "collection", "saved by **Thread history** when a message has an image"),
     ("bot_token", "collection", "token of a test bot, for **Create channel**; fill **Current value** only"),
     ("channel_id", "collection", "saved by **Create channel**"),
+    ("contact_id", "collection", "copy it from **List channel contacts**"),
     ("channel_message_id", "collection", "copy it from **List channel messages**"),
     ("run_status", "collection", "last status seen by the polling scripts"),
 ]

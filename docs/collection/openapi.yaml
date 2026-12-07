@@ -270,6 +270,7 @@ paths:
                 title: How is the weather in Campinas?
                 message_count: 4
                 last_activity_at: 1794524566
+                contact: null
         '401':
           $ref: '#/components/responses/Unauthorized'
   /chat:
@@ -2858,6 +2859,143 @@ paths:
                   code: conflict
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /channels/{channelId}/contacts:
+    get:
+      tags:
+      - Channels
+      operationId: listChannelContacts
+      summary: List channel contacts
+      description: Who wrote to the channel, the latest first, with the thread of each one.
+      parameters:
+      - name: channelId
+        in: path
+        required: true
+        description: Channel id (chn_...).
+        schema:
+          type: string
+        example: chn_7Yd2KsWq9LmX4vBn8RtZ1cHj
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100, default 20.
+        schema:
+          type: integer
+        example: 20
+      - name: after
+        in: query
+        required: false
+        description: 'Cursor: id to start after.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ChannelContact'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: '987654321'
+                  name: Ana Lima
+                  thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                first_id: '987654321'
+                last_id: '987654321'
+                has_more: false
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No channel found with id 'channel_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /channels/{channelId}/contacts/{contactId}:
+    post:
+      tags:
+      - Channels
+      operationId: updateChannelContact
+      summary: Choose contact thread
+      description: Sets the thread of the contact's next messages; null starts a new one. The contact can be told anything
+        that is in the thread. A message being answered ends in its own thread.
+      parameters:
+      - name: channelId
+        in: path
+        required: true
+        description: Channel id (chn_...).
+        schema:
+          type: string
+        example: chn_7Yd2KsWq9LmX4vBn8RtZ1cHj
+      - name: contactId
+        in: path
+        required: true
+        description: 'Contact id: the Telegram user id.'
+        schema:
+          type: string
+        example: '987654321'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelContactRequest'
+            example:
+              thread_id: null
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelContact'
+              example:
+                id: '987654321'
+                name: Ana Lima
+                thread_id: null
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No thread found with id 'thread_x'.
+                  code: invalid_request
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: This thread is used by the contact 'Ana Lima' of the channel 'Support'.
+                  code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /channels/{channelId}/messages:
     get:
       tags:
@@ -3486,6 +3624,18 @@ components:
           type: integer
         last_activity_at:
           type: integer
+        contact:
+          anyOf:
+          - type: object
+            properties:
+              channel_id:
+                type: string
+              id:
+                type: string
+              name:
+                type: string
+          - type: 'null'
+          description: The channel contact talking in the thread now; null when none.
     MessageText:
       type: object
       properties:
@@ -4310,6 +4460,27 @@ components:
             error:
               type: string
               nullable: true
+    ChannelContact:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Telegram user id.
+        name:
+          type: string
+        thread_id:
+          type: string
+          nullable: true
+          description: 'null: the next message starts a new thread.'
+    ChannelContactRequest:
+      type: object
+      properties:
+        thread_id:
+          type: string
+          nullable: true
+          description: An existing thread, or null to start a new one.
+      required:
+      - thread_id
     ChannelMessage:
       type: object
       properties:

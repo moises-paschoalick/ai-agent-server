@@ -16,6 +16,7 @@ export function toThreads(summaries: any[]): Thread[] {
     messageCount: s.message_count ?? 0,
     createdAt: (s.created_at ?? 0) * 1000,
     lastActivityAt: (s.last_activity_at ?? s.created_at ?? 0) * 1000,
+    contact: s.contact ?? null,
   }));
 }
 

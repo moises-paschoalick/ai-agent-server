@@ -249,6 +249,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
         assistants={assistants}
         models={models}
         onClose={() => setEditor(null)}
+        onOpenThread={onOpenThread}
         onSaved={(saved) => {
           setEditor(null);
           replaceChannel(saved);

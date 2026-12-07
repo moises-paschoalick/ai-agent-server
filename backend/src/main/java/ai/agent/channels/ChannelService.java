@@ -5,12 +5,15 @@ import ai.agent.channels.MediaSettings.AudioReply;
 import ai.agent.channels.telegram.TelegramClient;
 import ai.agent.channels.telegram.TelegramException;
 import ai.agent.common.Ids;
+import ai.agent.common.Page;
 import ai.agent.errors.ApiException;
 import ai.agent.errors.ConflictException;
 import ai.agent.errors.NotFoundException;
 import ai.agent.errors.ValidationException;
 import ai.agent.media.MediaReader;
+import ai.agent.memory.ConversationStore;
 import ai.agent.security.SecretCipher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -38,16 +41,18 @@ public class ChannelService {
     private final ChannelConnections connections;
     private final TelegramClient telegram;
     private final AssistantService assistants;
+    private final ConversationStore conversations;
     private final MediaReader media;
     private final SecretCipher cipher;
     private final Clock clock;
 
     public ChannelService(ChannelStore store, ChannelConnections connections, TelegramClient telegram, AssistantService assistants,
-                          MediaReader media, SecretCipher cipher, Clock clock) {
+                          ConversationStore conversations, MediaReader media, SecretCipher cipher, Clock clock) {
         this.store = store;
         this.connections = connections;
         this.telegram = telegram;
         this.assistants = assistants;
+        this.conversations = conversations;
         this.media = media;
         this.cipher = cipher;
         this.clock = clock;
@@ -133,6 +138,57 @@ public class ChannelService {
         store.saveChannel(inactive);
         connections.stop(id);
         return inactive;
+    }
+
+    public Page<ChannelContact> contacts(String id, int limit, String after) {
+        get(id);
+        return store.contacts(id, limit, after);
+    }
+
+    /**
+     * Sets the thread of the contact's next messages; {@code thread_id} null starts a new one. The contact can be told
+     * anything the thread has, so a thread with the conversation of someone else is refused.
+     */
+    public synchronized ChannelContact updateContact(String id, String contactId, JsonNode body) {
+        get(id);
+        ChannelContact contact = contact(id, contactId);
+        JsonNode json = object(body);
+        if (!json.has("thread_id")) {
+            throw new ValidationException("thread_id is required (null starts a new thread)", "thread_id");
+        }
+        String threadId = text(json, "thread_id");
+        if (threadId == null && !json.get("thread_id").isNull()) {
+            throw new ValidationException("thread_id must be a thread id or null", "thread_id");
+        }
+        if (threadId != null) {
+            if (!conversations.exists(threadId)) {
+                throw missingThread(threadId);
+            }
+            store.contactsWithThread().stream()
+                    .filter(c -> c.threadId().equals(threadId) && !(c.channelId().equals(id) && c.id().equals(contactId)))
+                    .findFirst().ifPresent(c -> {
+                        throw new ConflictException("This thread is used by the contact '" + c.name() + "' of the channel '"
+                                + get(c.channelId()).name() + "'.");
+                    });
+            if (store.usedByOthers(threadId, contact.id())) {
+                throw new ConflictException("This thread has messages of another contact.");
+            }
+        }
+        try {
+            store.setContactThread(id, contactId, threadId);
+        } catch (DataIntegrityViolationException e) {
+            throw missingThread(threadId); // deleted meanwhile
+        }
+        return contact(id, contactId);
+    }
+
+    private ChannelContact contact(String id, String contactId) {
+        return store.contact(id, contactId)
+                .orElseThrow(() -> new NotFoundException("No contact found with id '" + contactId + "' in this channel."));
+    }
+
+    private static ValidationException missingThread(String threadId) {
+        return new ValidationException("No thread found with id '" + threadId + "'.", "thread_id");
     }
 
     /** Start (the bot id, which is public) and last 4 characters of the token, to recognize it; null when it cannot be read. */
