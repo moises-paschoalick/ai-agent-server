@@ -41,7 +41,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 019 | [UI de fluxo e canal Telegram](019-ui-flow.md) | `telegram-channel` | 018 | 7 d | ✅ arquivada em 2026-12-06 (teste com bot real pendente) |
 | 020 | [Áudio e imagem nos canais](020-midia-nos-canais.md) | `channel-media` | 019 | 5 d | ✅ arquivada em 2026-12-06 (teste com bot real pendente) |
 | 021 | [Áudio e PDF no chat](021-arquivos-no-chat.md) | `chat-files` | 020 | 7 d | ✅ arquivada em 2026-12-06 (teste com bot real pendente) |
-| 022 | [Thread do contato no canal](022-thread-do-contato.md) | `contact-thread` | 021 | 2,5 d | 🚧 implementada em 2026-12-06 (falta o teste com bot real) |
+| 022 | [Thread do contato no canal](022-thread-do-contato.md) | `contact-thread` | 021 | 2,5 d | ✅ arquivada em 2026-12-07 (falta o teste com bot real) |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 

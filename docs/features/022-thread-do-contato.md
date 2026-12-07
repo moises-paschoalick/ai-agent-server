@@ -1,6 +1,6 @@
 # 022 — Thread do contato no canal
 
-**Depende de:** 021 · **Change OpenSpec:** [`contact-thread`](../../openspec/changes/contact-thread/) · **Status:** implementada; falta o teste com bot real
+**Depende de:** 021 · **Change OpenSpec:** [`contact-thread`](../../openspec/changes/archive/2026-12-07-contact-thread/) · **Status:** arquivada em 2026-12-07; falta o teste com bot real
 
 ## Objetivo
 
@@ -34,4 +34,4 @@ Em **Channels → 2. Run**, cada contato aparece com a sua thread:
 | RF-T04 | Menu de threads | As threads em uso por contatos mostram a marca do Telegram e o nome |
 | RF-T05 | Recarregar a página | A thread aberta volta, e a próxima mensagem entra nela |
 
-Os detalhes técnicos estão em [`design.md`](../../openspec/changes/contact-thread/design.md).
+Os detalhes técnicos estão em [`design.md`](../../openspec/changes/archive/2026-12-07-contact-thread/design.md).
