@@ -1,3 +1,5 @@
+<p align="right"><strong>ENG</strong> | <a href="running.pt-BR.md">PT</a></p>
+
 # Running and deploying
 
 [← Back to the README](../../README.md)

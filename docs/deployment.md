@@ -1,3 +1,5 @@
+<p align="right"><strong>ENG</strong> | <a href="deployment.pt-BR.md">PT</a></p>
+
 # Deployment
 
 Three ways to run Agent Server, from the cheapest to the most flexible. All of them run **one instance** (see [Scaling](#scaling)).

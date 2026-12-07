@@ -1,3 +1,5 @@
+<p align="right"><strong>ENG</strong> | <a href="telegram.pt-BR.md">PT</a></p>
+
 # Telegram channels
 
 [← Back to the README](../../README.md)

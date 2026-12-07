@@ -1,3 +1,5 @@
+<p align="right"><strong>ENG</strong> | <a href="development.pt-BR.md">PT</a></p>
+
 # Development
 
 [← Back to the README](../../README.md)

@@ -1,0 +1,43 @@
+<p align="right"><a href="telegram.md">ENG</a> | <strong>PT</strong></p>
+
+# Canais do Telegram
+
+[← Voltar ao README](../../README.pt-BR.md)
+
+Um canal conecta um bot do Telegram a um assistant, sem Node-RED nem outra ferramenta no meio. Abra **Channels** no cabeçalho do chat: cada canal é um fluxo de três etapas (**1. Message**, **2. Run**, **3. Output**), e toda mensagem recebida aparece na lista com o estado de cada etapa.
+
+1. Defina `AGENT_SECRETS_KEY` (`openssl rand -base64 32`) e reinicie o servidor. Guarde a chave: com outra, todos os tokens de bot precisam ser digitados de novo.
+2. No Telegram, fale com o **@BotFather**, envie `/newbot` e copie o token.
+3. Em **Channels**, crie um canal com o token e um assistant e clique em **Activate**. Escreva para o bot: a mensagem aparece na tela, e a resposta, no Telegram.
+4. Opcional: clique em **1. Message** e defina um **grupo obrigatório**, para que só os participantes dele sejam respondidos. Adicione o bot ao grupo como administrador e use o id do grupo (um número negativo, `-100...` em supergrupos) ou, em um grupo público, `@nome`. Sem um grupo, qualquer pessoa que encontrar o bot é respondida, e cada mensagem usa o modelo.
+
+Como funciona:
+
+- **Só chamadas de saída** (long polling): não é preciso endereço público nem webhook. Só mensagens privadas são respondidas: texto e, quando ligados, áudio, imagens e PDF.
+- **Uma thread por contato**, mantida entre as mensagens. Escolher outro assistant em **2. Run** começa uma nova com cada contato, porque na antiga o modelo tende a continuar como o assistant anterior; as threads antigas ficam guardadas. As mensagens do mesmo contato são respondidas uma de cada vez, em ordem; um contato não espera pelo outro.
+- **Escolha da thread:** **2. Run** lista os contatos, e cada um pode continuar em outra thread, como uma preparada no playground com um PDF, ou começar uma nova. Vale a partir da próxima mensagem. O contato pode receber qualquer informação que esteja na thread escolhida, por isso uma thread com a conversa de outro contato é recusada. Depois da retenção (`AGENT_CHANNELS_RETENTION`), só a thread atual de cada contato é reconhecida como dele.
+- **Formatação:** negrito, itálico, código, títulos, listas, citações e links escritos em Markdown aparecem com a formatação do Telegram; tabelas continuam como texto.
+- **Digitando:** o contato vê "digitando…" enquanto o assistant responde; desligue em **1. Message**.
+- **Áudio, imagens e PDF:** desligados até você ligar (veja abaixo).
+- **Sem resposta** (run com falha, cancelada ou expirada): o contato recebe o texto de falha do canal, nunca o erro técnico, que fica na tela.
+- **Cancel** interrompe uma mensagem em espera ou em execução. **Retry** repete só o que falhou: a entrega ou a run (só na última mensagem do contato).
+- **Tools do cliente:** a run espera em `requires_action`, e a tela pede os resultados, até `AGENT_RUN_EXPIRES`.
+- **Restart:** com `AGENT_STORE=postgres`, as mensagens em espera são respondidas depois. Com `memory`, os canais são mantidos (`channels.json`), mas contatos e mensagens se perdem junto com as threads. O Telegram guarda as mensagens não recebidas por até 24 horas.
+- **Um servidor por bot:** dois servidores consultando o mesmo bot entram em conflito, e o canal mostra o erro.
+
+**Áudio, imagens e PDF.** Cada canal escolhe o que lê e com quais modelos:
+
+| Etapa | Opção | Modelo |
+| --- | --- | --- |
+| **1. Message** | **Understand audio**: mensagens de voz e arquivos de áudio são transcritos, e a transcrição é a mensagem | `openai:...`, por exemplo `openai:gpt-4o-mini-transcribe` |
+| **1. Message** | **Read images**: o assistant recebe a legenda, o texto que está na imagem e uma descrição curta, não a imagem, então ele não precisa de visão | qualquer `provedor:modelo` configurado que leia imagens |
+| **1. Message** | **Read PDF**: o assistant recebe a legenda e o texto do documento | nenhum para páginas com texto; páginas escaneadas usam o modelo de imagem, uma chamada por página |
+| **1. Message** | **Keep the files received**: o original pode ser ouvido ou aberto na tela | nenhum |
+| **3. Output** | **Answer in audio**: nunca (padrão), só para quem envia áudio, ou sempre. O texto sempre vai primeiro | `openai:...` e uma voz, por exemplo `openai:gpt-4o-mini-tts` e `alloy` |
+
+- **Limites:** áudio até `AGENT_CHANNELS_MAX_AUDIO` (10 minutos) e 20 MB; imagens (fotos e arquivos PNG, JPEG e WebP) até 5 MB; PDF como em [Arquivos no chat](sync-api.pt-BR.md#arquivos-no-chat). Respostas com mais de 4096 caracteres vão só em texto. Cada foto de um álbum é uma mensagem separada.
+- **Custo:** cada transcrição, imagem e voz é uma chamada paga, além da run. Cada uma é um `media_call` em `GET /audit/events`.
+- **Privacidade:** áudio, imagens e páginas escaneadas vão para o provedor do modelo escolhido. O servidor guarda só o texto extraído, a menos que **Keep the files received** esteja ligado: nesse caso, os arquivos ficam no armazenamento até a mensagem deles ser apagada (`AGENT_CHANNELS_RETENTION`, ou junto com o canal ou a thread). As respostas em voz nunca são guardadas.
+- **Falhas:** um arquivo que não pôde ser lido envia o texto de falha, e **Retry** o lê de novo. Se só a voz falhar, o contato já tem o texto, e o motivo aparece na tela.
+
+**Como migrar um bot do Node-RED:** teste o canal primeiro com um bot separado. Depois, desligue o flow que usa o bot real e ative o canal com o token dele. Se o flow usava webhook, a tela pergunta antes de substituí-lo; se usava polling, desligue o flow primeiro, ou os dois disputam as mensagens. Os contatos começam threads novas. Para voltar, desative o canal e ligue o flow de novo.

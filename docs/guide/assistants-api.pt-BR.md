@@ -1,0 +1,101 @@
+<p align="right"><a href="assistants-api.md">ENG</a> | <strong>PT</strong></p>
+
+# API compatível com a OpenAI (`/v1`)
+
+[← Voltar ao README](../../README.pt-BR.md)
+
+Clientes da Assistants API da OpenAI podem apontar para este servidor mudando só a URL base, a chave e o `assistant_id`. Assistants, threads, messages e runs (com polling) estão implementados; streaming e run steps, não. Cabeçalhos extras, como `OpenAI-Beta: assistants=v2`, são aceitos e ignorados.
+
+| Método | Caminho | Descrição |
+| --- | --- | --- |
+| `POST` | `/v1/assistants` | cria; aceita uma exportação da OpenAI como ela é (novo id `asst_`; `code_interpreter`/`file_search` → 400, `retrieval` é ignorado) |
+| `GET` | `/v1/assistants` | lista (`limit`, `order`, `after`, `before`) |
+| `GET` / `POST` / `DELETE` | `/v1/assistants/{id}` | lê, altera parcialmente, apaga (`assistant.deleted`) |
+| `POST` | `/v1/threads` | cria, opcionalmente com `messages` e `metadata` |
+| `GET` / `POST` / `DELETE` | `/v1/threads/{id}` | lê, altera `metadata`, apaga (`thread.deleted`) |
+| `POST` | `/v1/threads/{id}/messages` | `{"role":"user"\|"assistant","content":"..." ou partes de texto,"metadata"?}` |
+| `GET` | `/v1/threads/{id}/messages` | lista as mensagens visíveis, da mais nova à mais antiga (`limit`, `order`, `after`, `before`, `run_id`) |
+| `GET` | `/v1/threads/{id}/messages/{msg_id}` | uma mensagem |
+| `POST` | `/v1/threads/{id}/runs` | inicia uma run: `assistant_id` e, opcionalmente, `model`, `instructions`, `additional_instructions`, `additional_messages`, `tools`, `temperature`, `top_p`, `metadata` (`stream:true` → 400) |
+| `POST` | `/v1/threads/runs` | cria uma thread (`thread.messages`, `thread.metadata`) e inicia uma run nela |
+| `GET` | `/v1/threads/{id}/runs` | lista as runs, da mais nova à mais antiga (`limit`, `order`, `after`, `before`) |
+| `GET` | `/v1/threads/{id}/runs/{run_id}` | uma run (consulte esta rota no polling) |
+| `POST` | `/v1/threads/{id}/runs/{run_id}/submit_tool_outputs` | `{"tool_outputs":[{"tool_call_id","output"}]}` para todas as chamadas pendentes |
+| `POST` | `/v1/threads/{id}/runs/{run_id}/cancel` | cancela uma run ativa |
+
+## Como migrar um cliente da OpenAI
+
+Um cliente escrito para a Assistants API da OpenAI (um SDK, Node-RED, Postman...) migra em quatro passos:
+
+1. **Cadastre o assistant**: envie a exportação dele da OpenAI, ou o mesmo JSON usado para criá-lo, para `POST /v1/assistants`. O servidor o cria com um novo id `asst_`; em `model`, use um modelo deste servidor (por exemplo, `openai:gpt-5.4-mini`).
+2. **Troque a URL base**: `https://api.openai.com/v1` → `https://<seu-host>/v1`.
+3. **Troque a chave**: envie uma chave de `AGENT_API_KEYS` no lugar da chave da OpenAI (`Authorization: Bearer ...`).
+4. **Troque o `assistant_id`**: use o id devolvido no passo 1.
+
+Nada mais muda: são as mesmas chamadas, o mesmo polling e o mesmo `submit_tool_outputs`. Os [flows E2E](../../e2e/README.md) são um exemplo: foram escritos para a Assistants API da OpenAI e rodam neste servidor trocando só essas variáveis.
+
+## Diferenças conhecidas em relação à OpenAI
+
+- Sem streaming nas runs do `/v1` (`stream: true` → 400) e sem run steps; o `/chat` síncrono tem streaming (veja [Streaming](sync-api.pt-BR.md#streaming)).
+- Só tools `function`; `code_interpreter` e `file_search` → 400 (`retrieval` é ignorado). `tool_resources` é sempre `{}`.
+- `tool_choice`, `max_prompt_tokens`, `max_completion_tokens`, `truncation_strategy` e `response_format` nas runs são aceitos, mas não têm efeito (voltam como `auto`/`null`).
+- As mensagens são só de texto; `attachments` e `annotations` são sempre vazios.
+- Uma única instância. Com `AGENT_STORE=memory` (padrão), threads e runs se perdem no restart, e assistants e tools são salvos em `data/`; com `postgres`, tudo sobrevive (veja [Armazenamento](configuration.pt-BR.md#armazenamento)).
+- Os erros seguem o formato da OpenAI, mas as mensagens e os valores de `code` são próprios deste servidor.
+
+As threads são as mesmas conversas de `/threads` (uma thread criada de um lado funciona nos dois). As tools `function` do assistant seguem as mesmas regras de nome e schema de `/tools`.
+
+```bash
+# cadastra um assistant a partir de uma exportação da OpenAI (exemplo fictício)
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/v1/assistants \
+  -H "Content-Type: application/json" -d '{
+  "id": "asst_from_openai", "object": "assistant", "created_at": 1700000000,
+  "name": "Orders support", "model": "openai:gpt-5.4-mini",
+  "instructions": "Help customers with their orders.",
+  "tools": [{"type": "function", "function": {"name": "get_order_status",
+    "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]}}}]
+}'
+# thread com uma primeira mensagem e, depois, as últimas mensagens
+TID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/v1/threads \
+  -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hi!"}]}' \
+  | sed 's/.*"id":"\([^"]*\)".*/\1/')
+curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/v1/threads/$TID/messages?limit=2"
+```
+
+## Runs
+
+Uma run executa um assistant em uma thread, em segundo plano. `POST /runs` responde na hora com `status: "queued"`; o cliente consulta `GET /runs/{run_id}` até o status mudar:
+
+| Status | Significado | O que o cliente faz |
+| --- | --- | --- |
+| `queued`, `in_progress` | esperando ou chamando o modelo | continua consultando |
+| `requires_action` | o modelo pediu tools do cliente; `required_action.submit_tool_outputs.tool_calls` lista todas (`function.arguments` é uma string JSON) | executa as tools, faz `POST .../submit_tool_outputs` e continua consultando |
+| `cancelling` | o cancelamento foi pedido enquanto o modelo respondia; a resposta é descartada | continua consultando |
+| `completed` | pronto; a resposta é a mensagem mais nova da thread (com `run_id` e `assistant_id`) | `GET .../messages?limit=1` |
+| `incomplete` | as rodadas de tools do servidor chegaram a `AGENT_MAX_TOOL_ROUNDS` (`incomplete_details.reason`) | |
+| `failed` | a chamada ao modelo falhou (`last_error.code`, por exemplo `rate_limit_exceeded`) | |
+| `cancelled`, `expired` | cancelada, ou parada em `requires_action` por mais tempo que `AGENT_RUN_EXPIRES` (padrão `600s`); as chamadas pendentes recebem `Tool call cancelled.` / `Tool call expired.` | |
+
+A run usa os próprios `model`, `instructions`, `tools`, `temperature` e `top_p` quando informados; senão, os do assistant. `additional_instructions` são acrescentadas depois de uma linha em branco. Só as tools da run (ou do assistant) e as de sistema chegam ao modelo, nunca o catálogo global de `/tools`. `usage` soma todas as chamadas ao modelo da run e é preenchido quando ela termina. `tool_choice` é aceito e devolvido, mas não é aplicado.
+
+Uma thread tem no máximo uma run ativa: criar outra run ou acrescentar uma mensagem (`/v1` ou `/chat`, `/tools/result`) enquanto há uma ativa devolve 400 até a run terminar ou ser cancelada. Com `AGENT_STORE=memory`, as runs se perdem no restart (o cliente recebe 404); com `postgres`, sobrevivem a ele (veja [Armazenamento](configuration.pt-BR.md#armazenamento)).
+
+```bash
+AID=asst_...   # do POST /v1/assistants acima
+H=(-H "Authorization: Bearer $KEY" -H "Content-Type: application/json")
+TID=$(curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads \
+  -d '{"messages":[{"role":"user","content":"What is the status of order A-1001?"}]}' | jq -r .id)
+RID=$(curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads/$TID/runs \
+  -d "{\"assistant_id\":\"$AID\"}" | jq -r .id)
+# consulte até requires_action
+curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq '.status, .required_action'
+# -> "requires_action", {"type":"submit_tool_outputs","submit_tool_outputs":{"tool_calls":[{"id":"call_...",
+#    "type":"function","function":{"name":"get_order_status","arguments":"{\"order_id\":\"A-1001\"}"}}]}}
+CALL=$(curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq -r '.required_action.submit_tool_outputs.tool_calls[0].id')
+curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads/$TID/runs/$RID/submit_tool_outputs \
+  -d "{\"tool_outputs\":[{\"tool_call_id\":\"$CALL\",\"output\":\"shipped\"}]}" | jq .status
+# consulte até completed e leia a resposta
+curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq '.status, .usage'
+curl -s "${H[@]}" "http://localhost:8080/v1/threads/$TID/messages?limit=1" | jq -r '.data[0].content[0].text.value'
+# para cancelar: POST /v1/threads/$TID/runs/$RID/cancel
+```

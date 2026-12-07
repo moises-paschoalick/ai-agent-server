@@ -1,0 +1,136 @@
+<p align="right"><a href="configuration.md">ENG</a> | <strong>PT</strong></p>
+
+# Configuração
+
+[← Voltar ao README](../../README.pt-BR.md)
+
+## Pré-requisitos
+
+- Java 21 ou mais novo
+- A chave de API de pelo menos um provedor de LLM (OpenAI por padrão)
+- Node.js 22 (frontend)
+- Docker com Compose v2 (opcional: execução em container e testes E2E)
+
+Não é preciso instalar o Gradle; use `./gradlew` dentro de `backend/`.
+
+> **Vindo da estrutura antiga, de projeto único:** o projeto Java agora fica em `backend/`. No IntelliJ, abra a raiz do repositório e vincule `backend/` como projeto Gradle (ou abra `backend/` direto). Rode o servidor a partir de `backend/`; a pasta de dados padrão passa a ser `backend/data/` (mova a sua `data/` antiga para lá ou defina `AGENT_DATA_DIR`).
+
+## O arquivo `.env`
+
+Copie o modelo e preencha pelo menos uma chave. Um único `.env` na raiz do repositório serve para tudo: o backend o importa (a partir de `backend/`, lê `../.env` e depois um `.env` local, se houver), o servidor de desenvolvimento do frontend o lê e o `docker compose` o usa. Ele é ignorado pelo git.
+
+```bash
+cp .env.example .env
+```
+
+```properties
+OPENAI_API_KEY=sk-...
+# chave que os clientes deste servidor enviam (veja Autenticação)
+AGENT_API_KEYS=<saída de: openssl rand -hex 24>
+# a chave que o proxy do frontend envia (uma das AGENT_API_KEYS)
+AGENT_API_KEY=<mesmo valor>
+# opcional, ativa mais provedores:
+OPENROUTER_API_KEY=sk-or-...
+```
+
+O [`.env.example`](../../.env.example) lista todas as variáveis aceitas.
+
+### Provedores
+
+Um provedor fica ativo quando a chave dele está definida; sem chave, continua declarado, mas inativo. O provedor padrão precisa estar ativo, ou a aplicação não sobe.
+
+| Id do provedor | Tipo | Variável da chave | URL base | Testado com chave real |
+| --- | --- | --- | --- | --- |
+| `openai` | `openai-compatible` | `OPENAI_API_KEY` (ou `LLM_API_KEY`) | `AGENT_LLM_BASE_URL`, padrão `https://api.openai.com/v1` | sim |
+| `openrouter` | `openai-compatible` | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1` | veja o [teste rápido](development.pt-BR.md#teste-rápido-com-provedores-reais) |
+| `xai` (Grok) | `openai-compatible` | `XAI_API_KEY` | `https://api.x.ai/v1` | veja o [teste rápido](development.pt-BR.md#teste-rápido-com-provedores-reais) |
+| `anthropic` | `anthropic` | `ANTHROPIC_API_KEY` | padrão do provedor | ainda não ([teste rápido](development.pt-BR.md#teste-rápido-com-provedores-reais)) |
+| `gemini` | `gemini` | `GEMINI_API_KEY` | padrão do provedor | ainda não ([teste rápido](development.pt-BR.md#teste-rápido-com-provedores-reais)) |
+
+Qualquer outra API compatível com a da OpenAI só precisa de configuração, por exemplo:
+
+```properties
+agent.llm.providers.groq.type=openai-compatible
+agent.llm.providers.groq.base-url=https://api.groq.com/openai/v1
+agent.llm.providers.groq.api-key=${GROQ_API_KEY:}
+```
+
+### Escolha do modelo
+
+Onde um `model` é aceito, ele é resolvido nesta ordem:
+
+1. vazio → `agent.llm.default`
+2. nome de um apelido (alias) → o destino do apelido
+3. `provedor:modelo`, quando o prefixo é um provedor declarado (a divisão é no primeiro `:`, então `openrouter:meta-llama/llama-3.3-70b-instruct:free` funciona)
+4. qualquer outro valor → o provedor padrão, com o valor inteiro como nome do modelo
+
+Apelidos:
+
+```properties
+agent.llm.aliases.fast.model=openrouter:meta-llama/llama-3.3-70b-instruct:free
+agent.llm.aliases.fast.temperature=0.2
+```
+
+### Configurações gerais
+
+| Variável | Padrão | Para que serve |
+| --- | --- | --- |
+| `AGENT_LLM_DEFAULT` | `openai:${AGENT_LLM_MODEL:gpt-5.4-mini}` | modelo padrão (`provedor:modelo`) |
+| `AGENT_LLM_TEMPERATURE` | `0.3` | temperatura padrão (chamada > apelido > esta) |
+| `AGENT_LLM_TIMEOUT` | `60s` | tempo limite por chamada ao LLM (pode mudar por provedor) |
+| `AGENT_LLM_MAX_RETRIES` | `2` | novas tentativas do cliente (pode mudar por provedor) |
+| `AGENT_STORE` | `memory` | onde os dados ficam: `memory` (conversas e runs na memória, assistants e tools em `AGENT_DATA_DIR`) ou `postgres` (tudo no PostgreSQL, veja [Armazenamento](#armazenamento)) |
+| `DATABASE_URL` | (vazio) | PostgreSQL para `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (como a Railway fornece) ou `jdbc:postgresql://...`; a senha nunca vai para o log |
+| `AGENT_AUDIT_RETENTION` | `90d` | eventos de auditoria mais antigos que isso são apagados uma vez por dia |
+| `AGENT_DATA_DIR` | `./data` | pasta de `tools.json`, `assistants.json` e `channels.json` (ignorada pelo git); com `postgres`, só é lida na primeira importação |
+| `AGENT_SECRETS_KEY` | (vazio) | cifra os tokens dos bots do Telegram: 32 bytes em base64 (`openssl rand -base64 32`). Só é necessária para os [canais](telegram.pt-BR.md) |
+| `AGENT_CHANNELS_RETENTION` | `30d` | mensagens de canal encerradas há mais tempo que isso são apagadas uma vez por dia; as threads ficam |
+| `AGENT_CHANNELS_MAX_AUDIO` | `10m` | áudios mais longos enviados a um canal são recusados sem chamar o modelo |
+| `AGENT_TIMEZONE` | `America/Sao_Paulo` | fuso horário das tools de sistema de data e hora |
+| `AGENT_SYSTEM_TOOLS_MODE` | `all` | tools de sistema nas execuções com assistant: `all` = todas; `declared` = só as que o assistant declara (veja [Tools de sistema](sync-api.pt-BR.md#tools-de-sistema)) |
+| `AGENT_ASSISTANTS_PERSIST` | `true` | assistants do `/v1` salvos em `data/assistants.json`; `false` os mantém só na memória (use com dados reais ou sensíveis) |
+| `AGENT_MAX_TOOL_ROUNDS` | `10` | rodadas de tools do servidor por mensagem do usuário antes de parar |
+| `PORT` | `8080` | porta HTTP (plataformas como a Railway a definem) |
+| `AGENT_<PROVIDER>_MODELS` | (vazio) | modelos daquele provedor listados em `GET /models`, separados por vírgula (`AGENT_OPENAI_MODELS`, `AGENT_ANTHROPIC_MODELS`, `AGENT_GEMINI_MODELS`, `AGENT_OPENROUTER_MODELS`, `AGENT_XAI_MODELS`) |
+| `AGENT_RUN_EXPIRES` | `600s` | quanto tempo uma run do `/v1` pode esperar em `requires_action` antes de virar `expired` |
+| `AGENT_CHAT_SYSTEM_PROMPT` | (vazio) | prompt de sistema inicial do `/chat` (pode ser trocado com `PUT /system-prompt`) |
+
+`LLM_API_KEY`, `AGENT_LLM_MODEL` e `AGENT_LLM_BASE_URL`, de configurações antigas, continuam funcionando. Variáveis de ambiente funcionam tanto quanto o `.env`. Nunca faça commit de chaves.
+
+### Armazenamento
+
+Com o padrão `AGENT_STORE=memory`, conversas e runs ficam na memória (um restart as apaga), e assistants e tools são salvos em `AGENT_DATA_DIR`. Com `AGENT_STORE=postgres` e `DATABASE_URL`, **tudo** vai para o PostgreSQL: assistants, tools, threads, mensagens, runs e auditoria. Assim, um novo deploy mantém todas as conversas, e o backend não precisa de volume.
+
+- **Tabelas:** são criadas pelas migrações do Flyway na subida (`backend/src/main/resources/db/migration`).
+- **Primeira subida em um banco vazio:** `assistants.json` e `tools.json` de `AGENT_DATA_DIR` são importados com os mesmos ids, então o `assistant_id` dos flows existentes continua valendo. Sem `tools.json`, o catálogo começa com as tools de exemplo. Uma tabela que já tem linhas nunca recebe importação.
+- **Depois de um restart:** runs que estavam em `queued` ou `in_progress` viram `failed` com `server_error` ("The server restarted while the run was in progress."); `cancelling` vira `cancelled`; `requires_action` continua, e `submit_tool_outputs` a retoma.
+- **Banco fora do ar:** o servidor não sobe (a mensagem mostra a `DATABASE_URL` sem a senha); se ele já estiver rodando, as rotas que precisam do banco respondem 503 `service_unavailable`, e `GET /health` continua no ar.
+- **pgvector:** a imagem do compose (`pgvector/pgvector:pg17`) tem a extensão `vector` para RAG no futuro; o log de subida diz se ela está disponível. Nada a usa ainda.
+
+```bash
+# .env: AGENT_STORE=postgres e DATABASE_URL=postgresql://agent:agent@postgres:5432/agent
+docker compose --profile postgres up --build
+```
+
+#### Auditoria
+
+Cada chamada ao modelo, chamada de tool, mudança de status de run e alteração de assistants, tools e threads gera um evento, com `latency_ms` e tokens quando se aplicam. Os eventos nunca guardam texto de mensagem, argumentos ou resultados de tools, instruções ou chaves: quem chamou aparece como um hash de 12 caracteres da chave de API. Eles continuam existindo depois que a thread é apagada e são removidos após `AGENT_AUDIT_RETENTION`. Com `memory`, os últimos 1.000 eventos ficam na memória. É o primeiro lugar para olhar quando uma resposta demora:
+
+```bash
+curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thread_id=$ID&type=llm_call"
+# [{"id":12,"at":"2026-11-03T14:02:11Z","type":"llm_call","thread_id":"thread_...","model":"openai:gpt-5.4-mini",
+#   "latency_ms":2140,"prompt_tokens":812,"completion_tokens":64,"total_tokens":876,"outcome":"tool_call",...}]
+```
+
+### Autenticação
+
+Todas as rotas exigem `Authorization: Bearer <chave>`, com uma chave listada em `AGENT_API_KEYS` (separadas por vírgula e independentes das chaves dos provedores de LLM). Só `GET /health` e o preflight de CORS (`OPTIONS`) são abertos.
+
+```bash
+openssl rand -hex 24            # gera uma chave; coloque-a em AGENT_API_KEYS no .env
+export KEY=<essa chave>         # usada nos exemplos com curl
+curl -s http://localhost:8080/health                                   # aberta: {"status":"UP"}
+curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/tools    # protegida
+```
+
+Sem uma chave válida, a resposta é 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (em `/v1/`, também com `type` e `param`); uma chave errada aparece mascarada (`sk-lo***xyz`). Com `AGENT_API_KEYS` vazia, o servidor sobe mesmo assim, registra um aviso no log e responde 401 em todas as rotas protegidas. A API não guarda estado: não há sessão, cookie nem token CSRF.

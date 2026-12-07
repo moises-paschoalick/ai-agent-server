@@ -1,3 +1,5 @@
+<p align="right"><strong>ENG</strong> | <a href="sync-api.pt-BR.md">PT</a></p>
+
 # Sync API
 
 [← Back to the README](../../README.md)

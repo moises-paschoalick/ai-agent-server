@@ -1,0 +1,80 @@
+<p align="right"><a href="running.md">ENG</a> | <strong>PT</strong></p>
+
+# Execução e deploy
+
+[← Voltar ao README](../../README.pt-BR.md)
+
+## Execução
+
+```bash
+cd backend && ./gradlew bootRun     # API em http://localhost:8080 (ou PORT)
+cd frontend && npm install && npm run dev   # playground em http://localhost:3000
+```
+
+O frontend só chama `/api` na própria origem. O servidor de desenvolvimento dele repassa `/api/*` para `BACKEND_URL` (padrão `http://localhost:8080`) e acrescenta ali `Authorization: Bearer $AGENT_API_KEY`, então a chave nunca chega ao navegador e o backend não precisa de CORS. Veja [`frontend/README.md`](../../frontend/README.md) (em inglês).
+
+No topo do painel lateral, a lista **Assistant** mostra todos os assistants do `/v1`, do mais novo ao mais antigo, com botões para criar (+), editar (✎) e apagar (🗑, pede confirmação). Criar e editar abrem um editor com todos os campos: nome, descrição, modelo, instruções, temperature, top_p, tools (lista JSON no formato da OpenAI, como em uma exportação) e metadata; na edição, também o id, que pode ser copiado, e o JSON como foi salvo. Ele usa as mesmas rotas `/v1` de qualquer cliente. Com um assistant escolhido, o modelo, as instruções de sistema e as tools do painel são os dele e são salvos nele; "Sem assistant" mostra as configurações globais. Toda mensagem vai com o `assistant_id` escolhido. O menu de threads, no cabeçalho do chat, lista todas as threads (`GET /threads/summaries`) agrupadas pelo último assistant que respondeu, inclusive as do Node-RED, com busca; abrir uma thread escolhe aquele assistant, e escolher um assistant abre a thread mais recente dele. As threads usadas por um contato do Telegram mostram o nome do contato, e recarregar a página abre de novo a última thread. O modo de depuração (`</>`) fica à direita no cabeçalho do chat. Quem abre o frontend pode ler, alterar e apagar todos os assistants, então proteja-o antes de expô-lo (veja [Railway](#railway)).
+
+### Docker
+
+**Imagem única** (um container, menor custo de hospedagem): o `Dockerfile` da raiz põe o backend e o playground atrás de um nginx, em uma só porta, com os dados em `/data` ou no PostgreSQL. Veja [`docs/deployment.pt-BR.md`](../deployment.pt-BR.md), que também explica como usar o seu próprio servidor PostgreSQL e como escalar.
+
+```bash
+docker build -t agent-server .
+docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=... -v agent-server-data:/data agent-server
+```
+
+**Imagens separadas**, com o Compose:
+
+```bash
+docker compose up --build        # lê o .env; frontend em :3000, backend em :8080
+```
+
+A imagem do backend (`backend/Dockerfile`) gera o jar e o executa em um JRE do Java 21 com um usuário que não é root, com healthcheck em `/health`. Ela lê as configurações só de variáveis de ambiente; `.env`, `data/` e `build/` nunca entram na imagem. Tools e assistants ficam no volume `agent-server-data` (`/app/data`), então sobrevivem a restarts; `docker compose down -v` os apaga. Com `--profile postgres`, sobe também um serviço `postgres` (imagem do pgvector, volume `agent-server-pg`, sem porta publicada); defina `AGENT_STORE=postgres` e `DATABASE_URL` para usá-lo (veja [Armazenamento](configuration.pt-BR.md#armazenamento)). `AGENT_PORT` e `FRONTEND_PORT` mudam as portas no host.
+
+A imagem do frontend (`frontend/Dockerfile`) gera o playground e o serve com o nginx, que repassa `/api/` para `BACKEND_URL` com a `AGENT_API_KEY`. Com `FRONTEND_USER` e `FRONTEND_PASSWORD` definidas, o nginx pede usuário e senha (basic auth) em todas as páginas e em `/api`.
+
+Sem o Compose:
+
+```bash
+docker build -t agent-server backend
+docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agent-server-data:/app/data agent-server
+```
+
+### Integração com o Node-RED
+
+Um Node-RED seu (ou qualquer outro container) pode chamar o servidor pelo nome, por uma rede Docker de nome fixo. O [`docker-compose.integration.yml`](../../docker-compose.integration.yml) acrescenta essa rede ao backend e ao frontend; o compose principal, sozinho, nunca a usa. A rede é externa: crie-a uma vez, e um `down` de qualquer um dos lados nunca a remove, então cada lado sobe e para por conta própria.
+
+```bash
+docker network create agent-server-net || true      # uma vez; AGENT_NETWORK muda o nome
+docker compose -f docker-compose.yml -f docker-compose.integration.yml up --build
+```
+
+No lado do Node-RED, entre na mesma rede e aponte os flows para o nome do serviço do backend. Flows escritos para a Assistants API da OpenAI mudam só estes valores (veja [Como migrar um cliente da OpenAI](assistants-api.pt-BR.md#como-migrar-um-cliente-da-openai)):
+
+```bash
+docker run -d --name node-red-local --network agent-server-net -p 1880:1880 \
+  -v "$PWD/node-red-data:/data" \
+  -e ASSISTANTS_BASE_URL=http://backend:8080/v1 \
+  -e ASSISTANTS_API_KEY=<uma das AGENT_API_KEYS> \
+  -e ASSISTANT_ID=asst_... \
+  nodered/node-red:5.0.9
+```
+
+- **URL base:** `http://backend:8080/v1` dentro da rede. Ali, `localhost` é o próprio container do Node-RED; a partir do host, continua sendo `http://localhost:8080/v1`.
+- **Chave:** uma das `AGENT_API_KEYS`, enviada como `Authorization: Bearer <chave>`.
+- **Porta 3000 ocupada** (por outra ferramenta local, por exemplo): `FRONTEND_PORT=3001 docker compose -f docker-compose.yml -f docker-compose.integration.yml up --build`.
+- **`network agent-server-net declared as external, but could not be found`:** rode o `docker network create` acima.
+
+Os flows de [`e2e/node-red/`](../../e2e/node-red/) e [`examples/node-red/`](../../examples/node-red/) funcionam assim; a suíte E2E roda em uma rede própria, com um LLM simulado (veja [`e2e/README.md`](../../e2e/README.md)).
+
+### Railway
+
+**Um serviço** (imagem única): diretório raiz `/`, um volume em `/data` e `RAILWAY_RUN_UID=0` (a Railway monta os volumes como root), ou PostgreSQL no lugar do volume. Veja [`docs/deployment.pt-BR.md`](../deployment.pt-BR.md#railway).
+
+Ou **dois serviços** a partir deste repositório:
+
+1. **Backend**: diretório raiz `backend`. A Railway usa o `backend/Dockerfile` e define `PORT`, que o servidor usa. Defina as variáveis do [`.env.example`](../../.env.example): no mínimo `AGENT_API_KEYS` e a chave do provedor padrão. Para os dados sobreviverem a novos deploys, acrescente um serviço PostgreSQL (o template com pgvector, para o RAG poder usá-lo no futuro) e defina `AGENT_STORE=postgres` e `DATABASE_URL=${{Postgres.DATABASE_URL}}` no backend: tudo vai para lá, inclusive as conversas, e não é preciso volume. Sem ele (`AGENT_STORE=memory`), acrescente um volume em `/app/data`, ou cada novo deploy apaga tools e assistants; nesse modo, as conversas se perdem a cada restart de qualquer forma. Opcional: o caminho de health check `/health`.
+2. **Frontend**: diretório raiz `frontend`. Defina `BACKEND_URL` com o endereço privado do backend (por exemplo, `http://<backend-service>.railway.internal:<port>`), `AGENT_API_KEY` com uma das chaves do backend e, antes de dar a ele um domínio público, `FRONTEND_USER` e `FRONTEND_PASSWORD`: quem consegue abrir o frontend pode usar a API pelo proxy dele e ler, alterar ou apagar todos os assistants.
+
+Rode **uma única instância**, com qualquer armazenamento: a trava por thread, o executor das runs e os sinais de cancelamento são locais ao processo (veja [Escala](../deployment.pt-BR.md#escala)). Com `memory`, um restart também apaga threads e runs (os clientes recebem 404 e começam uma thread nova). Mantenha o banco privado: ele guarda conversas e prompts; a auditoria não guarda texto nem chaves.

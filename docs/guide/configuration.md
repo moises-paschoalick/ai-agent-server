@@ -1,3 +1,5 @@
+<p align="right"><strong>ENG</strong> | <a href="configuration.pt-BR.md">PT</a></p>
+
 # Configuration
 
 [← Back to the README](../../README.md)

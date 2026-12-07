@@ -47,7 +47,7 @@ README_PT_EDITS = [
     ("e2e/         Testes de ponta a ponta com Node-RED e LLM simulado, e o teste rápido dos provedores\n", ""),
     ("docs/        Guia, referência da API, especificação geral e features\n", "docs/        Guia\n"),
     ("openspec/    Specs e changes (OpenSpec)\n", ""),
-    ("| [Referência da API](docs/collection/) | arquivo OpenAPI e coleção do Postman |\n", ""),
+    ("| [Referência da API](docs/collection/) | arquivo OpenAPI e coleção do Postman (em inglês) |\n", ""),
     ("tecnologias, testes, pacotes, roadmap", "tecnologias, pacotes, roadmap"),
 ]
 
@@ -57,7 +57,7 @@ def readme(name, edits):
         for old, new in edits:
             text = replace_once(text, old, new, name)
         text = text.replace("moises-paschoalick/ai-java-spring-langchain4j", f"moises-paschoalick/{PUBLIC_REPO}")
-        return text.replace("docs/deployment.md", "DEPLOYMENT.md")
+        return text.replace("docs/deployment.", "DEPLOYMENT.")
     return transform
 
 
@@ -66,7 +66,7 @@ def guide(name, *edits):
     def transform(text):
         for old, new in edits:
             text = replace_once(text, old, new, name)
-        return text.replace("`docs/deployment.md`", "`DEPLOYMENT.md`").replace("](../deployment.md", "](../../DEPLOYMENT.md")
+        return text.replace("`docs/deployment.", "`DEPLOYMENT.").replace("](../deployment.", "](../../DEPLOYMENT.")
     return transform
 
 
@@ -99,7 +99,34 @@ def development_guide(text):
 
 
 def deployment(text):
-    return text.replace("](guide/", "](docs/guide/").replace("](../docker-compose.yml)", "](docker-compose.yml)")
+    text = text.replace("](guide/", "](docs/guide/").replace('href="deployment.', 'href="DEPLOYMENT.')
+    return text.replace("](../docker-compose.yml)", "](docker-compose.yml)").replace("](../README.", "](README.")
+
+
+def configuration_guide_pt(text):
+    text, n = re.subn(r"\| (?:ainda não \(\[teste rápido\]\([^)]*\)\)|veja o \[teste rápido\]\([^)]*\)) \|", "| ainda não |", text)
+    if n != 4:
+        sys.exit("configuration.pt-BR.md: providers table changed, update scripts/export-public.py")
+    return guide("configuration.pt-BR.md", ("(opcional: execução em container e testes E2E)", "(opcional: execução em container)"))(text)
+
+
+def development_guide_pt(text):
+    text, n = re.subn(r"## Testes\n.*?\n(?=## )", "", text, count=1, flags=re.S)
+    if n != 1:
+        sys.exit("development.pt-BR.md: Testes section not found")
+    text = re.sub(r" \(0\d\d\)", "", text)
+    return guide(
+        "development.pt-BR.md",
+        ("(Vitest nos testes; nginx no container)", "(nginx no container)"),
+        (", `docker-compose.e2e.yml` e `e2e/` (E2E do Node-RED com LLM simulado), `.github/workflows/ci.yml`, `backend/src/test/resources/contract/` (exemplos do contrato) e", ", `.github/workflows/ci.yml` e"),
+        ("(exemplos de clientes: flows do n8n, Node-RED, Python, JavaScript, Java)", "(exemplos de clientes: flows do n8n, Node-RED, Java)"),
+        ("canal e mensagem → nós e ligações do fluxo (testado com Vitest)", "canal e mensagem → nós e ligações do fluxo"),
+        ("respostas do backend → tipos da interface (testado com Vitest)", "respostas do backend → tipos da interface"),
+        ("Entregue em changes do OpenSpec, nesta ordem:", "Entregue nesta ordem:"),
+        ("testes de contrato, E2E e container. Veja [`docs/features/check-list.md`](../features/check-list.md).", "container."),
+        ("streaming e run steps nas runs do `/v1`, `file_search` com pgvector e a suíte E2E no CI.", "streaming e run steps nas runs do `/v1` e `file_search` com pgvector."),
+        ("entrou no repositório na feature 011, que também", "entrou no repositório depois, o que também"),
+    )(text)
 
 
 def frontend_readme(text):
@@ -156,6 +183,17 @@ TRANSFORMS = {
     "docs/guide/assistants-api.md": guide("assistants-api.md", (
         " The [E2E flows](../../e2e/README.md) are an example: they were written for the OpenAI Assistants API and run against this server by switching only those variables.", "")),
     "Dockerfile": lambda text: replace_once(text, "See docs/deployment.md.", "See DEPLOYMENT.md.", "Dockerfile"),
+    "docs/guide/configuration.pt-BR.md": configuration_guide_pt,
+    "docs/guide/development.pt-BR.md": development_guide_pt,
+    "docs/guide/running.pt-BR.md": guide("running.pt-BR.md", (
+        "Os flows de [`e2e/node-red/`](../../e2e/node-red/) e [`examples/node-red/`](../../examples/node-red/) funcionam assim; a suíte E2E roda em uma rede própria, com um LLM simulado (veja [`e2e/README.md`](../../e2e/README.md)).",
+        "Os flows de [`examples/node-red/`](../../examples/node-red/) funcionam assim.")),
+    "docs/guide/sync-api.pt-BR.md": guide(
+        "sync-api.pt-BR.md",
+        ("Referência completa, com exemplos de pedidos e respostas (em inglês): [`docs/collection/`](../collection/), com um arquivo OpenAPI (`openapi.yaml`, para Theneo, Swagger UI e ferramentas parecidas) e uma coleção do Postman que roda de ponta a ponta.\n\n", ""),
+        ("- Exemplos de clientes (curl, JavaScript com `fetch`, Python) e os detalhes: [`docs/streaming-sse.md`](../streaming-sse.md).\n", "")),
+    "docs/guide/assistants-api.pt-BR.md": guide("assistants-api.pt-BR.md", (
+        " Os [flows E2E](../../e2e/README.md) são um exemplo: foram escritos para a Assistants API da OpenAI e rodam neste servidor trocando só essas variáveis.", "")),
     "frontend/README.md": frontend_readme,
     ".dockerignore": dockerignore,
     "backend/.dockerignore": dockerignore,
@@ -202,9 +240,10 @@ def main():
             path = stage / name
             path.write_text(transform(path.read_text(encoding="utf-8")), encoding="utf-8")
 
-        deployment_md = subprocess.run(["git", "-C", str(ROOT), "show", f"{ref}:docs/deployment.md"],
-                                       check=True, capture_output=True, text=True).stdout
-        (stage / "DEPLOYMENT.md").write_text(deployment(deployment_md), encoding="utf-8")
+        for suffix in (".md", ".pt-BR.md"):
+            page = subprocess.run(["git", "-C", str(ROOT), "show", f"{ref}:docs/deployment{suffix}"],
+                                  check=True, capture_output=True, text=True).stdout
+            (stage / f"DEPLOYMENT{suffix}").write_text(deployment(page), encoding="utf-8")
         shutil.copytree(ROOT / "public", stage, dirs_exist_ok=True)
 
         leftovers = []

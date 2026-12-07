@@ -36,7 +36,7 @@
 
 | | |
 | --- | --- |
-| 🔁 **Mantenha seu código da Assistants API** | Assistants, threads, messages e runs em `/v1`. Troque o endereço, a chave e o `assistant_id` ([diferenças](docs/guide/assistants-api.md#known-differences-from-openai)) |
+| 🔁 **Mantenha seu código da Assistants API** | Assistants, threads, messages e runs em `/v1`. Troque o endereço, a chave e o `assistant_id` ([diferenças](docs/guide/assistants-api.pt-BR.md#diferenças-conhecidas-em-relação-à-openai)) |
 | 🧠 **Qualquer modelo** | OpenAI, Anthropic, Gemini, Grok, OpenRouter e qualquer API compatível com a da OpenAI, escolhidos como `provedor:modelo` |
 | 🔧 **As tools ficam com você** | O servidor pede, o seu sistema executa a tool e responde. Suas credenciais nunca vão para o agente |
 | 💬 **Telegram sem código extra** | Conecte um bot a um assistant pela tela e acompanhe cada mensagem, passo a passo |
@@ -83,7 +83,7 @@ cd frontend && npm install && npm run dev
 
 Não é preciso endereço público nem webhook. Cada contato tem a própria thread, e você pode escolher qual, como uma thread preparada no playground com um PDF. Áudio, imagens, PDF e respostas em voz são ligados em cada canal. Sem um grupo obrigatório, qualquer pessoa que encontrar o bot é respondida, e cada mensagem usa o modelo.
 
-Mais em [Canais do Telegram](docs/guide/telegram.md).
+Mais em [Canais do Telegram](docs/guide/telegram.pt-BR.md).
 
 ## API
 
@@ -104,14 +104,14 @@ curl -s localhost:8080/tools/result -H "Authorization: Bearer $KEY" -H "Content-
 # {"type":"message","content":"Seu pedido A-1001 foi enviado.", ...}
 ```
 
-Acrescente `"stream": true` para receber o texto enquanto ele é escrito. Veja a [API síncrona](docs/guide/sync-api.md).
+Acrescente `"stream": true` para receber o texto enquanto ele é escrito. Veja a [API síncrona](docs/guide/sync-api.pt-BR.md).
 
 ### `/v1`: compatível com a Assistants API da OpenAI
 
 1. Cadastre o assistant: envie o JSON exportado da OpenAI para `POST /v1/assistants`.
 2. No seu cliente, troque o endereço para `https://<seu-host>/v1`, a chave para uma das `AGENT_API_KEYS` e o `assistant_id` para o novo.
 
-As runs funcionam por polling, com `requires_action` e `submit_tool_outputs`. Não há streaming nem run steps em `/v1`, e só são aceitas tools do tipo `function`. Veja a [API `/v1`](docs/guide/assistants-api.md).
+As runs funcionam por polling, com `requires_action` e `submit_tool_outputs`. Não há streaming nem run steps em `/v1`, e só são aceitas tools do tipo `function`. Veja a [API `/v1`](docs/guide/assistants-api.pt-BR.md).
 
 ## Provedores
 
@@ -123,7 +123,7 @@ As runs funcionam por polling, com `requires_action` e `submit_tool_outputs`. N�
 | xAI (Grok) | `xai:...` | `XAI_API_KEY` |
 | OpenRouter | `openrouter:...` | `OPENROUTER_API_KEY` |
 
-Um provedor fica ativo quando a chave dele está definida. Outras APIs compatíveis com a da OpenAI só precisam de configuração. Quais foram testados com chave real, apelidos e padrões: [Provedores](docs/guide/configuration.md#providers).
+Um provedor fica ativo quando a chave dele está definida. Outras APIs compatíveis com a da OpenAI só precisam de configuração. Quais foram testados com chave real, apelidos e padrões: [Provedores](docs/guide/configuration.pt-BR.md#provedores).
 
 ## Arquitetura
 
@@ -155,7 +155,7 @@ openspec/    Specs e changes (OpenSpec)
 Dockerfile   Imagem única: backend e playground em um container
 ```
 
-Pacotes e tecnologias: [Desenvolvimento](docs/guide/development.md).
+Pacotes e tecnologias: [Desenvolvimento](docs/guide/development.pt-BR.md).
 
 </details>
 
@@ -175,22 +175,20 @@ docker run -p 8080:8080 -v agent-server-data:/data \
 - **Guarde as conversas:** use `AGENT_STORE=postgres`. Com o padrão `memory`, reiniciar apaga threads e runs.
 - **Rode uma única instância:** ainda não há suporte a mais réplicas.
 
-Railway, PostgreSQL e escala: [Deploy](docs/deployment.md).
+Railway, PostgreSQL e escala: [Deploy](docs/deployment.pt-BR.md).
 
 ## Documentação
 
-As páginas do guia estão em inglês.
-
 | | |
 | --- | --- |
-| [Configuração](docs/guide/configuration.md) | variáveis, provedores, modelos, armazenamento, auditoria, autenticação |
-| [Execução e deploy](docs/guide/running.md) | execução local, playground, Docker, rede com o Node-RED, Railway |
-| [Canais do Telegram](docs/guide/telegram.md) | configuração, threads, áudio, imagens e PDF, migração de um bot do Node-RED |
-| [API síncrona](docs/guide/sync-api.md) | `/chat`, streaming, arquivos, tools, erros |
-| [API `/v1`](docs/guide/assistants-api.md) | rotas, migração, runs, diferenças em relação à OpenAI |
-| [Referência da API](docs/collection/) | arquivo OpenAPI e coleção do Postman |
-| [Deploy](docs/deployment.md) | imagem única, PostgreSQL, escala |
-| [Desenvolvimento](docs/guide/development.md) | tecnologias, testes, pacotes, roadmap |
+| [Configuração](docs/guide/configuration.pt-BR.md) | variáveis, provedores, modelos, armazenamento, auditoria, autenticação |
+| [Execução e deploy](docs/guide/running.pt-BR.md) | execução local, playground, Docker, rede com o Node-RED, Railway |
+| [Canais do Telegram](docs/guide/telegram.pt-BR.md) | configuração, threads, áudio, imagens e PDF, migração de um bot do Node-RED |
+| [API síncrona](docs/guide/sync-api.pt-BR.md) | `/chat`, streaming, arquivos, tools, erros |
+| [API `/v1`](docs/guide/assistants-api.pt-BR.md) | rotas, migração, runs, diferenças em relação à OpenAI |
+| [Referência da API](docs/collection/) | arquivo OpenAPI e coleção do Postman (em inglês) |
+| [Deploy](docs/deployment.pt-BR.md) | imagem única, PostgreSQL, escala |
+| [Desenvolvimento](docs/guide/development.pt-BR.md) | tecnologias, testes, pacotes, roadmap |
 | [Exemplos](examples/) | clientes em Java, n8n e Node-RED |
 
 ## Licença

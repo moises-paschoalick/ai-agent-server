@@ -1,0 +1,193 @@
+<p align="right"><a href="deployment.md">ENG</a> | <strong>PT</strong></p>
+
+# Deploy
+
+[← Voltar ao README](../README.pt-BR.md)
+
+Três formas de rodar o Agent Server, da mais barata à mais flexível. Todas rodam **uma instância** (veja [Escala](#escala)).
+
+| Configuração | Containers | Dados | Quando usar |
+| --- | --- | --- | --- |
+| [Imagem única](#imagem-única) | 1 | volume `/data` | menor custo: um VPS pequeno, um serviço na Railway, um servidor em casa |
+| [Imagem única + PostgreSQL](#com-postgresql) | 1 + o banco | PostgreSQL (junto ou em um servidor seu) | as conversas precisam sobreviver a restarts, ou você já tem um PostgreSQL |
+| [Imagens separadas](guide/running.pt-BR.md#docker) (`docker-compose.yml`) | 2 (+ o banco) | qualquer um dos dois | frontend e backend em hosts ou domínios diferentes |
+
+---
+
+## Imagem única
+
+O `Dockerfile` da raiz do repositório junta o backend e o playground em uma imagem. Dentro do container:
+
+- o **nginx** escuta em `PORT` (padrão `8080`) e é a única porta aberta;
+- o **backend** escuta em `127.0.0.1:BACKEND_PORT` (padrão `8081`) e não pode ser acessado de fora do container;
+- se um dos dois processos parar, o container para, e o Docker ou a plataforma reinicia os dois.
+
+```bash
+docker build -t agent-server .
+docker run -d --name agent-server -p 8080:8080 \
+  -e OPENAI_API_KEY=sk-... \
+  -e AGENT_API_KEYS=$(openssl rand -hex 24) \
+  -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=$(openssl rand -hex 12) \
+  -v agent-server-data:/data \
+  --restart unless-stopped \
+  agent-server
+```
+
+O playground fica em `http://localhost:8080`, e a API, no mesmo endereço.
+
+### Rotas
+
+| Caminho | Vai para | Autenticação |
+| --- | --- | --- |
+| `/` (páginas) | playground | basic auth, quando `FRONTEND_USER` e `FRONTEND_PASSWORD` estão definidas |
+| `/api/*` | backend, chamado pelo playground | basic auth; o nginx acrescenta a chave do playground |
+| `/v1/*` | backend (API compatível com a OpenAI) | o `Authorization: Bearer <chave>` do cliente |
+| qualquer pedido com `Authorization: Bearer ...` (`/chat`, `/tools`, `/audit/events`...) | backend, sem alteração | a chave do cliente |
+| `/health` | backend | aberta |
+| `/healthz` | só o nginx | aberta |
+
+Assim, os clientes usam as mesmas URLs de um backend separado: `https://<host>/v1` para um SDK da OpenAI e `https://<host>/chat` para a API síncrona.
+
+### Variáveis
+
+Todas as variáveis do backend que estão no [guia de configuração](guide/configuration.pt-BR.md#configurações-gerais) funcionam. As específicas desta imagem:
+
+| Variável | Padrão | Uso |
+| --- | --- | --- |
+| `PORT` | `8080` | porta pública (nginx); plataformas como a Railway a definem |
+| `BACKEND_PORT` | `8081` | porta interna do backend; mude só se ela coincidir com `PORT` |
+| `AGENT_API_KEYS` | (vazio) | chaves dos **clientes externos** (SDK, n8n, Node-RED), separadas por vírgula |
+| `AGENT_API_KEY` | gerada a cada subida | chave que o proxy do playground usa; é acrescentada automaticamente às chaves aceitas e nunca sai do container |
+| `FRONTEND_USER` / `FRONTEND_PASSWORD` | (vazio) | basic auth no playground. **Defina as duas antes de expor o container**: quem abre o playground pode ler, alterar e apagar todos os assistants |
+| `AGENT_DATA_DIR` | `/data` | onde `assistants.json` e `tools.json` são salvos |
+| `JAVA_OPTS` | `-XX:MaxRAMPercentage=60` | opções da JVM; o resto da memória fica para o nginx e o sistema operacional |
+
+A imagem roda com um usuário que não é root (uid `10001`) e não leva nenhum `.env`: as configurações vêm só de variáveis de ambiente.
+
+### O que fica em `/data`
+
+Com o padrão `AGENT_STORE=memory`:
+
+- **fica** em `/data`: assistants (`assistants.json`), tools (`tools.json`) e canais do Telegram (`channels.json`, com os tokens dos bots cifrados com `AGENT_SECRETS_KEY`);
+- **se perde a cada restart ou novo deploy**: threads, mensagens, runs e auditoria (os últimos 1.000 eventos ficam na memória). Os clientes recebem 404 em uma thread antiga e começam uma nova.
+
+Se as conversas precisam sobreviver a restarts, use o [PostgreSQL](#com-postgresql).
+
+Backup: copie o volume com o container rodando, por exemplo `docker run --rm -v agent-server-data:/data -v "$PWD":/backup alpine tar czf /backup/agent-server-data.tgz -C /data .`.
+
+---
+
+## Com PostgreSQL
+
+Com `AGENT_STORE=postgres` e `DATABASE_URL`, **tudo** vai para o PostgreSQL: assistants, tools, threads, mensagens, runs e auditoria. Um restart ou novo deploy mantém todas as conversas. As tabelas são criadas pelo Flyway na subida. Veja em [Armazenamento](guide/configuration.pt-BR.md#armazenamento) o que acontece com as runs que estavam em andamento durante um restart.
+
+`DATABASE_URL` aceita `postgresql://user:password@host:port/db` ou `jdbc:postgresql://...`. Os parâmetros da URL são repassados ao driver JDBC, por exemplo `?sslmode=require` em bancos gerenciados. A senha nunca vai para o log.
+
+**De `/data` para o PostgreSQL:** na primeira subida com um banco vazio, `assistants.json` e `tools.json` de `AGENT_DATA_DIR` são importados com os mesmos ids, então o `assistant_id` dos clientes existentes continua valendo. Mantenha o volume `/data` montado nessa primeira subida. Depois disso, `/data` não é mais usado.
+
+### PostgreSQL ao lado do container
+
+Um `docker-compose.yml` no servidor, por exemplo:
+
+```yaml
+services:
+  agent-server:
+    image: agent-server        # gerada com: docker build -t agent-server .
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    environment:
+      AGENT_STORE: postgres
+      DATABASE_URL: postgresql://agent:${POSTGRES_PASSWORD}@postgres:5432/agent
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      AGENT_API_KEYS: ${AGENT_API_KEYS}
+      FRONTEND_USER: ${FRONTEND_USER}
+      FRONTEND_PASSWORD: ${FRONTEND_PASSWORD}
+    volumes: [agent-server-data:/data]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: agent
+    volumes: [agent-server-pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent -d agent"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  agent-server-data:
+  agent-server-pg:
+```
+
+O banco não tem porta publicada: só o container na mesma rede o acessa.
+
+### Seu próprio servidor PostgreSQL
+
+O Agent Server precisa de um banco só dele. Ele usa apenas o schema `public` desse banco, então não mexe em nenhum outro banco do servidor. Como superusuário no seu servidor:
+
+```sql
+CREATE USER agent WITH PASSWORD '<senha forte>';
+CREATE DATABASE agent OWNER agent;
+```
+
+Depois, inicie o container com:
+
+```bash
+-e AGENT_STORE=postgres \
+-e DATABASE_URL='postgresql://agent:<senha>@db.example.com:5432/agent?sslmode=require'
+```
+
+- **Versão:** testado com o PostgreSQL 17. As tabelas usam SQL comum e `json`, então qualquer versão com suporte deve funcionar.
+- **pgvector:** não é necessário hoje. O log de subida diz se a extensão `vector` está disponível; o RAG vai usá-la no futuro.
+- **Rede:** o container precisa alcançar a porta do servidor. Mantenha o banco privado, porque ele guarda conversas e prompts.
+- **Permissões:** ser dono do banco basta, já que o Flyway cria e altera as tabelas na subida.
+- **Banco fora do ar:** o servidor não sobe; se ele já estiver rodando, as rotas que precisam do banco respondem 503, e `GET /health` continua no ar.
+
+---
+
+## Railway
+
+**Imagem única:** um serviço a partir deste repositório, com diretório raiz `/`, para a Railway usar o `Dockerfile` da raiz.
+
+- Variáveis: a chave do provedor, `AGENT_API_KEYS`, `FRONTEND_USER` e `FRONTEND_PASSWORD`; para os canais do Telegram, também `AGENT_SECRETS_KEY` (`openssl rand -base64 32`), sempre a mesma.
+- Acrescente um **volume** montado em `/data`. A Railway monta os volumes como root, então defina também `RAILWAY_RUN_UID=0`: o container começa como root, entrega `/data` ao usuário dele e roda o backend e o nginx com esse usuário.
+- Caminho do health check: `/health`.
+
+**Com PostgreSQL:** acrescente um serviço PostgreSQL e defina `AGENT_STORE=postgres` e `DATABASE_URL=${{Postgres.DATABASE_URL}}` no serviço do Agent Server; nesse caso, o volume é opcional (só para a primeira importação de `/data`).
+
+Mantenha uma réplica (veja abaixo).
+
+---
+
+## Escala
+
+### Hoje: uma instância
+
+Rode **exatamente uma instância**, com qualquer armazenamento. A trava por thread, o executor das runs e os sinais de cancelamento ficam na memória do processo. Duas instâncias atrás de um balanceador executariam a mesma thread duas vezes, e um cancelamento enviado a uma não chegaria a uma run da outra.
+
+### Vertical: o jeito de crescer agora
+
+Dê mais CPU e memória à instância:
+
+- **Memória:** a JVM usa `MaxRAMPercentage` da memória do container (60% na imagem única, 75% no `backend/Dockerfile`). A maior parte do tempo é de espera pelo modelo, então 512 MB a 1 GB bastam para começar.
+- **Concorrência:** os pedidos rodam em virtual threads, então muitas conversas simultâneas não exigem mais threads nem CPU. Os limites reais são a cota do provedor (o 429 aparece como `rate_limit_exceeded`) e a latência dele.
+- **Sinais de que chegou a hora:** a latência em `/audit/events` cresce enquanto a do provedor continua igual, ou a memória está perto do limite.
+
+### Separar frontend e backend
+
+Para pôr o playground em outro host ou domínio, ou para reiniciar o backend sem o playground, use as duas imagens do [`docker-compose.yml`](../docker-compose.yml) (`backend/Dockerfile` e `frontend/Dockerfile`). Os dados são os mesmos, então a troca só exige o mesmo volume `/data` ou a mesma `DATABASE_URL`.
+
+### Horizontal: ainda sem suporte
+
+Várias instâncias exigem o PostgreSQL e três mudanças no backend, que estão no roadmap:
+
+1. a trava por thread no banco (trava de linha ou advisory lock) em vez de na memória;
+2. a fila de runs no banco (`SELECT ... FOR UPDATE SKIP LOCKED`), para qualquer instância pegar uma run na fila;
+3. os sinais de cancelamento e a expiração das runs lidos do banco.
+
+Até lá, mais réplicas dão resultados errados, não mais capacidade.

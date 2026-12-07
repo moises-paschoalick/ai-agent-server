@@ -1,3 +1,5 @@
+<p align="right"><strong>ENG</strong> | <a href="assistants-api.pt-BR.md">PT</a></p>
+
 # OpenAI-compatible API (`/v1`)
 
 [← Back to the README](../../README.md)
@@ -11,7 +13,7 @@ Clients of the OpenAI Assistants API can point to this server by changing only t
 | `GET` / `POST` / `DELETE` | `/v1/assistants/{id}` | read, partial update, delete (`assistant.deleted`) |
 | `POST` | `/v1/threads` | create, optionally with `messages` and `metadata` |
 | `GET` / `POST` / `DELETE` | `/v1/threads/{id}` | read, update `metadata`, delete (`thread.deleted`) |
-| `POST` | `/v1/threads/{id}/messages` | `{"role":"user"|"assistant","content":"..." or text parts,"metadata"?}` |
+| `POST` | `/v1/threads/{id}/messages` | `{"role":"user"\|"assistant","content":"..." or text parts,"metadata"?}` |
 | `GET` | `/v1/threads/{id}/messages` | list visible messages, newest first (`limit`, `order`, `after`, `before`, `run_id`) |
 | `GET` | `/v1/threads/{id}/messages/{msg_id}` | one message |
 | `POST` | `/v1/threads/{id}/runs` | start a run: `assistant_id` plus optional `model`, `instructions`, `additional_instructions`, `additional_messages`, `tools`, `temperature`, `top_p`, `metadata` (`stream:true` → 400) |
