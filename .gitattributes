@@ -1,3 +1,6 @@
 /backend/gradlew text eol=lf
+# Copied into the Linux images: CRLF breaks them
+*.sh text eol=lf
+*.template text eol=lf
 *.bat text eol=crlf
 *.jar binary

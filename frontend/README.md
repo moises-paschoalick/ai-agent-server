@@ -38,12 +38,16 @@ npm run build       # dist/
 
 `Dockerfile` builds the app and serves it with nginx (`nginx.conf.template`). nginx proxies `/api/` to `BACKEND_URL` with `AGENT_API_KEY`, and listens on `PORT` (default 80).
 
+`BACKEND_URL` is only scheme, host and port, with no path and no trailing slash. The host is looked up in the container's DNS while nginx runs, so a backend recreated at another IP is found again without restarting the frontend. Names that exist only in `/etc/hosts` (`--add-host`) may not be found.
+
 With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, every page and `/api` need basic auth. Turn it on before exposing the frontend publicly: anyone who can open it can use the API through the proxy.
 
 ```bash
 docker build -t agent-server-frontend .
 docker run -p 3000:80 -e BACKEND_URL=http://host.docker.internal:8080 -e AGENT_API_KEY=... agent-server-frontend
 ```
+
+`host.docker.internal` is for Docker Desktop. On Linux, use the host's IP in the Docker network, usually `http://172.17.0.1:8080`.
 
 From the repository root, `docker compose up --build` runs it together with the backend.
 

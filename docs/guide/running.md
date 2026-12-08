@@ -32,7 +32,7 @@ docker compose up --build        # reads .env; frontend on :3000, backend on :80
 
 The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 21 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agent-server-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. With `--profile postgres`, a `postgres` service (pgvector image, `agent-server-pg` volume, no published port) starts too; set `AGENT_STORE=postgres` and `DATABASE_URL` to use it (see [Storage](configuration.md#storage)). `AGENT_PORT` and `FRONTEND_PORT` change the host ports.
 
-The frontend image (`frontend/Dockerfile`) builds the playground and serves it with nginx, which proxies `/api/` to `BACKEND_URL` with `AGENT_API_KEY`. With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, nginx asks for basic auth on every page and on `/api`.
+The frontend image (`frontend/Dockerfile`) builds the playground and serves it with nginx, which proxies `/api/` to `BACKEND_URL` (scheme, host and port, with no path and no trailing slash) with `AGENT_API_KEY`. With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, nginx asks for basic auth on every page and on `/api`.
 
 Without Compose:
 

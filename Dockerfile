@@ -33,6 +33,8 @@ COPY --from=backend --chown=app:app /workspace/app.jar app.jar
 COPY --from=frontend /app/dist /usr/share/nginx/html
 COPY docker/single/nginx.conf.template /etc/agent-server/nginx.conf.template
 COPY --chmod=755 docker/single/entrypoint.sh /usr/local/bin/entrypoint.sh
+# Files checked out on Windows may have CRLF
+RUN sed -i 's/\r$//' /etc/agent-server/nginx.conf.template /usr/local/bin/entrypoint.sh
 USER app
 ENV PORT=8080 \
     BACKEND_PORT=8081 \

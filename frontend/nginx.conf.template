@@ -1,4 +1,4 @@
-# Rendered at container start (envsubst): PORT, BACKEND_URL, AGENT_API_KEY.
+# Rendered at container start (envsubst): PORT, BACKEND_URL, AGENT_API_KEY, NGINX_LOCAL_RESOLVERS.
 # The API key is added here, on the server side; the browser only ever calls /api on this origin.
 server {
     listen ${PORT};
@@ -6,6 +6,9 @@ server {
 
     # Basic auth when FRONTEND_USER and FRONTEND_PASSWORD are set (written by 15-basic-auth.sh)
     include /etc/nginx/auth.conf;
+
+    # The container's own DNS servers (Docker, Railway...), asked again when an answer is older than this
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=5s;
 
     root /usr/share/nginx/html;
 
@@ -22,7 +25,11 @@ server {
     }
 
     location /api/ {
-        proxy_pass ${BACKEND_URL}/;
+        # In a variable, the address is resolved while running, so a recreated backend is found at its new IP.
+        # nginx then no longer replaces the /api/ prefix, so the rewrite does. BACKEND_URL must have no path.
+        set $backend ${BACKEND_URL};
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass $backend;
         # A /chat message with 4 images of 5 MB is about 27 MB in base64 (the nginx default is 1 MB)
         client_max_body_size 30m;
         # Replaces whatever the browser sent, including its basic auth credentials
