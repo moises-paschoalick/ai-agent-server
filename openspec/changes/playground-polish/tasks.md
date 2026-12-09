@@ -7,8 +7,8 @@
 
 ## 2. Seletores
 
-- [ ] 2.1 No `AssistantPicker`, mover criar, editar e apagar para a linha do rótulo, deixar o `<select>` com a largura toda e usar nome, modelo e id no `title`; conferir com `npm run typecheck` e, no navegador, que um nome de 30 caracteres aparece inteiro
-- [ ] 2.2 No `ModelSelect`, mostrar no campo fechado uma etiqueta com o provedor do modelo atual ("Alias" para aliases); conferir com `npm run typecheck` e, no navegador, com um modelo da OpenAI
+- [x] 2.1 No `AssistantPicker`, mover criar, editar e apagar para a linha do rótulo, deixar o `<select>` com a largura toda e usar nome, modelo e id no `title`; conferir com `npm run typecheck` e, no navegador, que um nome de 30 caracteres aparece inteiro
+- [x] 2.2 No `ModelSelect`, mostrar no campo fechado uma etiqueta com o provedor do modelo atual ("Alias" para aliases); conferir com `npm run typecheck` e, no navegador, com um modelo da OpenAI
 
 ## 3. Editor de assistant
 

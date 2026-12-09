@@ -68,6 +68,11 @@ const ModelSelect: React.FC<ModelSelectProps> = ({ models, value, onChange, clas
             <span className="text-gray-500">Select a model</span>
           )}
         </span>
+        {current && (
+          <span className="shrink-0 rounded bg-[#2d2d2d] px-1.5 py-0.5 text-[10px] font-medium text-gray-300">
+            {current.owned_by === 'alias' ? 'Alias' : providerLabel(current.owned_by)}
+          </span>
+        )}
         <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />
       </button>
       {open && (
