@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendTool,
+  paramOptions,
+  TEMPERATURE_VALUES,
   checkImage,
   applyDelta,
   declaredSystemTools,
@@ -386,5 +388,36 @@ describe('streamed answers', () => {
     expect(mergeHistory(failed, [history[0], msg('hist-1', USER, 'e aí')]).map((m) => m.id)).toEqual(['1', '2', 'hist-1']);
     expect(mergeHistory([msg('1', USER, 'outra')], history)).toBe(history);
     expect(mergeHistory([], history)).toEqual(history);
+  });
+});
+
+describe('paramOptions', () => {
+  const values = ['0', '0.5', '1'];
+
+  it('starts with Default, then the ready values', () => {
+    expect(paramOptions(values, '')).toEqual([
+      { value: '', label: 'Default' },
+      { value: '0', label: '0' },
+      { value: '0.5', label: '0.5' },
+      { value: '1', label: '1' },
+    ]);
+  });
+
+  it('keeps the text of a current value equal to a ready one as a number', () => {
+    const options = paramOptions(values, '0.50');
+    expect(options).toHaveLength(4);
+    expect(options[2]).toEqual({ value: '0.50', label: '0.5' });
+  });
+
+  it('adds a current value that is not in the list, in numeric order', () => {
+    expect(paramOptions(values, '0.33').map((o) => o.value)).toEqual(['', '0', '0.33', '0.5', '1']);
+  });
+
+  it('adds a value that is not a number at the end, as typed', () => {
+    expect(paramOptions(values, 'abc').map((o) => o.value)).toEqual(['', '0', '0.5', '1', 'abc']);
+  });
+
+  it('has the temperature values of the editor', () => {
+    expect(paramOptions(TEMPERATURE_VALUES, '').map((o) => o.label)).toEqual(['Default', '0', '0.2', '0.5', '0.7', '1', '1.5', '2']);
   });
 });

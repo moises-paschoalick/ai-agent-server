@@ -297,6 +297,34 @@ export function toAssistantForm(a: any | null, defaultModel = ''): AssistantForm
   };
 }
 
+/** Ready values of the assistant editor; "Default" (empty) sends null and lets the model decide. */
+export const TEMPERATURE_VALUES = ['0', '0.2', '0.5', '0.7', '1', '1.5', '2'];
+export const TOP_P_VALUES = ['0.1', '0.5', '0.8', '0.9', '0.95', '1'];
+
+export interface ParamOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * Options of a temperature or top P select: "Default", then the ready values. A current value equal
+ * to one of them as a number takes its place with its own text; any other current value is added,
+ * so saving never changes what is stored.
+ */
+export function paramOptions(values: string[], current: string): ParamOption[] {
+  const typed = current.trim();
+  const n = Number(typed);
+  const matches = (v: string) => typed !== '' && Number.isFinite(n) && Number(v) === n;
+  const options: ParamOption[] = [{ value: '', label: 'Default' }];
+  for (const v of values) options.push(matches(v) ? { value: current, label: v } : { value: v, label: v });
+  if (typed !== '' && !values.some(matches)) {
+    const ready = options.slice(1);
+    const at = Number.isFinite(n) ? ready.filter((o) => Number(o.value) < n).length + 1 : options.length;
+    options.splice(at, 0, { value: current, label: current });
+  }
+  return options;
+}
+
 export type AssistantBodyResult =
   | { ok: true; body: Record<string, unknown> }
   | { ok: false; field: keyof AssistantForm; message: string };
