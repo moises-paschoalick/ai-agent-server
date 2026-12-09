@@ -24,7 +24,7 @@
 - [ ] 4.1 Subir o Compose em um projeto separado, com o LLM simulado, portas livres e só a chave do provedor no `.env`: o chat responde, continua depois de recriar só o backend, e o container do front não tem os dados nem a chave dos segredos. Repetir com um `.env` antigo, com as três variáveis
 - [ ] 4.2 Conferir que a imagem única continua funcionando sem `AGENT_API_KEY` e guarda `secrets.key` em `/data` ao criar um canal com um Telegram simulado
 - [ ] 4.3 Reorganizar o `.env.example` e atualizar o início rápido, `docs/guide/configuration`, `docs/guide/running`, `docs/deployment` (inglês e português) e `frontend/README.md`, com a recomendação para PostgreSQL, serviços separados e backup. Conferir seguindo o início rápido em uma cópia limpa do repositório
-- [ ] 4.4 Rodar `./gradlew test`, `npm test` e o `scripts/export-public.py` em um clone temporário do repositório público, sem erros
+- [ ] 4.4 Rodar `./gradlew test` e `npm test` sem erros
 - [ ] 4.5 Atualizar `docs/prds/04-zero-config-secrets.md` e rodar `openspec validate zero-config-secrets --strict` sem erros
 
 ## Workflow follow-up
