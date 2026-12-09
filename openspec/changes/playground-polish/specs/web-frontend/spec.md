@@ -124,3 +124,7 @@ O seletor de modelo SHALL ter um campo de busca que filtra por trecho do `id` ou
 #### Scenario: Provedor no campo fechado
 - **WHEN** só a OpenAI está configurada e o modelo atual é um modelo dela
 - **THEN** o seletor fechado mostra "OpenAI" junto do nome do modelo
+
+#### Scenario: Backend sem resposta
+- **WHEN** `GET /model` falha ao carregar o front, mesmo com um modelo salvo antes no navegador
+- **THEN** o seletor do modelo global fica vazio, com "Select a model", em vez de mostrar um modelo que o backend não confirmou
