@@ -8,7 +8,7 @@
 ## Andamento
 
 - [x] Proposta
-- [ ] Specs, design e tasks (`/opsx:propose playground-polish`)
+- [x] Specs, design e tasks (`/opsx:propose playground-polish`)
 - [ ] Implementação (`/opsx:apply playground-polish`)
 - [ ] Conferência dos itens abaixo
 - [ ] Arquivamento (`/opsx:archive playground-polish`)
@@ -23,7 +23,7 @@
 
 ## Decisões em aberto
 
-- [ ] Confirmar onde falta o nome do provider: a lista aberta já mostra, a proposta trata do campo fechado
+- [x] Confirmar onde falta o nome do provider: a lista aberta já mostra, a proposta trata do campo fechado (decidido pelo código, ver design.md; conferir na tela)
 
 ## Como conferir
 
