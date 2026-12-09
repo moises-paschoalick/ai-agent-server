@@ -35,10 +35,12 @@ const App: React.FC = () => {
   // Assistant Settings
   const [config, setConfig] = useState<AssistantConfig>(() => {
     const saved = localStorage.getItem('assistant_config');
-    return saved ? JSON.parse(saved) : {
+    // The model is the backend's (GET /model): never one saved in the browser or made up here, so a
+    // backend that does not answer leaves the field empty instead of showing a model without provider
+    return saved ? { ...JSON.parse(saved), model: '' } : {
       name: 'Default Assistant',
       systemInstructions: 'You are a helpful assistant.',
-      model: 'gpt-4o',
+      model: '',
       tools: []
     };
   });
