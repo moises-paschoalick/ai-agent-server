@@ -8,18 +8,20 @@ interface ModalProps {
     children: React.ReactNode;
     /** Actions, always visible below the scrolling content. */
     footer?: React.ReactNode;
+    /** Whether Esc closes the modal (default true). */
+    closeOnEsc?: boolean;
 }
 
-const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer }) => {
+const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer, closeOnEsc = true }) => {
     useEffect(() => {
         const handleEsc = (e: KeyboardEvent) => {
             if (e.key === 'Escape') onClose();
         };
-        if (isOpen) {
+        if (isOpen && closeOnEsc) {
             window.addEventListener('keydown', handleEsc);
         }
         return () => window.removeEventListener('keydown', handleEsc);
-    }, [isOpen, onClose]);
+    }, [isOpen, onClose, closeOnEsc]);
 
     if (!isOpen) return null;
 

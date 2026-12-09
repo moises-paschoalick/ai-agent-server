@@ -13,8 +13,8 @@
 ## 3. Editor de assistant
 
 - [x] 3.1 Em `services/mappers.ts`, criar as listas de temperature e top P e `paramOptions(list, current)`, com testes para "Default", valor da lista, valor fora da lista mantido como texto e comparação numérica (`"0.50"` casa com `0.5`); conferir com `npm test`
-- [ ] 3.2 No `AssistantEditor`, trocar os dois `<input>` por `<select>` com `paramOptions` e um texto curto explicando cada parâmetro; conferir com `npm run typecheck`
-- [ ] 3.3 Dar ao `Modal` a prop `closeOnEsc` (padrão `true`) e, no `AssistantEditor`, fechar direto em Cancel e X e passar `closeOnEsc={!isDirty}`; conferir com `npm run typecheck` e, no navegador, Cancel com texto digitado fecha sem perguntar e Esc com texto digitado não fecha
+- [x] 3.2 No `AssistantEditor`, trocar os dois `<input>` por `<select>` com `paramOptions` e um texto curto explicando cada parâmetro; conferir com `npm run typecheck`
+- [x] 3.3 Dar ao `Modal` a prop `closeOnEsc` (padrão `true`) e, no `AssistantEditor`, fechar direto em Cancel e X e passar `closeOnEsc={!isDirty}`; conferir com `npm run typecheck` e, no navegador, Cancel com texto digitado fecha sem perguntar e Esc com texto digitado não fecha
 
 ## 4. Documentação
 
