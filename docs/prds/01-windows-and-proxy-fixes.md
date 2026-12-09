@@ -29,4 +29,4 @@
 - [x] Streaming, query string e envio de imagens continuam funcionando pelo proxy
 - [x] O front alcança o backend no Compose e em uma rede local só com DNS IPv6, que simula a da Railway
 - [ ] O front alcança o backend na Railway, inclusive depois de um novo deploy só do backend
-- [ ] As imagens são construídas em uma máquina Windows (até aqui, só um clone com CRLF no Linux)
+- [x] As imagens são construídas em uma máquina Windows

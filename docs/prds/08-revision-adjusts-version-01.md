@@ -13,7 +13,7 @@ As [prioridades de segurança](#3-prioridades-de-segurança) juntam a revisão c
 
 | Ajuste | Mudança | Situação |
 | --- | --- | --- |
-| Arrumar o build no Windows | [01](01-windows-and-proxy-fixes.md) | feito; falta testar no Windows |
+| Arrumar o build no Windows | [01](01-windows-and-proxy-fixes.md) | feito |
 | Arrumar o erro 502 | [01](01-windows-and-proxy-fixes.md) | feito |
 | Em inglês "Sem assistant (global)", com caixa maior para o nome completo | [02](02-playground-polish.md) | proposta |
 | Em "Choose a model", mostrar o provider quando só há OpenAI | [02](02-playground-polish.md) | proposta |
