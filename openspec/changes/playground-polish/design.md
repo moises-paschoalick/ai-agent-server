@@ -50,7 +50,7 @@ O `Modal` ganha uma prop opcional `closeOnEsc` (padrão `true`). O `AssistantEdi
 Troca direta de cada texto por um equivalente em inglês, no tom dos que já existem ("Failed to ...", "Select a model"). O rótulo do grupo sem assistant e da opção do seletor é "No assistant"; o de assistant sem nome é "(unnamed)"; `timeAgo` devolve "now". Os testes de `mappers.test.ts` que citam os textos antigos são atualizados junto.
 
 ### Documentação
-A frase "como uma (thread) preparada no playground com um PDF" passa a dizer o que acontece: por exemplo, uma thread em que você já enviou um PDF pelo playground. Muda em `README.pt-BR.md` e `docs/guide/telegram.pt-BR.md`. A versão em inglês não tem a frase.
+A frase "como uma (thread) preparada no playground com um PDF" passa a dizer o que acontece: por exemplo, uma thread em que você já enviou um PDF pelo playground. Muda em `README.pt-BR.md` e `docs/guide/telegram.pt-BR.md` e nas versões em inglês, `README.md` e `docs/guide/telegram.md`, que têm a mesma frase.
 
 ## Risks / Trade-offs
 

@@ -18,7 +18,7 @@
 
 ## 4. Documentação
 
-- [ ] 4.1 Reescrever a frase "preparada no playground com um PDF" em `README.pt-BR.md` e `docs/guide/telegram.pt-BR.md`; conferir com `git grep "preparada no playground com um PDF"` sem resultado fora de `docs/prds` e `openspec/`
+- [x] 4.1 Reescrever a frase "preparada no playground com um PDF" em `README.pt-BR.md` e `docs/guide/telegram.pt-BR.md`, e "prepared in the playground with a PDF" em `README.md` e `docs/guide/telegram.md`; conferir com `git grep` das duas frases sem resultado fora de `docs/prds` e `openspec/`
 
 ## 5. Conferência
 

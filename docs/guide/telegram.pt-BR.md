@@ -15,7 +15,7 @@ Como funciona:
 
 - **Só chamadas de saída** (long polling): não é preciso endereço público nem webhook. Só mensagens privadas são respondidas: texto e, quando ligados, áudio, imagens e PDF.
 - **Uma thread por contato**, mantida entre as mensagens. Escolher outro assistant em **2. Run** começa uma nova com cada contato, porque na antiga o modelo tende a continuar como o assistant anterior; as threads antigas ficam guardadas. As mensagens do mesmo contato são respondidas uma de cada vez, em ordem; um contato não espera pelo outro.
-- **Escolha da thread:** **2. Run** lista os contatos, e cada um pode continuar em outra thread, como uma preparada no playground com um PDF, ou começar uma nova. Vale a partir da próxima mensagem. O contato pode receber qualquer informação que esteja na thread escolhida, por isso uma thread com a conversa de outro contato é recusada. Depois da retenção (`AGENT_CHANNELS_RETENTION`), só a thread atual de cada contato é reconhecida como dele.
+- **Escolha da thread:** **2. Run** lista os contatos, e cada um pode continuar em outra thread, como uma em que você já enviou um PDF pelo playground, ou começar uma nova. Vale a partir da próxima mensagem. O contato pode receber qualquer informação que esteja na thread escolhida, por isso uma thread com a conversa de outro contato é recusada. Depois da retenção (`AGENT_CHANNELS_RETENTION`), só a thread atual de cada contato é reconhecida como dele.
 - **Formatação:** negrito, itálico, código, títulos, listas, citações e links escritos em Markdown aparecem com a formatação do Telegram; tabelas continuam como texto.
 - **Digitando:** o contato vê "digitando…" enquanto o assistant responde; desligue em **1. Message**.
 - **Áudio, imagens e PDF:** desligados até você ligar (veja abaixo).

@@ -81,7 +81,7 @@ cd frontend && npm install && npm run dev
 1. Message  →  2. Run  →  3. Output
 ```
 
-Não é preciso endereço público nem webhook. Cada contato tem a própria thread, e você pode escolher qual, como uma thread preparada no playground com um PDF. Áudio, imagens, PDF e respostas em voz são ligados em cada canal. Sem um grupo obrigatório, qualquer pessoa que encontrar o bot é respondida, e cada mensagem usa o modelo.
+Não é preciso endereço público nem webhook. Cada contato tem a própria thread, e você pode trocá-la por outra, como uma thread em que você já enviou um PDF pelo playground. Áudio, imagens, PDF e respostas em voz são ligados em cada canal. Sem um grupo obrigatório, qualquer pessoa que encontrar o bot é respondida, e cada mensagem usa o modelo.
 
 Mais em [Canais do Telegram](docs/guide/telegram.pt-BR.md).
 
