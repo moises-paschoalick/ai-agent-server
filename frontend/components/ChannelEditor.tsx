@@ -234,7 +234,7 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
                 <option value={form.assistantId}>{form.assistantId ? `Not found: ${form.assistantId}` : 'Choose an assistant'}</option>
               )}
               {assistants.map((a) => (
-                <option key={a.id} value={a.id}>{a.name ?? '(sem nome)'} · {a.model}</option>
+                <option key={a.id} value={a.id}>{a.name ?? '(unnamed)'} · {a.model}</option>
               ))}
             </select>
           </Field>

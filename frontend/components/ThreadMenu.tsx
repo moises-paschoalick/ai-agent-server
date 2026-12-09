@@ -59,8 +59,8 @@ const ThreadMenu: React.FC<ThreadMenuProps> = ({
     id === null ? null : assistants.find((a) => a.id === id)?.name ?? id;
   const selectedName = assistantName(selectedAssistantId);
   const label = currentThreadId
-    ? `${current ? (assistantName(current.assistantId) ?? 'Sem assistant') + ' · ' : ''}${current?.name ?? shortId(currentThreadId)}`
-    : 'Nova conversa';
+    ? `${current ? (assistantName(current.assistantId) ?? 'No assistant') + ' · ' : ''}${current?.name ?? shortId(currentThreadId)}`
+    : 'New conversation';
 
   return (
     <div ref={rootRef} className="relative min-w-0">
@@ -88,7 +88,7 @@ const ThreadMenu: React.FC<ThreadMenuProps> = ({
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar thread (título ou id)"
+                placeholder="Search threads (title or id)"
                 className="flex-1 bg-transparent py-1.5 text-sm outline-none"
               />
             </div>
@@ -100,13 +100,13 @@ const ThreadMenu: React.FC<ThreadMenuProps> = ({
               className="w-full flex items-center space-x-2 text-sm text-emerald-500 hover:text-emerald-400 px-1 py-1"
             >
               <Plus className="w-4 h-4" />
-              <span className="truncate">Nova thread ({selectedName ?? 'sem assistant'})</span>
+              <span className="truncate">New thread ({selectedName ?? 'no assistant'})</span>
             </button>
           </div>
 
           <div className="overflow-y-auto p-2 space-y-3">
             {groups.length === 0 && (
-              <p className="text-xs text-gray-500 italic px-2 py-1">{query ? 'Nenhuma thread encontrada.' : 'Nenhuma thread ainda.'}</p>
+              <p className="text-xs text-gray-500 italic px-2 py-1">{query ? 'No threads found.' : 'No threads yet.'}</p>
             )}
             {groups.map((group) => (
               <div key={group.assistantId ?? '-'}>

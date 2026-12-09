@@ -99,7 +99,7 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, onToolSubmit, isDebu
             {/* Tool Interaction */}
             {message.role === MessageRole.TOOL_CALL && (
               <div className="mt-4 pt-4 border-t border-orange-500/20 space-y-3">
-                <p className="text-xs text-orange-500 font-medium italic">Aguardando resultado da tool...</p>
+                <p className="text-xs text-orange-500 font-medium italic">Waiting for the tool result...</p>
                 <div className="flex flex-col space-y-2">
                   <textarea 
                     value={toolOutput}

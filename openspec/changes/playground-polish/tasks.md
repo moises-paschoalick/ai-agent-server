@@ -2,8 +2,8 @@
 
 ## 1. Textos em inglês
 
-- [ ] 1.1 Em `services/mappers.ts`, trocar "Sem assistant" por "No assistant", "(sem nome)" por "(unnamed)" e "agora" por "now", atualizando `mappers.test.ts`; conferir com `npm test`
-- [ ] 1.2 Traduzir os textos fixos de `App.tsx`, `ChatContainer.tsx`, `ThreadMenu.tsx`, `MessageItem.tsx`, `AssistantPicker.tsx`, `ChannelEditor.tsx` e `ChannelsView.tsx`; conferir com uma busca por palavras e acentos comuns em português nos `.ts` e `.tsx` fora dos testes, sem resultado em texto de tela
+- [x] 1.1 Em `services/mappers.ts`, trocar "Sem assistant" por "No assistant", "(sem nome)" por "(unnamed)" e "agora" por "now", atualizando `mappers.test.ts`; conferir com `npm test`
+- [x] 1.2 Traduzir os textos fixos de `App.tsx`, `ChatContainer.tsx`, `ThreadMenu.tsx`, `MessageItem.tsx`, `AssistantPicker.tsx`, `ChannelEditor.tsx` e `ChannelsView.tsx`; conferir com uma busca por palavras e acentos comuns em português nos `.ts` e `.tsx` fora dos testes, sem resultado em texto de tela
 
 ## 2. Seletores
 

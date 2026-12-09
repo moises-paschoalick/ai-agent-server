@@ -34,7 +34,7 @@ export function groupThreads(
   const q = query.trim().toLowerCase();
   const matches = (t: Thread) =>
     !q || t.conversation_id.toLowerCase().includes(q) || (t.title ?? '').toLowerCase().includes(q);
-  const names = new Map(assistants.map((a) => [a.id, a.name ?? '(sem nome)']));
+  const names = new Map(assistants.map((a) => [a.id, a.name ?? '(unnamed)']));
   const byAssistant = new Map<string | null, Thread[]>();
   for (const t of threads.filter(matches)) {
     const list = byAssistant.get(t.assistantId) ?? [];
@@ -43,17 +43,17 @@ export function groupThreads(
   }
   const groups: ThreadGroup[] = [...byAssistant.entries()].map(([assistantId, list]) => ({
     assistantId,
-    label: assistantId === null ? 'Sem assistant' : names.get(assistantId) ?? assistantId,
+    label: assistantId === null ? 'No assistant' : names.get(assistantId) ?? assistantId,
     threads: [...list].sort((a, b) => b.lastActivityAt - a.lastActivityAt),
   }));
   const rank = (g: ThreadGroup) => (g.assistantId === null ? 2 : g.assistantId === selectedId ? 0 : 1);
   return groups.sort((a, b) => rank(a) - rank(b) || b.threads[0].lastActivityAt - a.threads[0].lastActivityAt);
 }
 
-/** "agora", "5 min", "3 h", "2 d": time since a moment, for the thread menu. */
+/** "now", "5 min", "3 h", "2 d": time since a moment, for the thread menu. */
 export function timeAgo(ms: number, now = Date.now()): string {
   const minutes = Math.floor((now - ms) / 60000);
-  if (minutes < 1) return 'agora';
+  if (minutes < 1) return 'now';
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h`;

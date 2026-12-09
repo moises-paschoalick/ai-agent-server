@@ -63,10 +63,10 @@ describe('mappers', () => {
     const assistants = [{ id: 'asst_w', name: 'Weather' }, { id: 'asst_t', name: 'Teste' }];
 
     const groups = groupThreads(threads, assistants, 'asst_t');
-    expect(groups.map((g) => g.label)).toEqual(['Teste', 'Weather', 'asst_gone', 'Sem assistant']);
+    expect(groups.map((g) => g.label)).toEqual(['Teste', 'Weather', 'asst_gone', 'No assistant']);
     expect(groups[1].threads.map((t) => t.conversation_id)).toEqual(['thread_4', 'thread_2']);
 
-    expect(groupThreads(threads, assistants, null).map((g) => g.label)).toEqual(['Weather', 'Teste', 'asst_gone', 'Sem assistant']);
+    expect(groupThreads(threads, assistants, null).map((g) => g.label)).toEqual(['Weather', 'Teste', 'asst_gone', 'No assistant']);
   });
 
   it('searches title and id ignoring case and drops empty groups', () => {
@@ -74,13 +74,13 @@ describe('mappers', () => {
     const assistants = [{ id: 'asst_w', name: 'Weather' }];
 
     expect(groupThreads(threads, assistants, null, 'campinas').map((g) => g.label)).toEqual(['Weather']);
-    expect(groupThreads(threads, assistants, null, 'XYZ').map((g) => g.label)).toEqual(['Sem assistant']);
+    expect(groupThreads(threads, assistants, null, 'XYZ').map((g) => g.label)).toEqual(['No assistant']);
     expect(groupThreads(threads, assistants, null, 'nada')).toEqual([]);
   });
 
   it('time since the last activity', () => {
     const now = 10 * 24 * 3600_000;
-    expect(timeAgo(now - 30_000, now)).toBe('agora');
+    expect(timeAgo(now - 30_000, now)).toBe('now');
     expect(timeAgo(now - 5 * 60_000, now)).toBe('5 min');
     expect(timeAgo(now - 3 * 3600_000, now)).toBe('3 h');
     expect(timeAgo(now - 2 * 24 * 3600_000, now)).toBe('2 d');

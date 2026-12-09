@@ -53,7 +53,7 @@ const AssistantPicker: React.FC<AssistantPickerProps> = ({
 
   const remove = async () => {
     if (!selected) return;
-    if (!window.confirm(`Delete assistant "${selected.name ?? '(sem nome)'}" (${selected.id})?`)) return;
+    if (!window.confirm(`Delete assistant "${selected.name ?? '(unnamed)'}" (${selected.id})?`)) return;
     try {
       await apiService.deleteAssistant(selected.id);
       setActionError(null);
@@ -80,10 +80,10 @@ const AssistantPicker: React.FC<AssistantPickerProps> = ({
           className="flex-1 min-w-0 bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm"
           title={selected ? `${selected.id} · ${selected.toolCount} tools` : 'Global prompt, model and tools'}
         >
-          <option value="">Sem assistant (global)</option>
+          <option value="">No assistant</option>
           {assistants.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.name ?? '(sem nome)'} · {a.model}
+              {a.name ?? '(unnamed)'} · {a.model}
             </option>
           ))}
         </select>

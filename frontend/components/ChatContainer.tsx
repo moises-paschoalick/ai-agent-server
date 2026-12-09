@@ -170,7 +170,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
             <div className="w-16 h-16 rounded-full bg-[#171717] flex items-center justify-center border border-[#2d2d2d]">
               <MessageRoleIcon role={MessageRole.ASSISTANT} />
             </div>
-            <p className="text-lg font-light italic">Envie uma mensagem para iniciar a conversa.</p>
+            <p className="text-lg font-light italic">Send a message to start the conversation.</p>
           </div>
         )}
         
@@ -291,7 +291,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             disabled={isLoading}
-            placeholder={!currentThreadId ? "Escreva para começar uma nova thread..." : "Enter your message..."}
+            placeholder={!currentThreadId ? "Type to start a new thread..." : "Enter your message..."}
             className="flex-1 bg-transparent px-3 py-4 outline-none text-sm placeholder-gray-500 disabled:opacity-50"
           />
           <button 
