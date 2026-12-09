@@ -22,9 +22,9 @@
 
 ## 5. Conferência
 
-- [ ] 5.1 Rodar `npm run typecheck`, `npm test` e `npm run build` no `frontend/` sem erros
-- [ ] 5.2 Rodar `openspec validate playground-polish --strict` sem erros
-- [ ] 5.3 Marcar o andamento e os itens de `docs/prds/02-playground-polish.md` e a situação na tabela de `docs/prds/08-revision-adjusts-version-01.md`
+- [x] 5.1 Rodar `npm run typecheck`, `npm test` e `npm run build` no `frontend/` sem erros
+- [x] 5.2 Rodar `openspec validate playground-polish --strict` sem erros
+- [x] 5.3 Marcar o andamento e os itens de `docs/prds/02-playground-polish.md` e a situação na tabela de `docs/prds/08-revision-adjusts-version-01.md`
 
 ## Workflow follow-up
 
