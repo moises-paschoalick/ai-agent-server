@@ -10,7 +10,7 @@
 - [x] Proposta
 - [x] Specs, design e tasks (`/opsx:propose zero-config-secrets`)
 - [x] Implementação (`/opsx:apply zero-config-secrets`)
-- [ ] Conferência dos itens abaixo
+- [x] Conferência dos itens abaixo
 - [ ] Arquivamento (`/opsx:archive zero-config-secrets`)
 
 ## Itens do PRD
