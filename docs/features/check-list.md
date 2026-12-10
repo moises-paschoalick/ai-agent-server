@@ -31,7 +31,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 008 | [/v1 runs](008-v1-runs.md) | `v1-runs` | 004, 007 | 5 d | ✅ arquivada em 2026-10-26 |
 | 009 | [Testes, E2E e entrega](009-testes-e-entrega.md) | `contract-e2e-delivery` | 008 | 3 d | ✅ arquivada em 2026-10-26 (CA-12 pendente) |
 | 011 | [Frontend e monorepo](011-frontend.md) | `monorepo-frontend` | 005, 006, 009 | 3 d | ✅ arquivada em 2026-10-26 (CI pendente) |
-| 012 | [Node-RED 5 e integração](012-node-red-integracao.md) | `node-red-integration` | 009, 011 | 1 d | 🟡 implementada em 2026-11-05 (falta archive) |
+| 012 | [Node-RED 5 e integração](012-node-red-integracao.md) | `node-red-integration` | 009, 011 | 1 d | ✅ arquivada em 2026-12-09 |
 | 013 | [Assistants: armazenamento e front](013-assistants-no-front.md) | `assistants-web-view` | 007, 011 | 1,5 d | ✅ arquivada em 2026-10-27 |
 | 014 | [Chat por assistant e menu de threads](014-chat-por-assistant.md) | `assistant-scoped-chat` | 013 | 2 d | ✅ arquivada em 2026-10-27 |
 | 015 | [System tools: catálogo e opt-in](015-system-tools.md) | `system-tools-catalog` | 014 | 2 d | ✅ arquivada em 2026-10-28 |
@@ -462,6 +462,56 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 - [x] RF-E09 front
 - [x] RF-E10 testes e documentação
 - [x] `/opsx:archive` + commit
+
+## 4b. Ajustes da versão 1 (PRDs 01 a 10)
+
+Saíram da [revisão da versão 1](../prds/08-revision-adjusts-version-01.md). Cada PRD fica em `docs/prds/`.
+Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao remoto ainda).
+
+| PRD | Assunto | Change OpenSpec | Status |
+| --- | --- | --- | --- |
+| [01](../prds/01-windows-and-proxy-fixes.md) | Build no Windows e erro 502 | `windows-and-proxy-fixes` | ✅ arquivada em 2026-12-08 |
+| [02](../prds/02-playground-polish.md) | Ajustes do playground | `playground-polish` | ✅ arquivada em 2026-12-09 |
+| — | Tools internas do servidor | `internal-tools` | ✅ arquivada em 2026-12-09 |
+| [04](../prds/04-zero-config-secrets.md) | Chaves geradas pelo servidor | `zero-config-secrets` | ✅ arquivada em 2026-12-10 |
+| — | Seletor sem modelos só de imagem, aviso de "no tools", log do erro do provedor, ordem por preço | `chat-model-filter` | ✅ arquivada em 2026-12-10 |
+| [10](../prds/10-model-ranking.md) | Escolher o modelo pelo melhor custo-benefício | `model-ranking` | 🟡 11/12 tarefas; falta a conferência na tela e o commit |
+| [09](../prds/09-clearer-env.md) | Nomes de variáveis mais claros e `.env.example` enxuto | `clearer-env` | 📝 proposta pronta, 0/14 tarefas |
+| [06](../prds/06-default-ports.md) | Portas padrão | `default-ports` | 📝 só a proposta (sem tarefas) |
+| [05](../prds/05-provider-keys-in-ui.md) | Chave do provedor pela tela | `provider-keys-in-ui` | 📝 só a proposta (sem tarefas) |
+| [07](../prds/07-assistant-onboarding.md) | Onboarding de assistants | `assistant-onboarding` | 📝 só a proposta (sem tarefas) |
+| [03](../prds/03-chat-image-reading.md) | Leitura de imagens no chat | `chat-image-reading` | 📝 só a proposta (sem tarefas) |
+| 11 | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` (a criar) | 💡 plano discutido, aguarda o ok para abrir |
+
+### Feito em 2026-12-10
+
+- [x] `zero-config-secrets` conferida e arquivada; specs da `clearer-env` mantêm os cenários arquivados
+- [x] Seletor marca modelos que geram imagem (**image output**) e que não aceitam tools (**no tools**)
+- [x] Modelo sem tools: as system tools ficam de fora; tools declaradas dão `tools_not_supported`; recusa do provedor faz o servidor lembrar o modelo e tentar de novo sem tools
+- [x] Log mostra o motivo da falha do modelo, sem chaves (`SecretMasker`)
+- [x] Seletor ordena só texto primeiro e por preço por token; `chat-model-filter` arquivada
+- [x] `model-ranking`: inteligência (Artificial Analysis, via OpenRouter) e popularidade (top semanal) em `GET /v1/models`, com `scores_info`
+- [x] `model-ranking`: modelos diretos da OpenAI, Anthropic, Gemini e xAI recebem nota e preço do mesmo modelo na lista pública da OpenRouter (`AGENT_MODEL_SCORES`), inclusive os ids da Anthropic com data (`claude-opus-4-5-20251101` → `claude-opus-4.5`)
+- [x] `model-ranking`: "Sort by" (Best value, Quality, Popular, Price), seção **Free (for testing)**, IQ no card e rodapé com o significado do IQ e links para os rankings
+- [x] `model-ranking`: abas na ordem Text (padrão: responde só em texto), Image, OCR e All
+- [x] `model-ranking`: lista curada de áudio (`GET /models/audio`) nas sugestões de transcrição e voz
+- [x] Chave da Anthropic no `.env`: 14 modelos listados, todos com preço
+- [x] Testes: backend 772 e front 95 verdes; `openspec validate model-ranking --strict` válido
+
+### O que falta
+
+- [ ] `model-ranking` 5.3: conferir na tela as quatro ordens, a aba Text, a seção de gratuitos e o rodapé
+- [ ] Commitar a `model-ranking` (código, docs e coleção) e arquivar
+- [ ] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI
+- [ ] Decidir e abrir a `ai-finops` (PRD 11): custo gravado na hora da chamada; custo por mensagem, por thread e total; página de custos; `GET /usage/costs`
+- [ ] Aplicar a `clearer-env` (PRD 09)
+- [ ] Escrever as tarefas e aplicar `default-ports`, `provider-keys-in-ui`, `assistant-onboarding` e `chat-image-reading`
+- [ ] Enviar a branch `feat/zero-config-secrets` e abrir o PR para a `main`
+- [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave)
+- [ ] Testes com bot real do Telegram (019 a 022)
+- [ ] Notas da Anthropic: alguns modelos (Opus 4.x, Sonnet 4.6) ainda vêm sem IQ, porque a OpenRouter não informa
+
+---
 
 ## 5. Specs do OpenSpec
 
