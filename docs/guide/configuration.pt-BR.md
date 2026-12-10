@@ -17,7 +17,7 @@ Não é preciso instalar o Gradle; use `./gradlew` dentro de `backend/`.
 
 ## O arquivo `.env`
 
-Copie o modelo e preencha pelo menos uma chave. Um único `.env` na raiz do repositório serve para tudo: o backend o importa (a partir de `backend/`, lê `../.env` e depois um `.env` local, se houver), o servidor de desenvolvimento do frontend o lê e o `docker compose` o usa. Ele é ignorado pelo git.
+Copie o modelo e preencha a chave de um provedor: é só o que uma execução local precisa. Um único `.env` na raiz do repositório serve para tudo: o backend o importa (a partir de `backend/`, lê `../.env` e depois um `.env` local, se houver), o servidor de desenvolvimento do frontend o lê e o `docker compose` o usa. Ele é ignorado pelo git.
 
 ```bash
 cp .env.example .env
@@ -25,12 +25,10 @@ cp .env.example .env
 
 ```properties
 OPENAI_API_KEY=sk-...
-# chave que os clientes deste servidor enviam (veja Autenticação)
-AGENT_API_KEYS=<saída de: openssl rand -hex 24>
-# a chave que o proxy do frontend envia (uma das AGENT_API_KEYS)
-AGENT_API_KEY=<mesmo valor>
 # opcional, ativa mais provedores:
 OPENROUTER_API_KEY=sk-or-...
+# opcional, chaves dos seus próprios programas (veja Autenticação)
+AGENT_API_KEYS=<qualquer texto longo e aleatório>
 ```
 
 O [`.env.example`](../../.env.example) lista todas as variáveis aceitas.
@@ -82,8 +80,8 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_STORE` | `memory` | onde os dados ficam: `memory` (conversas e runs na memória, assistants e tools em `AGENT_DATA_DIR`) ou `postgres` (tudo no PostgreSQL, veja [Armazenamento](#armazenamento)) |
 | `DATABASE_URL` | (vazio) | PostgreSQL para `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (como a Railway fornece) ou `jdbc:postgresql://...`; a senha nunca vai para o log |
 | `AGENT_AUDIT_RETENTION` | `90d` | eventos de auditoria mais antigos que isso são apagados uma vez por dia |
-| `AGENT_DATA_DIR` | `./data` | pasta de `tools.json`, `assistants.json` e `channels.json` (ignorada pelo git); com `postgres`, só é lida na primeira importação |
-| `AGENT_SECRETS_KEY` | (vazio) | cifra os tokens dos bots do Telegram: 32 bytes em base64 (`openssl rand -base64 32`). Só é necessária para os [canais](telegram.pt-BR.md) |
+| `AGENT_DATA_DIR` | `./data` | pasta de `tools.json`, `assistants.json` e `channels.json` e das chaves geradas `playground.key` e `secrets.key` (todos ignorados pelo git); com `postgres`, os arquivos JSON só são lidos na primeira importação. Um backup da pasta leva as chaves junto dos tokens cifrados |
+| `AGENT_SECRETS_KEY` | (vazio) | cifra os tokens dos bots do Telegram: 32 bytes em base64. Vazia = uma chave gerada com o primeiro [canal](telegram.pt-BR.md) em `secrets.key`, no diretório de dados |
 | `AGENT_CHANNELS_RETENTION` | `30d` | mensagens de canal encerradas há mais tempo que isso são apagadas uma vez por dia; as threads ficam |
 | `AGENT_CHANNELS_MAX_AUDIO` | `10m` | áudios mais longos enviados a um canal são recusados sem chamar o modelo |
 | `AGENT_TIMEZONE` | `America/Sao_Paulo` | fuso horário das tools de sistema de data e hora |
@@ -124,13 +122,15 @@ curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thre
 
 ### Autenticação
 
-Todas as rotas exigem `Authorization: Bearer <chave>`, com uma chave listada em `AGENT_API_KEYS` (separadas por vírgula e independentes das chaves dos provedores de LLM). Só `GET /health` e o preflight de CORS (`OPTIONS`) são abertos.
+Todas as rotas exigem `Authorization: Bearer <chave>`, com uma chave listada em `AGENT_API_KEYS` (separadas por vírgula e independentes das chaves dos provedores de LLM) ou a chave do playground. Só `GET /health` e o preflight de CORS (`OPTIONS`) são abertos.
+
+- **`AGENT_API_KEYS`:** as chaves dos seus próprios programas. Qualquer texto longo e aleatório serve; `openssl rand -hex 24` é uma forma de criar uma.
+- **Chave do playground:** a que o proxy do playground envia. É `AGENT_API_KEY` ou, sem ela, uma chave que o backend gera uma vez em `playground.key`, no diretório de dados (`AGENT_PLAYGROUND_KEY_FILE` muda o arquivo), e o proxy lê. O servidor de desenvolvimento só a lê para um backend na mesma máquina, em `backend/data/` (uma IDE que roda o backend a partir da raiz do repositório grava em `data/`: defina `AGENT_PLAYGROUND_KEY_FILE` para os dois, ou `AGENT_API_KEY`). Front e backend em serviços separados, sem disco em comum, precisam de `AGENT_API_KEY` com o mesmo valor nos dois.
 
 ```bash
-openssl rand -hex 24            # gera uma chave; coloque-a em AGENT_API_KEYS no .env
-export KEY=<essa chave>         # usada nos exemplos com curl
+export KEY=<uma chave de AGENT_API_KEYS>   # usada nos exemplos com curl
 curl -s http://localhost:8080/health                                   # aberta: {"status":"UP"}
 curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/tools    # protegida
 ```
 
-Sem uma chave válida, a resposta é 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (em `/v1/`, também com `type` e `param`); uma chave errada aparece mascarada (`sk-lo***xyz`). Com `AGENT_API_KEYS` vazia, o servidor sobe mesmo assim, registra um aviso no log e responde 401 em todas as rotas protegidas. A API não guarda estado: não há sessão, cookie nem token CSRF.
+Sem uma chave válida, a resposta é 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (em `/v1/`, também com `type` e `param`); uma chave errada aparece mascarada (`sk-lo***xyz`). Com `AGENT_API_KEYS` vazia, só a chave do playground é aceita; sem nenhuma chave (nem variável, nem arquivo que possa ser gravado), o servidor sobe mesmo assim, registra um aviso no log e responde 401 em todas as rotas protegidas. A API não guarda estado: não há sessão, cookie nem token CSRF.

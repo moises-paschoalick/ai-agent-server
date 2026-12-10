@@ -30,7 +30,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 - [ ] Criar uma chave longa e aleatória para cada cliente em `AGENT_API_KEYS` (`openssl rand -hex 24`).
 - [ ] Publicar só as portas necessárias. Se os clientes usam apenas o playground, o backend não precisa de endereço público.
 - [ ] Com PostgreSQL, trocar a senha padrão `agent` e manter o banco em rede privada. Fora dela, usar `?sslmode=require`.
-- [ ] Com canais do Telegram, definir `AGENT_SECRETS_KEY` e guardá-la fora do diretório de dados e do backup dele.
+- [ ] Com canais do Telegram, definir `AGENT_SECRETS_KEY` (o conteúdo de `secrets.key`) e guardá-la fora do diretório de dados e do backup dele. Sem ela, a chave gerada fica junto dos dados.
 - [ ] Nos canais, definir o grupo obrigatório se o bot não for para o público.
 - [ ] Definir um limite de gasto na conta do provedor de modelos.
 - [ ] Limitar as requisições no proxy, se a API for pública.
@@ -41,12 +41,13 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 | --- | --- | --- | --- |
 | `OPENAI_API_KEY` e as dos outros provedores | chamar os modelos | backend | gasto na sua conta: revogue no provedor |
 | `AGENT_API_KEYS` | clientes externos (SDK, n8n, Node-RED) | backend e clientes | acesso total à API: troque a chave e reinicie |
-| `AGENT_API_KEY` | proxy do playground | backend e proxy, nunca o navegador | acesso total à API: troque a chave e reinicie |
+| `AGENT_API_KEY` ou `playground.key` | proxy do playground | backend e proxy, nunca o navegador | acesso total à API: troque a chave (ou apague `playground.key`) e reinicie os dois |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | abrir o playground | proxy e pessoas | acesso total pelo playground: troque e reinicie |
-| `AGENT_SECRETS_KEY` | cifrar os tokens dos bots | backend | só é útil junto dos dados: veja abaixo |
+| `AGENT_SECRETS_KEY` ou `secrets.key` | cifrar os tokens dos bots | backend | só é útil junto dos dados: veja abaixo |
 | `DATABASE_URL` | PostgreSQL | backend | leitura e escrita de tudo: troque a senha do banco |
 
-- **No Compose e sem Docker**, `AGENT_API_KEY` precisa repetir uma das `AGENT_API_KEYS`. **Na imagem única**, ela é gerada a cada início quando não é definida.
+- **Chave do playground:** sem `AGENT_API_KEY`, o backend a gera uma vez em `playground.key`, no diretório de dados (no Compose, num volume que o front monta só para leitura). **Na imagem única**, ela é gerada a cada início. Front e backend em serviços separados, sem disco em comum, precisam de `AGENT_API_KEY` igual nos dois.
+- **Chave dos segredos:** sem `AGENT_SECRETS_KEY`, é gerada em `secrets.key` com o primeiro canal. Os arquivos gerados têm permissão `600`, são ignorados pelo Git e o valor nunca vai para o log.
 - **Trocar a chave de um cliente sem parada:** inclua a nova em `AGENT_API_KEYS`, reinicie, atualize o cliente, remova a antiga e reinicie de novo.
 - **Trocar `AGENT_SECRETS_KEY`:** não há rotação. Com outra chave, o token de cada bot precisa ser digitado de novo.
 - **Token de bot vazado:** gere outro no @BotFather, desative o canal, salve o novo token e ative.
@@ -56,7 +57,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 ### API
 
-- **Autenticação:** `Authorization: Bearer <chave>`, comparada em tempo constante com todas as chaves. Sem nenhuma configurada, o servidor sobe e responde 401.
+- **Autenticação:** `Authorization: Bearer <chave>`, comparada em tempo constante com todas as chaves. Sem nenhuma (nem variável, nem `playground.key` que possa ser gravada), o servidor sobe e responde 401.
 - **Sem estado:** não há sessão nem cookie.
 - **CORS:** nenhuma outra origem é liberada.
 - **Erros:** falhas inesperadas, do modelo e do banco respondem com mensagens genéricas, sem stack trace.
@@ -71,7 +72,8 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 - **Tokens dos bots:** AES-256-GCM, com um nonce aleatório por valor. Cada token é ligado ao id do canal, então não pode ser copiado para outro.
 - **Na API e na tela:** só aparecem os 6 primeiros e os 4 últimos caracteres.
-- **Chave inválida:** uma `AGENT_SECRETS_KEY` malformada impede o início.
+- **Chave inválida:** uma `AGENT_SECRETS_KEY` ou uma `secrets.key` malformada impede o início, com uma mensagem que cita o arquivo sem mostrar o conteúdo.
+- **Chave perdida:** os canais ficam em erro pedindo a chave de volta ou o token de novo; nenhuma chave nova é gerada no lugar.
 
 ### Arquivos recebidos
 
@@ -347,7 +349,7 @@ Sem senha, quem estiver na mesma rede e alcançar a porta usa o playground (R1).
 1. **Revogue primeiro** a chave no provedor, no @BotFather ou no banco. Apagar o arquivo ou o commit não basta.
 2. **Troque** as chaves do servidor e reinicie.
 3. **Confira** o consumo no provedor e `GET /audit/events`. Com `memory`, consulte a auditoria antes de reiniciar, porque ela se perde.
-4. **Se o diretório de dados vazou com `AGENT_SECRETS_KEY`**, gere novos tokens para todos os bots.
+4. **Se o diretório de dados vazou com `AGENT_SECRETS_KEY` ou com `secrets.key`**, gere novos tokens para todos os bots.
 
 ## Como relatar uma vulnerabilidade
 
@@ -355,7 +357,7 @@ Não abra uma issue pública com os detalhes. O canal privado ainda precisa ser 
 
 ## Mudanças relacionadas
 
-- **[`zero-config-secrets`](../openspec/changes/zero-config-secrets/proposal.md)** (planejada): gera a chave do playground e a dos segredos quando não são definidas. As chaves geradas são aleatórias, gravadas com permissão `600`, ignoradas pelo Git e nunca aparecem em logs. O container do front recebe só a chave do playground. **Limite:** a chave dos segredos gerada fica junto dos dados, então quem copia o diretório inteiro decifra os tokens dos bots. Em produção, use `AGENT_SECRETS_KEY`.
+- **[`zero-config-secrets`](../openspec/changes/zero-config-secrets/proposal.md)** (implementada): gera a chave do playground e a dos segredos quando não são definidas. As chaves geradas são aleatórias, gravadas com permissão `600`, ignoradas pelo Git e nunca aparecem em logs. O container do front recebe só a chave do playground. **Limite:** a chave dos segredos gerada fica junto dos dados, então quem copia o diretório inteiro decifra os tokens dos bots. Em produção, use `AGENT_SECRETS_KEY`.
 - **[`provider-keys-in-ui`](../openspec/changes/provider-keys-in-ui/proposal.md)** (só a proposta): chave do provedor definida pela tela, gravada cifrada e nunca devolvida inteira. Depende do P1, porque sem senha qualquer pessoa com acesso ao playground poderia trocá-la.
 
 ## Onde está no código

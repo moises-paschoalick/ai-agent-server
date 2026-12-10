@@ -5160,7 +5160,7 @@
     {
       "id": "d26874b2-a266-57f5-8131-debe55f09cd7",
       "name": "Channels",
-      "description": "A channel connects a Telegram bot to an assistant: the server receives each private message (text and,\nwhen turned on, audio, images and PDF), runs the assistant\nin the contact's thread and sends the answer. Needs `AGENT_SECRETS_KEY` in the server and a bot created with\n@BotFather (in Postman, put its token in the `bot_token` variable). Every message shows its three steps:\n`message`, `run` and `output`.",
+      "description": "A channel connects a Telegram bot to an assistant: the server receives each private message (text and,\nwhen turned on, audio, images and PDF), runs the assistant\nin the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token\nin the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key\nit generates in the data directory. Every message shows its three steps:\n`message`, `run` and `output`.",
       "item": [
         {
           "id": "2d9ec1a4-5148-53ec-839d-6aab4033d070",

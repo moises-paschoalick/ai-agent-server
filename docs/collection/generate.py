@@ -775,8 +775,9 @@ supported in `/v1`.""", [
     ("Channels", """\
 A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
 when turned on, audio, images and PDF), runs the assistant
-in the contact's thread and sends the answer. Needs `AGENT_SECRETS_KEY` in the server and a bot created with
-@BotFather (in Postman, put its token in the `bot_token` variable). Every message shows its three steps:
+in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
+in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
+it generates in the data directory. Every message shows its three steps:
 `message`, `run` and `output`.""", [
         dict(id="createChannel", name="Create channel", method="POST", path="/channels",
              desc="Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.",
