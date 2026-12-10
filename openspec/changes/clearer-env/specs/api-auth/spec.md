@@ -27,6 +27,10 @@ Toda rota, exceto as rotas abertas, SHALL exigir o header `Authorization: Bearer
 - **WHEN** `AGENT_API_KEYS` contém só `chave-a`, a geração está ligada e o cliente usa a chave do arquivo gerado
 - **THEN** a requisição é aceita
 
+#### Scenario: Chave do playground fora da lista
+- **WHEN** `AGENT_API_KEYS` contém só `chave-a`, a geração está desligada e o front envia `chave-b`
+- **THEN** a resposta é 401: a chave do front precisa estar em `AGENT_API_KEYS`
+
 ### Requirement: Sem chaves configuradas
 Se `agent.api-keys` estiver vazio, a aplicação SHALL iniciar normalmente e aceitar só a chave do playground gerada. Se também não houver chave gerada, porque a geração está desligada ou o arquivo não pôde ser gravado, a aplicação SHALL iniciar, registrar um aviso no log que cita `AGENT_API_KEYS` e responder 401 em todas as rotas protegidas. As rotas abertas continuam funcionando.
 
@@ -41,4 +45,8 @@ Se `agent.api-keys` estiver vazio, a aplicação SHALL iniciar normalmente e ace
 
 #### Scenario: Nenhuma chave
 - **WHEN** a geração está desligada e `AGENT_API_KEYS` está vazia
+- **THEN** o servidor sobe, o log avisa e cita `AGENT_API_KEYS`, e as rotas protegidas respondem 401
+
+#### Scenario: Chave do playground não pôde ser gravada
+- **WHEN** a geração está ligada, `AGENT_API_KEYS` está vazia e o servidor não consegue gravar o arquivo da chave
 - **THEN** o servidor sobe, o log avisa e cita `AGENT_API_KEYS`, e as rotas protegidas respondem 401

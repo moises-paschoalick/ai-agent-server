@@ -48,7 +48,7 @@ Nenhuma.
 
 ## Impact
 
-- **Depende de:** arquivar a `zero-config-secrets` antes desta, porque os requisitos alterados aqui são os que ela cria.
+- **Depende de:** `zero-config-secrets`, arquivada em 2026-12-10: os requisitos alterados aqui são os que ela criou.
 - **Backend:** `ApiKeys` e `application.properties` (sai `agent.api-key`, entra `agent.playground-key.generate`), com os testes.
 - **Imagens e compose:** `backend/Dockerfile` (`GENERATE=false`), `Dockerfile` da raiz (`GENERATE=false`), `docker/single/entrypoint.sh` e `nginx.conf.template`, `docker-compose.yml` (`GENERATE=true` no backend, sem repassar a chave ao front).
 - **Front:** `frontend/proxy/playgroundKey.ts`, `vite.config.ts`, `frontend/docker/10-playground-key.envsh`, `nginx.conf.template` e `Dockerfile`.

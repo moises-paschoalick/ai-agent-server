@@ -11,6 +11,10 @@ Com a geração ligada, o servidor SHALL gerar a chave do playground ao iniciar,
 - **WHEN** o servidor reinicia com o mesmo arquivo
 - **THEN** a chave continua a mesma
 
+#### Scenario: Variável definida
+- **WHEN** `AGENT_PLAYGROUND_KEY` está definida no ambiente do servidor e existe um arquivo com outra chave
+- **THEN** o servidor ignora a variável: aceita a chave do arquivo e as `AGENT_API_KEYS`, e não o valor da variável
+
 ## ADDED Requirements
 
 ### Requirement: Geração da chave do playground configurável

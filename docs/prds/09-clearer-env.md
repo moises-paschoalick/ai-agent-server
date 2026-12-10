@@ -2,8 +2,8 @@
 
 - **Mudança:** [`clearer-env`](../../openspec/changes/clearer-env/proposal.md)
 - **Origem:** [08-revision-adjusts-version-01.md](08-revision-adjusts-version-01.md)
-- **Ordem sugerida:** depois da 04 arquivada
-- **Depende de:** [04](04-zero-config-secrets.md), que precisa estar arquivada
+- **Ordem sugerida:** a próxima, já que a 04 foi arquivada
+- **Depende de:** [04](04-zero-config-secrets.md), já arquivada
 
 ## Andamento
 
