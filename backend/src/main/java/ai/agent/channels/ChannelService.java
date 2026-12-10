@@ -113,7 +113,7 @@ public class ChannelService {
         try {
             token = cipher.decrypt(channel.id(), channel.encryptedToken());
         } catch (SecretCipher.UnreadableSecretException e) {
-            throw new ConflictException(e.getMessage() + " Set the bot token again.");
+            throw new ConflictException(e.getMessage());
         }
         try {
             if (telegram.hasWebhook(token)) {
@@ -290,9 +290,12 @@ public class ChannelService {
         return channel.withBotId(bot.id()).withBotUsername(bot.username()).withEncryptedToken(cipher.encrypt(channel.id(), token));
     }
 
+    /** The secrets key exists (generated when needed) before Telegram is called; 400 when it cannot be stored. */
     private void requireKey() {
-        if (!cipher.available()) {
-            throw new ValidationException("Channels need AGENT_SECRETS_KEY to store the bot token (generate one with: openssl rand -base64 32).");
+        try {
+            cipher.ensureKey();
+        } catch (SecretCipher.KeyUnavailableException e) {
+            throw new ValidationException(e.getMessage());
         }
     }
 

@@ -14,7 +14,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "agent.api-keys=")
+/** No client keys and a playground key file that cannot be written (its folder is a file): no key at all. */
+@SpringBootTest(properties = {"agent.api-keys=", "agent.playground-key-file=build.gradle/playground.key"})
 class NoApiKeysConfiguredTest {
 
     @Autowired

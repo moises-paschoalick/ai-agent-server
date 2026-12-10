@@ -40,6 +40,8 @@ out/
 .env
 data/*.json
 backend/data/*.json
+data/*.key
+backend/data/*.key
 
 ### Frontend (Node) ###
 frontend/node_modules/

@@ -13,8 +13,9 @@ RUN ./gradlew --no-daemon bootJar -x test \
 
 # --- runtime: JRE only, non-root, data in a volume -------------------------------------
 FROM eclipse-temurin:21-jre
+# A new volume takes the owner of the folder it is mounted on: data and the playground key's folder belong to app
 RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
-    && mkdir -p /app/data && chown -R app:app /app
+    && mkdir -p /app/data /app/playground-key && chown -R app:app /app
 WORKDIR /app
 COPY --from=build --chown=app:app /workspace/app.jar app.jar
 USER app
