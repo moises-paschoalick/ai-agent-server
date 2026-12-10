@@ -10,11 +10,11 @@ import java.util.List;
  * null when neither the provider nor the model family tells; {@code outputModalities} likewise
  * ("text", or "text" and "image" for a chat model that also draws); {@code supportsTools} is null
  * when the provider does not say whether the model takes tools; {@code pricing} is null when the
- * provider gives no fixed price.
+ * provider gives no fixed price; {@code scores} is null when nothing ranks the model.
  */
 public record DiscoveredModel(String name, String displayName, Integer contextWindow, long created, boolean chat,
                               List<String> inputModalities, List<String> outputModalities, Boolean supportsTools,
-                              ModelPricing pricing) {
+                              ModelPricing pricing, ModelScores scores) {
 
     public DiscoveredModel {
         inputModalities = inputModalities == null ? null : List.copyOf(inputModalities);
@@ -22,8 +22,28 @@ public record DiscoveredModel(String name, String displayName, Integer contextWi
     }
 
     public DiscoveredModel(String name, String displayName, Integer contextWindow, long created, boolean chat,
+                           List<String> inputModalities, List<String> outputModalities, Boolean supportsTools,
+                           ModelPricing pricing) {
+        this(name, displayName, contextWindow, created, chat, inputModalities, outputModalities, supportsTools, pricing,
+                null);
+    }
+
+    public DiscoveredModel(String name, String displayName, Integer contextWindow, long created, boolean chat,
                            List<String> inputModalities, List<String> outputModalities, Boolean supportsTools) {
-        this(name, displayName, contextWindow, created, chat, inputModalities, outputModalities, supportsTools, null);
+        this(name, displayName, contextWindow, created, chat, inputModalities, outputModalities, supportsTools, null,
+                null);
+    }
+
+    /** The same model with these scores. */
+    public DiscoveredModel withScores(ModelScores scores) {
+        return new DiscoveredModel(name, displayName, contextWindow, created, chat, inputModalities, outputModalities,
+                supportsTools, pricing, scores);
+    }
+
+    /** The same model with this price. */
+    public DiscoveredModel withPricing(ModelPricing pricing) {
+        return new DiscoveredModel(name, displayName, contextWindow, created, chat, inputModalities, outputModalities,
+                supportsTools, pricing, scores);
     }
 
     public DiscoveredModel(String name, String displayName, Integer contextWindow, long created, boolean chat,

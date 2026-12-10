@@ -5,7 +5,8 @@ import ContactThreads from './ContactThreads';
 import ModelSelect from './ModelSelect';
 import { AssistantSummary, AudioReply, Channel, ModelInfo } from '../types';
 import { apiService } from '../services/api';
-import { ChannelForm, SPEECH_MODELS, SPEECH_VOICES, Step, TRANSCRIPTION_MODELS, channelBody, toChannelForm } from '../services/flow';
+import { ChannelForm, SPEECH_VOICES, Step, audioOptions, channelBody, toChannelForm } from '../services/flow';
+import { useAudioModels } from '../hooks/useAudioModels';
 import { inCategory } from '../services/mappers';
 import { useContactThreads } from '../hooks/useContactThreads';
 
@@ -46,10 +47,16 @@ const Toggle: React.FC<{ label: string; hint: string; checked: boolean; onChange
 );
 
 /** A text field that suggests values but accepts any. */
-const Suggested: React.FC<{ id: string; options: string[]; value: string; onChange: (value: string) => void }> = ({ id, options, value, onChange }) => (
+type Option = string | { value: string; label: string };
+
+const Suggested: React.FC<{ id: string; options: Option[]; value: string; onChange: (value: string) => void }> = ({ id, options, value, onChange }) => (
   <>
     <input className={`${input} font-mono`} list={id} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} required />
-    <datalist id={id}>{options.map((o) => <option key={o} value={o} />)}</datalist>
+    <datalist id={id}>
+      {options.map((o) =>
+        typeof o === 'string' ? <option key={o} value={o} /> : <option key={o.value} value={o.value} label={o.label || undefined} />,
+      )}
+    </datalist>
   </>
 );
 
@@ -63,6 +70,7 @@ const COST = 'Each use is a paid call to the provider of the model';
 
 const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assistants, models, onClose, onSaved, onOpenThread }) => {
   const [form, setForm] = useState<ChannelForm>(() => toChannelForm(channel, null));
+  const audio = useAudioModels();
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [replacesToken, setReplacesToken] = useState(false);
@@ -172,12 +180,12 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
               label="Understand audio"
               hint="Voice messages and audio files are transcribed, and the assistant gets the text. Off, they are ignored."
               checked={form.transcriptionModel !== null}
-              onChange={(on) => set({ transcriptionModel: on ? channel?.transcription_model ?? TRANSCRIPTION_MODELS[0] : null })}
+              onChange={(on) => set({ transcriptionModel: on ? channel?.transcription_model ?? audio.transcription[0].id : null })}
             />
             {form.transcriptionModel !== null && (
               <div className="pl-7">
                 <Field label="Transcription model" hint={`${COST}, which receives the audio. Only OpenAI models (openai:...).`}>
-                  <Suggested id="transcription-models" options={TRANSCRIPTION_MODELS} value={form.transcriptionModel} onChange={(transcriptionModel) => set({ transcriptionModel })} />
+                  <Suggested id="transcription-models" options={audioOptions(audio.transcription)} value={form.transcriptionModel} onChange={(transcriptionModel) => set({ transcriptionModel })} />
                 </Field>
               </div>
             )}
@@ -252,7 +260,7 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
             {form.audioReply !== 'never' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="Voice model" hint={`${COST}, which receives the answer. Only OpenAI models (openai:...).`}>
-                  <Suggested id="speech-models" options={SPEECH_MODELS} value={form.speechModel} onChange={(speechModel) => set({ speechModel })} />
+                  <Suggested id="speech-models" options={audioOptions(audio.speech)} value={form.speechModel} onChange={(speechModel) => set({ speechModel })} />
                 </Field>
                 <Field label="Voice">
                   <Suggested id="speech-voices" options={SPEECH_VOICES} value={form.speechVoice} onChange={(speechVoice) => set({ speechVoice })} />

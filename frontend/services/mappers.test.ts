@@ -24,6 +24,7 @@ import {
   providerSite,
   sortModels,
   formatPrice,
+  isFree,
   modelFromId,
   modelOptions,
   shortId,
@@ -137,6 +138,29 @@ describe('mappers', () => {
     expect(sortModels([drawsCheap, unpriced, dear, cheap, fast])).toEqual([fast, cheap, dear, unpriced, drawsCheap]);
   });
 
+  it('sorts by value, quality and popularity, unknown last', () => {
+    const scored = (id: string, intelligence: number | null, popularity: number | null, input: number, output: number) => ({
+      ...model(id, 'openrouter'),
+      pricing: { input, output },
+      scores: { intelligence, popularity },
+    });
+    const smartDear = scored('openrouter:a/smart-dear', 70, 3, 4, 12); // blended 6, 70/6 = 11.7
+    const okCheap = scored('openrouter:a/ok-cheap', 50, 1, 0.5, 2); // blended 0.875, 50/0.875 = 57
+    const unscored = scored('openrouter:a/unscored', null, null, 0.1, 0.1);
+    const ids = (sort: 'value' | 'quality' | 'popular' | 'price') =>
+      sortModels([unscored, smartDear, okCheap], sort).map((m) => m.id.slice(13));
+    expect(ids('value')).toEqual(['ok-cheap', 'smart-dear', 'unscored']);
+    expect(ids('quality')).toEqual(['smart-dear', 'ok-cheap', 'unscored']);
+    expect(ids('popular')).toEqual(['ok-cheap', 'smart-dear', 'unscored']);
+    expect(ids('price')).toEqual(['unscored', 'ok-cheap', 'smart-dear']);
+  });
+
+  it('tells free models apart', () => {
+    expect(isFree({ ...llama, pricing: { input: 0, output: 0 } })).toBe(true);
+    expect(isFree({ ...llama, pricing: { input: 0, output: 1 } })).toBe(false);
+    expect(isFree(llama)).toBe(false);
+  });
+
   it('formats the price per 1M tokens', () => {
     expect(formatPrice({ input: 0.3, output: 2.5 })).toBe('$0.3 / $2.5');
     expect(formatPrice({ input: 0.075, output: 0.0123 })).toBe('$0.075 / $0.012');
@@ -189,12 +213,17 @@ describe('mappers', () => {
     const vision = (id: string) => ({ ...model(id, 'openrouter'), input_modalities: ['text', 'image'] });
     expect(modelCategories(llama)).toEqual(['text']);
     expect(modelCategories({ ...llama, input_modalities: ['text'] })).toEqual(['text']);
-    expect(modelCategories(vision('openrouter:meta-llama/llama-4-scout'))).toEqual(['image']);
-    expect(modelCategories(vision('openrouter:google/gemini-3-flash-preview'))).toEqual(['image', 'ocr']);
-    expect(modelCategories(vision('openrouter:qwen/qwen2.5-vl-72b-instruct'))).toEqual(['image', 'ocr']);
+    expect(modelCategories(vision('openrouter:meta-llama/llama-4-scout'))).toEqual(['text', 'image']);
+    expect(modelCategories(vision('openrouter:google/gemini-3-flash-preview'))).toEqual(['text', 'image', 'ocr']);
+    expect(modelCategories(vision('openrouter:qwen/qwen2.5-vl-72b-instruct'))).toEqual(['text', 'image', 'ocr']);
+    expect(modelCategories({ ...vision('openrouter:google/gemini-3-pro-image'), output_modalities: ['text', 'image'] })).toEqual([
+      'image',
+      'ocr',
+    ]);
     expect(modelCategories(model('openrouter:mistralai/mistral-ocr', 'openrouter'))).toEqual(['text', 'ocr']);
     expect(inCategory(llama, 'all')).toBe(true);
     expect(inCategory(llama, 'image')).toBe(false);
+    expect(inCategory(vision('anthropic:claude-sonnet-5'), 'text')).toBe(true);
   });
 
   it('links each model to its page on the provider site', () => {

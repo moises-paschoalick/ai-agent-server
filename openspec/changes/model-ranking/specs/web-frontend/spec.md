@@ -31,3 +31,14 @@ As sugestões de modelo de transcrição e de voz, no painel lateral e no canal,
 #### Scenario: Recomendado primeiro
 - **WHEN** o usuário abre as sugestões de modelo de transcrição
 - **THEN** os recomendados aparecem primeiro, marcados
+
+### Requirement: Aba Text primeiro
+O seletor SHALL mostrar as abas na ordem **Text**, **Image**, **OCR** e **All**, e abrir em **Text**. **Text** SHALL reunir os modelos que respondem só em texto, aceitem ou não imagem na entrada; **All** inclui também os que geram imagem.
+
+#### Scenario: Modelo que lê imagem e responde em texto
+- **WHEN** o seletor abre com um modelo da Anthropic que aceita imagem na entrada
+- **THEN** o modelo aparece na aba Text, que já vem selecionada, e também na aba Image
+
+#### Scenario: Modelo que gera imagem
+- **WHEN** um modelo tem imagem na saída
+- **THEN** ele não aparece em Text e aparece em All

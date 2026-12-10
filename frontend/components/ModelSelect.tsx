@@ -3,7 +3,11 @@ import { Check, ChevronDown, ExternalLink, Search, Star, X } from 'lucide-react'
 import { ModelInfo } from '../types';
 import {
   IMAGE_OUTPUT_NOTICE,
+  MODEL_SORTS,
   ModelCategory,
+  ModelSort,
+  isFree,
+  sortModels,
   drawsImages,
   filterModels,
   noToolsNotice,
@@ -20,16 +24,24 @@ import {
   providerSite,
 } from '../services/mappers';
 
+/** The chosen "Sort by", remembered in this browser. */
+const SORT_KEY = 'model_sort';
+
+function savedSort(): ModelSort {
+  const saved = localStorage.getItem(SORT_KEY);
+  return MODEL_SORTS.some((s) => s.id === saved) ? (saved as ModelSort) : 'value';
+}
+
 /** Models shown per provider before "Show all": favorites first, then the newest. */
 const MAIN_COUNT = 6;
 /** Per provider while searching, before "Show all". */
 const SEARCH_COUNT = 30;
 
 const CATEGORIES: { id: ModelCategory; label: string; hint: string }[] = [
-  { id: 'all', label: 'All', hint: 'Every chat model' },
-  { id: 'text', label: 'Text', hint: 'Reads text only' },
+  { id: 'text', label: 'Text', hint: 'Replies in text only: the best fit for chat bots and tools (recommended)' },
   { id: 'image', label: 'Image', hint: 'Also reads images' },
   { id: 'ocr', label: 'OCR', hint: 'Reads documents and text in images' },
+  { id: 'all', label: 'All', hint: 'Every chat model, including those that also generate images' },
 ];
 
 const BADGE: Record<Exclude<ModelCategory, 'all'>, string> = {
@@ -113,9 +125,15 @@ interface ModelPickerProps {
 
 const ModelPicker: React.FC<ModelPickerProps> = ({ models, value, onPick, onClose }) => {
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<ModelCategory>('all');
+  const [category, setCategory] = useState<ModelCategory>('text');
   const [provider, setProvider] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [sort, setSort] = useState<ModelSort>(savedSort);
+  const [freeOpen, setFreeOpen] = useState(false);
+  const changeSort = (next: ModelSort) => {
+    setSort(next);
+    localStorage.setItem(SORT_KEY, next);
+  };
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -138,9 +156,14 @@ const ModelPicker: React.FC<ModelPickerProps> = ({ models, value, onPick, onClos
     [searched],
   );
   const sections = useMemo(
-    () => modelSections(searched.filter((m) => inCategory(m, category))),
-    [searched, category],
+    () => modelSections(searched.filter((m) => !isFree(m) && inCategory(m, category)), sort),
+    [searched, category, sort],
   );
+  const free = useMemo(
+    () => sortModels(searched.filter((m) => isFree(m) && inCategory(m, category) && (!provider || m.owned_by === provider)), sort),
+    [searched, category, provider, sort],
+  );
+  const scored = useMemo(() => all.some((m) => m.scores), [all]);
   const providers = useMemo(() => modelSections(all).map((s) => s.provider), [all]);
   const visible = provider ? sections.filter((s) => s.provider === provider) : sections;
 
@@ -212,6 +235,21 @@ const ModelPicker: React.FC<ModelPickerProps> = ({ models, value, onPick, onClos
                 </button>
               ))}
             </div>
+            <label className="flex items-center gap-1.5 text-xs text-gray-400">
+              Sort by
+              <select
+                value={sort}
+                onChange={(e) => changeSort(e.target.value as ModelSort)}
+                title={MODEL_SORTS.find((s) => s.id === sort)?.hint}
+                className="rounded-md border border-[#2d2d2d] bg-[#212121] px-2 py-1 text-xs text-gray-200 outline-none focus:ring-1 focus:ring-emerald-500"
+              >
+                {MODEL_SORTS.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div className="flex flex-wrap gap-1">
               {[null, ...providers].map((p) => (
                 <button
@@ -285,8 +323,67 @@ const ModelPicker: React.FC<ModelPickerProps> = ({ models, value, onPick, onClos
             );
           })}
 
-          {visible.length === 0 && !custom && <p className="py-10 text-center text-sm text-gray-500">No models match.</p>}
+          {free.length > 0 && (
+            <section>
+              <button
+                type="button"
+                onClick={() => setFreeOpen((open) => !open)}
+                aria-expanded={freeOpen}
+                className="mb-2 inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-gray-400 hover:text-gray-200"
+              >
+                <ChevronDown className={`h-3.5 w-3.5 transition ${freeOpen ? '' : '-rotate-90'}`} />
+                Free (for testing) <span className="font-normal text-gray-600">{free.length}</span>
+              </button>
+              {freeOpen && (
+                <>
+                  <p className="mb-2 text-xs text-amber-300/80">
+                    Free models usually have low usage limits and lower quality, and some providers may use the conversations.
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {free.map((m) => (
+                      <ModelCard key={m.id} model={m} selected={m.id === value} onPick={() => onPick(m.id)} />
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          {visible.length === 0 && free.length === 0 && !custom && (
+            <p className="py-10 text-center text-sm text-gray-500">No models match.</p>
+          )}
         </div>
+        {scored && (
+          <div className="space-y-0.5 border-t border-[#2d2d2d] px-4 py-2 text-[11px] text-gray-500">
+            <p>
+              <span className="font-medium text-gray-400">IQ</span> = Artificial Analysis Intelligence Index (0-100): the
+              model's average over reasoning, knowledge, math and coding benchmarks. Higher is better.
+            </p>
+            <p>
+              Scores:{' '}
+              <a href="https://artificialanalysis.ai/" target="_blank" rel="noopener noreferrer" className="underline hover:text-emerald-400">
+                Artificial Analysis
+              </a>
+              , via{' '}
+              <a href="https://openrouter.ai/models" target="_blank" rel="noopener noreferrer" className="underline hover:text-emerald-400">
+                OpenRouter
+              </a>
+              . Full rankings:{' '}
+              <a
+                href="https://artificialanalysis.ai/leaderboards/models"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline hover:text-emerald-400"
+              >
+                Artificial Analysis leaderboard
+              </a>{' '}
+              ·{' '}
+              <a href="https://openrouter.ai/rankings" target="_blank" rel="noopener noreferrer" className="underline hover:text-emerald-400">
+                OpenRouter rankings
+              </a>
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -333,6 +430,14 @@ const ModelCard: React.FC<{ model: ModelInfo; selected: boolean; onPick: () => v
         {drawsImages(m) && (
           <span className="rounded bg-fuchsia-500/15 px-1.5 py-0.5 text-[10px] font-medium uppercase text-fuchsia-300" title={IMAGE_OUTPUT_NOTICE}>
             image output
+          </span>
+        )}
+        {m.scores?.intelligence != null && (
+          <span
+            className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300"
+            title="Artificial Analysis Intelligence Index (0-100)"
+          >
+            IQ {m.scores.intelligence}
           </span>
         )}
         {takesNoTools(m) && (

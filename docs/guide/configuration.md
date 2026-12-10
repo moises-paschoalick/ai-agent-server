@@ -90,6 +90,7 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_MAX_TOOL_ROUNDS` | `10` | server-side tool rounds per user message before stopping |
 | `PORT` | `8080` | HTTP port (platforms such as Railway set it) |
 | `AGENT_<PROVIDER>_MODELS` | (empty) | models of that provider listed by `GET /models`, comma-separated (`AGENT_OPENAI_MODELS`, `AGENT_ANTHROPIC_MODELS`, `AGENT_GEMINI_MODELS`, `AGENT_OPENROUTER_MODELS`, `AGENT_XAI_MODELS`) |
+| `AGENT_MODEL_SCORES` | `openrouter` | scores (intelligence, weekly top) and, when the provider gives none, the price of the models served directly by OpenAI, Anthropic, Gemini and xAI, from the same model on OpenRouter's public model list (no key); `off` = no such call |
 | `AGENT_RUN_EXPIRES` | `600s` | how long a `/v1` run may wait in `requires_action` before it becomes `expired` |
 | `AGENT_CHAT_SYSTEM_PROMPT` | (empty) | initial system prompt of `/chat` (changeable with `PUT /system-prompt`) |
 

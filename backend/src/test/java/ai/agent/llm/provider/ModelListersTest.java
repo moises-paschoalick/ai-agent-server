@@ -3,6 +3,7 @@ package ai.agent.llm.provider;
 import ai.agent.llm.DiscoveredModel;
 import ai.agent.llm.ModelListException;
 import ai.agent.llm.ModelPricing;
+import ai.agent.llm.ModelScores;
 import ai.agent.llm.ProviderSettings;
 import com.sun.net.httpserver.HttpServer;
 import dev.langchain4j.model.catalog.ModelDescription;
@@ -87,6 +88,44 @@ class ModelListersTest {
                 new DiscoveredModel("x/painter", null, null, 0, false, List.of("text"), List.of("image")));
         assertThat(requests).containsExactly("/api/v1/models");
         assertThat(headers.getFirst().get("Authorization")).containsExactly("Bearer secret-key-123");
+    }
+
+    @Test
+    void openRouterBenchmarksGiveIntelligenceAndTheWeeklyTopGivesPopularity() {
+        answers.put("/api/v1/models", """
+                {"data":[
+                  {"id":"a/smart","benchmarks":{"artificial_analysis":{"intelligence_index":65,"coding_index":null}}},
+                  {"id":"b/unscored","benchmarks":{"artificial_analysis":{"intelligence_index":null}}},
+                  {"id":"c/no-benchmarks"}
+                ]}""");
+        answers.put("/api/v1/models?sort=most-popular", """
+                {"data":[{"id":"b/unscored"},{"id":"x/other"},{"id":"a/smart"}]}""");
+
+        List<DiscoveredModel> models = new OpenAiCompatibleProviderFactory().modelLister(settings()).listModels();
+
+        assertThat(models).extracting(DiscoveredModel::scores).containsExactly(
+                new ModelScores(65, 3), new ModelScores(null, 1), null);
+        assertThat(requests).containsExactly("/api/v1/models", "/api/v1/models?sort=most-popular");
+        assertThat(headers.get(1).get("Authorization")).containsExactly("Bearer secret-key-123");
+    }
+
+    @Test
+    void failedWeeklyTopLeavesPopularityOut() {
+        answers.put("/api/v1/models", """
+                {"data":[{"id":"a/smart","benchmarks":{"artificial_analysis":{"intelligence_index":65}}}]}""");
+
+        assertThat(new OpenAiCompatibleProviderFactory().modelLister(settings()).listModels())
+                .extracting(DiscoveredModel::scores).containsExactly(new ModelScores(65, null));
+    }
+
+    @Test
+    void listWithoutBenchmarksIsAskedOnce() {
+        answers.put("/api/v1/models", """
+                {"data":[{"id":"gpt-5.4-mini"}]}""");
+
+        new OpenAiCompatibleProviderFactory().modelLister(settings()).listModels();
+
+        assertThat(requests).containsExactly("/api/v1/models");
     }
 
     @Test

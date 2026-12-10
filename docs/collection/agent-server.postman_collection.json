@@ -386,6 +386,67 @@
           ]
         },
         {
+          "id": "2bdb237e-51c7-5671-a276-f7934a7580af",
+          "name": "List audio models",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/models/audio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models",
+                "audio"
+              ]
+            },
+            "description": "Curated transcription and speech models, recommended first, for the model fields of the chat files and of the channels. Any other model name can still be used."
+          },
+          "response": [
+            {
+              "id": "8b9140f3-658e-5480-9e77-6fa76b2e5368",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/models/audio",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "models",
+                    "audio"
+                  ]
+                },
+                "description": "Curated transcription and speech models, recommended first, for the model fields of the chat files and of the channels. Any other model name can still be used."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"transcription\": [\n    {\n      \"id\": \"openai:gpt-4o-mini-transcribe\",\n      \"recommended\": true,\n      \"note\": \"Low cost and accurate: the default choice.\"\n    }\n  ],\n  \"speech\": [\n    {\n      \"id\": \"openai:gpt-4o-mini-tts\",\n      \"recommended\": true,\n      \"note\": \"Natural voice that follows tone instructions: the default choice.\"\n    }\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "id": "f5e2de75-ebeb-5e84-b521-b77b59f3e73b",
           "name": "Get global model",
           "request": {
@@ -2484,7 +2545,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"openai:gpt-5.4-mini\",\n      \"object\": \"model\",\n      \"created\": 1773700000,\n      \"owned_by\": \"openai\",\n      \"display_name\": null,\n      \"context_window\": null,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\"\n      ],\n      \"output_modalities\": null,\n      \"supports_tools\": null,\n      \"pricing\": null\n    },\n    {\n      \"id\": \"fast\",\n      \"object\": \"model\",\n      \"created\": 0,\n      \"owned_by\": \"alias\",\n      \"display_name\": \"openrouter:google/gemini-3-flash-preview\",\n      \"context_window\": 1048576,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ],\n      \"output_modalities\": [\n        \"text\"\n      ],\n      \"supports_tools\": true,\n      \"pricing\": {\n        \"input\": 0.5,\n        \"output\": 3\n      }\n    },\n    {\n      \"id\": \"openrouter:google/gemini-3-flash-preview\",\n      \"object\": \"model\",\n      \"created\": 1765000000,\n      \"owned_by\": \"openrouter\",\n      \"display_name\": \"Google: Gemini 3 Flash Preview\",\n      \"context_window\": 1048576,\n      \"favorite\": false,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ],\n      \"output_modalities\": [\n        \"text\"\n      ],\n      \"supports_tools\": true,\n      \"pricing\": {\n        \"input\": 0.5,\n        \"output\": 3\n      }\n    }\n  ]\n}"
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"openai:gpt-5.4-mini\",\n      \"object\": \"model\",\n      \"created\": 1773700000,\n      \"owned_by\": \"openai\",\n      \"display_name\": null,\n      \"context_window\": null,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\"\n      ],\n      \"output_modalities\": null,\n      \"supports_tools\": null,\n      \"pricing\": null,\n      \"scores\": {\n        \"intelligence\": 48,\n        \"popularity\": 12\n      }\n    },\n    {\n      \"id\": \"fast\",\n      \"object\": \"model\",\n      \"created\": 0,\n      \"owned_by\": \"alias\",\n      \"display_name\": \"openrouter:google/gemini-3-flash-preview\",\n      \"context_window\": 1048576,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ],\n      \"output_modalities\": [\n        \"text\"\n      ],\n      \"supports_tools\": true,\n      \"pricing\": {\n        \"input\": 0.5,\n        \"output\": 3\n      },\n      \"scores\": {\n        \"intelligence\": 60,\n        \"popularity\": 4\n      }\n    },\n    {\n      \"id\": \"openrouter:google/gemini-3-flash-preview\",\n      \"object\": \"model\",\n      \"created\": 1765000000,\n      \"owned_by\": \"openrouter\",\n      \"display_name\": \"Google: Gemini 3 Flash Preview\",\n      \"context_window\": 1048576,\n      \"favorite\": false,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ],\n      \"output_modalities\": [\n        \"text\"\n      ],\n      \"supports_tools\": true,\n      \"pricing\": {\n        \"input\": 0.5,\n        \"output\": 3\n      },\n      \"scores\": {\n        \"intelligence\": 60,\n        \"popularity\": 4\n      }\n    }\n  ],\n  \"scores_info\": {\n    \"sources\": [\n      {\n        \"name\": \"Artificial Analysis\",\n        \"url\": \"https://artificialanalysis.ai/\"\n      },\n      {\n        \"name\": \"OpenRouter\",\n        \"url\": \"https://openrouter.ai/models\"\n      }\n    ]\n  }\n}"
             }
           ],
           "event": [

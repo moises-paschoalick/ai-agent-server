@@ -4,6 +4,7 @@ import ai.agent.llm.CallOptions;
 import ai.agent.llm.LlmProvider;
 import ai.agent.llm.DiscoveredModel;
 import ai.agent.llm.ModelPricing;
+import ai.agent.llm.ModelScores;
 import ai.agent.llm.LlmProviderFactory;
 import ai.agent.llm.ModelLister;
 import ai.agent.llm.ProviderSettings;
@@ -41,7 +42,7 @@ public class StubProviderFactory implements LlmProviderFactory {
     public ModelLister modelLister(ProviderSettings settings) {
         return () -> List.of(
                 new DiscoveredModel("stub-model", "Stub Model", 1000, 1700000000L, true, List.of("text", "image"),
-                        null, null, new ModelPricing(0.1, 0.4)),
+                        null, null, new ModelPricing(0.1, 0.4), new ModelScores(65, 3)),
                 new DiscoveredModel("discovered-chat", null, null, 0, true, null, List.of("text", "image"), false),
                 new DiscoveredModel("stub-embedding", null, null, 0, false));
     }

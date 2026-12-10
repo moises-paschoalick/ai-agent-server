@@ -78,7 +78,7 @@ The test script of each create request saves the returned id, so the next reques
 The collection is ordered as a flow that runs top to bottom (the OpenAPI file keeps a by-resource order):
 
 1. **Health and diagnostics**: Health check → Random joke (LLM check) → Joke on a topic (LLM check)
-2. **Settings**: List models → Get global model → Set global model → Get system prompt → Set system prompt
+2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
 3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Get media → List thread ids → List thread summaries → Delete thread
 4. **Tools catalog**: List tools → Generate tool with AI → Create tool → Get tool → Update tool
 5. **Models (/v1)**: List models (v1)
@@ -218,6 +218,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Chat (sync API) | `GET` | `/media/{mediaId}` | Get media |
 | Chat (sync API) | `DELETE` | `/threads/{conversationId}` | Delete thread |
 | Settings | `GET` | `/models` | List models |
+| Settings | `GET` | `/models/audio` | List audio models |
 | Settings | `GET` | `/model` | Get global model |
 | Settings | `PUT` | `/model` | Set global model |
 | Settings | `GET` | `/system-prompt` | Get system prompt |
@@ -901,7 +902,43 @@ curl -X GET "$BASE_URL/models" \
 ]
 ```
 
-### 9.2 Get global model
+### 9.2 List audio models
+
+`GET /models/audio` · requires `Authorization: Bearer`
+
+Curated transcription and speech models, recommended first, for the model fields of the chat files and of the channels. Any other model name can still be used.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/models/audio" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "transcription": [
+    {
+      "id": "openai:gpt-4o-mini-transcribe",
+      "recommended": true,
+      "note": "Low cost and accurate: the default choice."
+    }
+  ],
+  "speech": [
+    {
+      "id": "openai:gpt-4o-mini-tts",
+      "recommended": true,
+      "note": "Natural voice that follows tone instructions: the default choice."
+    }
+  ]
+}
+```
+
+### 9.3 Get global model
 
 `GET /model` · requires `Authorization: Bearer`
 
@@ -924,7 +961,7 @@ curl -X GET "$BASE_URL/model" \
 }
 ```
 
-### 9.3 Set global model
+### 9.4 Set global model
 
 `PUT /model` · requires `Authorization: Bearer`
 
@@ -959,7 +996,7 @@ curl -X PUT "$BASE_URL/model" \
 }
 ```
 
-### 9.4 Get system prompt
+### 9.5 Get system prompt
 
 `GET /system-prompt` · requires `Authorization: Bearer`
 
@@ -982,7 +1019,7 @@ curl -X GET "$BASE_URL/system-prompt" \
 }
 ```
 
-### 9.5 Set system prompt
+### 9.6 Set system prompt
 
 `PUT /system-prompt` · requires `Authorization: Bearer`
 
@@ -1482,7 +1519,11 @@ curl -X GET "$BASE_URL/v1/models" \
       ],
       "output_modalities": null,
       "supports_tools": null,
-      "pricing": null
+      "pricing": null,
+      "scores": {
+        "intelligence": 48,
+        "popularity": 12
+      }
     },
     {
       "id": "fast",
@@ -1504,6 +1545,10 @@ curl -X GET "$BASE_URL/v1/models" \
       "pricing": {
         "input": 0.5,
         "output": 3
+      },
+      "scores": {
+        "intelligence": 60,
+        "popularity": 4
       }
     },
     {
@@ -1526,9 +1571,25 @@ curl -X GET "$BASE_URL/v1/models" \
       "pricing": {
         "input": 0.5,
         "output": 3
+      },
+      "scores": {
+        "intelligence": 60,
+        "popularity": 4
       }
     }
-  ]
+  ],
+  "scores_info": {
+    "sources": [
+      {
+        "name": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/"
+      },
+      {
+        "name": "OpenRouter",
+        "url": "https://openrouter.ai/models"
+      }
+    ]
+  }
 }
 ```
 

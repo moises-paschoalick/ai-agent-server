@@ -1,6 +1,6 @@
 import type { Edge, Node } from '@xyflow/react';
 import { formatDuration } from './files';
-import type { AudioReply, Channel, ChannelMessage, ChannelMessagePage } from '../types';
+import type { AudioModel, AudioModels, AudioReply, Channel, ChannelMessage, ChannelMessagePage } from '../types';
 
 export type Step = 'message' | 'run' | 'output';
 export type Tone = 'ok' | 'active' | 'error' | 'idle';
@@ -149,6 +149,20 @@ export interface ChannelForm {
 /** Suggestions only: GET /v1/models does not list audio models, and any name can be typed. */
 export const TRANSCRIPTION_MODELS = ['openai:gpt-4o-mini-transcribe', 'openai:gpt-4o-transcribe', 'openai:whisper-1'];
 export const SPEECH_MODELS = ['openai:gpt-4o-mini-tts', 'openai:tts-1', 'openai:tts-1-hd'];
+/** Used until GET /models/audio answers, or when it fails: the first of each list is the recommended one. */
+export const FALLBACK_AUDIO_MODELS: AudioModels = {
+  transcription: TRANSCRIPTION_MODELS.map((id, i) => ({ id, recommended: i === 0, note: '' })),
+  speech: SPEECH_MODELS.map((id, i) => ({ id, recommended: i === 0, note: '' })),
+};
+
+/** Datalist options: the id, labelled "Recommended" and the note. */
+export function audioOptions(models: AudioModel[]): { value: string; label: string }[] {
+  return models.map((m) => ({
+    value: m.id,
+    label: [m.recommended ? 'Recommended' : '', m.note].filter(Boolean).join(' · '),
+  }));
+}
+
 export const SPEECH_VOICES = ['alloy', 'ash', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer'];
 
 export function toChannelForm(channel: Channel | null, assistantId: string | null): ChannelForm {

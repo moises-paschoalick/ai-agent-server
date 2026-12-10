@@ -173,12 +173,18 @@ export type ModelCategory = 'all' | 'text' | 'image' | 'ocr';
 /** Vision models known for reading documents and text in images, besides any id containing "ocr". */
 const OCR_MODELS = /ocr|qwen[^/]*-vl|pixtral|gemini-(2\.5|3)|gpt-5|claude-(sonnet|opus)|mistral-(medium|small)-3/i;
 
-/** Categories of a model: "image" reads images, "ocr" is an image model good at text in images, "text" reads text only. */
+/**
+ * Categories of a model: "text" replies in text only (no generated images, what a bot needs), "image"
+ * reads images, "ocr" is good at text in images and documents.
+ */
 export function modelCategories(m: ModelInfo): Exclude<ModelCategory, 'all'>[] {
   const image = (m.input_modalities ?? []).includes('image');
   const ocr = /ocr/i.test(m.id) || (image && OCR_MODELS.test(m.id));
-  if (!image) return ocr ? ['text', 'ocr'] : ['text'];
-  return ocr ? ['image', 'ocr'] : ['image'];
+  const categories: Exclude<ModelCategory, 'all'>[] = [];
+  if (!drawsImages(m)) categories.push('text');
+  if (image) categories.push('image');
+  if (ocr) categories.push('ocr');
+  return categories;
 }
 
 /** The model also returns images; the API uses only its text reply. */
@@ -216,18 +222,56 @@ export function inCategory(m: ModelInfo, category: ModelCategory): boolean {
   return category === 'all' || modelCategories(m).includes(category);
 }
 
+export type ModelSort = 'value' | 'quality' | 'popular' | 'price';
+
+export const MODEL_SORTS: { id: ModelSort; label: string; hint: string }[] = [
+  { id: 'value', label: 'Best value', hint: 'Intelligence per dollar' },
+  { id: 'quality', label: 'Quality', hint: 'Intelligence index, best first' },
+  { id: 'popular', label: 'Popular', hint: "OpenRouter's weekly top" },
+  { id: 'price', label: 'Price', hint: 'Cheapest first (input + output per 1M tokens)' },
+];
+
+/** Input and output price weighted 3 to 1, as Artificial Analysis blends them. */
+function blendedPrice(m: ModelInfo): number | null {
+  return m.pricing ? (3 * m.pricing.input + m.pricing.output) / 4 : null;
+}
+
+/** The value a sort orders by, lower first; Infinity when unknown, so the model goes last. */
+function sortKey(m: ModelInfo, sort: ModelSort): number {
+  const intelligence = m.scores?.intelligence ?? null;
+  switch (sort) {
+    case 'quality':
+      return intelligence === null ? Infinity : -intelligence;
+    case 'popular':
+      return m.scores?.popularity ?? Infinity;
+    case 'value': {
+      const price = blendedPrice(m);
+      return intelligence === null || price === null || price === 0 ? Infinity : -intelligence / price;
+    }
+    default:
+      return priceOf(m);
+  }
+}
+
+/** Both prices are zero: usually for testing, with low limits. */
+export function isFree(m: ModelInfo): boolean {
+  return !!m.pricing && m.pricing.input === 0 && m.pricing.output === 0;
+}
+
 /**
  * Favorites in their order; then the models that answer only in text before those that also return
- * images; in each group the cheapest first (input + output, unknown price last), then the newest, then by id.
+ * images; in each group by the chosen sort (unknown values last), then the newest, then by id.
  */
-export function sortModels(models: ModelInfo[]): ModelInfo[] {
+export function sortModels(models: ModelInfo[], sort: ModelSort = 'price'): ModelInfo[] {
   return models
     .map((m, i) => ({ m, i }))
     .sort((a, b) => {
       if (a.m.favorite !== b.m.favorite) return a.m.favorite ? -1 : 1;
       if (a.m.favorite) return a.i - b.i;
       if (drawsImages(a.m) !== drawsImages(b.m)) return drawsImages(a.m) ? 1 : -1;
-      if (priceOf(a.m) !== priceOf(b.m)) return priceOf(a.m) < priceOf(b.m) ? -1 : 1;
+      const ka = sortKey(a.m, sort);
+      const kb = sortKey(b.m, sort);
+      if (ka !== kb) return ka < kb ? -1 : 1;
       const byDate = (b.m.created ?? 0) - (a.m.created ?? 0);
       return byDate !== 0 ? byDate : a.m.id.localeCompare(b.m.id);
     })
@@ -240,7 +284,7 @@ export interface ModelSection {
 }
 
 /** One section per `owned_by` (aliases first, then in order of appearance), each sorted by `sortModels`. */
-export function modelSections(models: ModelInfo[]): ModelSection[] {
+export function modelSections(models: ModelInfo[], sort: ModelSort = 'price'): ModelSection[] {
   const byProvider = new Map<string, ModelInfo[]>();
   for (const m of models) {
     const list = byProvider.get(m.owned_by) ?? [];
@@ -248,7 +292,7 @@ export function modelSections(models: ModelInfo[]): ModelSection[] {
     byProvider.set(m.owned_by, list);
   }
   const providers = [...byProvider.keys()].sort((a, b) => (a === 'alias' ? -1 : b === 'alias' ? 1 : 0));
-  return providers.map((provider) => ({ provider, models: sortModels(byProvider.get(provider)!) }));
+  return providers.map((provider) => ({ provider, models: sortModels(byProvider.get(provider)!, sort) }));
 }
 
 const PROVIDERS: Record<string, { label: string; site?: string; model?: (name: string) => string }> = {

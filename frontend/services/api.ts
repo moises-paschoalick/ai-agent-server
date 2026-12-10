@@ -1,7 +1,7 @@
 // Every call goes to /api on this origin; the proxy (Vite in dev, nginx in the container)
 // forwards it to the backend and adds the API key, which never reaches the browser.
 import { readSse } from './sse';
-import type { Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, MessageFile, ModelInfo } from '../types';
+import type { AudioModels, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, MessageFile, ModelInfo } from '../types';
 
 const BASE_URL = '/api';
 
@@ -164,6 +164,9 @@ export const apiService = {
 
   /** GET /v1/models: favorites first, then the models discovered from the providers. */
   listModels: async (): Promise<ModelInfo[]> => (await request<{ data: ModelInfo[] }>('/v1/models')).data ?? [],
+
+  /** GET /models/audio: curated transcription and speech models, recommended first. */
+  listAudioModels: () => request<AudioModels>('/models/audio'),
 
   getCurrentModel: () => request<{ model: string }>('/model'),
 

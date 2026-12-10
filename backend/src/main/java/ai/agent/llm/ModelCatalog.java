@@ -59,7 +59,8 @@ public class ModelCatalog {
                     target == null ? null : target.inputModalities(),
                     target == null ? null : target.outputModalities(),
                     target == null ? null : target.supportsTools(),
-                    target == null ? null : target.pricing()));
+                    target == null ? null : target.pricing(),
+                    target == null ? null : target.scores()));
         });
         declared().forEach((providerId, provider) -> provider.models().forEach(model -> {
             String id = providerId + ":" + model;
@@ -90,6 +91,6 @@ public class ModelCatalog {
                 ? new ModelEntry(id, providerId, null, null, 0, favorite)
                 : new ModelEntry(id, providerId, known.displayName(), known.contextWindow(), known.created(), favorite,
                         known.inputModalities(), known.outputModalities(),
-                        known.supportsTools(), known.pricing());
+                        known.supportsTools(), known.pricing(), known.scores());
     }
 }

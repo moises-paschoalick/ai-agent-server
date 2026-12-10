@@ -569,6 +569,32 @@ paths:
               - anthropic:claude-sonnet-4-5
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /models/audio:
+    get:
+      tags:
+      - Settings
+      operationId: listAudioModels
+      summary: List audio models
+      description: Curated transcription and speech models, recommended first, for the model fields of the chat files and
+        of the channels. Any other model name can still be used.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AudioModels'
+              example:
+                transcription:
+                - id: openai:gpt-4o-mini-transcribe
+                  recommended: true
+                  note: 'Low cost and accurate: the default choice.'
+                speech:
+                - id: openai:gpt-4o-mini-tts
+                  recommended: true
+                  note: 'Natural voice that follows tone instructions: the default choice.'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /model:
     get:
       tags:
@@ -1025,6 +1051,9 @@ paths:
                   output_modalities: null
                   supports_tools: null
                   pricing: null
+                  scores:
+                    intelligence: 48
+                    popularity: 12
                 - id: fast
                   object: model
                   created: 0
@@ -1042,6 +1071,9 @@ paths:
                   pricing:
                     input: 0.5
                     output: 3
+                  scores:
+                    intelligence: 60
+                    popularity: 4
                 - id: openrouter:google/gemini-3-flash-preview
                   object: model
                   created: 1765000000
@@ -1059,6 +1091,15 @@ paths:
                   pricing:
                     input: 0.5
                     output: 3
+                  scores:
+                    intelligence: 60
+                    popularity: 4
+                scores_info:
+                  sources:
+                  - name: Artificial Analysis
+                    url: https://artificialanalysis.ai/
+                  - name: OpenRouter
+                    url: https://openrouter.ai/models
         '401':
           $ref: '#/components/responses/Unauthorized'
   /v1/assistants:
@@ -3725,6 +3766,23 @@ components:
           - input
           - output
           description: Price from the provider (OpenRouter); null when unknown or variable.
+        scores:
+          nullable: true
+          type: object
+          properties:
+            intelligence:
+              type: integer
+              nullable: true
+              description: Artificial Analysis Intelligence Index (0-100), as OpenRouter's model list gives it.
+            popularity:
+              type: integer
+              nullable: true
+              description: Position in OpenRouter's weekly top (1 = most used).
+          required:
+          - intelligence
+          - popularity
+          description: How the model ranks, read live from OpenRouter (for OpenAI, Anthropic, Gemini and xAI models, from
+            the same model on OpenRouter's public list unless `AGENT_MODEL_SCORES=off`); null when unknown.
       required:
       - id
       - object
@@ -3737,6 +3795,7 @@ components:
       - output_modalities
       - supports_tools
       - pricing
+      - scores
     ModelList:
       type: object
       properties:
@@ -3748,10 +3807,58 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Model'
+        scores_info:
+          nullable: true
+          type: object
+          properties:
+            sources:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  url:
+                    type: string
+                required:
+                - name
+                - url
+          required:
+          - sources
+          description: Sources of `scores`, to credit them; null when no model has scores.
       required:
       - object
       - data
+      - scores_info
       description: Not paginated, like OpenAI's list of models.
+    AudioModel:
+      type: object
+      properties:
+        id:
+          type: string
+        recommended:
+          type: boolean
+        note:
+          type: string
+      required:
+      - id
+      - recommended
+      - note
+    AudioModels:
+      type: object
+      properties:
+        transcription:
+          type: array
+          items:
+            $ref: '#/components/schemas/AudioModel'
+        speech:
+          type: array
+          items:
+            $ref: '#/components/schemas/AudioModel'
+      required:
+      - transcription
+      - speech
+      description: Curated by the project, recommended first.
     SystemPrompt:
       type: object
       properties:

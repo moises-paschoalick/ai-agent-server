@@ -1,0 +1,12 @@
+{
+  "transcription": [
+    {"id": "openai:gpt-4o-mini-transcribe", "recommended": true, "note": "Low cost and accurate: the default choice."},
+    {"id": "openai:gpt-4o-transcribe", "recommended": false, "note": "More accurate, costs more."},
+    {"id": "openai:whisper-1", "recommended": false, "note": "Older model, for setups that still need it."}
+  ],
+  "speech": [
+    {"id": "openai:gpt-4o-mini-tts", "recommended": true, "note": "Natural voice that follows tone instructions: the default choice."},
+    {"id": "openai:tts-1", "recommended": false, "note": "Fast and low cost, less natural."},
+    {"id": "openai:tts-1-hd", "recommended": false, "note": "Higher quality than tts-1, slower."}
+  ]
+}

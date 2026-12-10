@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { channelBody, mediaLabel, refreshMessages, stepsOf, toChannelForm, toFlow, toneOf } from './flow';
+import {
+  FALLBACK_AUDIO_MODELS,
+  TRANSCRIPTION_MODELS,
+  audioOptions,
+  channelBody,
+  mediaLabel,
+  refreshMessages,
+  stepsOf,
+  toChannelForm,
+  toFlow,
+  toneOf,
+} from './flow';
 import type { Channel, ChannelMessage } from '../types';
 
 const channel: Channel = {
@@ -105,5 +116,24 @@ describe('flow', () => {
       transcription_model: null, image_model: null, read_pdf: false, keep_files: false, audio_reply: 'never',
     });
     expect(channelBody({ ...form, token: ' 1:a ', groupId: ' -100 ' })).toMatchObject({ bot_token: '1:a', required_group_id: '-100' });
+  });
+});
+
+describe('audio model suggestions', () => {
+  it('labels the recommended models and keeps the order', () => {
+    expect(
+      audioOptions([
+        { id: 'openai:best', recommended: true, note: 'Low cost.' },
+        { id: 'openai:old', recommended: false, note: '' },
+      ]),
+    ).toEqual([
+      { value: 'openai:best', label: 'Recommended · Low cost.' },
+      { value: 'openai:old', label: '' },
+    ]);
+  });
+
+  it('falls back to the built-in lists, the first recommended', () => {
+    expect(FALLBACK_AUDIO_MODELS.transcription[0]).toMatchObject({ id: TRANSCRIPTION_MODELS[0], recommended: true });
+    expect(FALLBACK_AUDIO_MODELS.speech.filter((m) => m.recommended)).toHaveLength(1);
   });
 });
