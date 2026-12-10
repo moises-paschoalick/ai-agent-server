@@ -1,5 +1,6 @@
 package ai.agent.engine;
 
+import lombok.extern.slf4j.Slf4j;
 import ai.agent.audit.AuditEvent;
 import ai.agent.audit.AuditLog;
 import ai.agent.common.Ids;
@@ -11,6 +12,7 @@ import ai.agent.llm.StreamCancelledException;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.StoredMessage;
 import ai.agent.memory.ToolCall;
+import ai.agent.llm.ToolSupport;
 import ai.agent.tools.SchemaConverter;
 import ai.agent.media.MediaItem;
 import ai.agent.media.MediaResolver;
@@ -42,8 +44,12 @@ import java.util.stream.Collectors;
  * and repeats, and stops on text, on client (dynamic) tool calls, on the round limit or on a
  * typed failure. Everything that happens is recorded in the conversation. With a stream listener
  * in the context, model calls stream and their text reaches it as it is generated; a cancelled
- * stream throws {@link StreamCancelledException} and leaves no answer in the conversation.
+ * stream throws {@link StreamCancelledException} and leaves no answer in the conversation. A model
+ * that takes no tools gets none of the system and internal tools, and a run with declared tools
+ * fails with {@code tools_not_supported}; when the provider refuses tools, the model is remembered
+ * and the call is repeated once without them.
  */
+@Slf4j
 @Component
 public class AgentRunner {
 
@@ -57,11 +63,13 @@ public class AgentRunner {
     private final MediaResolver media;
     private final InternalToolExecutor internalTools;
     private final MediaStore mediaStore;
+    private final ToolSupport toolSupport;
 
     @Autowired
     public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
                        @Value("${agent.engine.max-tool-rounds:10}") int maxToolRounds, AuditLog audit,
-                       MediaResolver media, InternalToolExecutor internalTools, MediaStore mediaStore) {
+                       MediaResolver media, InternalToolExecutor internalTools, MediaStore mediaStore,
+                       ToolSupport toolSupport) {
         this.conversations = conversations;
         this.gateway = gateway;
         this.systemTools = systemTools;
@@ -70,13 +78,14 @@ public class AgentRunner {
         this.media = media;
         this.internalTools = internalTools;
         this.mediaStore = mediaStore;
+        this.toolSupport = toolSupport;
     }
 
     /** Without media nor internal tools (tests). */
     public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
                        int maxToolRounds, AuditLog audit) {
         this(conversations, gateway, systemTools, maxToolRounds, audit, MediaResolver.inlineOnly(),
-                InternalToolExecutor.none(), null);
+                InternalToolExecutor.none(), null, ToolSupport.none());
     }
 
     /** Without an audit trail (tests). */
@@ -87,13 +96,21 @@ public class AgentRunner {
     public RunOutcome run(String threadId, RunConfig config, RunContext ctx) {
         conversations.messages(threadId);
 
+        boolean declared = !config.tools().isEmpty();
+        boolean refuses = toolSupport.refusesTools(config.model());
+        if (declared && refuses) {
+            return LlmFailures.toolsNotSupported(null);
+        }
         List<ToolSpecification> tools = new ArrayList<>(config.tools());
-        systemTools.definitions().stream()
-                .filter(t -> config.systemTools().allows(t.name()))
-                .forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
-        internalTools.definitions().stream()
-                .filter(t -> config.internalTools().allows(t.name()))
-                .forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
+        if (!refuses) {
+            systemTools.definitions().stream()
+                    .filter(t -> config.systemTools().allows(t.name()))
+                    .forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
+            internalTools.definitions().stream()
+                    .filter(t -> config.internalTools().allows(t.name()))
+                    .forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
+        }
+        boolean retriedWithoutTools = false;
         Set<String> dynamicNames = config.tools().stream().map(ToolSpecification::name).collect(Collectors.toSet());
 
         int rounds = ctx.initialRounds();
@@ -127,7 +144,21 @@ public class AgentRunner {
                 auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "cancelled", null);
                 throw e;
             } catch (RuntimeException e) {
-                RunOutcome failure = LlmFailures.classify(e, usage);
+                if (!tools.isEmpty() && ToolSupport.isRefusal(e)) {
+                    toolSupport.markRefused(config.model());
+                    if (declared || retriedWithoutTools) {
+                        auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "error",
+                                LlmFailures.TOOLS_NOT_SUPPORTED);
+                        return LlmFailures.toolsNotSupported(usage);
+                    }
+                    log.info("Model {} takes no tools; calling it again without the system tools", config.model());
+                    auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "error",
+                            LlmFailures.TOOLS_NOT_SUPPORTED);
+                    tools.clear();
+                    retriedWithoutTools = true;
+                    continue;
+                }
+                RunOutcome failure = LlmFailures.classify(e, usage, config.model());
                 auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "error",
                         failure instanceof RunOutcome.FailedOutcome f ? f.code() : "server_error");
                 return failure;

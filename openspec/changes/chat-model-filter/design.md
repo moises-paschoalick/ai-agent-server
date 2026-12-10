@@ -29,6 +29,10 @@
 - **O aviso fica no front, a partir do dado.** A etiqueta e o aviso aparecem em `ModelSelect` quando `output_modalities` contém `image`. O texto do aviso está na spec, em inglês, como o resto da interface.
 - **Mascarar com as chaves reais.** Um `SecretMasker` com as chaves de API dos provedores ativos troca cada ocorrência por `***` e corta o texto em 500 caracteres. Por segurança, também mascara valores depois de `key=` e `Bearer `, para cobrir chaves que o servidor não conhece. O `ProviderRegistry` registra as chaves ao subir.
   - Alternativa descartada: um regex genérico de "parece chave". Deixaria passar formatos novos e apagaria partes úteis da mensagem.
+- **Suporte a tools: dado da descoberta mais o que o servidor aprende.** O OpenRouter informa `supported_parameters`; sem `tools` ali, o modelo fica com `supportsTools=false`. Os outros provedores ficam `null`. Como o dado pode estar errado (o `gemini-nano-banana-3` diz aceitar e recusa), uma recusa do provedor que fala de tools ou function calling marca o modelo como sem suporte, em memória, até o servidor reiniciar. A consulta usa só a lista já em cache da descoberta, para não atrasar o chat.
+  - Sem suporte e sem tools declaradas: a execução vai sem as tools do sistema e internas; com a recusa vinda do provedor, repete a chamada uma vez assim.
+  - Sem suporte e com tools declaradas: falha `tools_not_supported` (HTTP 400), "This model does not support tools. Remove the assistant's tools or choose another model."
+  - Alternativa descartada: tirar também as tools declaradas. O assistant pararia de funcionar como foi configurado, sem que o cliente soubesse.
 - **Modelo no log.** Um `classify(e, usage, model)` passa o modelo para o log; a forma sem modelo continua para o `ToolGenerator`. O log fica `Language model call failed: <modelo> <Tipo>: <mensagem mascarada>`.
 
 ## Risks / Trade-offs

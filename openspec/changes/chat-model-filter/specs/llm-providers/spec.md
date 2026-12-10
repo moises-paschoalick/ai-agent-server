@@ -30,3 +30,14 @@ Um modelo que recebe imagem ou arquivo e responde em texto SHALL continuar na li
 #### Scenario: Modelo que lê imagem e PDF
 - **WHEN** o `openrouter` publica um modelo com entrada `text`, `image` e `file` e saída só `text`
 - **THEN** o modelo entra na listagem, com as modalidades de entrada `text`, `image` e `file`
+
+### Requirement: Suporte a tools descoberto
+Quando o provedor informa os parâmetros aceitos por um modelo, a descoberta SHALL guardar se ele aceita tools. Sem essa informação, o suporte fica desconhecido.
+
+#### Scenario: Modelo sem tools no OpenRouter
+- **WHEN** o `openrouter` publica um modelo cujo `supported_parameters` não tem `tools`
+- **THEN** o modelo entra na listagem marcado como sem suporte a tools
+
+#### Scenario: Provedor que não informa
+- **WHEN** o provedor não informa os parâmetros aceitos
+- **THEN** o suporte a tools do modelo fica desconhecido

@@ -35,12 +35,12 @@ public class StubProviderFactory implements LlmProviderFactory {
         return TYPE;
     }
 
-    /** Fixed published list: two chat models (one also the default) and an embedding model. */
+    /** Fixed published list: two chat models (one also the default, one that also draws and takes no tools) and an embedding model. */
     @Override
     public ModelLister modelLister(ProviderSettings settings) {
         return () -> List.of(
                 new DiscoveredModel("stub-model", "Stub Model", 1000, 1700000000L, true, List.of("text", "image")),
-                new DiscoveredModel("discovered-chat", null, null, 0, true),
+                new DiscoveredModel("discovered-chat", null, null, 0, true, null, List.of("text", "image"), false),
                 new DiscoveredModel("stub-embedding", null, null, 0, false));
     }
 

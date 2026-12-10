@@ -101,6 +101,17 @@ public class ModelDiscovery {
         return result;
     }
 
+    /** The model from the cached list of its provider, without querying; null when not known yet. */
+    public DiscoveredModel cached(String providerId, String name) {
+        Entry entry = entries.get(providerId);
+        if (entry == null) {
+            return null;
+        }
+        synchronized (entry) {
+            return entry.models.stream().filter(m -> m.name().equals(name)).findFirst().orElse(null);
+        }
+    }
+
     /** Chat models of one provider, or null when the query failed (already logged, without secrets). */
     private List<DiscoveredModel> fetch(String id, ModelLister lister) {
         try {

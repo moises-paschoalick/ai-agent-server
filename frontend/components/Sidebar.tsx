@@ -217,6 +217,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               models={availableModels}
               value={model}
               onChange={changeModel}
+              hasTools={tools.some(t => !t.is_system)}
               className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm"
             />
           </div>

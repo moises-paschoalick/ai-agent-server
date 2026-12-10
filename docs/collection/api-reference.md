@@ -183,6 +183,7 @@ Outside `/v1` errors are `{"error": {"message", "code"}}`; under `/v1` they foll
 | Status | code | When |
 |---|---|---|
 | 400 | `invalid_request` | missing or invalid field (`param` names it under `/v1`) |
+| 400 | `tools_not_supported` | the model takes no tools and the assistant (or the global settings) declares some |
 | 401 | `invalid_api_key` | missing or wrong API key |
 | 404 | `not_found` | unknown thread, run, assistant, message, tool or route |
 | 405 | `method_not_allowed` | wrong HTTP method |
@@ -1478,7 +1479,9 @@ curl -X GET "$BASE_URL/v1/models" \
       "input_modalities": [
         "text",
         "image"
-      ]
+      ],
+      "output_modalities": null,
+      "supports_tools": null
     },
     {
       "id": "fast",
@@ -1492,7 +1495,11 @@ curl -X GET "$BASE_URL/v1/models" \
         "text",
         "image",
         "file"
-      ]
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_tools": true
     },
     {
       "id": "openrouter:google/gemini-3-flash-preview",
@@ -1506,7 +1513,11 @@ curl -X GET "$BASE_URL/v1/models" \
         "text",
         "image",
         "file"
-      ]
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_tools": true
     }
   ]
 }

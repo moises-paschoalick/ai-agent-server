@@ -62,23 +62,26 @@ class ModelListersTest {
     }
 
     @Test
-    void openRouterStyleListKeepsNameContextInputsAndTellsChatByOutputModalities() {
+    void openRouterStyleListKeepsNameContextModalitiesAndTellsChatByOutputModalities() {
         answers.put("/api/v1/models", """
                 {"data":[
                   {"id":"google/gemini-3-flash-preview","name":"Google: Gemini 3 Flash Preview","created":1765000000,
-                   "context_length":1048576,"architecture":{"input_modalities":["text","image","file"],"output_modalities":["text"]}},
+                   "context_length":1048576,"architecture":{"input_modalities":["text","image","file"],"output_modalities":["text"]},
+                   "supported_parameters":["temperature","tools","tool_choice"]},
                   {"id":"google/gemini-3-pro-image","name":"Image","context_length":131072,
-                   "architecture":{"output_modalities":["image","text"]}},
-                  {"id":"x/music","architecture":{"output_modalities":["audio"]}}
+                   "architecture":{"output_modalities":["image","text"]},"supported_parameters":["temperature"]},
+                  {"id":"x/music","architecture":{"output_modalities":["audio"]}},
+                  {"id":"x/painter","architecture":{"input_modalities":["text"],"output_modalities":["image"]}}
                 ]}""");
 
         List<DiscoveredModel> models = new OpenAiCompatibleProviderFactory().modelLister(settings()).listModels();
 
         assertThat(models).containsExactly(
                 new DiscoveredModel("google/gemini-3-flash-preview", "Google: Gemini 3 Flash Preview", 1048576, 1765000000L, true,
-                        List.of("text", "image", "file")),
-                new DiscoveredModel("google/gemini-3-pro-image", "Image", 131072, 0, true),
-                new DiscoveredModel("x/music", null, null, 0, false));
+                        List.of("text", "image", "file"), List.of("text"), true),
+                new DiscoveredModel("google/gemini-3-pro-image", "Image", 131072, 0, true, null, List.of("image", "text"), false),
+                new DiscoveredModel("x/music", null, null, 0, false, null, List.of("audio")),
+                new DiscoveredModel("x/painter", null, null, 0, false, List.of("text"), List.of("image")));
         assertThat(requests).containsExactly("/api/v1/models");
         assertThat(headers.getFirst().get("Authorization")).containsExactly("Bearer secret-key-123");
     }
@@ -90,13 +93,16 @@ class ModelListersTest {
                   {"id":"gpt-5.4-mini","object":"model","created":1,"owned_by":"openai"},
                   {"id":"text-embedding-3-small","created":2},
                   {"id":"whisper-1"},{"id":"tts-1-hd"},{"id":"dall-e-3"},{"id":"omni-moderation-latest"},
-                  {"id":"gpt-4o"},{"id":"o3-mini"},{"id":"grok-4"},{"id":"grok-3"}
+                  {"id":"gpt-4o"},{"id":"o3-mini"},{"id":"grok-4"},{"id":"grok-3"},
+                  {"id":"gpt-image-1"},{"id":"imagen-4"},{"id":"grok-2-image"}
                 ]}""");
 
         List<DiscoveredModel> models = new OpenAiCompatibleProviderFactory().modelLister(settings()).listModels();
 
-        assertThat(models).filteredOn(DiscoveredModel::chat).extracting(DiscoveredModel::name).containsExactly("gpt-5.4-mini", "gpt-4o", "o3-mini", "grok-4", "grok-3");
-        assertThat(models).hasSize(10);
+        assertThat(models).filteredOn(DiscoveredModel::chat).extracting(DiscoveredModel::name).containsExactly("gpt-5.4-mini", "gpt-4o", "o3-mini", "grok-4", "grok-3", "grok-2-image");
+        assertThat(models).hasSize(13);
+        assertThat(models).filteredOn(m -> m.outputModalities() != null).containsExactly(
+                new DiscoveredModel("grok-2-image", null, null, 0, true, null, List.of("text", "image")));
         assertThat(models.getFirst()).isEqualTo(new DiscoveredModel("gpt-5.4-mini", null, null, 1, true, List.of("text", "image")));
         assertThat(models).filteredOn(m -> m.inputModalities() != null).extracting(DiscoveredModel::name)
                 .containsExactly("gpt-5.4-mini", "gpt-4o", "grok-4");
@@ -159,6 +165,19 @@ class ModelListersTest {
                 new DiscoveredModel("gemini-3-flash", "Gemini 3 Flash", 1000, 0, true, List.of("text", "image")),
                 new DiscoveredModel("text-embedding-004", null, null, 0, false),
                 new DiscoveredModel("aqa", null, null, 0, true));
+    }
+
+    @Test
+    void geminiDropsImagenAndMarksTheImageModels() {
+        GeminiModelLister lister = new GeminiModelLister(() -> List.of(
+                ModelDescription.builder().provider(ModelProvider.GOOGLE_AI_GEMINI).name("gemini-2.5-flash").type(ModelType.CHAT).build(),
+                ModelDescription.builder().provider(ModelProvider.GOOGLE_AI_GEMINI).name("gemini-2.5-flash-image").type(ModelType.CHAT).build(),
+                ModelDescription.builder().provider(ModelProvider.GOOGLE_AI_GEMINI).name("imagen-4").type(ModelType.CHAT).build()));
+
+        assertThat(lister.listModels()).containsExactly(
+                new DiscoveredModel("gemini-2.5-flash", null, null, 0, true, List.of("text", "image")),
+                new DiscoveredModel("gemini-2.5-flash-image", null, null, 0, true, List.of("text", "image"), List.of("text", "image")),
+                new DiscoveredModel("imagen-4", null, null, 0, false));
     }
 
     @Test

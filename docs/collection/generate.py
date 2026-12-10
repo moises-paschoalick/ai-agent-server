@@ -52,6 +52,7 @@ Outside `/v1` errors are `{"error": {"message", "code"}}`; under `/v1` they foll
 | Status | code | When |
 |---|---|---|
 | 400 | `invalid_request` | missing or invalid field (`param` names it under `/v1`) |
+| 400 | `tools_not_supported` | the model takes no tools and the assistant (or the global settings) declares some |
 | 401 | `invalid_api_key` | missing or wrong API key |
 | 404 | `not_found` | unknown thread, run, assistant, message, tool or route |
 | 405 | `method_not_allowed` | wrong HTTP method |
@@ -262,7 +263,16 @@ SCHEMAS = {
         "input_modalities": {"type": "array", "items": STR, "nullable": True,
                              "description": "What the model reads (`text`, `image`, `file`, ...): from the provider "
                                             "when it says (OpenRouter), else from the model family; null when unknown."},
-    }, ["id", "object", "created", "owned_by", "display_name", "context_window", "favorite", "input_modalities"]),
+        "output_modalities": {"type": "array", "items": STR, "nullable": True,
+                              "description": "What the model returns (`text`, `image`, ...); null when unknown. "
+                                             "Models that return no text are not listed; for one that also "
+                                             "returns images, only the text reply is used."},
+        "supports_tools": {**BOOL, "nullable": True,
+                           "description": "Whether the model takes tools (from OpenRouter's `supported_parameters`); "
+                                          "null when unknown. Without tools, runs leave the system tools out, and a "
+                                          "run with declared tools fails with `tools_not_supported`."},
+    }, ["id", "object", "created", "owned_by", "display_name", "context_window", "favorite", "input_modalities",
+        "output_modalities", "supports_tools"]),
     "ModelList": obj({"object": {"type": "string", "enum": ["list"]}, "data": {"type": "array", "items": S("Model")}},
                      ["object", "data"], "Not paginated, like OpenAI's list of models."),
     "SystemPrompt": obj({"system_prompt": STR}, ["system_prompt"]),
@@ -671,13 +681,14 @@ changed. `parameters` is a JSON Schema of type `object`.
              responses=[ok(S("ModelList"), {"object": "list", "data": [
                  {"id": "openai:gpt-5.4-mini", "object": "model", "created": 1773700000, "owned_by": "openai",
                   "display_name": None, "context_window": None, "favorite": True,
-                  "input_modalities": ["text", "image"]},
+                  "input_modalities": ["text", "image"], "output_modalities": None, "supports_tools": None},
                  {"id": "fast", "object": "model", "created": 0, "owned_by": "alias",
                   "display_name": "openrouter:google/gemini-3-flash-preview", "context_window": 1048576, "favorite": True,
-                  "input_modalities": ["text", "image", "file"]},
+                  "input_modalities": ["text", "image", "file"], "output_modalities": ["text"], "supports_tools": True},
                  {"id": "openrouter:google/gemini-3-flash-preview", "object": "model", "created": 1765000000,
                   "owned_by": "openrouter", "display_name": "Google: Gemini 3 Flash Preview",
-                  "context_window": 1048576, "favorite": False, "input_modalities": ["text", "image", "file"]}]})]),
+                  "context_window": 1048576, "favorite": False, "input_modalities": ["text", "image", "file"],
+                  "output_modalities": ["text"], "supports_tools": True}]})]),
     ]),
     ("Assistants (/v1)", "Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.", [
         dict(id="createAssistant", name="Create assistant", method="POST", path="/v1/assistants",

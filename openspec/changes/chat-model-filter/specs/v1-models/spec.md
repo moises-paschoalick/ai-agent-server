@@ -10,3 +10,14 @@ Cada item da listagem SHALL ter `output_modalities`: a lista do que o modelo dev
 #### Scenario: Modelo sem informação
 - **WHEN** o modelo é só declarado na configuração, ou o provedor não informa a saída
 - **THEN** o item tem `output_modalities` `null`
+
+### Requirement: Suporte a tools do modelo
+Cada item da listagem SHALL ter `supports_tools`: `true` ou `false` quando o provedor informa, ou `null` quando não se sabe.
+
+#### Scenario: Modelo sem suporte
+- **WHEN** a descoberta do `openrouter` traz um modelo sem `tools` nos parâmetros aceitos
+- **THEN** o item tem `supports_tools` `false`
+
+#### Scenario: Modelo declarado
+- **WHEN** o modelo é só declarado na configuração
+- **THEN** o item tem `supports_tools` `null`

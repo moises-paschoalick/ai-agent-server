@@ -56,7 +56,9 @@ public class ModelCatalog {
             DiscoveredModel target = known.get(alias.model());
             entries.putIfAbsent(name, new ModelEntry(name, ALIAS_OWNER, alias.model(),
                     target == null ? null : target.contextWindow(), 0, true,
-                    target == null ? null : target.inputModalities()));
+                    target == null ? null : target.inputModalities(),
+                    target == null ? null : target.outputModalities(),
+                    target == null ? null : target.supportsTools()));
         });
         declared().forEach((providerId, provider) -> provider.models().forEach(model -> {
             String id = providerId + ":" + model;
@@ -86,6 +88,7 @@ public class ModelCatalog {
         return known == null
                 ? new ModelEntry(id, providerId, null, null, 0, favorite)
                 : new ModelEntry(id, providerId, known.displayName(), known.contextWindow(), known.created(), favorite,
-                        known.inputModalities());
+                        known.inputModalities(), known.outputModalities(),
+                        known.supportsTools());
     }
 }

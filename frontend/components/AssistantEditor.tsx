@@ -7,6 +7,7 @@ import ModelSelect from './ModelSelect';
 import { AssistantForm, ModelInfo } from '../types';
 import { apiService } from '../services/api';
 import {
+  declaresClientTools,
   TEMPERATURE_VALUES,
   TOP_P_VALUES,
   appendTool,
@@ -164,7 +165,13 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
           </div>
           <div>
             <Label>Model</Label>
-            <ModelSelect models={models} value={form.model} onChange={set('model')} className={inputClass} />
+            <ModelSelect
+              models={models}
+              value={form.model}
+              onChange={set('model')}
+              className={inputClass}
+              hasTools={declaresClientTools(form.tools, systemTools.map((t) => t.name))}
+            />
           </div>
         </div>
 

@@ -136,6 +136,10 @@ export interface ModelInfo {
   created?: number;
   /** What the model reads ("text", "image", "file"...); null when the provider does not say. */
   input_modalities?: string[] | null;
+  /** What the model returns ("text", "image"...); null when the provider does not say. Only the text is used. */
+  output_modalities?: string[] | null;
+  /** Whether the model takes tools; null when the provider does not say. */
+  supports_tools?: boolean | null;
 }
 
 /** A step of a channel message, or the connection of a channel; `error` says why it failed. */

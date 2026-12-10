@@ -13,6 +13,10 @@ import {
   mediaSrc,
   mergeHistory,
   replyImages,
+  declaresClientTools,
+  drawsImages,
+  noToolsNotice,
+  takesNoTools,
   inCategory,
   modelCategories,
   modelPage,
@@ -136,6 +140,32 @@ describe('mappers', () => {
       ['openai', ['openai:gpt-5.4-mini', 'openai:gpt-5.5']],
       ['openrouter', ['openrouter:google/gemini-3-flash-preview', 'openrouter:meta-llama/llama-3.3-70b-instruct:free']],
     ]);
+  });
+
+  it('warns only for models that also return images', () => {
+    expect(drawsImages({ ...llama, output_modalities: ['text', 'image'] })).toBe(true);
+    expect(drawsImages({ ...llama, output_modalities: ['text'] })).toBe(false);
+    expect(drawsImages({ ...llama, output_modalities: null })).toBe(false);
+    expect(drawsImages(llama)).toBe(false);
+    expect(drawsImages(null)).toBe(false);
+  });
+
+  it('warns about models that take no tools, asking to remove declared tools', () => {
+    const noTools = { ...llama, supports_tools: false };
+    expect(takesNoTools(noTools)).toBe(true);
+    expect(takesNoTools({ ...llama, supports_tools: null })).toBe(false);
+    expect(takesNoTools(llama)).toBe(false);
+    expect(noToolsNotice(noTools, false)).toBe('This model does not support tools, so the system tools are left out.');
+    expect(noToolsNotice(noTools, true)).toBe("This model does not support tools. Remove the assistant's tools or choose another model.");
+    expect(noToolsNotice({ ...llama, supports_tools: true }, true)).toBeNull();
+  });
+
+  it('tells declared client tools from system tools in the editor JSON', () => {
+    const fn = (name: string) => ({ type: 'function', function: { name } });
+    expect(declaresClientTools(JSON.stringify([fn('get_current_datetime')]), ['get_current_datetime'])).toBe(false);
+    expect(declaresClientTools(JSON.stringify([fn('get_order_status')]), ['get_current_datetime'])).toBe(true);
+    expect(declaresClientTools('[]', [])).toBe(false);
+    expect(declaresClientTools('not json', [])).toBe(false);
   });
 
   it('tells text, image and OCR models apart by their inputs and family', () => {

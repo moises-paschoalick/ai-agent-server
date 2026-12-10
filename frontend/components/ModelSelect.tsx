@@ -2,8 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, ExternalLink, Search, Star, X } from 'lucide-react';
 import { ModelInfo } from '../types';
 import {
+  IMAGE_OUTPUT_NOTICE,
   ModelCategory,
+  drawsImages,
   filterModels,
+  noToolsNotice,
+  takesNoTools,
   formatContext,
   inCategory,
   modelCategories,
@@ -38,14 +42,19 @@ interface ModelSelectProps {
   value: string;
   onChange: (model: string) => void;
   className?: string;
+  /** The assistant (or the global settings) declares tools of its own. */
+  hasTools?: boolean;
 }
 
 /**
  * Model selector (GET /v1/models): a field showing the current model that opens a picker with
  * search, category filters (text, image, OCR), the main models of each provider in a 3-column grid
- * with "Show all", and links to each model's page on the provider's site.
+ * with "Show all", and links to each model's page on the provider's site. Models that also return
+ * images carry an "image output" tag, and choosing one shows that only the text reply is used; models
+ * that take no tools carry a "no tools" tag, with a warning that asks to remove the tools when
+ * {@code hasTools}.
  */
-const ModelSelect: React.FC<ModelSelectProps> = ({ models, value, onChange, className = '' }) => {
+const ModelSelect: React.FC<ModelSelectProps> = ({ models, value, onChange, className = '', hasTools = false }) => {
   const [open, setOpen] = useState(false);
   const current = models.find((m) => m.id === value) ?? (value ? modelFromId(value) : null);
 
@@ -75,6 +84,10 @@ const ModelSelect: React.FC<ModelSelectProps> = ({ models, value, onChange, clas
         )}
         <ChevronDown className="w-4 h-4 shrink-0 text-gray-500" />
       </button>
+      {drawsImages(current) && <p className="mt-1 text-xs text-amber-300/80">{IMAGE_OUTPUT_NOTICE}</p>}
+      {noToolsNotice(current, hasTools) && (
+        <p className={`mt-1 text-xs ${hasTools ? 'text-red-400' : 'text-amber-300/80'}`}>{noToolsNotice(current, hasTools)}</p>
+      )}
       {open && (
         <ModelPicker
           models={models}
@@ -315,6 +328,16 @@ const ModelCard: React.FC<{ model: ModelInfo; selected: boolean; onPick: () => v
             {c === 'ocr' ? 'OCR' : c}
           </span>
         ))}
+        {drawsImages(m) && (
+          <span className="rounded bg-fuchsia-500/15 px-1.5 py-0.5 text-[10px] font-medium uppercase text-fuchsia-300" title={IMAGE_OUTPUT_NOTICE}>
+            image output
+          </span>
+        )}
+        {takesNoTools(m) && (
+          <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-medium uppercase text-red-300" title="This model does not support tools.">
+            no tools
+          </span>
+        )}
         {context && <span className="text-[11px] text-gray-500">{context} ctx</span>}
         {page && (
           <a

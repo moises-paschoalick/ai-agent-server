@@ -2,6 +2,7 @@ package ai.agent.llm;
 
 import ai.agent.configuration.AgentLlmProperties;
 import ai.agent.errors.ValidationException;
+import ai.agent.security.SecretMasker;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -38,6 +39,7 @@ public class ProviderRegistry {
             }
             declaredTypes.put(id, provider.type());
             if (provider.active()) {
+                SecretMasker.register(provider.apiKey());
                 ProviderSettings settings = settings(provider, properties);
                 active.put(id, factory.create(id, settings));
                 ModelLister lister = properties.discovers(id) ? factory.modelLister(settings) : null;

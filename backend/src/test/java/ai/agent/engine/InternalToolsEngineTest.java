@@ -176,7 +176,7 @@ class InternalToolsEngineTest {
     @Test
     void internalToolRoundsCountInTheRoundLimit() {
         AgentRunner limited = new AgentRunner(conversations, gateway, systemTools, 1, AuditLog.discarding(), resolver,
-                internalTools, media);
+                internalTools, media, ai.agent.llm.ToolSupport.none());
         model.enqueueToolCalls(call("c1", "generate_image", "{\"prompt\":\"a\"}"));
         model.enqueueToolCalls(call("c2", "generate_image", "{\"prompt\":\"b\"}"));
 

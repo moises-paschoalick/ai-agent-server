@@ -181,6 +181,37 @@ export function modelCategories(m: ModelInfo): Exclude<ModelCategory, 'all'>[] {
   return ocr ? ['image', 'ocr'] : ['image'];
 }
 
+/** The model also returns images; the API uses only its text reply. */
+export function drawsImages(m: ModelInfo | null): boolean {
+  return (m?.output_modalities ?? []).includes('image');
+}
+
+/** Shown under the selector when the chosen model also returns images. */
+export const IMAGE_OUTPUT_NOTICE = 'This model also generates images, but only its text reply is used here.';
+
+/** The provider says the model takes no tools. */
+export function takesNoTools(m: ModelInfo | null): boolean {
+  return m?.supports_tools === false;
+}
+
+/** Warning for a model that takes no tools: the system tools are left out, and declared tools make the run fail. */
+export function noToolsNotice(m: ModelInfo | null, hasTools: boolean): string | null {
+  if (!takesNoTools(m)) return null;
+  return hasTools
+    ? "This model does not support tools. Remove the assistant's tools or choose another model."
+    : 'This model does not support tools, so the system tools are left out.';
+}
+
+/** The tools JSON of the editor declares a tool that is not a system tool; false when the JSON is not a valid list. */
+export function declaresClientTools(toolsJson: string, systemNames: string[]): boolean {
+  try {
+    const tools = JSON.parse(toolsJson);
+    return Array.isArray(tools) && tools.some((t: any) => !systemNames.includes(t?.function?.name));
+  } catch {
+    return false;
+  }
+}
+
 export function inCategory(m: ModelInfo, category: ModelCategory): boolean {
   return category === 'all' || modelCategories(m).includes(category);
 }

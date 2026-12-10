@@ -13,7 +13,9 @@ import java.util.function.Supplier;
 
 /**
  * Gemini models through LangChain4j's catalog, which already follows the pages and tells chat
- * ({@code generateContent}) from embedding models. The "gemini-" models all read images.
+ * ({@code generateContent}) from embedding models. The "gemini-" models all read images; the
+ * "gemini-*-image" ones also return images, and the "imagen-" ones only draw, so they are not chat
+ * models even when the catalog does not say.
  */
 final class GeminiModelLister implements ModelLister {
 
@@ -49,7 +51,8 @@ final class GeminiModelLister implements ModelLister {
         String displayName = m.displayName() == null || m.displayName().equals(m.name()) ? null : m.displayName();
         return new DiscoveredModel(m.name(), displayName, m.maxInputTokens(),
                 m.createdAt() == null ? 0 : m.createdAt().getEpochSecond(),
-                m.type() == null || !NOT_CHAT.contains(m.type()),
-                m.name().startsWith("gemini-") ? ModelListHttp.TEXT_IMAGE : null);
+                !m.name().startsWith("imagen") && (m.type() == null || !NOT_CHAT.contains(m.type())),
+                m.name().startsWith("gemini-") ? ModelListHttp.TEXT_IMAGE : null,
+                OpenAiCompatibleModelLister.DRAWS.matcher(m.name()).find() ? ModelListHttp.TEXT_IMAGE : null);
     }
 }

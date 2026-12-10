@@ -193,6 +193,7 @@ Routes under `/v1/` use the OpenAI format (`type`: `invalid_request_error`, `rat
 | Status | `code` |
 | --- | --- |
 | 400 | `invalid_request` |
+| 400 | `tools_not_supported` |
 | 401 | `invalid_api_key` |
 | 404 | `not_found` |
 | 405 | `method_not_allowed` |

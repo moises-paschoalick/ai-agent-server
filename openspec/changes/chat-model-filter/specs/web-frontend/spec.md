@@ -10,3 +10,14 @@ No seletor de modelo, os itens com `image` em `output_modalities` SHALL ter uma 
 #### Scenario: Modelo só de texto
 - **WHEN** o modelo escolhido tem `output_modalities` `null` ou `["text"]`
 - **THEN** o seletor não mostra o aviso
+
+### Requirement: Aviso de modelo sem suporte a tools
+No seletor de modelo, os itens com `supports_tools` `false` SHALL ter uma etiqueta "no tools". Com um desses modelos escolhido, o seletor SHALL avisar "This model does not support tools, so the system tools are left out." e, quando o assistant ou a configuração global tiver tools, "This model does not support tools. Remove the assistant's tools or choose another model."
+
+#### Scenario: Assistant com tools
+- **WHEN** o assistant tem tools e o usuário escolhe um modelo com `supports_tools` `false`
+- **THEN** o seletor pede para tirar as tools ou escolher outro modelo
+
+#### Scenario: Sem tools
+- **WHEN** não há tools e o modelo escolhido tem `supports_tools` `false`
+- **THEN** o seletor avisa que as tools do sistema ficam de fora, e o chat funciona

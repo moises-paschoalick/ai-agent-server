@@ -136,7 +136,7 @@ public class MediaReader {
             record(scope, operation, model, start, null, "error", e.getCode());
             throw new MediaException(e.getMessage());
         } catch (RuntimeException e) {
-            var failure = LlmFailures.classify(e, null);
+            var failure = LlmFailures.classify(e, null, model);
             record(scope, operation, model, start, null, "error", failure.code());
             throw new MediaException(describe(model, e, failure.message()), failure.code());
         }
