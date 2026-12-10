@@ -1,6 +1,6 @@
 # 04. Chaves geradas pelo servidor
 
-- **Mudança:** [`zero-config-secrets`](../../openspec/changes/zero-config-secrets/proposal.md)
+- **Mudança:** [`zero-config-secrets`](../../openspec/changes/archive/2026-12-10-zero-config-secrets/proposal.md)
 - **Origem:** [08-revision-adjusts-version-01.md](08-revision-adjusts-version-01.md)
 - **Ordem sugerida:** 3ª
 - **Depende de:** nenhuma
@@ -11,7 +11,7 @@
 - [x] Specs, design e tasks (`/opsx:propose zero-config-secrets`)
 - [x] Implementação (`/opsx:apply zero-config-secrets`)
 - [x] Conferência dos itens abaixo
-- [ ] Arquivamento (`/opsx:archive zero-config-secrets`)
+- [x] Arquivamento (`/opsx:archive zero-config-secrets`)
 
 ## Itens do PRD
 

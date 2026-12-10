@@ -246,7 +246,7 @@ Ordem por risco e esforço. Nada desta seção está implementado. A origem de c
 
 ### P1. Proteger o playground
 
-**Por que primeiro:** a mudança [`zero-config-secrets`](../openspec/changes/zero-config-secrets/proposal.md) faz o playground funcionar sem configurar nenhuma chave. Hoje, sem chaves, tudo responde 401, e isso protege por acidente. Depois dela, um playground sem senha fica usável por quem o alcançar. As duas mudanças precisam sair juntas.
+**Por que primeiro:** a mudança [`zero-config-secrets`](../openspec/changes/archive/2026-12-10-zero-config-secrets/proposal.md) faz o playground funcionar sem configurar nenhuma chave. Hoje, sem chaves, tudo responde 401, e isso protege por acidente. Depois dela, um playground sem senha fica usável por quem o alcançar. As duas mudanças precisam sair juntas.
 
 **O que muda:**
 
@@ -364,7 +364,7 @@ Não abra uma issue pública com os detalhes. O canal privado ainda precisa ser 
 
 ## Mudanças relacionadas
 
-- **[`zero-config-secrets`](../openspec/changes/zero-config-secrets/proposal.md)** (implementada): gera a chave do playground e a dos segredos quando não são definidas. As chaves geradas são aleatórias, gravadas com permissão `600`, ignoradas pelo Git e nunca aparecem em logs. O container do front recebe só a chave do playground. **Limite:** a chave dos segredos gerada fica junto dos dados, então quem copia o diretório inteiro decifra os tokens dos bots. Em produção, use `AGENT_SECRETS_KEY`.
+- **[`zero-config-secrets`](../openspec/changes/archive/2026-12-10-zero-config-secrets/proposal.md)** (implementada e arquivada): gera a chave do playground e a dos segredos quando não são definidas. As chaves geradas são aleatórias, gravadas com permissão `600`, ignoradas pelo Git e nunca aparecem em logs. O container do front recebe só a chave do playground. **Limite:** a chave dos segredos gerada fica junto dos dados, então quem copia o diretório inteiro decifra os tokens dos bots. Em produção, use `AGENT_SECRETS_KEY`.
 - **[`provider-keys-in-ui`](../openspec/changes/provider-keys-in-ui/proposal.md)** (só a proposta): chave do provedor definida pela tela, gravada cifrada e nunca devolvida inteira. Depende do P1, porque sem senha qualquer pessoa com acesso ao playground poderia trocá-la.
 
 ## Onde está no código
