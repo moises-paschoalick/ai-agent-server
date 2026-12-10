@@ -23,6 +23,7 @@ import {
   modelSections,
   providerSite,
   sortModels,
+  formatPrice,
   modelFromId,
   modelOptions,
   shortId,
@@ -125,6 +126,22 @@ describe('mappers', () => {
     expect(filterModels(all, 'flash preview')).toEqual([gemini]);
     expect(filterModels(all, '  ')).toEqual(all);
     expect(filterModels(all, 'nothing')).toEqual([]);
+  });
+
+  it('sorts text-only models first, then by price from the cheapest, unknown price last', () => {
+    const priced = (id: string, input: number, output: number) => ({ ...model(id, 'openrouter'), pricing: { input, output } });
+    const cheap = priced('openrouter:a/cheap', 0.1, 0.4);
+    const dear = priced('openrouter:a/dear', 0.3, 2.5);
+    const unpriced = model('openrouter:a/unpriced', 'openrouter');
+    const drawsCheap = { ...priced('openrouter:a/draws', 0.01, 0.01), output_modalities: ['text', 'image'] };
+    expect(sortModels([drawsCheap, unpriced, dear, cheap, fast])).toEqual([fast, cheap, dear, unpriced, drawsCheap]);
+  });
+
+  it('formats the price per 1M tokens', () => {
+    expect(formatPrice({ input: 0.3, output: 2.5 })).toBe('$0.3 / $2.5');
+    expect(formatPrice({ input: 0.075, output: 0.0123 })).toBe('$0.075 / $0.012');
+    expect(formatPrice({ input: 0, output: 0 })).toBe('Free');
+    expect(formatPrice(null)).toBeNull();
   });
 
   it('sorts favorites in their order, then the newest, then by id', () => {

@@ -21,3 +21,14 @@ No seletor de modelo, os itens com `supports_tools` `false` SHALL ter uma etique
 #### Scenario: Sem tools
 - **WHEN** não há tools e o modelo escolhido tem `supports_tools` `false`
 - **THEN** o seletor avisa que as tools do sistema ficam de fora, e o chat funciona
+
+### Requirement: Ordem dos modelos por texto e preço
+Em cada provedor do seletor, os modelos SHALL vir nesta ordem: favoritos, na ordem recebida; depois os que respondem só texto; depois os que também geram imagem. Em cada grupo, do menor ao maior preço (entrada + saída), com os sem preço no fim, e então do mais novo ao mais antigo. O card SHALL mostrar o preço de entrada e de saída por 1M tokens, quando conhecido.
+
+#### Scenario: Texto antes de imagem
+- **WHEN** o provedor tem um modelo de saída `["text","image"]` mais barato que um modelo só de texto
+- **THEN** o modelo só de texto vem antes
+
+#### Scenario: Mais barato primeiro
+- **WHEN** dois modelos só de texto custam 0.3 + 2.5 e 0.1 + 0.4 por 1M tokens, e um terceiro não tem preço
+- **THEN** a ordem é o de 0.1 + 0.4, o de 0.3 + 2.5 e por último o sem preço

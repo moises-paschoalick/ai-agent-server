@@ -2,10 +2,12 @@ package ai.agent.llm.provider;
 
 import ai.agent.llm.DiscoveredModel;
 import ai.agent.llm.ModelListException;
+import ai.agent.llm.ModelPricing;
 import ai.agent.llm.ModelLister;
 import ai.agent.llm.ProviderSettings;
 import tools.jackson.databind.JsonNode;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +21,8 @@ import java.util.regex.Pattern;
  * (OpenAI, xAI) the known vision families are marked text and image; without
  * {@code output_modalities} the chat models that also draw ({@code gemini-*-image},
  * {@code grok-*-image}) are marked text and image; the others stay unknown. With
- * {@code supported_parameters} (OpenRouter), a model without "tools" there does not take tools.
+ * {@code supported_parameters} (OpenRouter), a model without "tools" there does not take tools; with
+ * {@code pricing.prompt} and {@code pricing.completion} (per token, as text), the price per 1M tokens.
  */
 final class OpenAiCompatibleModelLister implements ModelLister {
 
@@ -59,7 +62,7 @@ final class OpenAiCompatibleModelLister implements ModelLister {
                 models.add(new DiscoveredModel(id, ModelListHttp.text(item, "name"),
                         ModelListHttp.integer(item, "context_length"),
                         ModelListHttp.epochSeconds(item, "created"), isChat(id, item), inputModalities(id, item),
-                        outputModalities(id, item), supportsTools(item)));
+                        outputModalities(id, item), supportsTools(item), pricing(item)));
             }
         }
         return models;
@@ -79,6 +82,32 @@ final class OpenAiCompatibleModelLister implements ModelLister {
             return output;
         }
         return DRAWS.matcher(id).find() ? ModelListHttp.TEXT_IMAGE : null;
+    }
+
+    /** Price per 1M tokens; null without both prices, or with a negative (variable) one. */
+    static ModelPricing pricing(JsonNode item) {
+        JsonNode pricing = item.get("pricing");
+        if (pricing == null || !pricing.isObject()) {
+            return null;
+        }
+        BigDecimal input = perMillion(pricing.get("prompt"));
+        BigDecimal output = perMillion(pricing.get("completion"));
+        if (input == null || output == null || input.signum() < 0 || output.signum() < 0) {
+            return null;
+        }
+        return new ModelPricing(input.doubleValue(), output.doubleValue());
+    }
+
+    private static BigDecimal perMillion(JsonNode value) {
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(value.isString() ? value.stringValue().strip() : value.toString())
+                    .movePointRight(6);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     static Boolean supportsTools(JsonNode item) {

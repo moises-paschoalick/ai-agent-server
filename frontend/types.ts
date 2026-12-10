@@ -140,6 +140,8 @@ export interface ModelInfo {
   output_modalities?: string[] | null;
   /** Whether the model takes tools; null when the provider does not say. */
   supports_tools?: boolean | null;
+  /** US$ per 1M tokens; null when the provider gives no fixed price. */
+  pricing?: { input: number; output: number } | null;
 }
 
 /** A step of a channel message, or the connection of a channel; `error` says why it failed. */

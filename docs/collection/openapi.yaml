@@ -1024,6 +1024,7 @@ paths:
                   - image
                   output_modalities: null
                   supports_tools: null
+                  pricing: null
                 - id: fast
                   object: model
                   created: 0
@@ -1038,6 +1039,9 @@ paths:
                   output_modalities:
                   - text
                   supports_tools: true
+                  pricing:
+                    input: 0.5
+                    output: 3
                 - id: openrouter:google/gemini-3-flash-preview
                   object: model
                   created: 1765000000
@@ -1052,6 +1056,9 @@ paths:
                   output_modalities:
                   - text
                   supports_tools: true
+                  pricing:
+                    input: 0.5
+                    output: 3
         '401':
           $ref: '#/components/responses/Unauthorized'
   /v1/assistants:
@@ -3704,6 +3711,20 @@ components:
           nullable: true
           description: Whether the model takes tools (from OpenRouter's `supported_parameters`); null when unknown. Without
             tools, runs leave the system tools out, and a run with declared tools fails with `tools_not_supported`.
+        pricing:
+          nullable: true
+          type: object
+          properties:
+            input:
+              type: number
+              description: US$ per 1M input (prompt) tokens.
+            output:
+              type: number
+              description: US$ per 1M output (reply) tokens.
+          required:
+          - input
+          - output
+          description: Price from the provider (OpenRouter); null when unknown or variable.
       required:
       - id
       - object
@@ -3715,6 +3736,7 @@ components:
       - input_modalities
       - output_modalities
       - supports_tools
+      - pricing
     ModelList:
       type: object
       properties:

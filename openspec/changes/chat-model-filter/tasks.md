@@ -21,6 +21,12 @@
 - [x] 5.4 No front, acrescentar `supports_tools` a `ModelInfo`, a etiqueta "no tools" no `ModelSelect` e o aviso, que pede para tirar as tools quando o assistant ou a configuração global tem tools. Testar a regra em `mappers`
 - [x] 5.5 Documentar `supports_tools` e `tools_not_supported` na coleção e no guia
 
+## 6. Ordem por texto e preço
+
+- [x] 6.1 Acrescentar `pricing` (`input` e `output` em US$ por 1M tokens) a `DiscoveredModel`, `ModelEntry` e ao item de `GET /v1/models`, preenchido pelo `pricing` do OpenRouter, com `null` sem preço ou com preço negativo. Testar no lister e no teste de `/v1/models`
+- [x] 6.2 No front, ordenar cada provedor por favoritos, depois só texto antes de quem também gera imagem, depois preço (entrada + saída) do menor ao maior, sem preço no fim, e mostrar o preço no card. Testar em `mappers`
+- [x] 6.3 Documentar `pricing` na coleção e a ordem no guia
+
 ## 4. Documentação e conferência
 
 - [x] 4.1 Acrescentar `output_modalities` em `docs/collection/generate.py`, regenerar a coleção e citar o aviso no guia do playground (inglês e português)

@@ -216,13 +216,18 @@ export function inCategory(m: ModelInfo, category: ModelCategory): boolean {
   return category === 'all' || modelCategories(m).includes(category);
 }
 
-/** Favorites in their order, then the newest, then by id. */
+/**
+ * Favorites in their order; then the models that answer only in text before those that also return
+ * images; in each group the cheapest first (input + output, unknown price last), then the newest, then by id.
+ */
 export function sortModels(models: ModelInfo[]): ModelInfo[] {
   return models
     .map((m, i) => ({ m, i }))
     .sort((a, b) => {
       if (a.m.favorite !== b.m.favorite) return a.m.favorite ? -1 : 1;
       if (a.m.favorite) return a.i - b.i;
+      if (drawsImages(a.m) !== drawsImages(b.m)) return drawsImages(a.m) ? 1 : -1;
+      if (priceOf(a.m) !== priceOf(b.m)) return priceOf(a.m) < priceOf(b.m) ? -1 : 1;
       const byDate = (b.m.created ?? 0) - (a.m.created ?? 0);
       return byDate !== 0 ? byDate : a.m.id.localeCompare(b.m.id);
     })
@@ -277,6 +282,22 @@ export function modelPage(m: ModelInfo): string | null {
 }
 
 /** 1048576 → "1M", 200000 → "200K". */
+/** Input + output price per 1M tokens; Infinity when unknown, so it sorts last. */
+function priceOf(m: ModelInfo): number {
+  return m.pricing ? m.pricing.input + m.pricing.output : Infinity;
+}
+
+function dollars(value: number): string {
+  return '$' + +value.toFixed(value > 0 && value < 0.1 ? 3 : 2);
+}
+
+/** "$0.3 / $2.5" (input / output per 1M tokens), "Free", or null when unknown. */
+export function formatPrice(pricing: ModelInfo['pricing']): string | null {
+  if (!pricing) return null;
+  if (pricing.input === 0 && pricing.output === 0) return 'Free';
+  return dollars(pricing.input) + ' / ' + dollars(pricing.output);
+}
+
 export function formatContext(tokens: number | null): string | null {
   if (!tokens) return null;
   if (tokens >= 1_000_000) return `${+(tokens / 1_000_000).toFixed(1)}M`;

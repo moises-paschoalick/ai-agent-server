@@ -33,6 +33,7 @@
   - Sem suporte e sem tools declaradas: a execução vai sem as tools do sistema e internas; com a recusa vinda do provedor, repete a chamada uma vez assim.
   - Sem suporte e com tools declaradas: falha `tools_not_supported` (HTTP 400), "This model does not support tools. Remove the assistant's tools or choose another model."
   - Alternativa descartada: tirar também as tools declaradas. O assistant pararia de funcionar como foi configurado, sem que o cliente soubesse.
+- **Preço em US$ por 1M tokens.** O OpenRouter manda `pricing.prompt` e `pricing.completion` por token, como texto; o servidor converte para 1M tokens, que é como os provedores mostram. Valor negativo (o `openrouter/auto`, de preço variável) ou ausente vira `null`. A ordem usa a soma de entrada e saída; o front decide a ordem, e a API só informa.
 - **Modelo no log.** Um `classify(e, usage, model)` passa o modelo para o log; a forma sem modelo continua para o `ToolGenerator`. O log fica `Language model call failed: <modelo> <Tipo>: <mensagem mascarada>`.
 
 ## Risks / Trade-offs

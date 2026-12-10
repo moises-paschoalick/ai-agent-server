@@ -9,6 +9,7 @@ import {
   noToolsNotice,
   takesNoTools,
   formatContext,
+  formatPrice,
   inCategory,
   modelCategories,
   modelFromId,
@@ -294,6 +295,7 @@ const ModelPicker: React.FC<ModelPickerProps> = ({ models, value, onPick, onClos
 const ModelCard: React.FC<{ model: ModelInfo; selected: boolean; onPick: () => void }> = ({ model: m, selected, onPick }) => {
   const page = modelPage(m);
   const context = formatContext(m.context_window);
+  const price = formatPrice(m.pricing);
   return (
     <div
       role="button"
@@ -339,6 +341,11 @@ const ModelCard: React.FC<{ model: ModelInfo; selected: boolean; onPick: () => v
           </span>
         )}
         {context && <span className="text-[11px] text-gray-500">{context} ctx</span>}
+        {price && (
+          <span className="text-[11px] text-gray-500" title="US$ per 1M tokens: input / output">
+            {price}
+          </span>
+        )}
         {page && (
           <a
             href={page}

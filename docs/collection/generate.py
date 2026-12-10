@@ -271,8 +271,12 @@ SCHEMAS = {
                            "description": "Whether the model takes tools (from OpenRouter's `supported_parameters`); "
                                           "null when unknown. Without tools, runs leave the system tools out, and a "
                                           "run with declared tools fails with `tools_not_supported`."},
+        "pricing": {"nullable": True, **obj({"input": {"type": "number", "description": "US$ per 1M input (prompt) tokens."},
+                        "output": {"type": "number", "description": "US$ per 1M output (reply) tokens."}},
+                       ["input", "output"],
+                       "Price from the provider (OpenRouter); null when unknown or variable.")},
     }, ["id", "object", "created", "owned_by", "display_name", "context_window", "favorite", "input_modalities",
-        "output_modalities", "supports_tools"]),
+        "output_modalities", "supports_tools", "pricing"]),
     "ModelList": obj({"object": {"type": "string", "enum": ["list"]}, "data": {"type": "array", "items": S("Model")}},
                      ["object", "data"], "Not paginated, like OpenAI's list of models."),
     "SystemPrompt": obj({"system_prompt": STR}, ["system_prompt"]),
@@ -681,14 +685,15 @@ changed. `parameters` is a JSON Schema of type `object`.
              responses=[ok(S("ModelList"), {"object": "list", "data": [
                  {"id": "openai:gpt-5.4-mini", "object": "model", "created": 1773700000, "owned_by": "openai",
                   "display_name": None, "context_window": None, "favorite": True,
-                  "input_modalities": ["text", "image"], "output_modalities": None, "supports_tools": None},
+                  "input_modalities": ["text", "image"], "output_modalities": None, "supports_tools": None, "pricing": None},
                  {"id": "fast", "object": "model", "created": 0, "owned_by": "alias",
                   "display_name": "openrouter:google/gemini-3-flash-preview", "context_window": 1048576, "favorite": True,
-                  "input_modalities": ["text", "image", "file"], "output_modalities": ["text"], "supports_tools": True},
+                  "input_modalities": ["text", "image", "file"], "output_modalities": ["text"], "supports_tools": True,
+                  "pricing": {"input": 0.5, "output": 3}},
                  {"id": "openrouter:google/gemini-3-flash-preview", "object": "model", "created": 1765000000,
                   "owned_by": "openrouter", "display_name": "Google: Gemini 3 Flash Preview",
                   "context_window": 1048576, "favorite": False, "input_modalities": ["text", "image", "file"],
-                  "output_modalities": ["text"], "supports_tools": True}]})]),
+                  "output_modalities": ["text"], "supports_tools": True, "pricing": {"input": 0.5, "output": 3}}]})]),
     ]),
     ("Assistants (/v1)", "Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.", [
         dict(id="createAssistant", name="Create assistant", method="POST", path="/v1/assistants",

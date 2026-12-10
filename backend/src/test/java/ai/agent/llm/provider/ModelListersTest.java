@@ -2,6 +2,7 @@ package ai.agent.llm.provider;
 
 import ai.agent.llm.DiscoveredModel;
 import ai.agent.llm.ModelListException;
+import ai.agent.llm.ModelPricing;
 import ai.agent.llm.ProviderSettings;
 import com.sun.net.httpserver.HttpServer;
 import dev.langchain4j.model.catalog.ModelDescription;
@@ -67,9 +68,11 @@ class ModelListersTest {
                 {"data":[
                   {"id":"google/gemini-3-flash-preview","name":"Google: Gemini 3 Flash Preview","created":1765000000,
                    "context_length":1048576,"architecture":{"input_modalities":["text","image","file"],"output_modalities":["text"]},
-                   "supported_parameters":["temperature","tools","tool_choice"]},
+                   "supported_parameters":["temperature","tools","tool_choice"],
+                   "pricing":{"prompt":"0.0000003","completion":"0.0000025"}},
                   {"id":"google/gemini-3-pro-image","name":"Image","context_length":131072,
-                   "architecture":{"output_modalities":["image","text"]},"supported_parameters":["temperature"]},
+                   "architecture":{"output_modalities":["image","text"]},"supported_parameters":["temperature"],
+                   "pricing":{"prompt":"-1","completion":"-1"}},
                   {"id":"x/music","architecture":{"output_modalities":["audio"]}},
                   {"id":"x/painter","architecture":{"input_modalities":["text"],"output_modalities":["image"]}}
                 ]}""");
@@ -78,7 +81,7 @@ class ModelListersTest {
 
         assertThat(models).containsExactly(
                 new DiscoveredModel("google/gemini-3-flash-preview", "Google: Gemini 3 Flash Preview", 1048576, 1765000000L, true,
-                        List.of("text", "image", "file"), List.of("text"), true),
+                        List.of("text", "image", "file"), List.of("text"), true, new ModelPricing(0.3, 2.5)),
                 new DiscoveredModel("google/gemini-3-pro-image", "Image", 131072, 0, true, null, List.of("image", "text"), false),
                 new DiscoveredModel("x/music", null, null, 0, false, null, List.of("audio")),
                 new DiscoveredModel("x/painter", null, null, 0, false, List.of("text"), List.of("image")));

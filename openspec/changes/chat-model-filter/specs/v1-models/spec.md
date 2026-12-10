@@ -21,3 +21,14 @@ Cada item da listagem SHALL ter `supports_tools`: `true` ou `false` quando o pro
 #### Scenario: Modelo declarado
 - **WHEN** o modelo é só declarado na configuração
 - **THEN** o item tem `supports_tools` `null`
+
+### Requirement: Preço do modelo
+Cada item da listagem SHALL ter `pricing`, com `input` e `output` em US$ por 1M tokens quando o provedor informa o preço, ou `null` quando não se sabe ou o preço é variável.
+
+#### Scenario: Preço do OpenRouter
+- **WHEN** o `openrouter` informa `pricing.prompt` `"0.0000003"` e `pricing.completion` `"0.0000025"`
+- **THEN** o item tem `pricing` `{"input":0.3,"output":2.5}`
+
+#### Scenario: Sem preço
+- **WHEN** o modelo é só declarado, ou o provedor não informa o preço, ou informa um preço negativo
+- **THEN** o item tem `pricing` `null`

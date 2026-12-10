@@ -31,17 +31,18 @@ class ModelsV1ControllerTest {
                         {"object":"list","data":[
                           {"id":"stub:stub-model","object":"model","created":1700000000,"owned_by":"stub",
                            "display_name":"Stub Model","context_window":1000,"favorite":true,
-                           "input_modalities":["text","image"],"output_modalities":null,"supports_tools":null},
+                           "input_modalities":["text","image"],"output_modalities":null,"supports_tools":null,
+                           "pricing":{"input":0.1,"output":0.4}},
                           {"id":"fast","object":"model","created":0,"owned_by":"alias",
                            "display_name":"stub:fast-model","context_window":null,"favorite":true,"input_modalities":null,
-                           "output_modalities":null,"supports_tools":null},
+                           "output_modalities":null,"supports_tools":null,"pricing":null},
                           {"id":"stub:declared-one","object":"model","created":0,"owned_by":"stub",
                            "display_name":null,"context_window":null,"favorite":true,"input_modalities":null,
-                           "output_modalities":null,"supports_tools":null},
+                           "output_modalities":null,"supports_tools":null,"pricing":null},
                           {"id":"stub:discovered-chat","object":"model","created":0,"owned_by":"stub",
                            "display_name":null,"context_window":null,"favorite":false,"input_modalities":null,
                            "output_modalities":["text","image"],
-                           "supports_tools":false}
+                           "supports_tools":false,"pricing":null}
                         ]}""", JsonCompareMode.STRICT));
     }
 

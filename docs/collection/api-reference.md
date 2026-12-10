@@ -1481,7 +1481,8 @@ curl -X GET "$BASE_URL/v1/models" \
         "image"
       ],
       "output_modalities": null,
-      "supports_tools": null
+      "supports_tools": null,
+      "pricing": null
     },
     {
       "id": "fast",
@@ -1499,7 +1500,11 @@ curl -X GET "$BASE_URL/v1/models" \
       "output_modalities": [
         "text"
       ],
-      "supports_tools": true
+      "supports_tools": true,
+      "pricing": {
+        "input": 0.5,
+        "output": 3
+      }
     },
     {
       "id": "openrouter:google/gemini-3-flash-preview",
@@ -1517,7 +1522,11 @@ curl -X GET "$BASE_URL/v1/models" \
       "output_modalities": [
         "text"
       ],
-      "supports_tools": true
+      "supports_tools": true,
+      "pricing": {
+        "input": 0.5,
+        "output": 3
+      }
     }
   ]
 }
