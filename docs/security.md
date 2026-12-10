@@ -71,9 +71,16 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 ### Segredos guardados
 
 - **Tokens dos bots:** AES-256-GCM, com um nonce aleatório por valor. Cada token é ligado ao id do canal, então não pode ser copiado para outro.
+- **A chave:** `AGENT_SECRETS_KEY` ou, sem ela, `secrets.key` no diretório de dados: 32 bytes aleatórios em base64, gerados quando o primeiro token é salvo, com permissão `600`, e nunca sobrescritos.
+- **O que fica gravado:** só o token cifrado, no campo `encryptedToken` do canal (`channels.json` ou banco), em base64 de `nonce (12 bytes) | texto cifrado | tag (16 bytes)`. O id do canal entra no cálculo da tag (dado associado), sem ser gravado junto.
+- **Alteração detectada:** se um byte do valor cifrado, a chave ou o id do canal não conferem, a decifragem falha, em vez de devolver um token errado.
+- **Uso:** o token é decifrado só ao conectar o canal, ao processar uma mensagem e ao reativar, e fica apenas na memória.
 - **Na API e na tela:** só aparecem os 6 primeiros e os 4 últimos caracteres.
 - **Chave inválida:** uma `AGENT_SECRETS_KEY` ou uma `secrets.key` malformada impede o início, com uma mensagem que cita o arquivo sem mostrar o conteúdo.
 - **Chave perdida:** os canais ficam em erro pedindo a chave de volta ou o token de novo; nenhuma chave nova é gerada no lugar.
+- **O que protege:** quem lê só os dados (`channels.json`, o banco ou um backup sem a chave) não vê os tokens, e quem altera um valor cifrado é detectado.
+- **O que não protege:** quem copia o diretório de dados inteiro leva a `secrets.key` junto e decifra os tokens; quem lê a memória ou as variáveis do processo também. Para separar a chave dos dados, defina `AGENT_SECRETS_KEY` e guarde-a fora do diretório e do backup dele.
+- **No código:** `backend/src/main/java/ai/agent/security/SecretCipher.java`, e `KeyFile.java` para a gravação da chave.
 
 ### Arquivos recebidos
 
