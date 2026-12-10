@@ -1,9 +1,9 @@
 # 10. Escolher o modelo pelo melhor custo-benefício
 
 - **Mudança:** [`model-ranking`](../../openspec/changes/model-ranking/proposal.md)
-- **Origem:** conferência da [`chat-model-filter`](../../openspec/changes/chat-model-filter/proposal.md), que ordenou o seletor por preço
-- **Ordem sugerida:** depois de arquivar a `chat-model-filter`
-- **Depende de:** `chat-model-filter` (preço e modalidades na descoberta)
+- **Origem:** conferência da [`chat-model-filter`](../../openspec/changes/archive/2026-12-10-chat-model-filter/proposal.md), que ordenou o seletor por preço
+- **Ordem sugerida:** a próxima, já que a `chat-model-filter` foi arquivada
+- **Depende de:** `chat-model-filter` (preço e modalidades na descoberta), já arquivada
 
 ## História
 
