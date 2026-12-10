@@ -54,10 +54,10 @@ O front SHALL listar as threads pelo menu do cabeçalho do chat, a partir de `GE
 - **THEN** o menu lista as duas, cada uma pelo título ou pelo id curto, e abrir uma mostra o seu histórico
 
 ### Requirement: Tools no front
-Com "Sem assistant" selecionado, o front SHALL listar as tools de `GET /tools`, tratar como somente leitura as de `kind` `system` e permitir criar, editar e apagar as de `kind` `dynamic`, enviando `name`, `description` e `parameters` (JSON Schema). Com um assistant selecionado, a lista de tools da sidebar mostra as tools `function` dele, e criar, editar e apagar alteram a lista de tools do assistant por `POST /v1/assistants/{id}`, sem tocar no catálogo `/tools`.
+Com "No assistant" selecionado, o front SHALL listar as tools de `GET /tools`, tratar como somente leitura as de `kind` `system` e permitir criar, editar e apagar as de `kind` `dynamic`, enviando `name`, `description` e `parameters` (JSON Schema). Com um assistant selecionado, a lista de tools da sidebar mostra as tools `function` dele, e criar, editar e apagar alteram a lista de tools do assistant por `POST /v1/assistants/{id}`, sem tocar no catálogo `/tools`.
 
 #### Scenario: Tool de sistema
-- **WHEN** "Sem assistant" está selecionado e o front lista `get_current_datetime`, de `kind` `system`
+- **WHEN** "No assistant" está selecionado e o front lista `get_current_datetime`, de `kind` `system`
 - **THEN** ela aparece sem as ações de editar e apagar
 
 #### Scenario: Tool nova no assistant
@@ -65,10 +65,10 @@ Com "Sem assistant" selecionado, o front SHALL listar as tools de `GET /tools`, 
 - **THEN** o front envia `POST /v1/assistants/{id}` com as tools de antes mais `get_forecast`, e `GET /tools` não muda
 
 ### Requirement: Modelo e prompt de sistema
-Com "Sem assistant" selecionado, o front SHALL preencher o seletor de modelo com `GET /v1/models` (mais o valor de `GET /model` quando faltar), trocar o modelo com `PUT /model` e ler e salvar o prompt de sistema com `GET`/`PUT /system-prompt`. Com um assistant selecionado, o seletor e o prompt mostram `model` e `instructions` dele, e alterar envia `POST /v1/assistants/{id}`, sem `PUT /model` nem `PUT /system-prompt`. Se `GET /v1/models` falhar, o resto da tela carrega mesmo assim.
+Com "No assistant" selecionado, o front SHALL preencher o seletor de modelo com `GET /v1/models` (mais o valor de `GET /model` quando faltar), trocar o modelo com `PUT /model` e ler e salvar o prompt de sistema com `GET`/`PUT /system-prompt`. Com um assistant selecionado, o seletor e o prompt mostram `model` e `instructions` dele, e alterar envia `POST /v1/assistants/{id}`, sem `PUT /model` nem `PUT /system-prompt`. Se `GET /v1/models` falhar, o resto da tela carrega mesmo assim.
 
 #### Scenario: Troca de modelo
-- **WHEN** "Sem assistant" está selecionado e o usuário escolhe outro modelo no seletor
+- **WHEN** "No assistant" está selecionado e o usuário escolhe outro modelo no seletor
 - **THEN** o front envia `PUT /model` e a próxima mensagem enviada sem assistant usa esse modelo
 
 #### Scenario: Prompt do assistant
@@ -188,7 +188,7 @@ O cabeçalho do chat SHALL ter um botão com o título da thread aberta que abre
 - **THEN** o front envia `DELETE /threads/{id}` e a thread some do menu; se era a aberta, o chat fica sem thread
 
 ### Requirement: Mensagem enviada com o assistant selecionado
-Cada mensagem do chat SHALL ir por `POST /chat` com o `assistant_id` do assistant selecionado, ou sem ele quando a seleção é "Sem assistant". A thread não pertence a nenhum assistant. "Nova thread" só limpa o chat; a thread é criada (`POST /threads`, sem corpo) ao enviar a primeira mensagem.
+Cada mensagem do chat SHALL ir por `POST /chat` com o `assistant_id` do assistant selecionado, ou sem ele quando a seleção é "No assistant". A thread não pertence a nenhum assistant. "Nova thread" só limpa o chat; a thread é criada (`POST /threads`, sem corpo) ao enviar a primeira mensagem.
 
 #### Scenario: Mensagem com assistant
 - **WHEN** "Weather" está selecionado e o usuário envia uma mensagem
