@@ -153,7 +153,12 @@ public class PdfReader implements DisposableBean {
             }, workers);
             last = result;
             try {
-                return result.get(left, TimeUnit.NANOSECONDS);
+                T value = result.get(left, TimeUnit.NANOSECONDS);
+                if (System.nanoTime() - start > left) {
+                    // It may end before the wait starts: the time it took still counts.
+                    throw new TimeoutException();
+                }
+                return value;
             } catch (TimeoutException e) {
                 abandoned = true;
                 throw new MediaException("The PDF takes too long to process.");
