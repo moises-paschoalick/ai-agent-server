@@ -46,7 +46,7 @@ Never put a real API key in any of these files: requests use `{{apiKey}}` (Postm
 1. **File → Import** and drop `agent-server.postman_collection.json` and `agent-server.postman_environment.json`.
 2. Select the **Agent Server** environment (top right).
 3. Set `apiKey` in **Current value** only. Postman does not sync current values, so the key stays on your machine.
-4. `baseUrl` points at production (`https://agent-server-production-3922.up.railway.app`). Change it to `http://localhost:8080` for a local server.
+4. `baseUrl` points at a production placeholder (`https://your-app.up.railway.app`): put your own domain, or `http://localhost:8080` for a local server.
 
 Authentication is configured once on the collection (`Bearer {{apiKey}}`); every request inherits it, except **Health check** and the Node-RED flows, which need no key.
 
@@ -143,13 +143,13 @@ Edit `FOLDERS` (endpoints, bodies, examples), `SCHEMAS` (OpenAPI schemas) or `PO
 
 Base URLs:
 
-- Production: `https://agent-server-production-3922.up.railway.app`
+- Production: `https://your-app.up.railway.app`
 - Local: `http://localhost:8080`
 
 In the `curl` examples below, set:
 
 ```bash
-export BASE_URL=https://agent-server-production-3922.up.railway.app
+export BASE_URL=https://your-app.up.railway.app
 export AGENT_API_KEY=...        # one of the server's AGENT_API_KEYS
 export NODE_RED_URL=http://localhost:1880   # only for the Node-RED flows
 ```

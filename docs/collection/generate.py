@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 HERE = Path(__file__).resolve().parent
-PROD_URL = "https://agent-server-production-3922.up.railway.app"
+PROD_URL = "https://your-app.up.railway.app"
 LOCAL_URL = "http://localhost:8080"
 NODE_RED_URL = "http://localhost:1880"
 
@@ -1014,7 +1014,7 @@ def build_openapi():
         "openapi": "3.0.3",
         "info": {"title": "Agent Server API", "version": "1.0.0", "description": INTRO,
                  "license": {"name": "See LICENSE in the repository"}},
-        "servers": [{"url": PROD_URL, "description": "Production (Railway)"},
+        "servers": [{"url": PROD_URL, "description": "Production (your Railway domain)"},
                     {"url": LOCAL_URL, "description": "Local (docker compose or ./gradlew bootRun)"}],
         "security": [{"bearerAuth": []}],
         "tags": [{"name": f, "description": d} for f, d, _ in FOLDERS],
@@ -1397,7 +1397,7 @@ def build_markdown():
             "1. **File → Import** and drop `agent-server.postman_collection.json` and `agent-server.postman_environment.json`.",
             "2. Select the **Agent Server** environment (top right).",
             "3. Set `apiKey` in **Current value** only. Postman does not sync current values, so the key stays on your machine.",
-            f"4. `baseUrl` points at production (`{PROD_URL}`). Change it to `{LOCAL_URL}` for a local server.",
+            f"4. `baseUrl` points at a production placeholder (`{PROD_URL}`): put your own domain, or `{LOCAL_URL}` for a local server.",
             "", "Authentication is configured once on the collection (`Bearer {{apiKey}}`); every request inherits it, "
             "except **Health check** and the Node-RED flows, which need no key.",
             "", "### 2.2 Variables", "", "| Variable | Scope | What it holds |", "| --- | --- | --- |"]

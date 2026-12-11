@@ -6968,7 +6968,7 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "https://agent-server-production-3922.up.railway.app",
+      "value": "https://your-app.up.railway.app",
       "type": "string"
     },
     {

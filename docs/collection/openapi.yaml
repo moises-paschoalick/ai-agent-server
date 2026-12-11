@@ -53,8 +53,8 @@ info:
   license:
     name: See LICENSE in the repository
 servers:
-- url: https://agent-server-production-3922.up.railway.app
-  description: Production (Railway)
+- url: https://your-app.up.railway.app
+  description: Production (your Railway domain)
 - url: http://localhost:8080
   description: Local (docker compose or ./gradlew bootRun)
 security:
