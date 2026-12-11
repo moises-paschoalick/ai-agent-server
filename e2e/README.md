@@ -58,7 +58,7 @@ The flows were written for the OpenAI Assistants API (shut down on 2026-08-26). 
 | Variable | Value in this suite |
 | --- | --- |
 | `ASSISTANTS_BASE_URL` | `http://agent-server:8080/v1` |
-| `ASSISTANTS_API_KEY` | `e2e-key` |
+| `ASSISTANTS_API_KEY` | `e2e-key-0123456789abcdefghij` |
 | `ORDERS_ASSISTANT_ID`, `WEATHER_ASSISTANT_ID` | ids created by `setup.mjs` |
 
 No other part of the flows changes. The flows also send `OpenAI-Beta: assistants=v2`, which Agent Server accepts and ignores.
