@@ -1,4 +1,8 @@
+<p align="right"><a href="security.md">ENG</a> | <strong>PT</strong></p>
+
 # Segurança
+
+[← Voltar ao README](../README.pt-BR.md)
 
 O que o Agent Server protege hoje, o que ainda não protege e o que está planejado.
 
@@ -12,7 +16,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 - [Decisões](#decisões)
 - [Se algo vazar](#se-algo-vazar)
 
-Última revisão: 2026-12-09, por leitura do código e testes em um container local. Não houve teste de invasão nem análise de vulnerabilidades das dependências. Só as seções [Prioridades](#prioridades) e [Decisões](#decisões) descrevem o que ainda não está no código.
+Última revisão: 2026-12-11, por leitura do código e testes em um container local. Não houve teste de invasão nem análise de vulnerabilidades das dependências. Só as seções [Prioridades](#prioridades) e [Decisões](#decisões) descrevem o que ainda não está no código.
 
 ## Resumo
 
@@ -25,9 +29,9 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 ## Antes de expor o servidor
 
-- [ ] Definir `FRONTEND_USER` e `FRONTEND_PASSWORD`, com uma senha longa e aleatória.
-- [ ] Usar HTTPS (Railway, Caddy, nginx, Cloudflare). Sem ele, a senha e as chaves passam abertas pela rede.
-- [ ] Criar uma chave longa e aleatória para cada cliente em `AGENT_API_KEYS` (`openssl rand -hex 24`).
+- [ ] Definir `FRONTEND_USER` e `FRONTEND_PASSWORD`, com uma senha longa e aleatória (`openssl rand -hex 12`). Isso vale também para a Railway: o domínio público dela abre o playground para a internet.
+- [ ] Usar HTTPS (a Railway já entrega; ou Caddy, nginx, Cloudflare). Sem ele, a senha e as chaves passam abertas pela rede.
+- [ ] Criar uma chave longa e aleatória para cada cliente em `AGENT_API_KEYS` (`openssl rand -hex 24`). O servidor não sobe com uma chave de menos de 24 caracteres.
 - [ ] Publicar só as portas necessárias. Se os clientes usam apenas o playground, o backend não precisa de endereço público.
 - [ ] Com PostgreSQL, trocar a senha padrão `agent` e manter o banco em rede privada. Fora dela, usar `?sslmode=require`.
 - [ ] Com canais do Telegram, definir `AGENT_SECRETS_KEY` (o conteúdo de `secrets.key`) e guardá-la fora do diretório de dados e do backup dele. Sem ela, a chave gerada fica junto dos dados.
@@ -57,7 +61,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 ### API
 
-- **Autenticação:** `Authorization: Bearer <chave>`, comparada em tempo constante com todas as chaves. Sem nenhuma (nem variável, nem `playground.key` que possa ser gravada), o servidor sobe e responde 401.
+- **Autenticação:** `Authorization: Bearer <chave>`, comparada em tempo constante com todas as chaves. Cada chave de `AGENT_API_KEYS` e `AGENT_API_KEY` precisa de pelo menos 24 caracteres, ou o servidor não sobe; o erro cita a variável e o tamanho, nunca a chave. Na imagem única, um pedido com chave pula o basic auth e vai direto ao backend, então uma chave curta poderia ser adivinhada pela internet. Sem nenhuma (nem variável, nem `playground.key` que possa ser gravada), o servidor sobe e responde 401.
 - **Sem estado:** não há sessão nem cookie.
 - **CORS:** nenhuma outra origem é liberada.
 - **Erros:** falhas inesperadas, do modelo e do banco respondem com mensagens genéricas, sem stack trace.
@@ -67,6 +71,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 - **A chave fica no proxy** (Vite em desenvolvimento, nginx nas imagens). O CI confere que ela não entra nos arquivos enviados ao navegador.
 - **Basic auth opcional** nas páginas e em `/api`. O proxy substitui o `Authorization` do navegador, então a senha não chega ao backend.
 - **Conteúdo das mensagens:** é exibido pelo React, sem inserir HTML direto na página.
+- **`npm run dev`** escuta só em `localhost`. Outras máquinas não alcançam o servidor de desenvolvimento, que não tem basic auth e, em versões antigas do Vite, deixava quem o alcançasse ler arquivos da máquina. Para testar de um celular, `npm run dev -- --host`, numa rede de confiança.
 
 ### Segredos guardados
 
@@ -118,9 +123,14 @@ Arquivos vêm de qualquer pessoa, inclusive pelo Telegram.
 - **Auditoria** (`GET /audit/events`): chamadas ao modelo, tools, runs e alterações de assistants, tools e threads. Não guarda mensagens, argumentos, instruções nem chaves. Quem chamou aparece como um hash da chave.
 - **O que ela não registra:** tentativas de acesso recusadas (chave errada só no log) e alterações de canais. Todas as pessoas que usam o playground aparecem como a mesma chave.
 
+### Dependências
+
+- **Dependabot** (`.github/dependabot.yml`) abre pull requests semanais para npm, Gradle, imagens base do Docker, imagens do Compose e GitHub Actions, e as correções de segurança assim que um alerta é publicado.
+- **`npm audit`:** nenhuma vulnerabilidade conhecida em 2026-12-11. As dependências Java ainda não foram analisadas.
+
 ### Containers
 
-- O backend e a imagem única rodam sem root (uid `10001`). Na imagem separada do front, o processo principal do nginx é root.
+- O backend e a imagem única rodam sem root (uid `10001`). Com `RAILWAY_RUN_UID=0` (volumes da Railway montados como root), a imagem única começa como root só para entregar `/data` ao próprio usuário e troca de usuário com `setpriv` antes de iniciar o backend e o nginx. Na imagem separada do front, o processo principal do nginx é root.
 - Na imagem única, o backend só escuta dentro do container.
 - O PostgreSQL do Compose não tem porta publicada.
 
@@ -157,13 +167,13 @@ Cada risco diz o que é, quando acontece e o que fazer enquanto não há correç
 
 ### R1. Playground aberto na rede local
 
-**O que é:** o Compose publica as portas em todas as interfaces da máquina, e o `npm run dev` faz o mesmo. Qualquer pessoa na mesma rede, como no Wi-Fi de um escritório ou de um café, abre `http://<seu-ip>:3000` e usa o playground.
+**O que é:** o Compose publica as portas em todas as interfaces da máquina. Qualquer pessoa na mesma rede, como no Wi-Fi de um escritório ou de um café, abre `http://<seu-ip>:3000` e usa o playground.
 
 **Quando acontece:** com a chave do playground configurada e sem `FRONTEND_USER` e `FRONTEND_PASSWORD`. Depende também do firewall da máquina.
 
 **O que essa pessoa pode fazer:** tudo o que você faz no playground: gastar os créditos do provedor, ler as conversas, apagar assistants e mexer nos canais.
 
-**O que fazer hoje:** definir usuário e senha no Compose. No `npm run dev`, que não tem basic auth, bloquear a porta no firewall.
+**O que fazer hoje:** definir usuário e senha no Compose. O `npm run dev` já escuta só em `localhost`; com `--host`, bloquear a porta no firewall.
 
 ### R2. Outro site usando o playground por DNS rebinding
 
@@ -213,6 +223,8 @@ Cada risco diz o que é, quando acontece e o que fazer enquanto não há correç
 
 **Quando importa:** quando você entrega uma chave a outra pessoa, sistema ou empresa. Se só você usa o servidor, o risco é pequeno.
 
+**O mesmo vale para custos:** qualquer chave lê `GET /usage/costs`, com o gasto por modelo, thread e assistant.
+
 **O que fazer hoje:** uma instalação separada para cada cliente que não deve ver os dados dos outros.
 
 ### R8. Prompt injection
@@ -246,7 +258,7 @@ Ordem por risco e esforço. Nada desta seção está implementado. A origem de c
 
 ### P1. Proteger o playground
 
-**Por que primeiro:** a mudança [`zero-config-secrets`](../openspec/changes/archive/2026-12-10-zero-config-secrets/proposal.md) faz o playground funcionar sem configurar nenhuma chave. Hoje, sem chaves, tudo responde 401, e isso protege por acidente. Depois dela, um playground sem senha fica usável por quem o alcançar. As duas mudanças precisam sair juntas.
+**Por que primeiro:** a mudança [`zero-config-secrets`](../openspec/changes/archive/2026-12-10-zero-config-secrets/proposal.md) faz o playground funcionar sem configurar nenhuma chave. Antes dela, sem chaves, tudo respondia 401, e isso protegia por acidente. Agora, um playground sem senha fica usável por quem o alcançar.
 
 **O que muda:**
 
@@ -260,7 +272,7 @@ Ordem por risco e esforço. Nada desta seção está implementado. A origem de c
 - **A senha gerada não muda a cada reinício:** só o hash fica guardado no volume de dados, e a senha aparece no log só quando é gerada. Para trocá-la, a pessoa define `FRONTEND_PASSWORD`, ou apaga o arquivo e reinicia. Sem volume, como na Railway com PostgreSQL, uma senha nova é gerada a cada deploy.
 - **Alerta amarelo no topo do playground**, como o do usuário administrador temporário do Keycloak. Diz que o acesso está sem senha, ou com uma senha gerada, e tem um link para a documentação de como definir `FRONTEND_USER` e `FRONTEND_PASSWORD`. Some quando a senha é definida pela pessoa.
 - **Como o playground sabe qual alerta mostrar:** o proxy informa o modo (`open`, `generated` ou `configured`) em um arquivo de configuração público, sem nenhum segredo. Nas imagens, o nginx o gera ao iniciar; no `npm run dev`, o Vite o responde.
-- **Portas só nesta máquina:** o Compose publica as portas em `127.0.0.1`, e o `npm run dev` escuta em `localhost`. Uma variável abre para a rede quando for preciso, por exemplo para testar de um celular.
+- **Portas só nesta máquina:** o Compose publica as portas em `127.0.0.1` (o `npm run dev` já escuta em `localhost`). Uma variável abre para a rede quando for preciso, por exemplo para testar de um celular.
 - **Conferir de onde vem o pedido (R2 e R3):** o proxy só aceita pedidos com um `Host` conhecido, como `localhost` ou o domínio configurado, e recusa pedidos que alteram dados com `Origin` de outro site. Isso também protege quem tem a senha salva no navegador.
 - **Senha mais forte (R4):** o arquivo de senha guarda só o hash, e o nginx limita as tentativas por IP. Falta conferir se o nginx das duas imagens (Alpine e Ubuntu) aceita bcrypt; se não aceitar, usar outro formato de hash que ele aceite.
 - **Cabeçalhos (R9):** CSP e `frame-ancestors`, para o playground não abrir dentro de outro site.
@@ -349,7 +361,7 @@ Sem senha, quem estiver na mesma rede e alcançar a porta usa o playground (R1).
 
 **O que fica sem proteção:** quem edita a linha `ports` do `docker-compose.yml` e tira o `127.0.0.1` abre o playground para a rede sem senha, e o servidor não tem como perceber. O alerta continua aparecendo, e um comentário ao lado da linha `ports` aponta para a variável que abre a rede.
 
-**Depende de outra mudança:** rodar só com a chave do provedor no `.env` depende da `zero-config-secrets`. Até ela sair, o Compose ainda precisa de `AGENT_API_KEYS` e `AGENT_API_KEY`.
+**Já disponível:** a `zero-config-secrets` foi implementada, então o Compose roda só com a chave do provedor no `.env`.
 
 ## Se algo vazar
 
@@ -360,7 +372,9 @@ Sem senha, quem estiver na mesma rede e alcançar a porta usa o playground (R1).
 
 ## Como relatar uma vulnerabilidade
 
-Não abra uma issue pública com os detalhes. O canal privado ainda precisa ser definido. Uma opção é ativar o relato privado de vulnerabilidades do GitHub no repositório público.
+Não abra uma issue pública com os detalhes. Use **Report a vulnerability**, na aba **Security** do repositório no GitHub (relato privado de vulnerabilidades). Inclua a versão ou o commit, como o servidor roda (Compose, imagem única, Railway) e os passos para reproduzir. A resposta inicial vem em até 7 dias.
+
+Só a última versão e o `main` recebem correções de segurança.
 
 ## Mudanças relacionadas
 
@@ -374,7 +388,7 @@ Não abra uma issue pública com os detalhes. O canal privado ainda precisa ser 
 | Autenticação | `backend/src/main/java/ai/agent/security/` (`SecurityConfig`, `ApiKeyAuthFilter`, `ApiKeys`) |
 | Cifra dos tokens | `backend/src/main/java/ai/agent/security/SecretCipher.java` |
 | Limites de arquivos | `media/FileInput`, `media/MediaReader`, `media/PdfReader`, `media/PdfInflationLimit`, `memory/ImageInputs` |
-| Auditoria | `backend/src/main/java/ai/agent/audit/` |
+| Auditoria e custos | `backend/src/main/java/ai/agent/audit/`, `backend/src/main/java/ai/agent/costs/` |
 | Acesso ao Telegram | `channels/GroupAccess`, `channels/ChannelService` |
 | Proxy e basic auth | `frontend/nginx.conf.template`, `frontend/docker/15-basic-auth.sh`, `frontend/vite.config.ts`, `docker/single/` |
 | Requisitos | `openspec/specs/api-auth/spec.md`, `openspec/specs/audit-log/spec.md` |

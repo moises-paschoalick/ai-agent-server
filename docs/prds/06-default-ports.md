@@ -19,7 +19,7 @@
 
 ## Decisões
 
-- [x] A troca entra como complemento de segurança, não como proteção: evita conflito de portas e reduz o ruído de bots simples, mas não resiste a uma varredura de todas as portas (2026-12-09, veja [`docs/security.md`](../security.md#complemento-portas-diferentes-das-padrão))
+- [x] A troca entra como complemento de segurança, não como proteção: evita conflito de portas e reduz o ruído de bots simples, mas não resiste a uma varredura de todas as portas (2026-12-09, veja [`docs/security.md`](../security.pt-BR.md#complemento-portas-diferentes-das-padrão))
 
 ## Decisões em aberto
 
