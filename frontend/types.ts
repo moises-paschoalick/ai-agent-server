@@ -140,6 +140,8 @@ export interface ModelInfo {
   output_modalities?: string[] | null;
   /** Whether the model takes tools; null when the provider does not say. */
   supports_tools?: boolean | null;
+  /** False when the model refuses temperature and top P: the server does not send them. */
+  supports_sampling?: boolean;
   /** US$ per 1M tokens; null when the provider gives no fixed price. */
   pricing?: { input: number; output: number } | null;
   /** Artificial Analysis Intelligence Index (0-100) and position in OpenRouter's weekly top; null when unknown. */
@@ -229,4 +231,31 @@ export interface AudioModel {
 export interface AudioModels {
   transcription: AudioModel[];
   speech: AudioModel[];
+}
+
+/** Sums of the model calls of a period or group (GET /usage/costs); costs in US$, priced at call time. */
+export interface CostTotals {
+  cost_usd: number;
+  input_cost_usd: number;
+  output_cost_usd: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  calls: number;
+  /** Calls whose model had no known price: their tokens are counted, their cost is not. */
+  unpriced_calls: number;
+  cost_per_million_tokens: number | null;
+}
+
+/** `id`: the model, thread or assistant (null for calls without an assistant). */
+export interface CostGroup extends CostTotals {
+  id: string | null;
+}
+
+export interface UsageCosts {
+  total: CostTotals;
+  by_model: CostGroup[];
+  by_thread: CostGroup[];
+  by_assistant: CostGroup[];
+  /** "memory": the totals cover only the last events the server keeps. */
+  store: 'memory' | 'postgres';
 }

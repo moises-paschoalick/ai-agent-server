@@ -28,7 +28,8 @@ class AuditControllerTest {
     @Test
     void filtersNewestFirstInSnakeCase() throws Exception {
         audit.record(AuditEvent.of(AuditEvent.LLM_CALL).withAt(T0).withScope("thread_audit_ctl", null, "asst_ctl")
-                .withCall("stub:stub-model", 812L, 10, 4, 14).withOutcome("message", null));
+                .withCall("stub:stub-model", 812L, 10, 4, 14).withOutcome("message", null)
+                .withCost(new java.math.BigDecimal("0.0011"), new java.math.BigDecimal("0.0005"), new java.math.BigDecimal("0.0006")));
         audit.record(AuditEvent.of(AuditEvent.TOOL_CALL).withAt(T0.plusSeconds(1)).withScope("thread_audit_ctl", null, "asst_ctl")
                 .withTool("calculate", 2L).withOutcome("system", null));
         audit.record(AuditEvent.of(AuditEvent.LLM_CALL).withAt(T0.plusSeconds(2)).withScope("thread_other_ctl", null, null));
@@ -43,6 +44,10 @@ class AuditControllerTest {
                 .andExpect(jsonPath("$[1].assistant_id").value("asst_ctl"))
                 .andExpect(jsonPath("$[1].latency_ms").value(812))
                 .andExpect(jsonPath("$[1].total_tokens").value(14))
+                .andExpect(jsonPath("$[1].cost_usd").value(0.0011))
+                .andExpect(jsonPath("$[1].output_cost_usd").value(0.0006))
+                .andExpect(jsonPath("$[0]", org.hamcrest.Matchers.hasKey("cost_usd")))
+                .andExpect(jsonPath("$[0].cost_usd").isEmpty())
                 .andExpect(jsonPath("$[1].at").value("2026-11-01T12:00:00Z"));
 
         mvc.perform(get("/audit/events").param("thread_id", "thread_audit_ctl").param("type", "llm_call"))

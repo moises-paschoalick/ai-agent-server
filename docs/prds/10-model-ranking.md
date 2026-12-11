@@ -13,18 +13,18 @@ Como quem configura um assistant ou chatbot, quero ver os modelos ordenados por 
 
 - [x] Proposta
 - [x] Specs, design e tasks (`/opsx:propose model-ranking`)
-- [ ] Implementação (`/opsx:apply model-ranking`)
+- [x] Implementação (`/opsx:apply model-ranking`)
 - [ ] Conferência dos itens abaixo
 - [ ] Arquivamento (`/opsx:archive model-ranking`)
 
 ## Itens do PRD
 
-- [ ] Nota de inteligência (Artificial Analysis) e popularidade (top semanal) de cada modelo, lidas da OpenRouter pela descoberta
-- [ ] Modelos da OpenAI, Anthropic, Gemini e xAI diretos com a nota e o preço do mesmo modelo na OpenRouter
-- [ ] Seletor com "Sort by": Best value (padrão), Quality, Popular e Price
-- [ ] Gratuitos numa seção "Free (for testing)", fechada, com aviso
-- [ ] Nota no card e crédito às fontes no rodapé
-- [ ] Sugestões de modelos de transcrição e de voz por uma lista curada do projeto, com recomendados
+- [x] Nota de inteligência (Artificial Analysis) e popularidade (top semanal) de cada modelo, lidas da OpenRouter pela descoberta
+- [x] Modelos da OpenAI, Anthropic, Gemini e xAI diretos com a nota e o preço do mesmo modelo na OpenRouter
+- [x] Seletor com "Sort by": Best value (padrão), Quality, Popular e Price
+- [x] Gratuitos numa seção "Free (for testing)", fechada, com aviso
+- [x] Nota no card e crédito às fontes no rodapé
+- [x] Sugestões de modelos de transcrição e de voz por uma lista curada do projeto, com recomendados
 
 ## Decisões
 
@@ -37,8 +37,8 @@ Como quem configura um assistant ou chatbot, quero ver os modelos ordenados por 
 
 ## Como conferir
 
-- [ ] `GET /v1/models` traz `scores` para os modelos da OpenRouter e `scores_info` com as fontes
-- [ ] `openai:gpt-5.4-mini` aparece com nota e preço vindos da OpenRouter
+- [x] `GET /v1/models` traz `scores` para os modelos da OpenRouter e `scores_info` com as fontes
+- [x] Um modelo da OpenAI direta (e os da Anthropic) aparece com nota e preço vindos da OpenRouter
 - [ ] Com `AGENT_MODEL_SCORES=off`, os modelos diretos ficam sem nota e o servidor não chama a OpenRouter por eles
 - [ ] Na tela, as quatro ordens funcionam, os gratuitos ficam na seção à parte e o rodapé credita as fontes
-- [ ] As sugestões de transcrição e de voz mostram os recomendados primeiro
+- [x] As sugestões de transcrição e de voz mostram os recomendados primeiro

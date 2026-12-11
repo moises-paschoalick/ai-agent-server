@@ -13,6 +13,9 @@ public interface AuditLog {
 
     List<AuditEvent> query(AuditQuery query);
 
+    /** Costs of the model calls that got an answer, within the query. */
+    CostReport costs(CostQuery query);
+
     /** Removes events older than {@code cutoff}; returns how many. */
     int deleteOlderThan(Instant cutoff);
 
@@ -26,6 +29,11 @@ public interface AuditLog {
             @Override
             public List<AuditEvent> query(AuditQuery query) {
                 return List.of();
+            }
+
+            @Override
+            public CostReport costs(CostQuery query) {
+                return CostReport.from(List.of());
             }
 
             @Override

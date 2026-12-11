@@ -3,6 +3,7 @@ package ai.agent.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -29,11 +30,22 @@ public sealed interface ChatReply {
         }
     }
 
-    /** {@code ttftMs}: time to the first piece of text (equal to {@code latencyMs} without streaming). */
+    /**
+     * {@code ttftMs}: time to the first piece of text (equal to {@code latencyMs} without streaming). Tokens
+     * and {@code costUsd} sum every model call of the turn; {@code costUsd} is null when one had no known price.
+     */
     record Metadata(@JsonProperty("latency_ms") long latencyMs,
                     @JsonProperty("ttft_ms") long ttftMs,
                     @JsonProperty("total_tokens") int totalTokens,
-                    String model) {}
+                    String model,
+                    @JsonProperty("prompt_tokens") int promptTokens,
+                    @JsonProperty("completion_tokens") int completionTokens,
+                    @JsonProperty("cost_usd") BigDecimal costUsd) {
+
+        public Metadata(long latencyMs, long ttftMs, int totalTokens, String model) {
+            this(latencyMs, ttftMs, totalTokens, model, 0, 0, null);
+        }
+    }
 
     /** {@code toolInput} is the arguments as a JSON object, or the raw string when it is not valid JSON. */
     record ToolCallReply(String type, String tool,

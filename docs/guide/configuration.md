@@ -53,6 +53,8 @@ agent.llm.providers.groq.base-url=https://api.groq.com/openai/v1
 agent.llm.providers.groq.api-key=${GROQ_API_KEY:}
 ```
 
+Azure OpenAI, AWS Bedrock and models on your own servers: see [compatible providers](providers.md).
+
 ### Choosing a model
 
 Wherever a `model` is accepted, it is resolved in this order:

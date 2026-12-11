@@ -63,6 +63,11 @@ public class OpenRouterReference {
         return enabled;
     }
 
+    /** The last list read, by model id, without querying; empty before the first answer. */
+    synchronized Map<String, DiscoveredModel> cachedModels() {
+        return byName;
+    }
+
     /** The cached list by model id, or a query that fills it; completes with an empty map on failure. */
     synchronized CompletableFuture<Map<String, DiscoveredModel>> models() {
         if (clock.getAsLong() < expiresAt) {

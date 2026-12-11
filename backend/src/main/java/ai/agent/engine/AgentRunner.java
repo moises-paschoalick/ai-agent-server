@@ -4,10 +4,13 @@ import lombok.extern.slf4j.Slf4j;
 import ai.agent.audit.AuditEvent;
 import ai.agent.audit.AuditLog;
 import ai.agent.common.Ids;
+import ai.agent.costs.CallCost;
+import ai.agent.costs.ModelPrices;
 import ai.agent.errors.ApiException;
 import ai.agent.llm.CallOptions;
 import ai.agent.llm.LlmGateway;
 import ai.agent.llm.LlmResult;
+import ai.agent.llm.ModelPricing;
 import ai.agent.llm.StreamCancelledException;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.StoredMessage;
@@ -33,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -64,12 +68,13 @@ public class AgentRunner {
     private final InternalToolExecutor internalTools;
     private final MediaStore mediaStore;
     private final ToolSupport toolSupport;
+    private final ModelPrices prices;
 
     @Autowired
     public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
                        @Value("${agent.engine.max-tool-rounds:10}") int maxToolRounds, AuditLog audit,
                        MediaResolver media, InternalToolExecutor internalTools, MediaStore mediaStore,
-                       ToolSupport toolSupport) {
+                       ToolSupport toolSupport, ModelPrices prices) {
         this.conversations = conversations;
         this.gateway = gateway;
         this.systemTools = systemTools;
@@ -79,6 +84,15 @@ public class AgentRunner {
         this.internalTools = internalTools;
         this.mediaStore = mediaStore;
         this.toolSupport = toolSupport;
+        this.prices = prices;
+    }
+
+    /** Without prices: every call has an unknown cost (tests). */
+    public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
+                       int maxToolRounds, AuditLog audit, MediaResolver media, InternalToolExecutor internalTools,
+                       MediaStore mediaStore, ToolSupport toolSupport) {
+        this(conversations, gateway, systemTools, maxToolRounds, audit, media, internalTools, mediaStore, toolSupport,
+                ModelPrices.none());
     }
 
     /** Without media nor internal tools (tests). */
@@ -115,6 +129,7 @@ public class AgentRunner {
 
         int rounds = ctx.initialRounds();
         TokenUsage usage = null;
+        BigDecimal cost = BigDecimal.ZERO;
         String model = null;
         while (true) {
             if (ctx.cancelRequested().getAsBoolean()) {
@@ -135,31 +150,33 @@ public class AgentRunner {
                         }, ctx.streamCancel());
                 response = result.response();
                 model = response.modelName() != null ? response.modelName() : result.modelName();
-                auditCall(threadId, ctx, result.providerId() + ":" + model, start, firstPiece.get(), response.tokenUsage(),
+                CallCost callCost = auditCall(threadId, ctx, result.providerId() + ":" + model, config.model(), start,
+                        firstPiece.get(), response.tokenUsage(),
                         response.aiMessage().hasToolExecutionRequests() ? "tool_call" : "message", null);
+                cost = CallCost.plus(cost, callCost == null ? null : callCost.total());
             } catch (ApiException e) {
-                auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "error", e.getCode());
+                auditCall(threadId, ctx, config.model(), null, start, firstPiece.get(), null, "error", e.getCode());
                 throw e;
             } catch (StreamCancelledException e) {
-                auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "cancelled", null);
+                auditCall(threadId, ctx, config.model(), null, start, firstPiece.get(), null, "cancelled", null);
                 throw e;
             } catch (RuntimeException e) {
                 if (!tools.isEmpty() && ToolSupport.isRefusal(e)) {
                     toolSupport.markRefused(config.model());
                     if (declared || retriedWithoutTools) {
-                        auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "error",
+                        auditCall(threadId, ctx, config.model(), null, start, firstPiece.get(), null, "error",
                                 LlmFailures.TOOLS_NOT_SUPPORTED);
                         return LlmFailures.toolsNotSupported(usage);
                     }
                     log.info("Model {} takes no tools; calling it again without the system tools", config.model());
-                    auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "error",
+                    auditCall(threadId, ctx, config.model(), null, start, firstPiece.get(), null, "error",
                             LlmFailures.TOOLS_NOT_SUPPORTED);
                     tools.clear();
                     retriedWithoutTools = true;
                     continue;
                 }
                 RunOutcome failure = LlmFailures.classify(e, usage, config.model());
-                auditCall(threadId, ctx, config.model(), start, firstPiece.get(), null, "error",
+                auditCall(threadId, ctx, config.model(), null, start, firstPiece.get(), null, "error",
                         failure instanceof RunOutcome.FailedOutcome f ? f.code() : "server_error");
                 return failure;
             }
@@ -174,7 +191,7 @@ public class AgentRunner {
                 String text = ai.text() == null ? "" : ai.text();
                 List<MessageImage> images = generatedSinceLastVisible(threadId);
                 conversations.append(threadId, StoredMessage.assistantText(threadId, text, ctx.runId(), ctx.assistantId(), images));
-                return new RunOutcome.MessageOutcome(text, usage, rounds, model, images);
+                return new RunOutcome.MessageOutcome(text, usage, rounds, model, images, cost);
             }
 
             String turnId = Ids.newId("turn_");
@@ -209,22 +226,33 @@ public class AgentRunner {
             if (rounds > maxToolRounds) {
                 String notice = "Stopped: the tool round limit (" + maxToolRounds + ") was reached.";
                 conversations.append(threadId, StoredMessage.assistantText(threadId, notice, ctx.runId(), ctx.assistantId()));
-                return new RunOutcome.IncompleteOutcome("max_tool_rounds", notice, usage, rounds, model);
+                return new RunOutcome.IncompleteOutcome("max_tool_rounds", notice, usage, rounds, model, cost);
             }
         }
     }
 
-    /** {@code firstPiece}: nanoTime of the first streamed piece, 0 when none (TTFT is then the latency). */
-    private void auditCall(String threadId, RunContext ctx, String model, long start, long firstPiece, TokenUsage usage,
-                           String outcome, String errorCode) {
+    /**
+     * Records the call with its cost at today's price: of the model asked for ({@code requested}, alias
+     * resolved), or of the one that answered when none was asked for; returns the cost, null when unknown.
+     * {@code firstPiece}: nanoTime of the first streamed piece, 0 when none (TTFT is then the latency).
+     */
+    private CallCost auditCall(String threadId, RunContext ctx, String model, String requested, long start,
+                               long firstPiece, TokenUsage usage, String outcome, String errorCode) {
         long latencyMs = millisSince(start);
+        Integer prompt = usage == null ? null : usage.inputTokenCount();
+        Integer completion = usage == null ? null : usage.outputTokenCount();
+        CallCost cost = null;
+        if (usage != null) {
+            ModelPricing pricing = prices.pricing(requested != null ? requested : model);
+            cost = CallCost.of(pricing, prompt, completion);
+        }
         audit.record(AuditEvent.of(AuditEvent.LLM_CALL).withScope(threadId, ctx.runId(), ctx.assistantId())
-                .withCall(model, latencyMs,
-                        usage == null ? null : usage.inputTokenCount(),
-                        usage == null ? null : usage.outputTokenCount(),
-                        usage == null ? null : usage.totalTokenCount())
+                .withCall(model, latencyMs, prompt, completion, usage == null ? null : usage.totalTokenCount())
                 .withTtft(firstPiece == 0 ? latencyMs : (firstPiece - start) / 1_000_000)
-                .withOutcome(outcome, errorCode));
+                .withOutcome(outcome, errorCode)
+                .withCost(cost == null ? null : cost.total(), cost == null ? null : cost.input(),
+                        cost == null ? null : cost.output()));
+        return cost;
     }
 
     /** {@code kind}: system (run here, with its duration), client (returned to the caller) or unknown. */

@@ -7,7 +7,7 @@ import HistoryView from './components/HistoryView';
 import AssistantPicker from './components/AssistantPicker';
 import ThreadMenu from './components/ThreadMenu';
 import { useAssistants } from './hooks/useAssistants';
-import { AssistantConfig, Message, MessageRole, ModelInfo, Thread, ToolDefinition } from './types';
+import { AssistantConfig, CostTotals, Message, MessageRole, ModelInfo, Thread, ToolDefinition } from './types';
 import { ApiError, apiService, StreamError } from './services/api';
 import { applyDelta, failStream, finishStream, modelOptions, replyImages, toThreads, toTools, mergeHistory, toMessages } from './services/mappers';
 import { Attachment, ReadingModels, attachmentsBody, loadReadingModels, saveReadingModels, sentFiles, storedMessage } from './services/files';
@@ -15,6 +15,7 @@ import { useVisiblePolling } from './hooks/useVisiblePolling';
 
 // Loaded only when opened: it brings the flow library
 const ChannelsView = lazy(() => import('./components/ChannelsView'));
+const CostsView = lazy(() => import('./components/CostsView'));
 
 const STREAM_KEY = 'agentServer.streamResponses';
 const THREAD_KEY = 'agentServer.currentThread';
@@ -51,7 +52,8 @@ const App: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   // The thread open before the page was reloaded is loaded first (see handleSelectThread)
   const [isLoading, setIsLoading] = useState(currentThreadId !== null);
-  const [view, setView] = useState<'chat' | 'channels'>('chat');
+  const [view, setView] = useState<'chat' | 'channels' | 'costs'>('chat');
+  const [threadCost, setThreadCost] = useState<CostTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isDebugMode, setIsDebugMode] = useState(false);
   // Stream answers as they are generated (remembered in this browser; on by default)
@@ -336,6 +338,22 @@ const App: React.FC = () => {
       console.error("Failed to refresh the conversation", err);
     }
   };
+  useEffect(() => {
+    if (!currentThreadId) {
+      setThreadCost(null);
+      return;
+    }
+    if (isLoading) return;
+    let alive = true;
+    apiService
+      .getUsageCosts({ thread_id: currentThreadId })
+      .then((costs) => alive && setThreadCost(costs.total))
+      .catch(() => alive && setThreadCost(null));
+    return () => {
+      alive = false;
+    };
+  }, [currentThreadId, isLoading, messages.length]);
+
   useVisiblePolling(followOtherClients, 3000, `${view}:${currentThreadId}`);
 
   const handleDeleteThread = async (threadId: string) => {
@@ -620,6 +638,8 @@ const App: React.FC = () => {
           }
           onOpenSidebar={isSidebarOpen ? undefined : () => setIsSidebarOpen(true)}
           onOpenChannels={() => setView('channels')}
+          onOpenCosts={() => setView('costs')}
+          threadCost={threadCost}
         />
       </div>
 
@@ -640,6 +660,18 @@ const App: React.FC = () => {
             assistants={assistants.assistants}
             models={availableModels}
             onReloadAssistants={assistants.reload}
+            onBack={() => setView('chat')}
+            onOpenThread={handleOpenChannelThread}
+            onError={setError}
+          />
+        </Suspense>
+      )}
+
+      {view === 'costs' && (
+        <Suspense fallback={<p className="m-auto text-sm text-gray-500">Loading...</p>}>
+          <CostsView
+            assistants={assistants.assistants}
+            threads={threads}
             onBack={() => setView('chat')}
             onOpenThread={handleOpenChannelThread}
             onError={setError}

@@ -878,7 +878,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"type\": \"message\",\n  \"content\": \"17 × 23 = 391\",\n  \"metadata\": {\n    \"latency_ms\": 2431,\n    \"ttft_ms\": 2431,\n    \"total_tokens\": 1643,\n    \"model\": \"gpt-5.4-mini-2026-03-17\"\n  }\n}"
+              "body": "{\n  \"type\": \"message\",\n  \"content\": \"17 × 23 = 391\",\n  \"metadata\": {\n    \"latency_ms\": 2431,\n    \"ttft_ms\": 2431,\n    \"total_tokens\": 1643,\n    \"model\": \"gpt-5.4-mini-2026-03-17\",\n    \"prompt_tokens\": 1600,\n    \"completion_tokens\": 43,\n    \"cost_usd\": 0.000589\n  }\n}"
             },
             {
               "id": "b0c6359b-4fba-5af7-ad22-6e1dfc745713",
@@ -2545,7 +2545,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"openai:gpt-5.4-mini\",\n      \"object\": \"model\",\n      \"created\": 1773700000,\n      \"owned_by\": \"openai\",\n      \"display_name\": null,\n      \"context_window\": null,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\"\n      ],\n      \"output_modalities\": null,\n      \"supports_tools\": null,\n      \"pricing\": null,\n      \"scores\": {\n        \"intelligence\": 48,\n        \"popularity\": 12\n      }\n    },\n    {\n      \"id\": \"fast\",\n      \"object\": \"model\",\n      \"created\": 0,\n      \"owned_by\": \"alias\",\n      \"display_name\": \"openrouter:google/gemini-3-flash-preview\",\n      \"context_window\": 1048576,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ],\n      \"output_modalities\": [\n        \"text\"\n      ],\n      \"supports_tools\": true,\n      \"pricing\": {\n        \"input\": 0.5,\n        \"output\": 3\n      },\n      \"scores\": {\n        \"intelligence\": 60,\n        \"popularity\": 4\n      }\n    },\n    {\n      \"id\": \"openrouter:google/gemini-3-flash-preview\",\n      \"object\": \"model\",\n      \"created\": 1765000000,\n      \"owned_by\": \"openrouter\",\n      \"display_name\": \"Google: Gemini 3 Flash Preview\",\n      \"context_window\": 1048576,\n      \"favorite\": false,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ],\n      \"output_modalities\": [\n        \"text\"\n      ],\n      \"supports_tools\": true,\n      \"pricing\": {\n        \"input\": 0.5,\n        \"output\": 3\n      },\n      \"scores\": {\n        \"intelligence\": 60,\n        \"popularity\": 4\n      }\n    }\n  ],\n  \"scores_info\": {\n    \"sources\": [\n      {\n        \"name\": \"Artificial Analysis\",\n        \"url\": \"https://artificialanalysis.ai/\"\n      },\n      {\n        \"name\": \"OpenRouter\",\n        \"url\": \"https://openrouter.ai/models\"\n      }\n    ]\n  }\n}"
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"openai:gpt-5.4-mini\",\n      \"object\": \"model\",\n      \"created\": 1773700000,\n      \"owned_by\": \"openai\",\n      \"display_name\": null,\n      \"context_window\": null,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\"\n      ],\n      \"output_modalities\": null,\n      \"supports_tools\": null,\n      \"pricing\": null,\n      \"scores\": {\n        \"intelligence\": 48,\n        \"popularity\": 12\n      },\n      \"supports_sampling\": true\n    },\n    {\n      \"id\": \"fast\",\n      \"object\": \"model\",\n      \"created\": 0,\n      \"owned_by\": \"alias\",\n      \"display_name\": \"openrouter:google/gemini-3-flash-preview\",\n      \"context_window\": 1048576,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ],\n      \"output_modalities\": [\n        \"text\"\n      ],\n      \"supports_tools\": true,\n      \"pricing\": {\n        \"input\": 0.5,\n        \"output\": 3\n      },\n      \"scores\": {\n        \"intelligence\": 60,\n        \"popularity\": 4\n      },\n      \"supports_sampling\": true\n    },\n    {\n      \"id\": \"openrouter:google/gemini-3-flash-preview\",\n      \"object\": \"model\",\n      \"created\": 1765000000,\n      \"owned_by\": \"openrouter\",\n      \"display_name\": \"Google: Gemini 3 Flash Preview\",\n      \"context_window\": 1048576,\n      \"favorite\": false,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ],\n      \"output_modalities\": [\n        \"text\"\n      ],\n      \"supports_tools\": true,\n      \"pricing\": {\n        \"input\": 0.5,\n        \"output\": 3\n      },\n      \"scores\": {\n        \"intelligence\": 60,\n        \"popularity\": 4\n      },\n      \"supports_sampling\": true\n    }\n  ],\n  \"scores_info\": {\n    \"sources\": [\n      {\n        \"name\": \"Artificial Analysis\",\n        \"url\": \"https://artificialanalysis.ai/\"\n      },\n      {\n        \"name\": \"OpenRouter\",\n        \"url\": \"https://openrouter.ai/models\"\n      }\n    ]\n  }\n}"
             }
           ],
           "event": [
@@ -4698,7 +4698,7 @@
     {
       "id": "db2a7971-73f2-5c9c-8d1b-8722d80f4087",
       "name": "Audit",
-      "description": "Audit trail of model and tool calls and of changes, newest first.",
+      "description": "Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.",
       "item": [
         {
           "id": "f3534b50-7335-5ad6-b296-93917c3d0a34",
@@ -4822,7 +4822,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "[\n  {\n    \"id\": 136,\n    \"at\": \"2026-11-12T18:04:44.145Z\",\n    \"type\": \"llm_call\",\n    \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n    \"run_id\": null,\n    \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n    \"api_key_hash\": \"77a5efc608e0\",\n    \"model\": \"openai:gpt-5.4-mini-2026-03-17\",\n    \"latency_ms\": 2465,\n    \"ttft_ms\": 2266,\n    \"prompt_tokens\": 1547,\n    \"completion_tokens\": 30,\n    \"total_tokens\": 1577,\n    \"tool_name\": null,\n    \"outcome\": \"message\",\n    \"error_code\": null,\n    \"detail\": {}\n  }\n]"
+              "body": "[\n  {\n    \"id\": 136,\n    \"at\": \"2026-11-12T18:04:44.145Z\",\n    \"type\": \"llm_call\",\n    \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n    \"run_id\": null,\n    \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n    \"api_key_hash\": \"77a5efc608e0\",\n    \"model\": \"openai:gpt-5.4-mini-2026-03-17\",\n    \"latency_ms\": 2465,\n    \"ttft_ms\": 2266,\n    \"prompt_tokens\": 1547,\n    \"completion_tokens\": 30,\n    \"total_tokens\": 1577,\n    \"tool_name\": null,\n    \"outcome\": \"message\",\n    \"error_code\": null,\n    \"detail\": {},\n    \"cost_usd\": 0.0004318,\n    \"input_cost_usd\": 0.00038675,\n    \"output_cost_usd\": 4.5e-05\n  }\n]"
             },
             {
               "id": "8c9864bf-ab9f-5c99-b2e0-e38c6263e8b4",
@@ -4890,6 +4890,156 @@
                 }
               ],
               "body": "{\n  \"error\": {\n    \"message\": \"since must be an ISO-8601 instant, like 2026-11-01T12:00:00Z\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "2c46d8f7-4dd4-5017-806b-f85b3d5f882e",
+          "name": "Usage costs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usage/costs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usage",
+                "costs"
+              ],
+              "query": [
+                {
+                  "key": "since",
+                  "value": "",
+                  "description": "ISO-8601 instant, inclusive. Default: 30 days ago (none with thread_id).",
+                  "disabled": true
+                },
+                {
+                  "key": "until",
+                  "value": "",
+                  "description": "ISO-8601 instant, exclusive. Default: now.",
+                  "disabled": true
+                },
+                {
+                  "key": "thread_id",
+                  "value": "",
+                  "description": "Only the calls of this thread.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "What the model calls cost (FinOps for AI): totals of a period and the same sums by model, thread and assistant, most expensive first. Each call is priced when it is made, with the model's public price; a model without a known price counts in `unpriced_calls`, never as zero. Without `since`, the last 30 days; with `thread_id` and no `since`, the whole thread."
+          },
+          "response": [
+            {
+              "id": "40d0db03-68dd-5494-8427-09c4e5e5372f",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/usage/costs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "usage",
+                    "costs"
+                  ],
+                  "query": [
+                    {
+                      "key": "since",
+                      "value": "",
+                      "description": "ISO-8601 instant, inclusive. Default: 30 days ago (none with thread_id).",
+                      "disabled": true
+                    },
+                    {
+                      "key": "until",
+                      "value": "",
+                      "description": "ISO-8601 instant, exclusive. Default: now.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "thread_id",
+                      "value": "",
+                      "description": "Only the calls of this thread.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "What the model calls cost (FinOps for AI): totals of a period and the same sums by model, thread and assistant, most expensive first. Each call is priced when it is made, with the model's public price; a model without a known price counts in `unpriced_calls`, never as zero. Without `since`, the last 30 days; with `thread_id` and no `since`, the whole thread."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"total\": {\n    \"cost_usd\": 0.0123,\n    \"input_cost_usd\": 0.0081,\n    \"output_cost_usd\": 0.0042,\n    \"prompt_tokens\": 18240,\n    \"completion_tokens\": 1650,\n    \"calls\": 14,\n    \"unpriced_calls\": 1,\n    \"cost_per_million_tokens\": 0.65\n  },\n  \"by_model\": [\n    {\n      \"id\": \"anthropic:claude-haiku-5-5\",\n      \"cost_usd\": 0.0098,\n      \"input_cost_usd\": 0.0064,\n      \"output_cost_usd\": 0.0034,\n      \"prompt_tokens\": 12000,\n      \"completion_tokens\": 1100,\n      \"calls\": 9,\n      \"unpriced_calls\": 0,\n      \"cost_per_million_tokens\": 0.748092\n    }\n  ],\n  \"by_thread\": [\n    {\n      \"id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n      \"cost_usd\": 0.0123,\n      \"input_cost_usd\": 0.0081,\n      \"output_cost_usd\": 0.0042,\n      \"prompt_tokens\": 18240,\n      \"completion_tokens\": 1650,\n      \"calls\": 14,\n      \"unpriced_calls\": 1,\n      \"cost_per_million_tokens\": 0.65\n    }\n  ],\n  \"by_assistant\": [\n    {\n      \"id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n      \"cost_usd\": 0.0123,\n      \"input_cost_usd\": 0.0081,\n      \"output_cost_usd\": 0.0042,\n      \"prompt_tokens\": 18240,\n      \"completion_tokens\": 1650,\n      \"calls\": 14,\n      \"unpriced_calls\": 1,\n      \"cost_per_million_tokens\": 0.65\n    }\n  ],\n  \"store\": \"postgres\"\n}"
+            },
+            {
+              "id": "b9771083-3b0f-5444-9fb7-fce9a9bc1807",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/usage/costs",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "usage",
+                    "costs"
+                  ],
+                  "query": [
+                    {
+                      "key": "since",
+                      "value": "",
+                      "description": "ISO-8601 instant, inclusive. Default: 30 days ago (none with thread_id).",
+                      "disabled": true
+                    },
+                    {
+                      "key": "until",
+                      "value": "",
+                      "description": "ISO-8601 instant, exclusive. Default: now.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "thread_id",
+                      "value": "",
+                      "description": "Only the calls of this thread.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "What the model calls cost (FinOps for AI): totals of a period and the same sums by model, thread and assistant, most expensive first. Each call is priced when it is made, with the model's public price; a model without a known price counts in `unpriced_calls`, never as zero. Without `since`, the last 30 days; with `thread_id` and no `since`, the whole thread."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"since must not be after until\",\n    \"code\": \"invalid_request\"\n  }\n}"
             }
           ],
           "event": [
@@ -6818,7 +6968,7 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "https://agent-server-production-3922.up.railway.app",
+      "value": "https://your-app.up.railway.app",
       "type": "string"
     },
     {

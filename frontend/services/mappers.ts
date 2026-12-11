@@ -195,6 +195,14 @@ export function drawsImages(m: ModelInfo | null): boolean {
 /** Shown under the selector when the chosen model also returns images. */
 export const IMAGE_OUTPUT_NOTICE = 'This model also generates images, but only its text reply is used here.';
 
+/** The model refuses temperature and top P (newer Anthropic models): the server leaves them out. */
+export function refusesSampling(m: ModelInfo | null | undefined): boolean {
+  return m?.supports_sampling === false;
+}
+
+/** Shown on the assistant editor when the chosen model refuses temperature and top P. */
+export const SAMPLING_NOTICE = 'This model does not accept temperature or top P, so they are not sent: it uses its own defaults.';
+
 /** The provider says the model takes no tools. */
 export function takesNoTools(m: ModelInfo | null): boolean {
   return m?.supports_tools === false;
@@ -340,6 +348,27 @@ export function formatPrice(pricing: ModelInfo['pricing']): string | null {
   if (!pricing) return null;
   if (pricing.input === 0 && pricing.output === 0) return 'Free';
   return dollars(pricing.input) + ' / ' + dollars(pricing.output);
+}
+
+/**
+ * US$ of a cost: two decimals from one cent, else four significant digits ($0.0011); "no price" when unknown.
+ */
+export function formatCost(usd: number | null | undefined): string {
+  if (usd === null || usd === undefined || Number.isNaN(usd)) return 'no price';
+  if (usd === 0) return '$0';
+  if (Math.abs(usd) >= 0.01) return `$${usd.toFixed(2)}`;
+  const decimals = Math.min(12, 3 - Math.floor(Math.log10(Math.abs(usd))));
+  return `$${usd.toFixed(decimals).replace(/0+$/, '')}`;
+}
+
+/** Token count with thousands separators: 12,345. */
+export function formatTokens(tokens: number): string {
+  return tokens.toLocaleString('en-US');
+}
+
+/** Start of today in this browser's time zone, as an ISO instant (the "Today" period). */
+export function startOfToday(now: Date = new Date()): string {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
 }
 
 export function formatContext(tokens: number | null): string | null {
