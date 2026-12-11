@@ -481,7 +481,7 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 | [05](../prds/05-provider-keys-in-ui.md) | Chave do provedor pela tela | `provider-keys-in-ui` | 📝 só a proposta (sem tarefas) |
 | [07](../prds/07-assistant-onboarding.md) | Onboarding de assistants | `assistant-onboarding` | 📝 só a proposta (sem tarefas) |
 | [03](../prds/03-chat-image-reading.md) | Leitura de imagens no chat | `chat-image-reading` | 📝 só a proposta (sem tarefas) |
-| [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | 🟡 13/14 tarefas; falta a conferência na tela e o commit |
+| [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | ✅ arquivada em 2026-12-10 |
 
 ### Feito em 2026-12-10
 
@@ -506,11 +506,11 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 - [ ] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI
 - [x] Abrir a `ai-finops` (PRD 11)
 - [x] Aplicar a `ai-finops`: custo gravado na hora da chamada; custo por mensagem, por thread e total; página Costs; `GET /usage/costs`
-- [ ] Conferir a `ai-finops` na tela, commitar e arquivar
+- [x] Conferir a `ai-finops` na tela, commitar e arquivar
 - [ ] Modelos novos da Anthropic (Haiku 5.5, Opus 5.x, Fable) recusam `temperature` ("`temperature` is deprecated for this model"): não mandar o parâmetro para eles
 - [ ] Aplicar a `clearer-env` (PRD 09)
 - [ ] Escrever as tarefas e aplicar `default-ports`, `provider-keys-in-ui`, `assistant-onboarding` e `chat-image-reading`
-- [ ] Enviar a branch `feat/zero-config-secrets` e abrir o PR para a `main`
+- [x] Enviar as branches e abrir os PRs para a `main` (#16 docs/v1-plan, #17 playground-polish, e o da zero-config-secrets)
 - [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave)
 - [ ] Testes com bot real do Telegram (019 a 022)
 - [ ] Notas da Anthropic: alguns modelos (Opus 4.x, Sonnet 4.6) ainda vêm sem IQ, porque a OpenRouter não informa

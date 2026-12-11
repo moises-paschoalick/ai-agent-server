@@ -17,7 +17,7 @@ O nome técnico da prática é **FinOps for AI** (FinOps Foundation): medir o cu
 - [x] Specs, design e tasks (`/opsx:propose ai-finops`)
 - [x] Implementação (`/opsx:apply ai-finops`)
 - [x] Conferência dos itens abaixo
-- [ ] Arquivamento (`/opsx:archive ai-finops`)
+- [x] Arquivamento (`/opsx:archive ai-finops`)
 
 ## Itens do PRD
 
