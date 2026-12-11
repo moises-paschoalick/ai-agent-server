@@ -17,7 +17,8 @@ export default defineConfig(({ mode }) => {
   return {
     server: {
       port: 3000,
-      host: '0.0.0.0',
+      // Vite's default host, localhost: the playground has no password in development, so other machines on the
+      // network must not reach it. To test from a phone, run `npm run dev -- --host` on a network you trust.
       proxy: {
         // http-proxy pipes the response as it comes, so streamed answers (text/event-stream) are not held
         '/api': {
