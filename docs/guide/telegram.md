@@ -6,10 +6,11 @@
 
 A channel connects a Telegram bot to an assistant, without Node-RED or any other tool in between. Open **Channels** in the chat header: each channel is a flow of three steps (**1. Message**, **2. Run**, **3. Output**), and every message received is listed with the state of each step.
 
-1. Set `AGENT_SECRETS_KEY` (`openssl rand -base64 32`) and restart the server. Keep the key: with another one, every bot token must be typed again.
-2. On Telegram, talk to **@BotFather**, send `/newbot` and copy the token.
-3. In **Channels**, create a channel with the token and an assistant, then **Activate**. Write to the bot: the message shows up on the screen and the answer on Telegram.
-4. Optional: click **1. Message** and set a **required group**, so that only its members are answered. Add the bot to the group as an administrator and use the group id (a negative number, `-100...` for supergroups) or, for a public group, `@name`. Without a group, anyone who finds the bot is answered and every message uses the model.
+1. On Telegram, talk to **@BotFather**, send `/newbot` and copy the token.
+2. In **Channels**, create a channel with the token and an assistant, then **Activate**. Write to the bot: the message shows up on the screen and the answer on Telegram.
+3. Optional: click **1. Message** and set a **required group**, so that only its members are answered. Add the bot to the group as an administrator and use the group id (a negative number, `-100...` for supergroups) or, for a public group, `@name`. Without a group, anyone who finds the bot is answered and every message uses the model.
+
+The bot tokens are encrypted with a key the server generates with the first channel and keeps in `secrets.key`, in the data directory (`AGENT_DATA_DIR`). Keep that file with the data: without it, every bot token must be typed again, and the channel shows what is missing. To keep the key out of the data directory, as with PostgreSQL on a platform whose disk is lost at each deploy, copy the content of `secrets.key` to `AGENT_SECRETS_KEY`, which then takes its place.
 
 How it works:
 

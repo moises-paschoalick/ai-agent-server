@@ -2,7 +2,7 @@
 
 Dois levantamentos de dezembro de 2026:
 
-1. [**Ajustes da versão 1**](#1-ajustes-da-versão-1): a lista original, já dividida nas mudanças 01 a 07.
+1. [**Ajustes da versão 1**](#1-ajustes-da-versão-1): a lista original, já dividida nas mudanças 01 a 07, e a 09, que saiu da conferência da 04.
 2. [**Revisão do repositório público**](#2-revisão-do-repositório-público): avaliação do `ai-agent-server` em 8/12/2026, feita como alguém que conhece o projeto pela primeira vez. Serve de base para as próximas specs.
 
 As [prioridades de segurança](#3-prioridades-de-segurança) juntam a revisão com o [`docs/security.md`](../security.md).
@@ -21,10 +21,10 @@ As [prioridades de segurança](#3-prioridades-de-segurança) juntam a revisão c
 | Tirar o "Close without saving? What you typed will be lost." ao cancelar a criação do assistant | [02](02-playground-polish.md) | feito |
 | Arrumar a frase "preparada no playground com um PDF" na documentação | [02](02-playground-polish.md) | feito |
 | Em "Reads scanned PDF pages", ler imagens também | [03](03-chat-image-reading.md) | proposta |
-| Gerar a chave do `openssl rand -hex 24` sozinho, para rodar local com menos passos | [04](04-zero-config-secrets.md) | planejada |
-| Telegram sem precisar de `AGENT_SECRETS_KEY` | [04](04-zero-config-secrets.md) | planejada |
-| Menos variáveis de ambiente | [04](04-zero-config-secrets.md) | planejada |
-| Uma variável só no lugar de `AGENT_API_KEYS` e `AGENT_API_KEY`, que repetem o valor | [04](04-zero-config-secrets.md) | planejada |
+| Gerar a chave do `openssl rand -hex 24` sozinho, para rodar local com menos passos | [04](04-zero-config-secrets.md) | feito |
+| Telegram sem precisar de `AGENT_SECRETS_KEY` | [04](04-zero-config-secrets.md) | feito |
+| Menos variáveis de ambiente | [04](04-zero-config-secrets.md) e [09](09-clearer-env.md) | feito na 04; `.env.example` enxuto na 09 (proposta) |
+| Uma variável só no lugar de `AGENT_API_KEYS` e `AGENT_API_KEY`, que repetem o valor | [04](04-zero-config-secrets.md) e [09](09-clearer-env.md) | a repetição saiu na 04; o nome parecido vira `AGENT_PLAYGROUND_KEY` na 09 (proposta) |
 | Definir a chave da OpenAI pelo front | [05](05-provider-keys-in-ui.md) | proposta |
 | Trocar as portas do front e do backend, sem deixar as padrão | [06](06-default-ports.md) | proposta |
 | Onboarding com IA, que gera o assistant | [07](07-assistant-onboarding.md) | proposta |
@@ -133,7 +133,7 @@ Tudo foi conferido no código público atual. O repositório privado de origem n
 
 ### README e apresentação
 
-- Explicar em uma linha por que existem `AGENT_API_KEYS` e `AGENT_API_KEY`: hoje parece erro de digitação. A mudança 04 resolve isso.
+- Explicar em uma linha por que existem `AGENT_API_KEYS` e `AGENT_API_KEY`: hoje parece erro de digitação. A 04 tirou a repetição, e a [09](09-clearer-env.md) renomeia a do playground para `AGENT_PLAYGROUND_KEY`.
 - Uma frase sobre o público logo depois do subtítulo. Sugestão: "seu código da Assistants API rodando com Claude, Gemini ou qualquer modelo do OpenRouter".
 - Explicar "thread" antes de usar o termo na seção do Telegram.
 - Trocar o GIF com o Telegram simulado por uma gravação com o Telegram de verdade.

@@ -80,7 +80,7 @@ public class ChannelConnections implements DisposableBean {
             String token = cipher.decrypt(channel.id(), channel.encryptedToken());
             connection.thread = Thread.ofVirtual().name("channel-" + channel.id()).start(() -> receive(channel, token, connection));
         } catch (SecretCipher.UnreadableSecretException e) {
-            connection.state = new State(Status.ERROR, e.getMessage() + " Set the bot token again.");
+            connection.state = new State(Status.ERROR, e.getMessage());
         }
     }
 

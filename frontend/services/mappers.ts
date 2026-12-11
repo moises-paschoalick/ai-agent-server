@@ -173,25 +173,105 @@ export type ModelCategory = 'all' | 'text' | 'image' | 'ocr';
 /** Vision models known for reading documents and text in images, besides any id containing "ocr". */
 const OCR_MODELS = /ocr|qwen[^/]*-vl|pixtral|gemini-(2\.5|3)|gpt-5|claude-(sonnet|opus)|mistral-(medium|small)-3/i;
 
-/** Categories of a model: "image" reads images, "ocr" is an image model good at text in images, "text" reads text only. */
+/**
+ * Categories of a model: "text" replies in text only (no generated images, what a bot needs), "image"
+ * reads images, "ocr" is good at text in images and documents.
+ */
 export function modelCategories(m: ModelInfo): Exclude<ModelCategory, 'all'>[] {
   const image = (m.input_modalities ?? []).includes('image');
   const ocr = /ocr/i.test(m.id) || (image && OCR_MODELS.test(m.id));
-  if (!image) return ocr ? ['text', 'ocr'] : ['text'];
-  return ocr ? ['image', 'ocr'] : ['image'];
+  const categories: Exclude<ModelCategory, 'all'>[] = [];
+  if (!drawsImages(m)) categories.push('text');
+  if (image) categories.push('image');
+  if (ocr) categories.push('ocr');
+  return categories;
+}
+
+/** The model also returns images; the API uses only its text reply. */
+export function drawsImages(m: ModelInfo | null): boolean {
+  return (m?.output_modalities ?? []).includes('image');
+}
+
+/** Shown under the selector when the chosen model also returns images. */
+export const IMAGE_OUTPUT_NOTICE = 'This model also generates images, but only its text reply is used here.';
+
+/** The provider says the model takes no tools. */
+export function takesNoTools(m: ModelInfo | null): boolean {
+  return m?.supports_tools === false;
+}
+
+/** Warning for a model that takes no tools: the system tools are left out, and declared tools make the run fail. */
+export function noToolsNotice(m: ModelInfo | null, hasTools: boolean): string | null {
+  if (!takesNoTools(m)) return null;
+  return hasTools
+    ? "This model does not support tools. Remove the assistant's tools or choose another model."
+    : 'This model does not support tools, so the system tools are left out.';
+}
+
+/** The tools JSON of the editor declares a tool that is not a system tool; false when the JSON is not a valid list. */
+export function declaresClientTools(toolsJson: string, systemNames: string[]): boolean {
+  try {
+    const tools = JSON.parse(toolsJson);
+    return Array.isArray(tools) && tools.some((t: any) => !systemNames.includes(t?.function?.name));
+  } catch {
+    return false;
+  }
 }
 
 export function inCategory(m: ModelInfo, category: ModelCategory): boolean {
   return category === 'all' || modelCategories(m).includes(category);
 }
 
-/** Favorites in their order, then the newest, then by id. */
-export function sortModels(models: ModelInfo[]): ModelInfo[] {
+export type ModelSort = 'value' | 'quality' | 'popular' | 'price';
+
+export const MODEL_SORTS: { id: ModelSort; label: string; hint: string }[] = [
+  { id: 'value', label: 'Best value', hint: 'Intelligence per dollar' },
+  { id: 'quality', label: 'Quality', hint: 'Intelligence index, best first' },
+  { id: 'popular', label: 'Popular', hint: "OpenRouter's weekly top" },
+  { id: 'price', label: 'Price', hint: 'Cheapest first (input + output per 1M tokens)' },
+];
+
+/** Input and output price weighted 3 to 1, as Artificial Analysis blends them. */
+function blendedPrice(m: ModelInfo): number | null {
+  return m.pricing ? (3 * m.pricing.input + m.pricing.output) / 4 : null;
+}
+
+/** The value a sort orders by, lower first; Infinity when unknown, so the model goes last. */
+function sortKey(m: ModelInfo, sort: ModelSort): number {
+  const intelligence = m.scores?.intelligence ?? null;
+  switch (sort) {
+    case 'quality':
+      return intelligence === null ? Infinity : -intelligence;
+    case 'popular':
+      return m.scores?.popularity ?? Infinity;
+    case 'value': {
+      const price = blendedPrice(m);
+      return intelligence === null || price === null || price === 0 ? Infinity : -intelligence / price;
+    }
+    default:
+      return priceOf(m);
+  }
+}
+
+/** Both prices are zero: usually for testing, with low limits. */
+export function isFree(m: ModelInfo): boolean {
+  return !!m.pricing && m.pricing.input === 0 && m.pricing.output === 0;
+}
+
+/**
+ * Favorites in their order; then the models that answer only in text before those that also return
+ * images; in each group by the chosen sort (unknown values last), then the newest, then by id.
+ */
+export function sortModels(models: ModelInfo[], sort: ModelSort = 'price'): ModelInfo[] {
   return models
     .map((m, i) => ({ m, i }))
     .sort((a, b) => {
       if (a.m.favorite !== b.m.favorite) return a.m.favorite ? -1 : 1;
       if (a.m.favorite) return a.i - b.i;
+      if (drawsImages(a.m) !== drawsImages(b.m)) return drawsImages(a.m) ? 1 : -1;
+      const ka = sortKey(a.m, sort);
+      const kb = sortKey(b.m, sort);
+      if (ka !== kb) return ka < kb ? -1 : 1;
       const byDate = (b.m.created ?? 0) - (a.m.created ?? 0);
       return byDate !== 0 ? byDate : a.m.id.localeCompare(b.m.id);
     })
@@ -204,7 +284,7 @@ export interface ModelSection {
 }
 
 /** One section per `owned_by` (aliases first, then in order of appearance), each sorted by `sortModels`. */
-export function modelSections(models: ModelInfo[]): ModelSection[] {
+export function modelSections(models: ModelInfo[], sort: ModelSort = 'price'): ModelSection[] {
   const byProvider = new Map<string, ModelInfo[]>();
   for (const m of models) {
     const list = byProvider.get(m.owned_by) ?? [];
@@ -212,7 +292,7 @@ export function modelSections(models: ModelInfo[]): ModelSection[] {
     byProvider.set(m.owned_by, list);
   }
   const providers = [...byProvider.keys()].sort((a, b) => (a === 'alias' ? -1 : b === 'alias' ? 1 : 0));
-  return providers.map((provider) => ({ provider, models: sortModels(byProvider.get(provider)!) }));
+  return providers.map((provider) => ({ provider, models: sortModels(byProvider.get(provider)!, sort) }));
 }
 
 const PROVIDERS: Record<string, { label: string; site?: string; model?: (name: string) => string }> = {
@@ -246,6 +326,22 @@ export function modelPage(m: ModelInfo): string | null {
 }
 
 /** 1048576 → "1M", 200000 → "200K". */
+/** Input + output price per 1M tokens; Infinity when unknown, so it sorts last. */
+function priceOf(m: ModelInfo): number {
+  return m.pricing ? m.pricing.input + m.pricing.output : Infinity;
+}
+
+function dollars(value: number): string {
+  return '$' + +value.toFixed(value > 0 && value < 0.1 ? 3 : 2);
+}
+
+/** "$0.3 / $2.5" (input / output per 1M tokens), "Free", or null when unknown. */
+export function formatPrice(pricing: ModelInfo['pricing']): string | null {
+  if (!pricing) return null;
+  if (pricing.input === 0 && pricing.output === 0) return 'Free';
+  return dollars(pricing.input) + ' / ' + dollars(pricing.output);
+}
+
 export function formatContext(tokens: number | null): string | null {
   if (!tokens) return null;
   if (tokens >= 1_000_000) return `${+(tokens / 1_000_000).toFixed(1)}M`;

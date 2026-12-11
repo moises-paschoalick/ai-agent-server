@@ -52,6 +52,7 @@ Outside `/v1` errors are `{"error": {"message", "code"}}`; under `/v1` they foll
 | Status | code | When |
 |---|---|---|
 | 400 | `invalid_request` | missing or invalid field (`param` names it under `/v1`) |
+| 400 | `tools_not_supported` | the model takes no tools and the assistant (or the global settings) declares some |
 | 401 | `invalid_api_key` | missing or wrong API key |
 | 404 | `not_found` | unknown thread, run, assistant, message, tool or route |
 | 405 | `method_not_allowed` | wrong HTTP method |
@@ -262,9 +263,37 @@ SCHEMAS = {
         "input_modalities": {"type": "array", "items": STR, "nullable": True,
                              "description": "What the model reads (`text`, `image`, `file`, ...): from the provider "
                                             "when it says (OpenRouter), else from the model family; null when unknown."},
-    }, ["id", "object", "created", "owned_by", "display_name", "context_window", "favorite", "input_modalities"]),
-    "ModelList": obj({"object": {"type": "string", "enum": ["list"]}, "data": {"type": "array", "items": S("Model")}},
-                     ["object", "data"], "Not paginated, like OpenAI's list of models."),
+        "output_modalities": {"type": "array", "items": STR, "nullable": True,
+                              "description": "What the model returns (`text`, `image`, ...); null when unknown. "
+                                             "Models that return no text are not listed; for one that also "
+                                             "returns images, only the text reply is used."},
+        "supports_tools": {**BOOL, "nullable": True,
+                           "description": "Whether the model takes tools (from OpenRouter's `supported_parameters`); "
+                                          "null when unknown. Without tools, runs leave the system tools out, and a "
+                                          "run with declared tools fails with `tools_not_supported`."},
+        "pricing": {"nullable": True, **obj({"input": {"type": "number", "description": "US$ per 1M input (prompt) tokens."},
+                        "output": {"type": "number", "description": "US$ per 1M output (reply) tokens."}},
+                       ["input", "output"],
+                       "Price from the provider (OpenRouter); null when unknown or variable.")},
+        "scores": {"nullable": True, **obj({
+            "intelligence": {**INT, "nullable": True,
+                             "description": "Artificial Analysis Intelligence Index (0-100), as OpenRouter's model list gives it."},
+            "popularity": {**INT, "nullable": True,
+                           "description": "Position in OpenRouter's weekly top (1 = most used)."}},
+            ["intelligence", "popularity"],
+            "How the model ranks, read live from OpenRouter (for OpenAI, Anthropic, Gemini and xAI models, from the "
+            "same model on OpenRouter's public list unless `AGENT_MODEL_SCORES=off`); null when unknown.")},
+    }, ["id", "object", "created", "owned_by", "display_name", "context_window", "favorite", "input_modalities",
+        "output_modalities", "supports_tools", "pricing", "scores"]),
+    "ModelList": obj({"object": {"type": "string", "enum": ["list"]}, "data": {"type": "array", "items": S("Model")},
+                      "scores_info": {"nullable": True, **obj({"sources": {"type": "array", "items": obj(
+                          {"name": STR, "url": STR}, ["name", "url"])}}, ["sources"],
+                          "Sources of `scores`, to credit them; null when no model has scores.")}},
+                     ["object", "data", "scores_info"], "Not paginated, like OpenAI's list of models."),
+    "AudioModel": obj({"id": STR, "recommended": BOOL, "note": STR}, ["id", "recommended", "note"]),
+    "AudioModels": obj({"transcription": {"type": "array", "items": S("AudioModel")},
+                        "speech": {"type": "array", "items": S("AudioModel")}}, ["transcription", "speech"],
+                       "Curated by the project, recommended first."),
     "SystemPrompt": obj({"system_prompt": STR}, ["system_prompt"]),
     "JokeRequest": obj({"adjective": {**STR, "maxLength": 100}, "content": {**STR, "maxLength": 100}},
                        desc="Both optional; a random term is picked when missing."),
@@ -608,6 +637,14 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
              desc="Models configured on the server: default model, aliases and `AGENT_<PROVIDER>_MODELS`. "
                   "`GET /v1/models` also lists the models discovered from the providers.",
              responses=[ok({"type": "array", "items": STR}, ["openai:gpt-5.4-mini", "anthropic:claude-sonnet-4-5"])]),
+        dict(id="listAudioModels", name="List audio models", method="GET", path="/models/audio",
+             desc="Curated transcription and speech models, recommended first, for the model fields of the chat "
+                  "files and of the channels. Any other model name can still be used.",
+             responses=[ok(S("AudioModels"), {
+                 "transcription": [{"id": "openai:gpt-4o-mini-transcribe", "recommended": True,
+                                    "note": "Low cost and accurate: the default choice."}],
+                 "speech": [{"id": "openai:gpt-4o-mini-tts", "recommended": True,
+                             "note": "Natural voice that follows tone instructions: the default choice."}]})]),
         dict(id="getModel", name="Get global model", method="GET", path="/model",
              desc="Model used by `/chat` without an assistant.",
              responses=[ok(S("ModelValue"), {"model": "openai:gpt-5.4-mini"})]),
@@ -671,13 +708,19 @@ changed. `parameters` is a JSON Schema of type `object`.
              responses=[ok(S("ModelList"), {"object": "list", "data": [
                  {"id": "openai:gpt-5.4-mini", "object": "model", "created": 1773700000, "owned_by": "openai",
                   "display_name": None, "context_window": None, "favorite": True,
-                  "input_modalities": ["text", "image"]},
+                  "input_modalities": ["text", "image"], "output_modalities": None, "supports_tools": None, "pricing": None,
+                  "scores": {"intelligence": 48, "popularity": 12}},
                  {"id": "fast", "object": "model", "created": 0, "owned_by": "alias",
                   "display_name": "openrouter:google/gemini-3-flash-preview", "context_window": 1048576, "favorite": True,
-                  "input_modalities": ["text", "image", "file"]},
+                  "input_modalities": ["text", "image", "file"], "output_modalities": ["text"], "supports_tools": True,
+                  "pricing": {"input": 0.5, "output": 3}, "scores": {"intelligence": 60, "popularity": 4}},
                  {"id": "openrouter:google/gemini-3-flash-preview", "object": "model", "created": 1765000000,
                   "owned_by": "openrouter", "display_name": "Google: Gemini 3 Flash Preview",
-                  "context_window": 1048576, "favorite": False, "input_modalities": ["text", "image", "file"]}]})]),
+                  "context_window": 1048576, "favorite": False, "input_modalities": ["text", "image", "file"],
+                  "output_modalities": ["text"], "supports_tools": True, "pricing": {"input": 0.5, "output": 3},
+                  "scores": {"intelligence": 60, "popularity": 4}}],
+                 "scores_info": {"sources": [{"name": "Artificial Analysis", "url": "https://artificialanalysis.ai/"},
+                                             {"name": "OpenRouter", "url": "https://openrouter.ai/models"}]}})]),
     ]),
     ("Assistants (/v1)", "Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.", [
         dict(id="createAssistant", name="Create assistant", method="POST", path="/v1/assistants",
@@ -775,8 +818,9 @@ supported in `/v1`.""", [
     ("Channels", """\
 A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
 when turned on, audio, images and PDF), runs the assistant
-in the contact's thread and sends the answer. Needs `AGENT_SECRETS_KEY` in the server and a bot created with
-@BotFather (in Postman, put its token in the `bot_token` variable). Every message shows its three steps:
+in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
+in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
+it generates in the data directory. Every message shows its three steps:
 `message`, `run` and `output`.""", [
         dict(id="createChannel", name="Create channel", method="POST", path="/channels",
              desc="Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.",
@@ -1054,7 +1098,7 @@ def postman_item(ep):
 # then delete in Cleanup). The OpenAPI file keeps the reference order of FOLDERS.
 POSTMAN_ORDER = [
     ("Health and diagnostics", ["health", "jokeGet", "jokePost"]),
-    ("Settings", ["listModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
+    ("Settings", ["listModels", "listAudioModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
     ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "getMedia",
                          "listSyncThreads", "listThreadSummaries", "deleteSyncThread"]),
     ("Tools catalog", ["listTools", "generateTool", "createTool", "getTool", "updateTool"]),

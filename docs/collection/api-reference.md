@@ -78,7 +78,7 @@ The test script of each create request saves the returned id, so the next reques
 The collection is ordered as a flow that runs top to bottom (the OpenAPI file keeps a by-resource order):
 
 1. **Health and diagnostics**: Health check → Random joke (LLM check) → Joke on a topic (LLM check)
-2. **Settings**: List models → Get global model → Set global model → Get system prompt → Set system prompt
+2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
 3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Get media → List thread ids → List thread summaries → Delete thread
 4. **Tools catalog**: List tools → Generate tool with AI → Create tool → Get tool → Update tool
 5. **Models (/v1)**: List models (v1)
@@ -183,6 +183,7 @@ Outside `/v1` errors are `{"error": {"message", "code"}}`; under `/v1` they foll
 | Status | code | When |
 |---|---|---|
 | 400 | `invalid_request` | missing or invalid field (`param` names it under `/v1`) |
+| 400 | `tools_not_supported` | the model takes no tools and the assistant (or the global settings) declares some |
 | 401 | `invalid_api_key` | missing or wrong API key |
 | 404 | `not_found` | unknown thread, run, assistant, message, tool or route |
 | 405 | `method_not_allowed` | wrong HTTP method |
@@ -217,6 +218,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Chat (sync API) | `GET` | `/media/{mediaId}` | Get media |
 | Chat (sync API) | `DELETE` | `/threads/{conversationId}` | Delete thread |
 | Settings | `GET` | `/models` | List models |
+| Settings | `GET` | `/models/audio` | List audio models |
 | Settings | `GET` | `/model` | Get global model |
 | Settings | `PUT` | `/model` | Set global model |
 | Settings | `GET` | `/system-prompt` | Get system prompt |
@@ -900,7 +902,43 @@ curl -X GET "$BASE_URL/models" \
 ]
 ```
 
-### 9.2 Get global model
+### 9.2 List audio models
+
+`GET /models/audio` · requires `Authorization: Bearer`
+
+Curated transcription and speech models, recommended first, for the model fields of the chat files and of the channels. Any other model name can still be used.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/models/audio" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "transcription": [
+    {
+      "id": "openai:gpt-4o-mini-transcribe",
+      "recommended": true,
+      "note": "Low cost and accurate: the default choice."
+    }
+  ],
+  "speech": [
+    {
+      "id": "openai:gpt-4o-mini-tts",
+      "recommended": true,
+      "note": "Natural voice that follows tone instructions: the default choice."
+    }
+  ]
+}
+```
+
+### 9.3 Get global model
 
 `GET /model` · requires `Authorization: Bearer`
 
@@ -923,7 +961,7 @@ curl -X GET "$BASE_URL/model" \
 }
 ```
 
-### 9.3 Set global model
+### 9.4 Set global model
 
 `PUT /model` · requires `Authorization: Bearer`
 
@@ -958,7 +996,7 @@ curl -X PUT "$BASE_URL/model" \
 }
 ```
 
-### 9.4 Get system prompt
+### 9.5 Get system prompt
 
 `GET /system-prompt` · requires `Authorization: Bearer`
 
@@ -981,7 +1019,7 @@ curl -X GET "$BASE_URL/system-prompt" \
 }
 ```
 
-### 9.5 Set system prompt
+### 9.6 Set system prompt
 
 `PUT /system-prompt` · requires `Authorization: Bearer`
 
@@ -1478,7 +1516,14 @@ curl -X GET "$BASE_URL/v1/models" \
       "input_modalities": [
         "text",
         "image"
-      ]
+      ],
+      "output_modalities": null,
+      "supports_tools": null,
+      "pricing": null,
+      "scores": {
+        "intelligence": 48,
+        "popularity": 12
+      }
     },
     {
       "id": "fast",
@@ -1492,7 +1537,19 @@ curl -X GET "$BASE_URL/v1/models" \
         "text",
         "image",
         "file"
-      ]
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_tools": true,
+      "pricing": {
+        "input": 0.5,
+        "output": 3
+      },
+      "scores": {
+        "intelligence": 60,
+        "popularity": 4
+      }
     },
     {
       "id": "openrouter:google/gemini-3-flash-preview",
@@ -1506,9 +1563,33 @@ curl -X GET "$BASE_URL/v1/models" \
         "text",
         "image",
         "file"
-      ]
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_tools": true,
+      "pricing": {
+        "input": 0.5,
+        "output": 3
+      },
+      "scores": {
+        "intelligence": 60,
+        "popularity": 4
+      }
     }
-  ]
+  ],
+  "scores_info": {
+    "sources": [
+      {
+        "name": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/"
+      },
+      {
+        "name": "OpenRouter",
+        "url": "https://openrouter.ai/models"
+      }
+    ]
+  }
 }
 ```
 
@@ -3276,8 +3357,9 @@ curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2c
 
 A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
 when turned on, audio, images and PDF), runs the assistant
-in the contact's thread and sends the answer. Needs `AGENT_SECRETS_KEY` in the server and a bot created with
-@BotFather (in Postman, put its token in the `bot_token` variable). Every message shows its three steps:
+in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
+in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
+it generates in the data directory. Every message shows its three steps:
 `message`, `run` and `output`.
 
 ### 16.1 Create channel

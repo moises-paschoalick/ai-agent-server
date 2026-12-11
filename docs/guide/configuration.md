@@ -17,7 +17,7 @@ No local Gradle install is needed; use `./gradlew` inside `backend/`.
 
 ## The `.env` file
 
-Copy the template and fill in at least one key. One `.env` at the repository root serves everything: the backend imports it (from `backend/` it reads `../.env`, then a local `.env` if there is one), the frontend's dev server reads it, and `docker compose` uses it. It is git-ignored.
+Copy the template and fill in the key of one provider: that is all a local run needs. One `.env` at the repository root serves everything: the backend imports it (from `backend/` it reads `../.env`, then a local `.env` if there is one), the frontend's dev server reads it, and `docker compose` uses it. It is git-ignored.
 
 ```bash
 cp .env.example .env
@@ -25,12 +25,10 @@ cp .env.example .env
 
 ```properties
 OPENAI_API_KEY=sk-...
-# key that clients of this server must send (see Authentication)
-AGENT_API_KEYS=<output of: openssl rand -hex 24>
-# the key the frontend's proxy sends (one of AGENT_API_KEYS)
-AGENT_API_KEY=<same value>
 # optional, enable more providers:
 OPENROUTER_API_KEY=sk-or-...
+# optional, keys of your own programs (see Authentication)
+AGENT_API_KEYS=<any long random text>
 ```
 
 [`.env.example`](../../.env.example) lists every supported variable.
@@ -82,8 +80,8 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_STORE` | `memory` | where data is kept: `memory` (conversations and runs in memory, assistants and tools in `AGENT_DATA_DIR`) or `postgres` (everything in PostgreSQL, see [Storage](#storage)) |
 | `DATABASE_URL` | (empty) | PostgreSQL for `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (as Railway gives it) or `jdbc:postgresql://...`; the password is never logged |
 | `AGENT_AUDIT_RETENTION` | `90d` | audit events older than this are deleted once a day |
-| `AGENT_DATA_DIR` | `./data` | directory of `tools.json`, `assistants.json` and `channels.json` (git-ignored); with `postgres`, only read for the first import |
-| `AGENT_SECRETS_KEY` | (empty) | encrypts the Telegram bot tokens: 32 bytes in base64 (`openssl rand -base64 32`). Needed only for [channels](telegram.md) |
+| `AGENT_DATA_DIR` | `./data` | directory of `tools.json`, `assistants.json` and `channels.json`, and of the generated keys `playground.key` and `secrets.key` (all git-ignored); with `postgres`, the JSON files are only read for the first import. A backup of the directory takes the keys with the encrypted tokens |
+| `AGENT_SECRETS_KEY` | (empty) | encrypts the Telegram bot tokens: 32 bytes in base64. Empty = a key generated with the first [channel](telegram.md) in `secrets.key`, in the data directory |
 | `AGENT_CHANNELS_RETENTION` | `30d` | channel messages finished longer ago than this are deleted once a day; the threads stay |
 | `AGENT_CHANNELS_MAX_AUDIO` | `10m` | longer audios sent to a channel are refused without calling the model |
 | `AGENT_TIMEZONE` | `America/Sao_Paulo` | time zone of the date and time system tools |
@@ -92,6 +90,7 @@ agent.llm.aliases.fast.temperature=0.2
 | `AGENT_MAX_TOOL_ROUNDS` | `10` | server-side tool rounds per user message before stopping |
 | `PORT` | `8080` | HTTP port (platforms such as Railway set it) |
 | `AGENT_<PROVIDER>_MODELS` | (empty) | models of that provider listed by `GET /models`, comma-separated (`AGENT_OPENAI_MODELS`, `AGENT_ANTHROPIC_MODELS`, `AGENT_GEMINI_MODELS`, `AGENT_OPENROUTER_MODELS`, `AGENT_XAI_MODELS`) |
+| `AGENT_MODEL_SCORES` | `openrouter` | scores (intelligence, weekly top) and, when the provider gives none, the price of the models served directly by OpenAI, Anthropic, Gemini and xAI, from the same model on OpenRouter's public model list (no key); `off` = no such call |
 | `AGENT_RUN_EXPIRES` | `600s` | how long a `/v1` run may wait in `requires_action` before it becomes `expired` |
 | `AGENT_CHAT_SYSTEM_PROMPT` | (empty) | initial system prompt of `/chat` (changeable with `PUT /system-prompt`) |
 
@@ -124,13 +123,15 @@ curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thre
 
 ### Authentication
 
-Every route requires `Authorization: Bearer <key>`, with a key listed in `AGENT_API_KEYS` (comma-separated; independent from the LLM provider keys). Only `GET /health` and CORS preflight (`OPTIONS`) are open.
+Every route requires `Authorization: Bearer <key>`, with a key listed in `AGENT_API_KEYS` (comma-separated; independent from the LLM provider keys) or the playground key. Only `GET /health` and CORS preflight (`OPTIONS`) are open.
+
+- **`AGENT_API_KEYS`:** the keys of your own programs. Any long random text works; `openssl rand -hex 24` is one way to make one.
+- **Playground key:** the one the playground's proxy sends. It is `AGENT_API_KEY` or, without it, a key the backend generates once in `playground.key`, in the data directory (`AGENT_PLAYGROUND_KEY_FILE` changes the file), and the proxy reads. The dev server reads it only for a backend on the same machine, in `backend/data/` (an IDE that runs the backend from the repository root writes to `data/` instead: set `AGENT_PLAYGROUND_KEY_FILE` for both, or `AGENT_API_KEY`). Front and backend in separate services, without a shared disk, need `AGENT_API_KEY` with the same value on both.
 
 ```bash
-openssl rand -hex 24            # generate a key, put it in AGENT_API_KEYS in .env
-export KEY=<that key>           # used by the curl examples below
+export KEY=<a key from AGENT_API_KEYS>   # used by the curl examples below
 curl -s http://localhost:8080/health                                   # open: {"status":"UP"}
 curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/tools    # protected
 ```
 
-Without a valid key the answer is 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (under `/v1/` also `type` and `param`); a wrong key is shown masked (`sk-lo***xyz`). With `AGENT_API_KEYS` empty the server still starts, logs a warning and answers 401 on every protected route. The API is stateless: no session, cookie or CSRF token.
+Without a valid key the answer is 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (under `/v1/` also `type` and `param`); a wrong key is shown masked (`sk-lo***xyz`). With `AGENT_API_KEYS` empty only the playground key is accepted; with no key at all (no variable and a key file that cannot be written) the server still starts, logs a warning and answers 401 on every protected route. The API is stateless: no session, cookie or CSRF token.

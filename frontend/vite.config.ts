@@ -3,14 +3,16 @@ import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { playgroundKey } from './proxy/playgroundKey';
 
 // The browser only talks to /api on this origin. The dev server proxies it to the backend and adds the
-// API key there, so the key never reaches the browser. BACKEND_URL and AGENT_API_KEY come from the
+// playground key there, so the key never reaches the browser. BACKEND_URL and AGENT_API_KEY come from the
 // environment or the monorepo's root .env; they are not VITE_* variables, so Vite never exposes them.
+// Without AGENT_API_KEY, a local backend's generated key is read at each request (see proxy/playgroundKey.ts).
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, path.resolve(__dirname, '..'), ''), ...process.env };
   const backendUrl = env.BACKEND_URL || 'http://localhost:8080';
-  const apiKey = env.AGENT_API_KEY || '';
+  const repoRoot = path.resolve(__dirname, '..');
 
   return {
     server: {
@@ -22,9 +24,12 @@ export default defineConfig(({ mode }) => {
           target: backendUrl,
           changeOrigin: true,
           rewrite: (p) => p.replace(/^\/api/, ''),
-          headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
-          // Backend down: a 502 that says which address failed, instead of an empty 500
           configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq) => {
+              const key = playgroundKey(env, repoRoot);
+              if (key) proxyReq.setHeader('Authorization', `Bearer ${key}`);
+            });
+            // Backend down: a 502 that says which address failed, instead of an empty 500
             proxy.on('error', (err, _req, res) => {
               if (!('writeHead' in res) || res.headersSent) return;
               const message = `The playground could not reach the backend at ${backendUrl} (${(err as any).code ?? err.message}). Check that it is running.`;

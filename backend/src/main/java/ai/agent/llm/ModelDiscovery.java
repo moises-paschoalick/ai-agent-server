@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.LongSupplier;
+import java.util.stream.Collectors;
 
 /**
  * Chat models published by each active provider, cached per provider. A listing waits at most
@@ -28,11 +29,14 @@ import java.util.function.LongSupplier;
 @Component
 public class ModelDiscovery {
 
+    private static final String OPEN_ROUTER = "openrouter";
+
     private final Map<String, ModelLister> listers;
     private final AgentLlmProperties.Discovery settings;
     private final LongSupplier clock;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
+    private final OpenRouterReference reference;
 
     /** Cached list of one provider; guarded by its own monitor. */
     private static final class Entry {
@@ -42,15 +46,21 @@ public class ModelDiscovery {
     }
 
     @Autowired
-    public ModelDiscovery(AgentLlmProperties properties, ProviderRegistry registry) {
-        this(registry.modelListers(), properties.discovery(), System::currentTimeMillis);
+    public ModelDiscovery(AgentLlmProperties properties, ProviderRegistry registry, OpenRouterReference reference) {
+        this(registry.modelListers(), properties.discovery(), System::currentTimeMillis, reference);
     }
 
-    /** {@code clock} in milliseconds. */
+    /** {@code clock} in milliseconds; without the OpenRouter reference. */
     ModelDiscovery(Map<String, ModelLister> listers, AgentLlmProperties.Discovery settings, LongSupplier clock) {
+        this(listers, settings, clock, OpenRouterReference.off());
+    }
+
+    ModelDiscovery(Map<String, ModelLister> listers, AgentLlmProperties.Discovery settings, LongSupplier clock,
+                   OpenRouterReference reference) {
         this.listers = new TreeMap<>(listers);
         this.settings = settings;
         this.clock = clock;
+        this.reference = reference;
     }
 
     /**
@@ -79,6 +89,12 @@ public class ModelDiscovery {
             }
         });
 
+        // the public OpenRouter list scores the direct providers; OpenRouter's own list stands in when active
+        boolean scoresDirect = reference.enabled()
+                && listers.keySet().stream().anyMatch(OpenRouterReference.PREFIXES::containsKey);
+        CompletableFuture<Map<String, DiscoveredModel>> referenceQuery =
+                scoresDirect && !listers.containsKey(OPEN_ROUTER) ? reference.models() : null;
+
         long deadline = System.nanoTime() + settings.timeout().toNanos();
         waiting.forEach((id, query) -> {
             List<DiscoveredModel> models;
@@ -98,7 +114,43 @@ public class ModelDiscovery {
             }
             result.put(id, models == null ? List.of() : models);
         });
+        if (scoresDirect) {
+            List<DiscoveredModel> own = result.getOrDefault(OPEN_ROUTER, List.of());
+            if (referenceQuery == null && own.isEmpty()) {
+                referenceQuery = reference.models();
+            }
+            Map<String, DiscoveredModel> byName = referenceQuery == null
+                    ? own.stream().collect(Collectors.toMap(DiscoveredModel::name, m -> m, (a, b) -> a))
+                    : waitFor(referenceQuery, deadline);
+            result.replaceAll((id, models) -> OpenRouterReference.PREFIXES.containsKey(id)
+                    ? models.stream().map(m -> OpenRouterReference.complete(id, m, byName)).toList()
+                    : models);
+        }
         return result;
+    }
+
+    private static Map<String, DiscoveredModel> waitFor(CompletableFuture<Map<String, DiscoveredModel>> query,
+                                                        long deadline) {
+        try {
+            Map<String, DiscoveredModel> models = query.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            return models == null ? Map.of() : models; // null: the query failed
+        } catch (TimeoutException | ExecutionException e) {
+            return Map.of(); // still running: it fills the cache for the next listing
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Map.of();
+        }
+    }
+
+    /** The model from the cached list of its provider, without querying; null when not known yet. */
+    public DiscoveredModel cached(String providerId, String name) {
+        Entry entry = entries.get(providerId);
+        if (entry == null) {
+            return null;
+        }
+        synchronized (entry) {
+            return entry.models.stream().filter(m -> m.name().equals(name)).findFirst().orElse(null);
+        }
     }
 
     /** Chat models of one provider, or null when the query failed (already logged, without secrets). */

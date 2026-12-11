@@ -1,33 +1,89 @@
 package ai.agent.security;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 
 /**
- * API keys accepted by this server ({@code agent.api-keys}, comma-separated). Independent from
- * the LLM provider keys. An empty list keeps the server up but rejects every protected route.
+ * API keys accepted by this server: the keys of external clients ({@code agent.api-keys}, comma-separated) and the
+ * playground key, which the front's proxy sends. The playground key is {@code AGENT_API_KEY} or, without it, a key
+ * generated once and kept in {@code AGENT_PLAYGROUND_KEY_FILE} (default: playground.key in the data directory), which
+ * the front reads. Independent from the LLM provider keys. With no key at all the server stays up but rejects every
+ * protected route.
  */
 @Slf4j
 @Component
 public class ApiKeys {
 
+    static final String PLAYGROUND_FILE = "playground.key";
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private final List<byte[]> keys;
 
-    public ApiKeys(@Value("${agent.api-keys:}") String configured) {
-        this.keys = Arrays.stream(configured == null ? new String[0] : configured.split(","))
+    /** Only the keys of external clients, without a playground key. */
+    public ApiKeys(String configured) {
+        this(configured, null);
+    }
+
+    @Autowired
+    public ApiKeys(@Value("${agent.api-keys:}") String configured,
+                   @Value("${agent.api-key:}") String playgroundKey,
+                   @Value("${agent.playground-key-file:}") String playgroundKeyFile,
+                   @Value("${agent.data-dir:./data}") String dataDir) {
+        this(configured, playground(playgroundKey, playgroundKeyFile, dataDir));
+    }
+
+    private ApiKeys(String configured, String playground) {
+        List<byte[]> all = new ArrayList<>(Arrays.stream(configured == null ? new String[0] : configured.split(","))
                 .map(String::strip)
                 .filter(k -> !k.isEmpty())
                 .map(k -> k.getBytes(StandardCharsets.UTF_8))
-                .toList();
-        if (keys.isEmpty()) {
-            log.warn("No API keys configured (AGENT_API_KEYS is empty): every protected route will answer 401");
+                .toList());
+        if (playground != null) {
+            all.add(playground.getBytes(StandardCharsets.UTF_8));
         }
+        this.keys = List.copyOf(all);
+        if (keys.isEmpty()) {
+            log.warn("No API keys (AGENT_API_KEYS and AGENT_API_KEY are empty, and no playground key file): "
+                    + "every protected route will answer 401");
+        }
+    }
+
+    /** AGENT_API_KEY, else the key file, created when missing; null when the file cannot be written. */
+    private static String playground(String fromVariable, String keyFile, String dataDir) {
+        if (fromVariable != null && !fromVariable.isBlank()) {
+            return fromVariable.strip();
+        }
+        Path file = keyFile == null || keyFile.isBlank() ? Path.of(dataDir, PLAYGROUND_FILE) : Path.of(keyFile.strip());
+        try {
+            return KeyFile.readOrCreate(file, ApiKeys::generate, ApiKeys::validPlaygroundKey);
+        } catch (UncheckedIOException e) {
+            log.warn("Could not write the playground key to {} ({}): set AGENT_API_KEY, with the same value on the "
+                    + "backend and on the front", file, e.getCause().getMessage());
+            return null;
+        }
+    }
+
+    /** 256 random bits, URL-safe so it fits in a header and in nginx's configuration. */
+    private static String generate() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static boolean validPlaygroundKey(String value) {
+        return value.length() >= 24 && value.chars().noneMatch(Character::isWhitespace);
     }
 
     public boolean isEmpty() {

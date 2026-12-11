@@ -26,7 +26,6 @@ O `Dockerfile` da raiz do repositório junta o backend e o playground em uma ima
 docker build -t agent-server .
 docker run -d --name agent-server -p 8080:8080 \
   -e OPENAI_API_KEY=sk-... \
-  -e AGENT_API_KEYS=$(openssl rand -hex 24) \
   -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=$(openssl rand -hex 12) \
   -v agent-server-data:/data \
   --restart unless-stopped \
@@ -56,10 +55,11 @@ Todas as variáveis do backend que estão no [guia de configuração](guide/conf
 | --- | --- | --- |
 | `PORT` | `8080` | porta pública (nginx); plataformas como a Railway a definem |
 | `BACKEND_PORT` | `8081` | porta interna do backend; mude só se ela coincidir com `PORT` |
-| `AGENT_API_KEYS` | (vazio) | chaves dos **clientes externos** (SDK, n8n, Node-RED), separadas por vírgula |
+| `AGENT_API_KEYS` | (vazio) | chaves dos **clientes externos** (SDK, n8n, Node-RED), separadas por vírgula; qualquer texto longo e aleatório. O playground não precisa de uma |
 | `AGENT_API_KEY` | gerada a cada subida | chave que o proxy do playground usa; é acrescentada automaticamente às chaves aceitas e nunca sai do container |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | (vazio) | basic auth no playground. **Defina as duas antes de expor o container**: quem abre o playground pode ler, alterar e apagar todos os assistants |
-| `AGENT_DATA_DIR` | `/data` | onde `assistants.json` e `tools.json` são salvos |
+| `AGENT_DATA_DIR` | `/data` | onde `assistants.json`, `tools.json`, `channels.json` e a `secrets.key` gerada são salvos. Faça backup da pasta inteira: a chave vai junto dos tokens cifrados dos bots |
+| `AGENT_SECRETS_KEY` | gerada em `/data/secrets.key` com o primeiro canal | chave dos tokens dos bots do Telegram. Defina-a (com o conteúdo de `secrets.key`) quando `/data` não persiste, ou para mantê-la fora dos backups |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=60` | opções da JVM; o resto da memória fica para o nginx e o sistema operacional |
 
 A imagem roda com um usuário que não é root (uid `10001`) e não leva nenhum `.env`: as configurações vêm só de variáveis de ambiente.
@@ -68,7 +68,7 @@ A imagem roda com um usuário que não é root (uid `10001`) e não leva nenhum 
 
 Com o padrão `AGENT_STORE=memory`:
 
-- **fica** em `/data`: assistants (`assistants.json`), tools (`tools.json`) e canais do Telegram (`channels.json`, com os tokens dos bots cifrados com `AGENT_SECRETS_KEY`);
+- **fica** em `/data`: assistants (`assistants.json`), tools (`tools.json`) e canais do Telegram (`channels.json`, com os tokens dos bots cifrados com `AGENT_SECRETS_KEY` ou, sem ela, com a chave gerada em `secrets.key`);
 - **se perde a cada restart ou novo deploy**: threads, mensagens, runs e auditoria (os últimos 1.000 eventos ficam na memória). Os clientes recebem 404 em uma thread antiga e começam uma nova.
 
 Se as conversas precisam sobreviver a restarts, use o [PostgreSQL](#com-postgresql).
@@ -154,11 +154,11 @@ Depois, inicie o container com:
 
 **Imagem única:** um serviço a partir deste repositório, com diretório raiz `/`, para a Railway usar o `Dockerfile` da raiz.
 
-- Variáveis: a chave do provedor, `AGENT_API_KEYS`, `FRONTEND_USER` e `FRONTEND_PASSWORD`; para os canais do Telegram, também `AGENT_SECRETS_KEY` (`openssl rand -base64 32`), sempre a mesma.
+- Variáveis: a chave do provedor, `FRONTEND_USER` e `FRONTEND_PASSWORD`, e `AGENT_API_KEYS` para os programas que chamam a API; os canais do Telegram não precisam de mais nada, porque a chave dos tokens é gerada em `/data/secrets.key`.
 - Acrescente um **volume** montado em `/data`. A Railway monta os volumes como root, então defina também `RAILWAY_RUN_UID=0`: o container começa como root, entrega `/data` ao usuário dele e roda o backend e o nginx com esse usuário.
 - Caminho do health check: `/health`.
 
-**Com PostgreSQL:** acrescente um serviço PostgreSQL e defina `AGENT_STORE=postgres` e `DATABASE_URL=${{Postgres.DATABASE_URL}}` no serviço do Agent Server; nesse caso, o volume é opcional (só para a primeira importação de `/data`).
+**Com PostgreSQL:** acrescente um serviço PostgreSQL e defina `AGENT_STORE=postgres` e `DATABASE_URL=${{Postgres.DATABASE_URL}}` no serviço do Agent Server; nesse caso, o volume é opcional (só para a primeira importação de `/data`). Sem volume, defina `AGENT_SECRETS_KEY` (32 bytes aleatórios em base64, sempre a mesma) para os canais do Telegram: uma chave gerada no container se perde a cada deploy, e todos os tokens de bot teriam de ser digitados de novo.
 
 Mantenha uma réplica (veja abaixo).
 

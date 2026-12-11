@@ -48,11 +48,11 @@
 You need Docker with Compose v2 and the key of one model provider (OpenAI by default).
 
 ```bash
-cp .env.example .env     # set OPENAI_API_KEY, AGENT_API_KEYS and AGENT_API_KEY
+cp .env.example .env     # set OPENAI_API_KEY
 docker compose up --build
 ```
 
-`AGENT_API_KEYS` holds the keys your clients send (create one with `openssl rand -hex 24`), and `AGENT_API_KEY` is the one the playground uses: repeat the same value.
+That is all: the server generates the playground's key itself. For your own programs to call the API, add a key to `AGENT_API_KEYS` (any long random text). The playground is open to anyone who reaches port 3000: before exposing it, set `FRONTEND_USER` and `FRONTEND_PASSWORD`.
 
 | | |
 | --- | --- |
@@ -73,9 +73,8 @@ cd frontend && npm install && npm run dev
 
 ## Telegram
 
-1. Set `AGENT_SECRETS_KEY` in `.env` (`openssl rand -base64 32`) and restart the server.
-2. Create a bot with **@BotFather** on Telegram and copy its token.
-3. In the playground, open **Channels**, create a channel with the token and an assistant, and click **Activate**.
+1. Create a bot with **@BotFather** on Telegram and copy its token.
+2. In the playground, open **Channels**, create a channel with the token and an assistant, and click **Activate**.
 
 ```text
 1. Message  →  2. Run  →  3. Output

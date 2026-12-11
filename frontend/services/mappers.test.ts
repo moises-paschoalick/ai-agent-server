@@ -13,12 +13,18 @@ import {
   mediaSrc,
   mergeHistory,
   replyImages,
+  declaresClientTools,
+  drawsImages,
+  noToolsNotice,
+  takesNoTools,
   inCategory,
   modelCategories,
   modelPage,
   modelSections,
   providerSite,
   sortModels,
+  formatPrice,
+  isFree,
   modelFromId,
   modelOptions,
   shortId,
@@ -123,6 +129,45 @@ describe('mappers', () => {
     expect(filterModels(all, 'nothing')).toEqual([]);
   });
 
+  it('sorts text-only models first, then by price from the cheapest, unknown price last', () => {
+    const priced = (id: string, input: number, output: number) => ({ ...model(id, 'openrouter'), pricing: { input, output } });
+    const cheap = priced('openrouter:a/cheap', 0.1, 0.4);
+    const dear = priced('openrouter:a/dear', 0.3, 2.5);
+    const unpriced = model('openrouter:a/unpriced', 'openrouter');
+    const drawsCheap = { ...priced('openrouter:a/draws', 0.01, 0.01), output_modalities: ['text', 'image'] };
+    expect(sortModels([drawsCheap, unpriced, dear, cheap, fast])).toEqual([fast, cheap, dear, unpriced, drawsCheap]);
+  });
+
+  it('sorts by value, quality and popularity, unknown last', () => {
+    const scored = (id: string, intelligence: number | null, popularity: number | null, input: number, output: number) => ({
+      ...model(id, 'openrouter'),
+      pricing: { input, output },
+      scores: { intelligence, popularity },
+    });
+    const smartDear = scored('openrouter:a/smart-dear', 70, 3, 4, 12); // blended 6, 70/6 = 11.7
+    const okCheap = scored('openrouter:a/ok-cheap', 50, 1, 0.5, 2); // blended 0.875, 50/0.875 = 57
+    const unscored = scored('openrouter:a/unscored', null, null, 0.1, 0.1);
+    const ids = (sort: 'value' | 'quality' | 'popular' | 'price') =>
+      sortModels([unscored, smartDear, okCheap], sort).map((m) => m.id.slice(13));
+    expect(ids('value')).toEqual(['ok-cheap', 'smart-dear', 'unscored']);
+    expect(ids('quality')).toEqual(['smart-dear', 'ok-cheap', 'unscored']);
+    expect(ids('popular')).toEqual(['ok-cheap', 'smart-dear', 'unscored']);
+    expect(ids('price')).toEqual(['unscored', 'ok-cheap', 'smart-dear']);
+  });
+
+  it('tells free models apart', () => {
+    expect(isFree({ ...llama, pricing: { input: 0, output: 0 } })).toBe(true);
+    expect(isFree({ ...llama, pricing: { input: 0, output: 1 } })).toBe(false);
+    expect(isFree(llama)).toBe(false);
+  });
+
+  it('formats the price per 1M tokens', () => {
+    expect(formatPrice({ input: 0.3, output: 2.5 })).toBe('$0.3 / $2.5');
+    expect(formatPrice({ input: 0.075, output: 0.0123 })).toBe('$0.075 / $0.012');
+    expect(formatPrice({ input: 0, output: 0 })).toBe('Free');
+    expect(formatPrice(null)).toBeNull();
+  });
+
   it('sorts favorites in their order, then the newest, then by id', () => {
     const old = { ...model('openai:gpt-4o', 'openai'), created: 100 };
     const recent = { ...model('openai:gpt-5.5', 'openai'), created: 900 };
@@ -138,16 +183,47 @@ describe('mappers', () => {
     ]);
   });
 
+  it('warns only for models that also return images', () => {
+    expect(drawsImages({ ...llama, output_modalities: ['text', 'image'] })).toBe(true);
+    expect(drawsImages({ ...llama, output_modalities: ['text'] })).toBe(false);
+    expect(drawsImages({ ...llama, output_modalities: null })).toBe(false);
+    expect(drawsImages(llama)).toBe(false);
+    expect(drawsImages(null)).toBe(false);
+  });
+
+  it('warns about models that take no tools, asking to remove declared tools', () => {
+    const noTools = { ...llama, supports_tools: false };
+    expect(takesNoTools(noTools)).toBe(true);
+    expect(takesNoTools({ ...llama, supports_tools: null })).toBe(false);
+    expect(takesNoTools(llama)).toBe(false);
+    expect(noToolsNotice(noTools, false)).toBe('This model does not support tools, so the system tools are left out.');
+    expect(noToolsNotice(noTools, true)).toBe("This model does not support tools. Remove the assistant's tools or choose another model.");
+    expect(noToolsNotice({ ...llama, supports_tools: true }, true)).toBeNull();
+  });
+
+  it('tells declared client tools from system tools in the editor JSON', () => {
+    const fn = (name: string) => ({ type: 'function', function: { name } });
+    expect(declaresClientTools(JSON.stringify([fn('get_current_datetime')]), ['get_current_datetime'])).toBe(false);
+    expect(declaresClientTools(JSON.stringify([fn('get_order_status')]), ['get_current_datetime'])).toBe(true);
+    expect(declaresClientTools('[]', [])).toBe(false);
+    expect(declaresClientTools('not json', [])).toBe(false);
+  });
+
   it('tells text, image and OCR models apart by their inputs and family', () => {
     const vision = (id: string) => ({ ...model(id, 'openrouter'), input_modalities: ['text', 'image'] });
     expect(modelCategories(llama)).toEqual(['text']);
     expect(modelCategories({ ...llama, input_modalities: ['text'] })).toEqual(['text']);
-    expect(modelCategories(vision('openrouter:meta-llama/llama-4-scout'))).toEqual(['image']);
-    expect(modelCategories(vision('openrouter:google/gemini-3-flash-preview'))).toEqual(['image', 'ocr']);
-    expect(modelCategories(vision('openrouter:qwen/qwen2.5-vl-72b-instruct'))).toEqual(['image', 'ocr']);
+    expect(modelCategories(vision('openrouter:meta-llama/llama-4-scout'))).toEqual(['text', 'image']);
+    expect(modelCategories(vision('openrouter:google/gemini-3-flash-preview'))).toEqual(['text', 'image', 'ocr']);
+    expect(modelCategories(vision('openrouter:qwen/qwen2.5-vl-72b-instruct'))).toEqual(['text', 'image', 'ocr']);
+    expect(modelCategories({ ...vision('openrouter:google/gemini-3-pro-image'), output_modalities: ['text', 'image'] })).toEqual([
+      'image',
+      'ocr',
+    ]);
     expect(modelCategories(model('openrouter:mistralai/mistral-ocr', 'openrouter'))).toEqual(['text', 'ocr']);
     expect(inCategory(llama, 'all')).toBe(true);
     expect(inCategory(llama, 'image')).toBe(false);
+    expect(inCategory(vision('anthropic:claude-sonnet-5'), 'text')).toBe(true);
   });
 
   it('links each model to its page on the provider site', () => {

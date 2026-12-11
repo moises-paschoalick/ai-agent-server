@@ -6,7 +6,8 @@ import Modal from './Modal';
 import ToolGenerator from './ToolGenerator';
 import ModelSelect from './ModelSelect';
 import { ReadingModels } from '../services/files';
-import { TRANSCRIPTION_MODELS } from '../services/flow';
+import { audioOptions } from '../services/flow';
+import { useAudioModels } from '../hooks/useAudioModels';
 import { inCategory, toAssistantTool, toAssistantToolDefinitions } from '../services/mappers';
 
 interface SidebarProps {
@@ -50,6 +51,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   readingModels,
   onReadingModelsChange,
 }) => {
+  const audio = useAudioModels();
   const imageModels = useMemo(() => availableModels.filter((m) => inCategory(m, 'image') || inCategory(m, 'ocr')), [availableModels]);
   const [isToolModalOpen, setIsToolModalOpen] = useState(false);
   const [editingToolId, setEditingToolId] = useState<string | null>(null);
@@ -217,6 +219,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               models={availableModels}
               value={model}
               onChange={changeModel}
+              hasTools={tools.some(t => !t.is_system)}
               className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm"
             />
           </div>
@@ -283,7 +286,9 @@ const Sidebar: React.FC<SidebarProps> = ({
               spellCheck={false}
               className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm font-mono"
             />
-            <datalist id="chat-transcription-models">{TRANSCRIPTION_MODELS.map((m) => <option key={m} value={m} />)}</datalist>
+            <datalist id="chat-transcription-models">
+              {audioOptions(audio.transcription).map((o) => <option key={o.value} value={o.value} label={o.label || undefined} />)}
+            </datalist>
           </label>
           <div>
             <div className="flex items-center justify-between mb-1">

@@ -63,4 +63,7 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// Environment variables win over the test configuration: a developer's exported AGENT_* or DATABASE_URL
+	// (keys, storage) would change what the tests run against
+	environment = environment.findAll { name, value -> !name.startsWith('AGENT_') && name != 'DATABASE_URL' }
 }

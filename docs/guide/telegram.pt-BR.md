@@ -6,10 +6,11 @@
 
 Um canal conecta um bot do Telegram a um assistant, sem Node-RED nem outra ferramenta no meio. Abra **Channels** no cabeçalho do chat: cada canal é um fluxo de três etapas (**1. Message**, **2. Run**, **3. Output**), e toda mensagem recebida aparece na lista com o estado de cada etapa.
 
-1. Defina `AGENT_SECRETS_KEY` (`openssl rand -base64 32`) e reinicie o servidor. Guarde a chave: com outra, todos os tokens de bot precisam ser digitados de novo.
-2. No Telegram, fale com o **@BotFather**, envie `/newbot` e copie o token.
-3. Em **Channels**, crie um canal com o token e um assistant e clique em **Activate**. Escreva para o bot: a mensagem aparece na tela, e a resposta, no Telegram.
-4. Opcional: clique em **1. Message** e defina um **grupo obrigatório**, para que só os participantes dele sejam respondidos. Adicione o bot ao grupo como administrador e use o id do grupo (um número negativo, `-100...` em supergrupos) ou, em um grupo público, `@nome`. Sem um grupo, qualquer pessoa que encontrar o bot é respondida, e cada mensagem usa o modelo.
+1. No Telegram, fale com o **@BotFather**, envie `/newbot` e copie o token.
+2. Em **Channels**, crie um canal com o token e um assistant e clique em **Activate**. Escreva para o bot: a mensagem aparece na tela, e a resposta, no Telegram.
+3. Opcional: clique em **1. Message** e defina um **grupo obrigatório**, para que só os participantes dele sejam respondidos. Adicione o bot ao grupo como administrador e use o id do grupo (um número negativo, `-100...` em supergrupos) ou, em um grupo público, `@nome`. Sem um grupo, qualquer pessoa que encontrar o bot é respondida, e cada mensagem usa o modelo.
+
+Os tokens dos bots são cifrados com uma chave que o servidor gera junto com o primeiro canal e guarda em `secrets.key`, no diretório de dados (`AGENT_DATA_DIR`). Guarde esse arquivo junto dos dados: sem ele, todos os tokens de bot precisam ser digitados de novo, e o canal mostra o que falta. Para manter a chave fora do diretório de dados, como com PostgreSQL numa plataforma cujo disco se perde a cada deploy, copie o conteúdo de `secrets.key` para `AGENT_SECRETS_KEY`, que passa a valer no lugar dele.
 
 Como funciona:
 

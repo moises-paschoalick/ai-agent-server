@@ -193,6 +193,7 @@ As rotas em `/v1/` usam o formato da OpenAI (`type`: `invalid_request_error`, `r
 | Status | `code` |
 | --- | --- |
 | 400 | `invalid_request` |
+| 400 | `tools_not_supported` |
 | 401 | `invalid_api_key` |
 | 404 | `not_found` |
 | 405 | `method_not_allowed` |

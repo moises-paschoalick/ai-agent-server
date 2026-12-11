@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "e09708b3-3bbc-5ecf-918f-29e0e7eea963",
     "name": "Agent Server API",
-    "description": "Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations:\n\n* **Sync API** (`/chat`, `/threads`, `/tools`...): one call per user message; the answer is either a\n  message or a **client tool call** that you execute and send back with `POST /tools/result`.\n  Optional streaming with server-sent events (`\"stream\": true`).\n* **OpenAI-compatible API** (`/v1`): assistants, threads, messages and runs with polling, in the format\n  of the OpenAI Assistants API. Function tools pause the run in `requires_action` until you call\n  `submit_tool_outputs`.\n\n## Authentication\n\nEvery route except `GET /health` needs an API key (one of the server's `AGENT_API_KEYS`):\n\n```\nAuthorization: Bearer <your-api-key>\n```\n\nA missing or wrong key answers `401` with `code: invalid_api_key`. On the hosted single image, a\nnon-`/v1` route called **without** the header falls through to the playground and answers an HTML\n`401` from nginx, so always send the header.\n\n## Errors\n\nOutside `/v1` errors are `{\"error\": {\"message\", \"code\"}}`; under `/v1` they follow OpenAI:\n`{\"error\": {\"message\", \"type\", \"param\", \"code\"}}`.\n\n| Status | code | When |\n|---|---|---|\n| 400 | `invalid_request` | missing or invalid field (`param` names it under `/v1`) |\n| 401 | `invalid_api_key` | missing or wrong API key |\n| 404 | `not_found` | unknown thread, run, assistant, message, tool or route |\n| 405 | `method_not_allowed` | wrong HTTP method |\n| 409 | `conflict` | name already taken, system tool changed, or no pending tool call |\n| 429 | `rate_limit_exceeded` | the model provider's rate limit |\n| 502 | `server_error` | the model provider failed |\n| 503 | `service_unavailable` | the database is unreachable (`AGENT_STORE=postgres`) |\n| 504 | `timeout` | the model call timed out |\n\n## Models\n\nA `model` value is an alias, `provider:model` (`openai:gpt-5.4-mini`, `anthropic:...`, `gemini:...`,\n`openrouter:...`, `xai:...`) or a plain name sent to the default provider. `GET /v1/models` lists the\nfavorites configured on the server (default model, aliases, `AGENT_<PROVIDER>_MODELS`) followed by the\nmodels each active provider publishes, discovered from its own API and cached for an hour\n(`AGENT_LLM_DISCOVERY=false` turns discovery off). `GET /models` lists only the configured ones.\n\n\n## Quick start in Postman\n\n1. Import this collection and `agent-server.postman_environment.json`.\n2. In the environment, set `apiKey` (current value only, so it is not synced) and pick `baseUrl`.\n3. Sync API: run **Create thread** → **Send message**. On a `tool_call`, run **Send tool result**.\n4. `/v1`: **Create assistant** → **Create thread** → **Create run** → **Get run (poll)** (waits until\n   `requires_action` or a final status) → **Submit tool outputs** (waits until done) → **List messages**.\n\nIds returned by the create calls are saved to collection variables automatically, so the whole collection\nalso runs top to bottom in the Collection Runner; **Cleanup** deletes what it created.\nUncheck **Channels** in the runner: it needs a real Telegram bot and an existing assistant.\n\n> ⚠️ **Set global model** and **Set system prompt** change the server for everyone. Skip them in the\n> runner when pointing at production.",
+    "description": "Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations:\n\n* **Sync API** (`/chat`, `/threads`, `/tools`...): one call per user message; the answer is either a\n  message or a **client tool call** that you execute and send back with `POST /tools/result`.\n  Optional streaming with server-sent events (`\"stream\": true`).\n* **OpenAI-compatible API** (`/v1`): assistants, threads, messages and runs with polling, in the format\n  of the OpenAI Assistants API. Function tools pause the run in `requires_action` until you call\n  `submit_tool_outputs`.\n\n## Authentication\n\nEvery route except `GET /health` needs an API key (one of the server's `AGENT_API_KEYS`):\n\n```\nAuthorization: Bearer <your-api-key>\n```\n\nA missing or wrong key answers `401` with `code: invalid_api_key`. On the hosted single image, a\nnon-`/v1` route called **without** the header falls through to the playground and answers an HTML\n`401` from nginx, so always send the header.\n\n## Errors\n\nOutside `/v1` errors are `{\"error\": {\"message\", \"code\"}}`; under `/v1` they follow OpenAI:\n`{\"error\": {\"message\", \"type\", \"param\", \"code\"}}`.\n\n| Status | code | When |\n|---|---|---|\n| 400 | `invalid_request` | missing or invalid field (`param` names it under `/v1`) |\n| 400 | `tools_not_supported` | the model takes no tools and the assistant (or the global settings) declares some |\n| 401 | `invalid_api_key` | missing or wrong API key |\n| 404 | `not_found` | unknown thread, run, assistant, message, tool or route |\n| 405 | `method_not_allowed` | wrong HTTP method |\n| 409 | `conflict` | name already taken, system tool changed, or no pending tool call |\n| 429 | `rate_limit_exceeded` | the model provider's rate limit |\n| 502 | `server_error` | the model provider failed |\n| 503 | `service_unavailable` | the database is unreachable (`AGENT_STORE=postgres`) |\n| 504 | `timeout` | the model call timed out |\n\n## Models\n\nA `model` value is an alias, `provider:model` (`openai:gpt-5.4-mini`, `anthropic:...`, `gemini:...`,\n`openrouter:...`, `xai:...`) or a plain name sent to the default provider. `GET /v1/models` lists the\nfavorites configured on the server (default model, aliases, `AGENT_<PROVIDER>_MODELS`) followed by the\nmodels each active provider publishes, discovered from its own API and cached for an hour\n(`AGENT_LLM_DISCOVERY=false` turns discovery off). `GET /models` lists only the configured ones.\n\n\n## Quick start in Postman\n\n1. Import this collection and `agent-server.postman_environment.json`.\n2. In the environment, set `apiKey` (current value only, so it is not synced) and pick `baseUrl`.\n3. Sync API: run **Create thread** → **Send message**. On a `tool_call`, run **Send tool result**.\n4. `/v1`: **Create assistant** → **Create thread** → **Create run** → **Get run (poll)** (waits until\n   `requires_action` or a final status) → **Submit tool outputs** (waits until done) → **List messages**.\n\nIds returned by the create calls are saved to collection variables automatically, so the whole collection\nalso runs top to bottom in the Collection Runner; **Cleanup** deletes what it created.\nUncheck **Channels** in the runner: it needs a real Telegram bot and an existing assistant.\n\n> ⚠️ **Set global model** and **Set system prompt** change the server for everyone. Skip them in the\n> runner when pointing at production.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -371,6 +371,67 @@
                 }
               ],
               "body": "[\n  \"openai:gpt-5.4-mini\",\n  \"anthropic:claude-sonnet-4-5\"\n]"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "2bdb237e-51c7-5671-a276-f7934a7580af",
+          "name": "List audio models",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/models/audio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "models",
+                "audio"
+              ]
+            },
+            "description": "Curated transcription and speech models, recommended first, for the model fields of the chat files and of the channels. Any other model name can still be used."
+          },
+          "response": [
+            {
+              "id": "8b9140f3-658e-5480-9e77-6fa76b2e5368",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/models/audio",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "models",
+                    "audio"
+                  ]
+                },
+                "description": "Curated transcription and speech models, recommended first, for the model fields of the chat files and of the channels. Any other model name can still be used."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"transcription\": [\n    {\n      \"id\": \"openai:gpt-4o-mini-transcribe\",\n      \"recommended\": true,\n      \"note\": \"Low cost and accurate: the default choice.\"\n    }\n  ],\n  \"speech\": [\n    {\n      \"id\": \"openai:gpt-4o-mini-tts\",\n      \"recommended\": true,\n      \"note\": \"Natural voice that follows tone instructions: the default choice.\"\n    }\n  ]\n}"
             }
           ],
           "event": [
@@ -2484,7 +2545,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"openai:gpt-5.4-mini\",\n      \"object\": \"model\",\n      \"created\": 1773700000,\n      \"owned_by\": \"openai\",\n      \"display_name\": null,\n      \"context_window\": null,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\"\n      ]\n    },\n    {\n      \"id\": \"fast\",\n      \"object\": \"model\",\n      \"created\": 0,\n      \"owned_by\": \"alias\",\n      \"display_name\": \"openrouter:google/gemini-3-flash-preview\",\n      \"context_window\": 1048576,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ]\n    },\n    {\n      \"id\": \"openrouter:google/gemini-3-flash-preview\",\n      \"object\": \"model\",\n      \"created\": 1765000000,\n      \"owned_by\": \"openrouter\",\n      \"display_name\": \"Google: Gemini 3 Flash Preview\",\n      \"context_window\": 1048576,\n      \"favorite\": false,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ]\n    }\n  ]\n}"
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"openai:gpt-5.4-mini\",\n      \"object\": \"model\",\n      \"created\": 1773700000,\n      \"owned_by\": \"openai\",\n      \"display_name\": null,\n      \"context_window\": null,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\"\n      ],\n      \"output_modalities\": null,\n      \"supports_tools\": null,\n      \"pricing\": null,\n      \"scores\": {\n        \"intelligence\": 48,\n        \"popularity\": 12\n      }\n    },\n    {\n      \"id\": \"fast\",\n      \"object\": \"model\",\n      \"created\": 0,\n      \"owned_by\": \"alias\",\n      \"display_name\": \"openrouter:google/gemini-3-flash-preview\",\n      \"context_window\": 1048576,\n      \"favorite\": true,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ],\n      \"output_modalities\": [\n        \"text\"\n      ],\n      \"supports_tools\": true,\n      \"pricing\": {\n        \"input\": 0.5,\n        \"output\": 3\n      },\n      \"scores\": {\n        \"intelligence\": 60,\n        \"popularity\": 4\n      }\n    },\n    {\n      \"id\": \"openrouter:google/gemini-3-flash-preview\",\n      \"object\": \"model\",\n      \"created\": 1765000000,\n      \"owned_by\": \"openrouter\",\n      \"display_name\": \"Google: Gemini 3 Flash Preview\",\n      \"context_window\": 1048576,\n      \"favorite\": false,\n      \"input_modalities\": [\n        \"text\",\n        \"image\",\n        \"file\"\n      ],\n      \"output_modalities\": [\n        \"text\"\n      ],\n      \"supports_tools\": true,\n      \"pricing\": {\n        \"input\": 0.5,\n        \"output\": 3\n      },\n      \"scores\": {\n        \"intelligence\": 60,\n        \"popularity\": 4\n      }\n    }\n  ],\n  \"scores_info\": {\n    \"sources\": [\n      {\n        \"name\": \"Artificial Analysis\",\n        \"url\": \"https://artificialanalysis.ai/\"\n      },\n      {\n        \"name\": \"OpenRouter\",\n        \"url\": \"https://openrouter.ai/models\"\n      }\n    ]\n  }\n}"
             }
           ],
           "event": [
@@ -5160,7 +5221,7 @@
     {
       "id": "d26874b2-a266-57f5-8131-debe55f09cd7",
       "name": "Channels",
-      "description": "A channel connects a Telegram bot to an assistant: the server receives each private message (text and,\nwhen turned on, audio, images and PDF), runs the assistant\nin the contact's thread and sends the answer. Needs `AGENT_SECRETS_KEY` in the server and a bot created with\n@BotFather (in Postman, put its token in the `bot_token` variable). Every message shows its three steps:\n`message`, `run` and `output`.",
+      "description": "A channel connects a Telegram bot to an assistant: the server receives each private message (text and,\nwhen turned on, audio, images and PDF), runs the assistant\nin the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token\nin the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key\nit generates in the data directory. Every message shows its three steps:\n`message`, `run` and `output`.",
       "item": [
         {
           "id": "2d9ec1a4-5148-53ec-839d-6aab4033d070",

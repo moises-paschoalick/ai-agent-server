@@ -215,6 +215,27 @@ class ChannelRestartTest {
     }
 
     @Test
+    void aLostKeyLeavesTheChannelInErrorUntilTheTokenIsSetAgain() throws Exception {
+        app.close();
+        start("");
+
+        String channel = send("GET", "/channels/" + channelId, "");
+        assertThat(JsonPath.<String>read(channel, "$.connection.status")).isEqualTo("error");
+        assertThat(JsonPath.<String>read(channel, "$.connection.error")).contains("missing", "AGENT_SECRETS_KEY", "token");
+        assertThat(dataDir.resolve("secrets.key")).doesNotExist();
+
+        send("POST", "/channels/" + channelId + "/deactivate", "{}");
+        send("POST", "/channels/" + channelId, "{\"bot_token\":\"" + FakeTelegram.TOKEN + "\"}");
+        send("POST", "/channels/" + channelId + "/activate", "{}");
+        await().atMost(Duration.ofSeconds(5)).until(() ->
+                JsonPath.<String>read(send("GET", "/channels/" + channelId, ""), "$.connection.status").equals("connected"));
+        assertThat(dataDir.resolve("secrets.key")).exists();
+        telegram.sent.clear();
+        telegram.text("7", "voltou?");
+        await().atMost(Duration.ofSeconds(8)).until(() -> sent().size() == 1);
+    }
+
+    @Test
     void anotherSecretsKeyLeavesTheChannelInError() throws Exception {
         app.close();
         start("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA=");

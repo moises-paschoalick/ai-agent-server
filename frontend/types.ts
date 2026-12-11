@@ -136,6 +136,14 @@ export interface ModelInfo {
   created?: number;
   /** What the model reads ("text", "image", "file"...); null when the provider does not say. */
   input_modalities?: string[] | null;
+  /** What the model returns ("text", "image"...); null when the provider does not say. Only the text is used. */
+  output_modalities?: string[] | null;
+  /** Whether the model takes tools; null when the provider does not say. */
+  supports_tools?: boolean | null;
+  /** US$ per 1M tokens; null when the provider gives no fixed price. */
+  pricing?: { input: number; output: number } | null;
+  /** Artificial Analysis Intelligence Index (0-100) and position in OpenRouter's weekly top; null when unknown. */
+  scores?: { intelligence: number | null; popularity: number | null } | null;
 }
 
 /** A step of a channel message, or the connection of a channel; `error` says why it failed. */
@@ -209,4 +217,16 @@ export interface ChannelMessagePage {
   data: ChannelMessage[];
   last_id: string | null;
   has_more: boolean;
+}
+
+/** A curated transcription or speech model (GET /models/audio). */
+export interface AudioModel {
+  id: string;
+  recommended: boolean;
+  note: string;
+}
+
+export interface AudioModels {
+  transcription: AudioModel[];
+  speech: AudioModel[];
 }
