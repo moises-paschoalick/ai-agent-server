@@ -112,6 +112,28 @@ class OpenRouterReferenceTest {
     }
 
     @Test
+    void cachedCompleteUsesOnlyWhatWasAlreadyRead() {
+        AtomicInteger queries = new AtomicInteger();
+        OpenRouterReference reference = new OpenRouterReference(true, () -> {
+            queries.incrementAndGet();
+            return List.of(ranked("anthropic/claude-haiku-4.5", 30, 9, 1, 5));
+        }, SETTINGS, now::get);
+        ModelDiscovery discovery = discovery(Map.of("anthropic", () -> List.of(chat("claude-haiku-4-5-20251001"))), reference);
+
+        assertThat(discovery.cachedComplete("anthropic", "claude-haiku-4-5-20251001")).isNull(); // cold cache
+        assertThat(queries).hasValue(0);
+
+        discovery.models();
+
+        assertThat(discovery.cachedComplete("anthropic", "claude-haiku-4-5-20251001").pricing())
+                .isEqualTo(new ModelPricing(1, 5));
+        assertThat(discovery.cachedComplete("anthropic", "claude-haiku-4-5").pricing()) // declared, not discovered
+                .isEqualTo(new ModelPricing(1, 5));
+        assertThat(discovery.cachedComplete("anthropic", "claude-nothing")).isNull();
+        assertThat(queries).hasValue(1);
+    }
+
+    @Test
     void providersWithoutAPrefixNeverQueryOpenRouter() {
         AtomicInteger queries = new AtomicInteger();
         OpenRouterReference reference = new OpenRouterReference(true, () -> {

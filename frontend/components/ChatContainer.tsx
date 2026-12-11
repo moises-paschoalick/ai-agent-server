@@ -1,8 +1,9 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Message, MessageRole } from '../types';
+import { CostTotals, Message, MessageRole } from '../types';
+import { formatCost, formatTokens } from '../services/mappers';
 import MessageItem from './MessageItem';
-import { Send, Terminal, Loader2, PanelLeftOpen, Code, FileText, Mic, Paperclip, Square, Trash2, X } from 'lucide-react';
+import { CircleDollarSign, Send, Terminal, Loader2, PanelLeftOpen, Code, FileText, Mic, Paperclip, Square, Trash2, X } from 'lucide-react';
 import { useRecorder } from '../hooks/useRecorder';
 import { ACCEPTED, Attachment, checkFile, formatDuration, formatSize, kindOf } from '../services/files';
 import AudioPlayer from './AudioPlayer';
@@ -24,6 +25,9 @@ interface ChatContainerProps {
   /** Set while the left panel is closed: shows the button that opens it. */
   onOpenSidebar?: () => void;
   onOpenChannels: () => void;
+  onOpenCosts: () => void;
+  /** Costs of the open thread (GET /usage/costs?thread_id=); null while unknown. */
+  threadCost: CostTotals | null;
 }
 
 const ChatContainer: React.FC<ChatContainerProps> = ({ 
@@ -38,7 +42,9 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
   onToggleDebug,
   threadMenu,
   onOpenSidebar,
-  onOpenChannels
+  onOpenChannels,
+  onOpenCosts,
+  threadCost
 }) => {
   const [inputValue, setInputValue] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -142,6 +148,27 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
               <span>Processando...</span>
             </div>
           )}
+          {currentThreadId && threadCost && threadCost.calls > 0 && (
+            <span
+              className="hidden md:inline text-xs font-mono text-gray-400"
+              title={
+                threadCost.unpriced_calls > 0
+                  ? `Partial: ${threadCost.unpriced_calls} of ${threadCost.calls} model calls had no known price`
+                  : `This thread: ${threadCost.calls} model calls, estimated at public prices`
+              }
+            >
+              {threadCost.unpriced_calls > 0 ? '~' : ''}
+              {formatCost(threadCost.cost_usd)} · {formatTokens(threadCost.prompt_tokens + threadCost.completion_tokens)} tokens
+            </span>
+          )}
+          <button
+            onClick={onOpenCosts}
+            title="Costs: what the model calls cost"
+            className="flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 text-xs font-medium text-amber-300 hover:bg-amber-500/20 hover:border-amber-400 hover:text-white transition"
+          >
+            <CircleDollarSign className="w-3.5 h-3.5" />
+            Costs
+          </button>
           <button
             onClick={onOpenChannels}
             title="Channels: answer on Telegram"

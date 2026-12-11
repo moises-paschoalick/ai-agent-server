@@ -153,6 +153,33 @@ public class ModelDiscovery {
         }
     }
 
+    /**
+     * Like {@link #cached}, completed with the scores and price of the same model on OpenRouter (the active
+     * OpenRouter list or the public one, as already read), never querying; null when neither knows it.
+     */
+    public DiscoveredModel cachedComplete(String providerId, String name) {
+        DiscoveredModel own = cached(providerId, name);
+        if (!reference.enabled() || !OpenRouterReference.PREFIXES.containsKey(providerId)) {
+            return own;
+        }
+        List<DiscoveredModel> openRouter = cachedList(OPEN_ROUTER);
+        Map<String, DiscoveredModel> byName = openRouter.isEmpty() ? reference.cachedModels()
+                : openRouter.stream().collect(Collectors.toMap(DiscoveredModel::name, m -> m, (a, b) -> a));
+        DiscoveredModel base = own != null ? own : new DiscoveredModel(name, null, null, 0, true);
+        DiscoveredModel completed = OpenRouterReference.complete(providerId, base, byName);
+        return own == null && completed == base ? null : completed;
+    }
+
+    private List<DiscoveredModel> cachedList(String providerId) {
+        Entry entry = entries.get(providerId);
+        if (entry == null) {
+            return List.of();
+        }
+        synchronized (entry) {
+            return entry.models;
+        }
+    }
+
     /** Chat models of one provider, or null when the query failed (already logged, without secrets). */
     private List<DiscoveredModel> fetch(String id, ModelLister lister) {
         try {

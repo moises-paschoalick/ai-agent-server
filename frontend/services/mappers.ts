@@ -342,6 +342,27 @@ export function formatPrice(pricing: ModelInfo['pricing']): string | null {
   return dollars(pricing.input) + ' / ' + dollars(pricing.output);
 }
 
+/**
+ * US$ of a cost: two decimals from one cent, else four significant digits ($0.0011); "no price" when unknown.
+ */
+export function formatCost(usd: number | null | undefined): string {
+  if (usd === null || usd === undefined || Number.isNaN(usd)) return 'no price';
+  if (usd === 0) return '$0';
+  if (Math.abs(usd) >= 0.01) return `$${usd.toFixed(2)}`;
+  const decimals = Math.min(12, 3 - Math.floor(Math.log10(Math.abs(usd))));
+  return `$${usd.toFixed(decimals).replace(/0+$/, '')}`;
+}
+
+/** Token count with thousands separators: 12,345. */
+export function formatTokens(tokens: number): string {
+  return tokens.toLocaleString('en-US');
+}
+
+/** Start of today in this browser's time zone, as an ISO instant (the "Today" period). */
+export function startOfToday(now: Date = new Date()): string {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+}
+
 export function formatContext(tokens: number | null): string | null {
   if (!tokens) return null;
   if (tokens >= 1_000_000) return `${+(tokens / 1_000_000).toFixed(1)}M`;

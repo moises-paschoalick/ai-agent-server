@@ -1,5 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
+import { formatCost } from '../services/mappers';
 
 interface HistoryViewProps {
     threadId: string;
@@ -67,10 +68,10 @@ const HistoryView: React.FC<HistoryViewProps> = ({ threadId, history, onClose })
                                     <span>Completion:</span>
                                     <span>{msg.metadata.completion_tokens}</span>
                                 </div>
-                                {msg.metadata.total_cost > 0 && (
+                                {'cost_usd' in msg.metadata && (
                                     <div className="col-span-2 flex justify-between border-t border-[#2d2d2d] pt-1 mt-1">
                                         <span>Cost:</span>
-                                        <span className="text-yellow-500">${msg.metadata.total_cost.toFixed(6)}</span>
+                                        <span className="text-yellow-500">{formatCost(msg.metadata.cost_usd)}</span>
                                     </div>
                                 )}
                             </div>

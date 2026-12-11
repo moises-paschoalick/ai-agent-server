@@ -3,6 +3,9 @@ package ai.agent.persistence;
 import ai.agent.audit.AuditEvent;
 import ai.agent.audit.AuditLog;
 import ai.agent.audit.AuditQuery;
+import ai.agent.audit.CostQuery;
+import ai.agent.audit.CostReport;
+import ai.agent.audit.CostRow;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.core.type.TypeReference;
@@ -74,6 +77,38 @@ public class PostgresAuditLog implements AuditLog, AutoCloseable {
         return jdbc.sql(sql.toString()).params(params).query((rs, n) -> read(rs)).list();
     }
 
+    /** Summed in the database by model, thread and assistant; {@link CostReport} adds up the groups. */
+    @Override
+    public CostReport costs(CostQuery query) {
+        flush(Duration.ofSeconds(2));
+        StringBuilder sql = new StringBuilder("""
+                SELECT model, thread_id, assistant_id, count(*) AS calls,
+                    count(*) FILTER (WHERE cost_usd IS NULL) AS unpriced,
+                    coalesce(sum(cost_usd), 0) AS cost, coalesce(sum(input_cost_usd), 0) AS input_cost,
+                    coalesce(sum(output_cost_usd), 0) AS output_cost,
+                    coalesce(sum(prompt_tokens), 0) AS prompt_tokens, coalesce(sum(completion_tokens), 0) AS completion_tokens,
+                    coalesce(sum(coalesce(prompt_tokens, 0) + coalesce(completion_tokens, 0))
+                        FILTER (WHERE cost_usd IS NOT NULL), 0) AS priced_tokens
+                FROM audit_events
+                WHERE type = 'llm_call' AND outcome IN ('message', 'tool_call')""");
+        Map<String, Object> params = new LinkedHashMap<>();
+        filter(sql, params, "thread_id", query.threadId());
+        if (query.since() != null) {
+            sql.append(" AND at >= :since");
+            params.put("since", Timestamp.from(query.since()));
+        }
+        if (query.until() != null) {
+            sql.append(" AND at < :until");
+            params.put("until", Timestamp.from(query.until()));
+        }
+        sql.append(" GROUP BY model, thread_id, assistant_id");
+        return CostReport.from(jdbc.sql(sql.toString()).params(params).query((rs, n) -> new CostRow(
+                rs.getString("model"), rs.getString("thread_id"), rs.getString("assistant_id"), rs.getLong("calls"),
+                rs.getLong("unpriced"), rs.getBigDecimal("cost"), rs.getBigDecimal("input_cost"),
+                rs.getBigDecimal("output_cost"), rs.getLong("prompt_tokens"), rs.getLong("completion_tokens"),
+                rs.getLong("priced_tokens"))).list());
+    }
+
     @Override
     public int deleteOlderThan(Instant cutoff) {
         flush(Duration.ofSeconds(2));
@@ -130,12 +165,14 @@ public class PostgresAuditLog implements AuditLog, AutoCloseable {
             for (AuditEvent e : batch) {
                 jdbc.sql("""
                         INSERT INTO audit_events (at, type, thread_id, run_id, assistant_id, api_key_hash, model, latency_ms,
-                            ttft_ms, prompt_tokens, completion_tokens, total_tokens, tool_name, outcome, error_code, detail)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
+                            ttft_ms, prompt_tokens, completion_tokens, total_tokens, tool_name, outcome, error_code, detail,
+                            cost_usd, input_cost_usd, output_cost_usd)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
                         """)
                         .params(Timestamp.from(e.at()), e.type(), e.threadId(), e.runId(), e.assistantId(), e.apiKeyHash(),
                                 e.model(), e.latencyMs(), e.ttftMs(), e.promptTokens(), e.completionTokens(), e.totalTokens(),
-                                e.toolName(), e.outcome(), e.errorCode(), e.detail().isEmpty() ? null : Json.write(e.detail()))
+                                e.toolName(), e.outcome(), e.errorCode(), e.detail().isEmpty() ? null : Json.write(e.detail()),
+                                e.costUsd(), e.inputCostUsd(), e.outputCostUsd())
                         .update();
             }
         } catch (RuntimeException ex) {
@@ -158,6 +195,7 @@ public class PostgresAuditLog implements AuditLog, AutoCloseable {
                 (Integer) rs.getObject("prompt_tokens"),
                 (Integer) rs.getObject("completion_tokens"), (Integer) rs.getObject("total_tokens"),
                 rs.getString("tool_name"), rs.getString("outcome"), rs.getString("error_code"),
-                detail == null ? Map.of() : Json.read(detail, DETAIL));
+                detail == null ? Map.of() : Json.read(detail, DETAIL),
+                rs.getBigDecimal("cost_usd"), rs.getBigDecimal("input_cost_usd"), rs.getBigDecimal("output_cost_usd"));
     }
 }

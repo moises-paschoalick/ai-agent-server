@@ -46,6 +46,11 @@ public class InMemoryAuditLog implements AuditLog {
     }
 
     @Override
+    public synchronized CostReport costs(CostQuery query) {
+        return CostReport.from(events.stream().filter(query::matches).map(CostRow::of).toList());
+    }
+
+    @Override
     public synchronized int deleteOlderThan(Instant cutoff) {
         int before = events.size();
         events.removeIf(e -> e.at().isBefore(cutoff));

@@ -38,6 +38,8 @@ class ChatStreamingTest {
     @Autowired
     private StubChatModel model;
     @Autowired
+    private ai.agent.llm.ModelDiscovery discovery;
+    @Autowired
     private StubStreamingChatModel streaming;
     @Autowired
     private ConversationStore conversations;
@@ -55,6 +57,7 @@ class ChatStreamingTest {
     @BeforeEach
     void setUp() throws Exception {
         model.reset();
+        discovery.models(); // the price comes only from the discovery cache
         threadId = JsonPath.read(mvc.perform(post("/threads")).andReturn().getResponse().getContentAsString(), "$.conversation_id");
     }
 
@@ -108,6 +111,9 @@ class ChatStreamingTest {
         assertThat(message.<String>json("$.type")).isEqualTo("message");
         assertThat(message.<String>json("$.content")).isEqualTo("Olá mundo");
         assertThat(message.<Integer>json("$.metadata.total_tokens")).isEqualTo(7);
+        assertThat(message.<Integer>json("$.metadata.prompt_tokens")).isEqualTo(3);
+        assertThat(message.<Integer>json("$.metadata.completion_tokens")).isEqualTo(4);
+        assertThat(message.<Double>json("$.metadata.cost_usd")).isEqualTo(0.0000019); // 3 × 0.1 + 4 × 0.4 per 1M
         assertThat(message.<Integer>json("$.metadata.ttft_ms")).isNotNull();
         assertThat(conversations.messages(threadId)).extracting(StoredMessage::content).containsExactly("oi", "Olá mundo");
     }

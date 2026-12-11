@@ -2,6 +2,7 @@ package ai.agent.audit;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
 
@@ -29,7 +30,10 @@ public record AuditEvent(
         @JsonProperty("tool_name") String toolName,
         String outcome,
         @JsonProperty("error_code") String errorCode,
-        Map<String, Object> detail) {
+        Map<String, Object> detail,
+        @JsonProperty("cost_usd") BigDecimal costUsd,
+        @JsonProperty("input_cost_usd") BigDecimal inputCostUsd,
+        @JsonProperty("output_cost_usd") BigDecimal outputCostUsd) {
 
     public static final String LLM_CALL = "llm_call";
     /** A transcription, image reading or speech of a channel; {@code detail} says which. */
@@ -38,6 +42,15 @@ public record AuditEvent(
     public static final String RUN_STATUS = "run_status";
     public static final String THREAD_DELETED = "thread_deleted";
 
+    /** Without cost (events other than {@code llm_call}, and those stored before costs existed). */
+    public AuditEvent(Long id, Instant at, String type, String threadId, String runId, String assistantId,
+                      String apiKeyHash, String model, Long latencyMs, Long ttftMs, Integer promptTokens,
+                      Integer completionTokens, Integer totalTokens, String toolName, String outcome,
+                      String errorCode, Map<String, Object> detail) {
+        this(id, at, type, threadId, runId, assistantId, apiKeyHash, model, latencyMs, ttftMs, promptTokens,
+                completionTokens, totalTokens, toolName, outcome, errorCode, detail, null, null, null);
+    }
+
     public AuditEvent {
         detail = detail == null ? Map.of() : Map.copyOf(detail);
     }
@@ -45,46 +58,60 @@ public record AuditEvent(
     /** An event of {@code type} now, by the current caller; the other fields come from the with* copies. */
     public static AuditEvent of(String type) {
         return new AuditEvent(null, Instant.now(), type, null, null, null, AuditContext.caller(),
-                null, null, null, null, null, null, null, null, null, Map.of());
+                null, null, null, null, null, null, null, null, null, Map.of(), null, null, null);
     }
 
     public AuditEvent withId(Long value) {
         return new AuditEvent(value, at, type, threadId, runId, assistantId, apiKeyHash, model, latencyMs, ttftMs,
-                promptTokens, completionTokens, totalTokens, toolName, outcome, errorCode, detail);
+                promptTokens, completionTokens, totalTokens, toolName, outcome, errorCode, detail,
+                costUsd, inputCostUsd, outputCostUsd);
     }
 
     public AuditEvent withAt(Instant value) {
         return new AuditEvent(id, value, type, threadId, runId, assistantId, apiKeyHash, model, latencyMs, ttftMs,
-                promptTokens, completionTokens, totalTokens, toolName, outcome, errorCode, detail);
+                promptTokens, completionTokens, totalTokens, toolName, outcome, errorCode, detail,
+                costUsd, inputCostUsd, outputCostUsd);
     }
 
     public AuditEvent withScope(String thread, String run, String assistant) {
         return new AuditEvent(id, at, type, thread, run, assistant, apiKeyHash, model, latencyMs, ttftMs,
-                promptTokens, completionTokens, totalTokens, toolName, outcome, errorCode, detail);
+                promptTokens, completionTokens, totalTokens, toolName, outcome, errorCode, detail,
+                costUsd, inputCostUsd, outputCostUsd);
     }
 
     public AuditEvent withCall(String modelName, Long latency, Integer prompt, Integer completion, Integer total) {
         return new AuditEvent(id, at, type, threadId, runId, assistantId, apiKeyHash, modelName, latency, ttftMs,
-                prompt, completion, total, toolName, outcome, errorCode, detail);
+                prompt, completion, total, toolName, outcome, errorCode, detail,
+                costUsd, inputCostUsd, outputCostUsd);
     }
 
     public AuditEvent withTtft(Long value) {
         return new AuditEvent(id, at, type, threadId, runId, assistantId, apiKeyHash, model, latencyMs, value,
-                promptTokens, completionTokens, totalTokens, toolName, outcome, errorCode, detail);
+                promptTokens, completionTokens, totalTokens, toolName, outcome, errorCode, detail,
+                costUsd, inputCostUsd, outputCostUsd);
     }
 
     public AuditEvent withTool(String name, Long latency) {
         return new AuditEvent(id, at, type, threadId, runId, assistantId, apiKeyHash, model, latency, ttftMs,
-                promptTokens, completionTokens, totalTokens, name, outcome, errorCode, detail);
+                promptTokens, completionTokens, totalTokens, name, outcome, errorCode, detail,
+                costUsd, inputCostUsd, outputCostUsd);
     }
 
     public AuditEvent withOutcome(String value, String error) {
         return new AuditEvent(id, at, type, threadId, runId, assistantId, apiKeyHash, model, latencyMs, ttftMs,
-                promptTokens, completionTokens, totalTokens, toolName, value, error, detail);
+                promptTokens, completionTokens, totalTokens, toolName, value, error, detail,
+                costUsd, inputCostUsd, outputCostUsd);
     }
 
     public AuditEvent withDetail(Map<String, Object> value) {
         return new AuditEvent(id, at, type, threadId, runId, assistantId, apiKeyHash, model, latencyMs, ttftMs,
-                promptTokens, completionTokens, totalTokens, toolName, outcome, errorCode, value);
+                promptTokens, completionTokens, totalTokens, toolName, outcome, errorCode, value,
+                costUsd, inputCostUsd, outputCostUsd);
+    }
+
+    /** Cost of the call in US$, input and output apart; all null when unknown. */
+    public AuditEvent withCost(BigDecimal total, BigDecimal input, BigDecimal output) {
+        return new AuditEvent(id, at, type, threadId, runId, assistantId, apiKeyHash, model, latencyMs, ttftMs,
+                promptTokens, completionTokens, totalTokens, toolName, outcome, errorCode, detail, total, input, output);
     }
 }

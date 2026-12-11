@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { Message, MessageRole } from '../types';
 import { User, Bot, Wrench, ChevronRight, Copy, Check } from 'lucide-react';
+import { formatCost, formatTokens } from '../services/mappers';
 import MessageFiles from './MessageFiles';
 import Modal from './Modal';
 
@@ -125,6 +126,14 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, onToolSubmit, isDebu
             <span className="text-[10px] text-gray-500 font-medium">
               {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
+            {message.metadata?.total_tokens !== undefined && 'cost_usd' in message.metadata && (
+              <span
+                className="text-[10px] text-gray-500 font-mono"
+                title={`${formatTokens(message.metadata.prompt_tokens ?? 0)} input + ${formatTokens(message.metadata.completion_tokens ?? 0)} output tokens; estimated at the model's public price`}
+              >
+                {formatTokens(message.metadata.total_tokens)} tokens · {formatCost(message.metadata.cost_usd)}
+              </span>
+            )}
             {isDebugMode && message.metadata?.latency_ms !== undefined && (
               <span className="text-[10px] text-gray-500 font-mono">
                 ttft {message.metadata.ttft_ms ?? '–'} ms · total {message.metadata.latency_ms} ms

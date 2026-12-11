@@ -86,7 +86,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 7. **Threads (/v1)**: Create thread → Get thread → Update thread
 8. **Messages (/v1)**: Add message → List messages → Get message
 9. **Runs (/v1)**: Create run → Get run (poll) → Submit tool outputs → List runs → Create thread and run → Cancel run
-10. **Audit**: List audit events
+10. **Audit**: List audit events → Usage costs
 11. **Cleanup**: Delete thread → Delete assistant → Delete tool
 12. **Channels**: Create channel → List channels → Get channel → Update channel → Activate channel → List channel contacts → Choose contact thread → List channel messages → Cancel channel message → Try channel message again → Deactivate channel → Delete channel
 13. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
@@ -261,6 +261,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Channels | `POST` | `/channels/{channelId}/deactivate` | Deactivate channel |
 | Channels | `DELETE` | `/channels/{channelId}` | Delete channel |
 | Audit | `GET` | `/audit/events` | List audit events |
+| Audit | `GET` | `/usage/costs` | Usage costs |
 | Node-RED E2E flows (local) | `POST` | `/e2e/orders` | E2E orders flow |
 | Node-RED E2E flows (local) | `POST` | `/e2e/weather` | E2E weather flow |
 | Node-RED E2E flows (local) | `POST` | `/e2e/retry` | E2E retry flow |
@@ -522,7 +523,10 @@ In Postman this request saves `{{tool_call_id}}`.
     "latency_ms": 2431,
     "ttft_ms": 2431,
     "total_tokens": 1643,
-    "model": "gpt-5.4-mini-2026-03-17"
+    "model": "gpt-5.4-mini-2026-03-17",
+    "prompt_tokens": 1600,
+    "completion_tokens": 43,
+    "cost_usd": 0.000589
   }
 }
 ```
@@ -4231,7 +4235,7 @@ curl -X DELETE "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
 
 ## 17. Audit
 
-Audit trail of model and tool calls and of changes, newest first.
+Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
 
 ### 17.1 List audit events
 
@@ -4280,7 +4284,10 @@ curl -X GET "$BASE_URL/audit/events?limit=50" \
     "tool_name": null,
     "outcome": "message",
     "error_code": null,
-    "detail": {}
+    "detail": {},
+    "cost_usd": 0.0004318,
+    "input_cost_usd": 0.00038675,
+    "output_cost_usd": 4.5e-05
   }
 ]
 ```
@@ -4291,6 +4298,97 @@ curl -X GET "$BASE_URL/audit/events?limit=50" \
 {
   "error": {
     "message": "since must be an ISO-8601 instant, like 2026-11-01T12:00:00Z",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 17.2 Usage costs
+
+`GET /usage/costs` · requires `Authorization: Bearer`
+
+What the model calls cost (FinOps for AI): totals of a period and the same sums by model, thread and assistant, most expensive first. Each call is priced when it is made, with the model's public price; a model without a known price counts in `unpriced_calls`, never as zero. Without `since`, the last 30 days; with `thread_id` and no `since`, the whole thread.
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `since` | string | ISO-8601 instant, inclusive. Default: 30 days ago (none with thread_id). |
+| `until` | string | ISO-8601 instant, exclusive. Default: now. |
+| `thread_id` | string | Only the calls of this thread. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/usage/costs" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "total": {
+    "cost_usd": 0.0123,
+    "input_cost_usd": 0.0081,
+    "output_cost_usd": 0.0042,
+    "prompt_tokens": 18240,
+    "completion_tokens": 1650,
+    "calls": 14,
+    "unpriced_calls": 1,
+    "cost_per_million_tokens": 0.65
+  },
+  "by_model": [
+    {
+      "id": "anthropic:claude-haiku-5-5",
+      "cost_usd": 0.0098,
+      "input_cost_usd": 0.0064,
+      "output_cost_usd": 0.0034,
+      "prompt_tokens": 12000,
+      "completion_tokens": 1100,
+      "calls": 9,
+      "unpriced_calls": 0,
+      "cost_per_million_tokens": 0.748092
+    }
+  ],
+  "by_thread": [
+    {
+      "id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "cost_usd": 0.0123,
+      "input_cost_usd": 0.0081,
+      "output_cost_usd": 0.0042,
+      "prompt_tokens": 18240,
+      "completion_tokens": 1650,
+      "calls": 14,
+      "unpriced_calls": 1,
+      "cost_per_million_tokens": 0.65
+    }
+  ],
+  "by_assistant": [
+    {
+      "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+      "cost_usd": 0.0123,
+      "input_cost_usd": 0.0081,
+      "output_cost_usd": 0.0042,
+      "prompt_tokens": 18240,
+      "completion_tokens": 1650,
+      "calls": 14,
+      "unpriced_calls": 1,
+      "cost_per_million_tokens": 0.65
+    }
+  ],
+  "store": "postgres"
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "since must not be after until",
     "code": "invalid_request"
   }
 }

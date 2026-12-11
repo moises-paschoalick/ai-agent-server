@@ -24,6 +24,9 @@ import {
   providerSite,
   sortModels,
   formatPrice,
+  formatCost,
+  formatTokens,
+  startOfToday,
   isFree,
   modelFromId,
   modelOptions,
@@ -159,6 +162,22 @@ describe('mappers', () => {
     expect(isFree({ ...llama, pricing: { input: 0, output: 0 } })).toBe(true);
     expect(isFree({ ...llama, pricing: { input: 0, output: 1 } })).toBe(false);
     expect(isFree(llama)).toBe(false);
+  });
+
+  it('formats a cost in dollars, unknown as "no price"', () => {
+    expect(formatCost(0.0011)).toBe('$0.0011');
+    expect(formatCost(0.0000019)).toBe('$0.0000019');
+    expect(formatCost(0.0123456)).toBe('$0.01');
+    expect(formatCost(12.5)).toBe('$12.50');
+    expect(formatCost(0)).toBe('$0');
+    expect(formatCost(null)).toBe('no price');
+    expect(formatCost(undefined)).toBe('no price');
+    expect(formatTokens(12345)).toBe('12,345');
+  });
+
+  it('starts today at local midnight', () => {
+    const start = new Date(startOfToday(new Date(2026, 11, 10, 15, 30)));
+    expect([start.getFullYear(), start.getMonth(), start.getDate(), start.getHours(), start.getMinutes()]).toEqual([2026, 11, 10, 0, 0]);
   });
 
   it('formats the price per 1M tokens', () => {

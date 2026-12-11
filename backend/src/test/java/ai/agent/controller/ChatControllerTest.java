@@ -39,6 +39,8 @@ class ChatControllerTest {
     @Autowired
     private StubChatModel model;
     @Autowired
+    private ai.agent.llm.ModelDiscovery discovery;
+    @Autowired
     private ConversationStore conversations;
     @Autowired
     private ai.agent.media.MediaStore media;
@@ -48,6 +50,7 @@ class ChatControllerTest {
     @BeforeEach
     void setUp() throws Exception {
         model.reset();
+        discovery.models(); // the price comes only from the discovery cache
         threadId = JsonPath.read(mvc.perform(post("/threads")).andReturn().getResponse().getContentAsString(), "$.conversation_id");
     }
 
@@ -65,6 +68,9 @@ class ChatControllerTest {
                 .andExpect(jsonPath("$.metadata.latency_ms").value(greaterThanOrEqualTo(0)))
                 .andExpect(jsonPath("$.metadata.ttft_ms").value(greaterThanOrEqualTo(0)))
                 .andExpect(jsonPath("$.metadata.total_tokens").value(7))
+                .andExpect(jsonPath("$.metadata.prompt_tokens").value(3))
+                .andExpect(jsonPath("$.metadata.completion_tokens").value(4))
+                .andExpect(jsonPath("$.metadata.cost_usd").value(0.0000019)) // 3 × 0.1 + 4 × 0.4 per 1M
                 .andExpect(jsonPath("$.metadata.model").value(StubChatModel.MODEL_NAME));
     }
 

@@ -230,3 +230,30 @@ export interface AudioModels {
   transcription: AudioModel[];
   speech: AudioModel[];
 }
+
+/** Sums of the model calls of a period or group (GET /usage/costs); costs in US$, priced at call time. */
+export interface CostTotals {
+  cost_usd: number;
+  input_cost_usd: number;
+  output_cost_usd: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  calls: number;
+  /** Calls whose model had no known price: their tokens are counted, their cost is not. */
+  unpriced_calls: number;
+  cost_per_million_tokens: number | null;
+}
+
+/** `id`: the model, thread or assistant (null for calls without an assistant). */
+export interface CostGroup extends CostTotals {
+  id: string | null;
+}
+
+export interface UsageCosts {
+  total: CostTotals;
+  by_model: CostGroup[];
+  by_thread: CostGroup[];
+  by_assistant: CostGroup[];
+  /** "memory": the totals cover only the last events the server keeps. */
+  store: 'memory' | 'postgres';
+}

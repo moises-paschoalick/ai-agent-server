@@ -475,13 +475,13 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 | — | Tools internas do servidor | `internal-tools` | ✅ arquivada em 2026-12-09 |
 | [04](../prds/04-zero-config-secrets.md) | Chaves geradas pelo servidor | `zero-config-secrets` | ✅ arquivada em 2026-12-10 |
 | — | Seletor sem modelos só de imagem, aviso de "no tools", log do erro do provedor, ordem por preço | `chat-model-filter` | ✅ arquivada em 2026-12-10 |
-| [10](../prds/10-model-ranking.md) | Escolher o modelo pelo melhor custo-benefício | `model-ranking` | 🟡 11/12 tarefas; falta a conferência na tela e o commit |
+| [10](../prds/10-model-ranking.md) | Escolher o modelo pelo melhor custo-benefício | `model-ranking` | 🟡 11/12 tarefas, commitada; falta a conferência na tela e o arquivamento |
 | [09](../prds/09-clearer-env.md) | Nomes de variáveis mais claros e `.env.example` enxuto | `clearer-env` | 📝 proposta pronta, 0/14 tarefas |
 | [06](../prds/06-default-ports.md) | Portas padrão | `default-ports` | 📝 só a proposta (sem tarefas) |
 | [05](../prds/05-provider-keys-in-ui.md) | Chave do provedor pela tela | `provider-keys-in-ui` | 📝 só a proposta (sem tarefas) |
 | [07](../prds/07-assistant-onboarding.md) | Onboarding de assistants | `assistant-onboarding` | 📝 só a proposta (sem tarefas) |
 | [03](../prds/03-chat-image-reading.md) | Leitura de imagens no chat | `chat-image-reading` | 📝 só a proposta (sem tarefas) |
-| 11 | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` (a criar) | 💡 plano discutido, aguarda o ok para abrir |
+| [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | 🟡 13/14 tarefas; falta a conferência na tela e o commit |
 
 ### Feito em 2026-12-10
 
@@ -501,9 +501,13 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 ### O que falta
 
 - [ ] `model-ranking` 5.3: conferir na tela as quatro ordens, a aba Text, a seção de gratuitos e o rodapé
-- [ ] Commitar a `model-ranking` (código, docs e coleção) e arquivar
+- [x] Commitar a `model-ranking` (código, docs e coleção)
+- [ ] Arquivar a `model-ranking`
 - [ ] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI
-- [ ] Decidir e abrir a `ai-finops` (PRD 11): custo gravado na hora da chamada; custo por mensagem, por thread e total; página de custos; `GET /usage/costs`
+- [x] Abrir a `ai-finops` (PRD 11)
+- [x] Aplicar a `ai-finops`: custo gravado na hora da chamada; custo por mensagem, por thread e total; página Costs; `GET /usage/costs`
+- [ ] Conferir a `ai-finops` na tela, commitar e arquivar
+- [ ] Modelos novos da Anthropic (Haiku 5.5, Opus 5.x, Fable) recusam `temperature` ("`temperature` is deprecated for this model"): não mandar o parâmetro para eles
 - [ ] Aplicar a `clearer-env` (PRD 09)
 - [ ] Escrever as tarefas e aplicar `default-ports`, `provider-keys-in-ui`, `assistant-onboarding` e `chat-image-reading`
 - [ ] Enviar a branch `feat/zero-config-secrets` e abrir o PR para a `main`

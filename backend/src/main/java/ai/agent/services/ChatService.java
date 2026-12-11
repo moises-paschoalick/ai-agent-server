@@ -30,6 +30,7 @@ import dev.langchain4j.model.output.TokenUsage;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -200,19 +201,25 @@ public class ChatService {
 
         return switch (outcome) {
             case RunOutcome.MessageOutcome message ->
-                    ChatReply.MessageReply.of(message.text(), metadata(latencyMs, ttftMs, message.usage(), message.model()),
+                    ChatReply.MessageReply.of(message.text(), metadata(latencyMs, ttftMs, message.usage(), message.model(), message.costUsd()),
                             message.images().stream().map(MediaResolver::historyUrl).toList());
             case RunOutcome.ToolCallsOutcome calls -> toolCallReply(calls.pending().getFirst());
             case RunOutcome.IncompleteOutcome incomplete ->
-                    ChatReply.MessageReply.of(incomplete.text(), metadata(latencyMs, ttftMs, incomplete.usage(), incomplete.model()));
+                    ChatReply.MessageReply.of(incomplete.text(), metadata(latencyMs, ttftMs, incomplete.usage(), incomplete.model(), incomplete.costUsd()));
             case RunOutcome.FailedOutcome failed -> throw LlmFailures.toApiException(failed);
             case RunOutcome.CancelledOutcome cancelled -> throw new IllegalStateException("Sync chat cannot be cancelled");
         };
     }
 
-    private static ChatReply.Metadata metadata(long latencyMs, long ttftMs, TokenUsage usage, String model) {
-        int total = usage == null || usage.totalTokenCount() == null ? 0 : usage.totalTokenCount();
-        return new ChatReply.Metadata(latencyMs, ttftMs, total, model);
+    private static ChatReply.Metadata metadata(long latencyMs, long ttftMs, TokenUsage usage, String model,
+                                               BigDecimal costUsd) {
+        return new ChatReply.Metadata(latencyMs, ttftMs, count(usage == null ? null : usage.totalTokenCount()), model,
+                count(usage == null ? null : usage.inputTokenCount()),
+                count(usage == null ? null : usage.outputTokenCount()), costUsd);
+    }
+
+    private static int count(Integer tokens) {
+        return tokens == null ? 0 : tokens;
     }
 
     /** Where the text of a streamed answer goes, and the signal that its reader is gone. */
