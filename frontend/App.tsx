@@ -35,10 +35,12 @@ const App: React.FC = () => {
   // Assistant Settings
   const [config, setConfig] = useState<AssistantConfig>(() => {
     const saved = localStorage.getItem('assistant_config');
-    return saved ? JSON.parse(saved) : {
+    // The model is the backend's (GET /model): never one saved in the browser or made up here, so a
+    // backend that does not answer leaves the field empty instead of showing a model without provider
+    return saved ? { ...JSON.parse(saved), model: '' } : {
       name: 'Default Assistant',
       systemInstructions: 'You are a helpful assistant.',
-      model: 'gpt-4o',
+      model: '',
       tools: []
     };
   });
@@ -226,7 +228,7 @@ const App: React.FC = () => {
       setCurrentThreadId(conversation_id);
       return conversation_id;
     } catch (err) {
-      setError(errorMessage(err, 'Erro interno ao processar a requisição. Verifique o backend.'));
+      setError(errorMessage(err, 'The request failed. Check the backend.'));
       return null;
     }
   };
@@ -292,7 +294,7 @@ const App: React.FC = () => {
         setCurrentThreadId(null);
         return;
       }
-      setError(errorMessage(err, 'Erro ao carregar histórico da thread.'));
+      setError(errorMessage(err, 'Failed to load the thread history.'));
     } finally {
       setIsLoading(false);
     }
@@ -360,7 +362,7 @@ const App: React.FC = () => {
       const history = await apiService.getThreadHistory(threadId);
       setHistoryMessages(history);
     } catch (err) {
-      setError(errorMessage(err, 'Erro ao carregar histórico completo.'));
+      setError(errorMessage(err, 'Failed to load the full history.'));
     }
   };
 
@@ -377,7 +379,7 @@ const App: React.FC = () => {
       await fetchTools();
       alert(`Tool ${tool.name} registered successfully!`);
     } catch (err) {
-      setError(errorMessage(err, 'Erro ao registrar tool. Verifique o JSON.'));
+      setError(errorMessage(err, 'Failed to register the tool. Check the JSON.'));
     }
   };
 
@@ -424,7 +426,7 @@ const App: React.FC = () => {
       await answer(
         (onDelta, signal) => apiService.sendMessageStream(threadId, prompt, assistants.selectedId, onDelta, signal, extra),
         () => apiService.sendMessage(threadId, prompt, assistants.selectedId, extra),
-        'Erro interno ao processar a requisição. Verifique o backend.');
+        'The request failed. Check the backend.');
       return userMessage.files ? await settleFiles(threadId, userMessage) : true;
     } finally {
       setIsLoading(false);
@@ -509,7 +511,7 @@ const App: React.FC = () => {
       const assistantMessage: Message = {
         id: `assistant-${Date.now()}`,
         role: MessageRole.ASSISTANT,
-        content: response.content || response.text || "Sem resposta do servidor.",
+        content: response.content || response.text || "No answer from the server.",
         timestamp: Date.now(),
         metadata: response.metadata,
         images: replyImages(response)
@@ -541,7 +543,7 @@ const App: React.FC = () => {
       await answer(
         (onDelta, signal) => apiService.sendToolResultStream(currentThreadId, toolName, output, toolCallId, onDelta, signal),
         () => apiService.sendToolResult(currentThreadId, toolName, output, toolCallId),
-        'Erro ao enviar resultado da tool.');
+        'Failed to send the tool result.');
     } finally {
       setIsLoading(false);
       fetchThreads();

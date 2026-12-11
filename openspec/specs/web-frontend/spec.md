@@ -54,10 +54,10 @@ O front SHALL listar as threads pelo menu do cabeçalho do chat, a partir de `GE
 - **THEN** o menu lista as duas, cada uma pelo título ou pelo id curto, e abrir uma mostra o seu histórico
 
 ### Requirement: Tools no front
-Com "Sem assistant" selecionado, o front SHALL listar as tools de `GET /tools`, tratar como somente leitura as de `kind` `system` e permitir criar, editar e apagar as de `kind` `dynamic`, enviando `name`, `description` e `parameters` (JSON Schema). Com um assistant selecionado, a lista de tools da sidebar mostra as tools `function` dele, e criar, editar e apagar alteram a lista de tools do assistant por `POST /v1/assistants/{id}`, sem tocar no catálogo `/tools`.
+Com "No assistant" selecionado, o front SHALL listar as tools de `GET /tools`, tratar como somente leitura as de `kind` `system` e permitir criar, editar e apagar as de `kind` `dynamic`, enviando `name`, `description` e `parameters` (JSON Schema). Com um assistant selecionado, a lista de tools da sidebar mostra as tools `function` dele, e criar, editar e apagar alteram a lista de tools do assistant por `POST /v1/assistants/{id}`, sem tocar no catálogo `/tools`.
 
 #### Scenario: Tool de sistema
-- **WHEN** "Sem assistant" está selecionado e o front lista `get_current_datetime`, de `kind` `system`
+- **WHEN** "No assistant" está selecionado e o front lista `get_current_datetime`, de `kind` `system`
 - **THEN** ela aparece sem as ações de editar e apagar
 
 #### Scenario: Tool nova no assistant
@@ -65,10 +65,10 @@ Com "Sem assistant" selecionado, o front SHALL listar as tools de `GET /tools`, 
 - **THEN** o front envia `POST /v1/assistants/{id}` com as tools de antes mais `get_forecast`, e `GET /tools` não muda
 
 ### Requirement: Modelo e prompt de sistema
-Com "Sem assistant" selecionado, o front SHALL preencher o seletor de modelo com `GET /v1/models` (mais o valor de `GET /model` quando faltar), trocar o modelo com `PUT /model` e ler e salvar o prompt de sistema com `GET`/`PUT /system-prompt`. Com um assistant selecionado, o seletor e o prompt mostram `model` e `instructions` dele, e alterar envia `POST /v1/assistants/{id}`, sem `PUT /model` nem `PUT /system-prompt`. Se `GET /v1/models` falhar, o resto da tela carrega mesmo assim.
+Com "No assistant" selecionado, o front SHALL preencher o seletor de modelo com `GET /v1/models` (mais o valor de `GET /model` quando faltar), trocar o modelo com `PUT /model` e ler e salvar o prompt de sistema com `GET`/`PUT /system-prompt`. Com um assistant selecionado, o seletor e o prompt mostram `model` e `instructions` dele, e alterar envia `POST /v1/assistants/{id}`, sem `PUT /model` nem `PUT /system-prompt`. Se `GET /v1/models` falhar, o resto da tela carrega mesmo assim.
 
 #### Scenario: Troca de modelo
-- **WHEN** "Sem assistant" está selecionado e o usuário escolhe outro modelo no seletor
+- **WHEN** "No assistant" está selecionado e o usuário escolhe outro modelo no seletor
 - **THEN** o front envia `PUT /model` e a próxima mensagem enviada sem assistant usa esse modelo
 
 #### Scenario: Prompt do assistant
@@ -94,11 +94,11 @@ O repositório SHALL ter uma imagem do front que constrói o app e o serve com o
 - **THEN** a página abre e o ciclo de conversa funciona
 
 ### Requirement: Seleção de assistant na sidebar
-A sidebar SHALL ter, no topo, um seletor (dropdown) com a opção "Sem assistant" e todos os assistants de `GET /v1/assistants`, chamado pelo proxy `/api` e seguindo as páginas (`after`, `has_more`) até o fim, do mais novo para o mais antigo. Cada assistant mostra o nome (ou um rótulo de "sem nome") e o modelo. Ao lado ficam as ações criar, editar e apagar. A lista é recarregada depois de cada criação, edição ou remoção. Trocar a seleção não altera nada no backend.
+A sidebar SHALL ter, no topo, um seletor (dropdown) com a opção "No assistant" e todos os assistants de `GET /v1/assistants`, chamado pelo proxy `/api` e seguindo as páginas (`after`, `has_more`) até o fim, do mais novo para o mais antigo. Cada assistant mostra o nome (ou "(unnamed)") e o modelo. Ao lado ficam as ações criar, editar e apagar. A lista é recarregada depois de cada criação, edição ou remoção. Trocar a seleção não altera nada no backend.
 
 #### Scenario: Assistants cadastrados pela API
 - **WHEN** dois assistants foram criados por `POST /v1/assistants` e o front carrega
-- **THEN** o seletor lista "Sem assistant" e os dois, o mais recente primeiro
+- **THEN** o seletor lista "No assistant" e os dois, o mais recente primeiro
 
 #### Scenario: Mais de uma página
 - **WHEN** o backend tem mais assistants do que cabem numa página de `GET /v1/assistants`
@@ -106,7 +106,7 @@ A sidebar SHALL ter, no topo, um seletor (dropdown) com a opção "Sem assistant
 
 #### Scenario: Nenhum assistant
 - **WHEN** o backend não tem assistants
-- **THEN** o seletor mostra só "Sem assistant", a ação criar continua disponível e editar e apagar ficam desabilitadas
+- **THEN** o seletor mostra só "No assistant", a ação criar continua disponível e editar e apagar ficam desabilitadas
 
 #### Scenario: Trocar a seleção
 - **WHEN** o usuário troca de "Teste" para "Weather"
@@ -169,11 +169,11 @@ A sidebar SHALL poder ser recolhida por um botão no seu cabeçalho, deslizando 
 - **THEN** a página volta com a sidebar recolhida, o chat ocupa a largura toda e a sidebar reabre com o mesmo estado de antes
 
 ### Requirement: Menu de threads
-O cabeçalho do chat SHALL ter um botão com o título da thread aberta que abre um menu com todas as threads de `GET /threads/summaries`, com busca por título e id, agrupadas pelo assistant que respondeu por último: o selecionado primeiro, depois os outros pela atividade mais recente e por fim "Sem assistant" (assistant apagado aparece pelo id). Cada thread mostra título ou id curto, tempo desde a última atividade, histórico e apagar com confirmação.
+O cabeçalho do chat SHALL ter um botão com o título da thread aberta que abre um menu com todas as threads de `GET /threads/summaries`, com busca por título e id, agrupadas pelo assistant que respondeu por último: o selecionado primeiro, depois os outros pela atividade mais recente e por fim "No assistant" (assistant apagado aparece pelo id). Cada thread mostra título ou id curto, tempo desde a última atividade, histórico e apagar com confirmação.
 
 #### Scenario: Threads de vários assistants
 - **WHEN** existem threads de "Weather", de "Teste", criadas pelo Node-RED, e uma sem assistant, e "Teste" está selecionado
-- **THEN** o menu mostra o grupo "Teste" primeiro, depois "Weather" e por fim "Sem assistant"
+- **THEN** o menu mostra o grupo "Teste" primeiro, depois "Weather" e por fim "No assistant"
 
 #### Scenario: Busca
 - **WHEN** o usuário digita "campinas" na busca
@@ -188,7 +188,7 @@ O cabeçalho do chat SHALL ter um botão com o título da thread aberta que abre
 - **THEN** o front envia `DELETE /threads/{id}` e a thread some do menu; se era a aberta, o chat fica sem thread
 
 ### Requirement: Mensagem enviada com o assistant selecionado
-Cada mensagem do chat SHALL ir por `POST /chat` com o `assistant_id` do assistant selecionado, ou sem ele quando a seleção é "Sem assistant". A thread não pertence a nenhum assistant. "Nova thread" só limpa o chat; a thread é criada (`POST /threads`, sem corpo) ao enviar a primeira mensagem.
+Cada mensagem do chat SHALL ir por `POST /chat` com o `assistant_id` do assistant selecionado, ou sem ele quando a seleção é "No assistant". A thread não pertence a nenhum assistant. "Nova thread" só limpa o chat; a thread é criada (`POST /threads`, sem corpo) ao enviar a primeira mensagem.
 
 #### Scenario: Mensagem com assistant
 - **WHEN** "Weather" está selecionado e o usuário envia uma mensagem
@@ -270,7 +270,7 @@ O proxy de `/api` SHALL repassar as respostas `text/event-stream` sem segurá-la
 - **THEN** o primeiro `delta` chega ao navegador antes do fim da geração
 
 ### Requirement: Seletor de modelo com busca
-O seletor de modelo SHALL ter um campo de busca que filtra por trecho do `id` ou do `display_name`, sem diferenciar maiúsculas. Os favoritos vêm primeiro, numa seção própria; os demais vêm agrupados por `owned_by`. O valor atual aparece mesmo fora da lista. Um texto sem correspondência pode ser usado como modelo.
+O seletor de modelo SHALL ter um campo de busca que filtra por trecho do `id` ou do `display_name`, sem diferenciar maiúsculas. Os favoritos vêm primeiro, numa seção própria; os demais vêm agrupados por `owned_by`. O valor atual aparece mesmo fora da lista. Um texto sem correspondência pode ser usado como modelo. Fechado, o seletor mostra o nome do provedor do modelo atual, mesmo quando só um provedor está ativo.
 
 #### Scenario: Busca
 - **WHEN** a lista tem centenas de modelos e o usuário digita `gemini-3`
@@ -287,6 +287,14 @@ O seletor de modelo SHALL ter um campo de busca que filtra por trecho do `id` ou
 #### Scenario: Modelo atual fora da lista
 - **WHEN** o assistant selecionado usa um modelo que não está em `GET /v1/models`
 - **THEN** o seletor mostra esse modelo como o valor atual
+
+#### Scenario: Provedor no campo fechado
+- **WHEN** só a OpenAI está configurada e o modelo atual é um modelo dela
+- **THEN** o seletor fechado mostra "OpenAI" junto do nome do modelo
+
+#### Scenario: Backend sem resposta
+- **WHEN** `GET /model` falha ao carregar o front, mesmo com um modelo salvo antes no navegador
+- **THEN** o seletor do modelo global fica vazio, com "Select a model", em vez de mostrar um modelo que o backend não confirmou
 
 ### Requirement: Anexar imagens à mensagem
 A caixa de mensagem SHALL ter uma ação de anexar imagem (seletor de arquivo) e aceitar imagem colada da área de transferência. As imagens escolhidas aparecem como prévias removíveis acima do campo até o envio e vão no campo `images` do `POST /chat`, como data URLs, com ou sem streaming. Dá para enviar só imagem, sem texto.
@@ -596,3 +604,55 @@ O front SHALL mostrar as imagens da resposta do assistente (o `images` da respos
 #### Scenario: Ampliar a imagem gerada
 - **WHEN** o usuário clica na miniatura da imagem gerada
 - **THEN** a imagem abre ampliada na própria página
+
+### Requirement: Interface em inglês
+Todos os textos fixos da interface do playground SHALL estar em inglês: rótulos, placeholders, mensagens de erro e de espera, títulos e confirmações. Textos que vêm do backend ou do usuário, como nomes de assistant, títulos de thread e mensagens de erro do backend, aparecem como chegaram.
+
+#### Scenario: Assistant sem nome
+- **WHEN** um assistant sem nome aparece no seletor de assistant, na confirmação de apagar, no menu de threads ou no editor de canal
+- **THEN** o rótulo dele é "(unnamed)"
+
+#### Scenario: Erro sem mensagem do backend
+- **WHEN** o envio de uma mensagem falha e o backend não devolve `error.message`
+- **THEN** o chat mostra um texto de erro em inglês
+
+#### Scenario: Tempo desde a última atividade
+- **WHEN** a última atividade de uma thread foi há menos de um minuto
+- **THEN** o menu de threads mostra "now"
+
+### Requirement: Temperature e top P por lista
+O editor de assistant SHALL oferecer `temperature` e `top_p` como listas de valores prontos, com uma opção "Default" que não envia o campo, e com uma explicação curta de cada parâmetro junto do campo. Um valor já salvo que não está na lista aparece como opção selecionada e é enviado sem mudança ao salvar.
+
+#### Scenario: Escolher da lista
+- **WHEN** o usuário escolhe `0.2` em temperature e "Default" em top P e salva
+- **THEN** o front envia `temperature` `0.2` e `top_p` `null`
+
+#### Scenario: Valor fora da lista
+- **WHEN** o assistant tem `temperature` `0.33`, que não está na lista, e o usuário muda só as instructions e salva
+- **THEN** o campo mostra `0.33` selecionado e o front envia `temperature` `0.33`
+
+#### Scenario: Explicação visível
+- **WHEN** o editor de assistant está aberto
+- **THEN** cada um dos dois campos tem um texto curto dizendo o que o parâmetro muda na resposta
+
+### Requirement: Fechar o editor de assistant
+Cancel e o botão de fechar do editor de assistant SHALL fechar o editor sem pedir confirmação, descartando o que não foi salvo. A tecla Esc fecha o editor só quando nada foi alterado; com alterações, Esc não faz nada.
+
+#### Scenario: Cancelar com texto digitado
+- **WHEN** o usuário digita um nome no editor de criação e aciona Cancel
+- **THEN** o editor fecha sem perguntar e nada é enviado ao backend
+
+#### Scenario: Esc com texto digitado
+- **WHEN** o usuário digita instructions no editor e aperta Esc
+- **THEN** o editor continua aberto, com o que foi digitado
+
+#### Scenario: Esc sem alterações
+- **WHEN** o editor está aberto sem alterações e o usuário aperta Esc
+- **THEN** o editor fecha
+
+### Requirement: Nome completo do assistant no seletor
+O seletor de assistant SHALL ocupar a largura da sidebar, sem dividir a linha com as ações, para o nome do assistant selecionado aparecer completo. Ao passar o mouse, o seletor mostra o nome, o modelo e o id.
+
+#### Scenario: Nome longo
+- **WHEN** o assistant selecionado tem um nome de 30 caracteres
+- **THEN** o nome aparece inteiro no seletor fechado, e o nome, o modelo e o id aparecem inteiros ao passar o mouse

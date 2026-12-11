@@ -81,7 +81,7 @@ cd frontend && npm install && npm run dev
 1. Message  →  2. Run  →  3. Output
 ```
 
-No public address or webhook is needed. Each contact has their own thread, and you can choose which one, such as a thread prepared in the playground with a PDF. Audio, images, PDF and voice answers are turned on per channel. Without a required group, anyone who finds the bot is answered, and every message uses the model.
+No public address or webhook is needed. Each contact has their own thread, and you can switch it to another, such as a thread where you already sent a PDF from the playground. Audio, images, PDF and voice answers are turned on per channel. Without a required group, anyone who finds the bot is answered, and every message uses the model.
 
 More in [Telegram channels](docs/guide/telegram.md).
 

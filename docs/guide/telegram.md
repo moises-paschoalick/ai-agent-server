@@ -15,7 +15,7 @@ How it works:
 
 - **Only outgoing calls** (long polling): no public address or webhook is needed. Only private messages are answered: text and, when turned on, audio, images and PDF.
 - **One thread per contact**, kept between messages. Choosing another assistant in **2. Run** starts a new one with each contact, because in the old one the model tends to go on as the previous assistant; the old threads are kept. Messages of the same contact are answered one at a time, in order; contacts do not wait for each other.
-- **Choosing the thread:** **2. Run** lists the contacts, and each one can go on in another thread, such as one prepared in the playground with a PDF, or start a new one. It is valid from the next message on. The contact can be told anything that is in the chosen thread, so a thread with the conversation of another contact is refused. After the retention (`AGENT_CHANNELS_RETENTION`), only the current thread of each contact is recognized as theirs.
+- **Choosing the thread:** **2. Run** lists the contacts, and each one can go on in another thread, such as one where you already sent a PDF from the playground, or start a new one. It is valid from the next message on. The contact can be told anything that is in the chosen thread, so a thread with the conversation of another contact is refused. After the retention (`AGENT_CHANNELS_RETENTION`), only the current thread of each contact is recognized as theirs.
 - **Formatting:** bold, italic, code, headings, lists, quotes and links written in Markdown show as Telegram formatting; tables stay as text.
 - **Typing:** the contact sees "typing…" while the assistant answers; turn it off in **1. Message**.
 - **Audio, images and PDF:** off until you turn them on (see below).

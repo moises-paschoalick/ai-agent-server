@@ -34,7 +34,7 @@ export function groupThreads(
   const q = query.trim().toLowerCase();
   const matches = (t: Thread) =>
     !q || t.conversation_id.toLowerCase().includes(q) || (t.title ?? '').toLowerCase().includes(q);
-  const names = new Map(assistants.map((a) => [a.id, a.name ?? '(sem nome)']));
+  const names = new Map(assistants.map((a) => [a.id, a.name ?? '(unnamed)']));
   const byAssistant = new Map<string | null, Thread[]>();
   for (const t of threads.filter(matches)) {
     const list = byAssistant.get(t.assistantId) ?? [];
@@ -43,17 +43,17 @@ export function groupThreads(
   }
   const groups: ThreadGroup[] = [...byAssistant.entries()].map(([assistantId, list]) => ({
     assistantId,
-    label: assistantId === null ? 'Sem assistant' : names.get(assistantId) ?? assistantId,
+    label: assistantId === null ? 'No assistant' : names.get(assistantId) ?? assistantId,
     threads: [...list].sort((a, b) => b.lastActivityAt - a.lastActivityAt),
   }));
   const rank = (g: ThreadGroup) => (g.assistantId === null ? 2 : g.assistantId === selectedId ? 0 : 1);
   return groups.sort((a, b) => rank(a) - rank(b) || b.threads[0].lastActivityAt - a.threads[0].lastActivityAt);
 }
 
-/** "agora", "5 min", "3 h", "2 d": time since a moment, for the thread menu. */
+/** "now", "5 min", "3 h", "2 d": time since a moment, for the thread menu. */
 export function timeAgo(ms: number, now = Date.now()): string {
   const minutes = Math.floor((now - ms) / 60000);
-  if (minutes < 1) return 'agora';
+  if (minutes < 1) return 'now';
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} h`;
@@ -295,6 +295,34 @@ export function toAssistantForm(a: any | null, defaultModel = ''): AssistantForm
     tools: JSON.stringify(a?.tools ?? [], null, 2),
     metadata: JSON.stringify(a?.metadata ?? {}, null, 2),
   };
+}
+
+/** Ready values of the assistant editor; "Default" (empty) sends null and lets the model decide. */
+export const TEMPERATURE_VALUES = ['0', '0.2', '0.5', '0.7', '1', '1.5', '2'];
+export const TOP_P_VALUES = ['0.1', '0.5', '0.8', '0.9', '0.95', '1'];
+
+export interface ParamOption {
+  value: string;
+  label: string;
+}
+
+/**
+ * Options of a temperature or top P select: "Default", then the ready values. A current value equal
+ * to one of them as a number takes its place with its own text; any other current value is added,
+ * so saving never changes what is stored.
+ */
+export function paramOptions(values: string[], current: string): ParamOption[] {
+  const typed = current.trim();
+  const n = Number(typed);
+  const matches = (v: string) => typed !== '' && Number.isFinite(n) && Number(v) === n;
+  const options: ParamOption[] = [{ value: '', label: 'Default' }];
+  for (const v of values) options.push(matches(v) ? { value: current, label: v } : { value: v, label: v });
+  if (typed !== '' && !values.some(matches)) {
+    const ready = options.slice(1);
+    const at = Number.isFinite(n) ? ready.filter((o) => Number(o.value) < n).length + 1 : options.length;
+    options.splice(at, 0, { value: current, label: current });
+  }
+  return options;
 }
 
 export type AssistantBodyResult =

@@ -15,11 +15,11 @@ As [prioridades de segurança](#3-prioridades-de-segurança) juntam a revisão c
 | --- | --- | --- |
 | Arrumar o build no Windows | [01](01-windows-and-proxy-fixes.md) | feito |
 | Arrumar o erro 502 | [01](01-windows-and-proxy-fixes.md) | feito |
-| Em inglês "Sem assistant (global)", com caixa maior para o nome completo | [02](02-playground-polish.md) | proposta |
-| Em "Choose a model", mostrar o provider quando só há OpenAI | [02](02-playground-polish.md) | proposta |
-| Temperature e top P com dropdown e explicação | [02](02-playground-polish.md) | proposta |
-| Tirar o "Close without saving? What you typed will be lost." ao cancelar a criação do assistant | [02](02-playground-polish.md) | proposta |
-| Arrumar a frase "preparada no playground com um PDF" na documentação | [02](02-playground-polish.md) | proposta |
+| Em inglês "Sem assistant (global)", com caixa maior para o nome completo | [02](02-playground-polish.md) | feito |
+| Em "Choose a model", mostrar o provider quando só há OpenAI | [02](02-playground-polish.md) | feito |
+| Temperature e top P com dropdown e explicação | [02](02-playground-polish.md) | feito |
+| Tirar o "Close without saving? What you typed will be lost." ao cancelar a criação do assistant | [02](02-playground-polish.md) | feito |
+| Arrumar a frase "preparada no playground com um PDF" na documentação | [02](02-playground-polish.md) | feito |
 | Em "Reads scanned PDF pages", ler imagens também | [03](03-chat-image-reading.md) | proposta |
 | Gerar a chave do `openssl rand -hex 24` sozinho, para rodar local com menos passos | [04](04-zero-config-secrets.md) | planejada |
 | Telegram sem precisar de `AGENT_SECRETS_KEY` | [04](04-zero-config-secrets.md) | planejada |

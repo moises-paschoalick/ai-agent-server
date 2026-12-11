@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, StreamError, apiService } from './api';
+import { ApiError, StreamError, apiService, statusMessage } from './api';
 
 function answer(status: number, body?: unknown) {
   return vi.fn().mockImplementation(async () => new Response(body === undefined ? '' : JSON.stringify(body), { status }));
@@ -75,10 +75,17 @@ describe('apiService', () => {
     await expect(apiService.getThreadHistory('thread_x')).rejects.toEqual(new ApiError(404, "No thread found with id 'thread_x'."));
   });
 
-  it('falls back to the HTTP status when the error has no JSON body', async () => {
+  it('explains an error without a JSON body by its status', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>Bad gateway</html>', { status: 502 })));
 
-    await expect(apiService.getTools()).rejects.toMatchObject({ status: 502, message: 'HTTP 502' });
+    await expect(apiService.getTools()).rejects.toMatchObject({ status: 502, message: statusMessage(502) });
+  });
+
+  it('says the backend did not answer for an empty 5xx, and names the key for 401', () => {
+    expect(statusMessage(500)).toBe('The backend did not answer (HTTP 500). Check that it is running and that the playground can reach it.');
+    expect(statusMessage(504)).toContain('did not answer (HTTP 504)');
+    expect(statusMessage(401)).toContain('AGENT_API_KEY');
+    expect(statusMessage(418)).toBe('The backend answered HTTP 418 without details.');
   });
 
   it('reports an unreachable backend', async () => {

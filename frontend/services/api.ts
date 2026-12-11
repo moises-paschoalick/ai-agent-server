@@ -30,6 +30,21 @@ async function send(path: string, init: { method?: string; body?: unknown; signa
   }
 }
 
+/**
+ * Message of an error answer without `error.message`, such as the empty or HTML page of a proxy that
+ * could not reach the backend: what probably happened, with the status.
+ */
+export function statusMessage(status: number): string {
+  if (status === 500 || status === 502 || status === 503 || status === 504) {
+    return `The backend did not answer (HTTP ${status}). Check that it is running and that the playground can reach it.`;
+  }
+  if (status === 401 || status === 403) {
+    return `The backend refused the playground's API key (HTTP ${status}). Check AGENT_API_KEY against AGENT_API_KEYS.`;
+  }
+  if (status === 404) return 'Not found on the backend (HTTP 404). The backend may be an older version.';
+  return `The backend answered HTTP ${status} without details.`;
+}
+
 async function readJson<T>(response: Response): Promise<T> {
   const text = await response.text();
   let json: any = undefined;
@@ -39,7 +54,7 @@ async function readJson<T>(response: Response): Promise<T> {
     json = undefined;
   }
   if (!response.ok) {
-    throw new ApiError(response.status, json?.error?.message ?? `HTTP ${response.status}`);
+    throw new ApiError(response.status, json?.error?.message ?? statusMessage(response.status));
   }
   return json as T;
 }

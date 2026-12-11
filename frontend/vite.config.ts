@@ -23,6 +23,15 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: (p) => p.replace(/^\/api/, ''),
           headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+          // Backend down: a 502 that says which address failed, instead of an empty 500
+          configure: (proxy) => {
+            proxy.on('error', (err, _req, res) => {
+              if (!('writeHead' in res) || res.headersSent) return;
+              const message = `The playground could not reach the backend at ${backendUrl} (${(err as any).code ?? err.message}). Check that it is running.`;
+              res.writeHead(502, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: { message, code: 'backend_unreachable' } }));
+            });
+          },
         },
       },
     },

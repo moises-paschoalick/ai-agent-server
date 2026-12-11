@@ -209,7 +209,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
               <ChannelFlow
                 key={channel.id}
                 channel={channel}
-                assistantName={assistants.find((a) => a.id === channel.assistant_id) ? assistants.find((a) => a.id === channel.assistant_id)!.name ?? '(sem nome)' : null}
+                assistantName={assistants.find((a) => a.id === channel.assistant_id) ? assistants.find((a) => a.id === channel.assistant_id)!.name ?? '(unnamed)' : null}
                 message={message}
                 onConfigure={(section) => setEditor({ section, channel })}
               />

@@ -6,7 +6,17 @@ import ToolGenerator from './ToolGenerator';
 import ModelSelect from './ModelSelect';
 import { AssistantForm, ModelInfo } from '../types';
 import { apiService } from '../services/api';
-import { appendTool, declaredSystemTools, fromAssistantForm, toAssistantForm, toAssistantTool, toggleSystemTool } from '../services/mappers';
+import {
+  TEMPERATURE_VALUES,
+  TOP_P_VALUES,
+  appendTool,
+  declaredSystemTools,
+  fromAssistantForm,
+  paramOptions,
+  toAssistantForm,
+  toAssistantTool,
+  toggleSystemTool,
+} from '../services/mappers';
 
 interface AssistantEditorProps {
   isOpen: boolean;
@@ -96,11 +106,8 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
     }
   };
 
-  // Only Save writes: closing with something typed asks first
+  // Only Save writes. Cancel and X close at once; Esc closes only when nothing was typed
   const isDirty = JSON.stringify(form) !== initialForm;
-  const close = () => {
-    if (!isDirty || window.confirm('Close without saving? What you typed will be lost.')) onClose();
-  };
 
   const copyId = async () => {
     try {
@@ -117,14 +124,15 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
   return (
     <Modal
       isOpen={isOpen}
-      onClose={close}
+      onClose={onClose}
+      closeOnEsc={!isDirty}
       title={assistant ? 'Edit Assistant' : 'Create Assistant'}
       footer={
         <div className="flex items-center gap-3">
           <p role="status" className={`flex-1 min-w-0 text-xs ${error ? 'text-red-400' : 'text-amber-400'}`}>
             {error ? error.message : isDirty ? 'Not saved yet' : ''}
           </p>
-          <button onClick={close} className="px-4 py-2 text-sm text-gray-400 hover:text-white transition">
+          <button onClick={onClose} className="px-4 py-2 text-sm text-gray-400 hover:text-white transition">
             Cancel
           </button>
           <button
@@ -179,12 +187,22 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
         <div className="grid grid-cols-2 gap-4">
           <div>
             <Label>Temperature</Label>
-            <input className={inputClass} value={form.temperature} onChange={(e) => set('temperature')(e.target.value)} placeholder="default" />
+            <select className={inputClass} value={form.temperature} onChange={(e) => set('temperature')(e.target.value)}>
+              {paramOptions(TEMPERATURE_VALUES, form.temperature).map((o) => (
+                <option key={o.value || 'default'} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+            <p className="text-[11px] text-gray-500 mt-1">How varied the answers are: low repeats the most likely wording, high takes more risks.</p>
             {fieldError('temperature')}
           </div>
           <div>
             <Label>Top P</Label>
-            <input className={inputClass} value={form.topP} onChange={(e) => set('topP')(e.target.value)} placeholder="default" />
+            <select className={inputClass} value={form.topP} onChange={(e) => set('topP')(e.target.value)}>
+              {paramOptions(TOP_P_VALUES, form.topP).map((o) => (
+                <option key={o.value || 'default'} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+            <p className="text-[11px] text-gray-500 mt-1">How many word choices the model considers: low keeps only the most likely ones. Usually change this or temperature, not both.</p>
             {fieldError('topP')}
           </div>
         </div>
