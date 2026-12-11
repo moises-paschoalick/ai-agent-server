@@ -1527,7 +1527,8 @@ curl -X GET "$BASE_URL/v1/models" \
       "scores": {
         "intelligence": 48,
         "popularity": 12
-      }
+      },
+      "supports_sampling": true
     },
     {
       "id": "fast",
@@ -1553,7 +1554,8 @@ curl -X GET "$BASE_URL/v1/models" \
       "scores": {
         "intelligence": 60,
         "popularity": 4
-      }
+      },
+      "supports_sampling": true
     },
     {
       "id": "openrouter:google/gemini-3-flash-preview",
@@ -1579,7 +1581,8 @@ curl -X GET "$BASE_URL/v1/models" \
       "scores": {
         "intelligence": 60,
         "popularity": 4
-      }
+      },
+      "supports_sampling": true
     }
   ],
   "scores_info": {

@@ -1057,6 +1057,7 @@ paths:
                   scores:
                     intelligence: 48
                     popularity: 12
+                  supports_sampling: true
                 - id: fast
                   object: model
                   created: 0
@@ -1077,6 +1078,7 @@ paths:
                   scores:
                     intelligence: 60
                     popularity: 4
+                  supports_sampling: true
                 - id: openrouter:google/gemini-3-flash-preview
                   object: model
                   created: 1765000000
@@ -1097,6 +1099,7 @@ paths:
                   scores:
                     intelligence: 60
                     popularity: 4
+                  supports_sampling: true
                 scores_info:
                   sources:
                   - name: Artificial Analysis
@@ -3889,6 +3892,11 @@ components:
           - popularity
           description: How the model ranks, read live from OpenRouter (for OpenAI, Anthropic, Gemini and xAI models, from
             the same model on OpenRouter's public list unless `AGENT_MODEL_SCORES=off`); null when unknown.
+        supports_sampling:
+          type: boolean
+          description: 'False when the model refuses `temperature` and `top_p` (Anthropic models after the 4.6 generation:
+            Opus 4.7 and later, Sonnet 5, Haiku 5.5, Fable). The server then leaves them out of the call, and the model uses
+            its own defaults.'
       required:
       - id
       - object
@@ -3902,6 +3910,7 @@ components:
       - supports_tools
       - pricing
       - scores
+      - supports_sampling
     ModelList:
       type: object
       properties:

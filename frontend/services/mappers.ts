@@ -195,6 +195,14 @@ export function drawsImages(m: ModelInfo | null): boolean {
 /** Shown under the selector when the chosen model also returns images. */
 export const IMAGE_OUTPUT_NOTICE = 'This model also generates images, but only its text reply is used here.';
 
+/** The model refuses temperature and top P (newer Anthropic models): the server leaves them out. */
+export function refusesSampling(m: ModelInfo | null | undefined): boolean {
+  return m?.supports_sampling === false;
+}
+
+/** Shown on the assistant editor when the chosen model refuses temperature and top P. */
+export const SAMPLING_NOTICE = 'This model does not accept temperature or top P, so they are not sent: it uses its own defaults.';
+
 /** The provider says the model takes no tools. */
 export function takesNoTools(m: ModelInfo | null): boolean {
   return m?.supports_tools === false;

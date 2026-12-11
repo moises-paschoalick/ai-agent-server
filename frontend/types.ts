@@ -140,6 +140,8 @@ export interface ModelInfo {
   output_modalities?: string[] | null;
   /** Whether the model takes tools; null when the provider does not say. */
   supports_tools?: boolean | null;
+  /** False when the model refuses temperature and top P: the server does not send them. */
+  supports_sampling?: boolean;
   /** US$ per 1M tokens; null when the provider gives no fixed price. */
   pricing?: { input: number; output: number } | null;
   /** Artificial Analysis Intelligence Index (0-100) and position in OpenRouter's weekly top; null when unknown. */

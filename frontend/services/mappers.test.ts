@@ -17,6 +17,7 @@ import {
   drawsImages,
   noToolsNotice,
   takesNoTools,
+  refusesSampling,
   inCategory,
   modelCategories,
   modelPage,
@@ -208,6 +209,13 @@ describe('mappers', () => {
     expect(drawsImages({ ...llama, output_modalities: null })).toBe(false);
     expect(drawsImages(llama)).toBe(false);
     expect(drawsImages(null)).toBe(false);
+  });
+
+  it('warns only when the model refuses temperature and top P', () => {
+    expect(refusesSampling({ ...llama, supports_sampling: false })).toBe(true);
+    expect(refusesSampling({ ...llama, supports_sampling: true })).toBe(false);
+    expect(refusesSampling(llama)).toBe(false);
+    expect(refusesSampling(undefined)).toBe(false);
   });
 
   it('warns about models that take no tools, asking to remove declared tools', () => {

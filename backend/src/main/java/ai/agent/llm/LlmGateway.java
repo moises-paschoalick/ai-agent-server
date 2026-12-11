@@ -111,9 +111,11 @@ public class LlmGateway {
         ResolvedModel resolved = router.resolve(model);
         LlmProvider provider = registry.provider(resolved.providerId());
 
+        boolean sampling = SamplingSupport.accepts(provider.type(), resolved.modelName());
         CallOptions effective = new CallOptions(
-                firstNonNull(options.temperature(), resolved.aliasTemperature(), defaultTemperature),
-                options.topP(), options.maxTokens(), options.oneToolAtATime() || !tools.isEmpty());
+                sampling ? firstNonNull(options.temperature(), resolved.aliasTemperature(), defaultTemperature) : null,
+                sampling ? options.topP() : null,
+                options.maxTokens(), options.oneToolAtATime() || !tools.isEmpty());
 
         ChatRequest.Builder request = ChatRequest.builder()
                 .messages(messages)

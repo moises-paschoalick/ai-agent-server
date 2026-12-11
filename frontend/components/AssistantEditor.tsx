@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Copy, Lock, Plus, Save, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, Copy, Lock, Plus, Save, Sparkles } from 'lucide-react';
 import Modal from './Modal';
 import JsonEditor from './JsonEditor';
 import ToolGenerator from './ToolGenerator';
@@ -14,6 +14,8 @@ import {
   declaredSystemTools,
   fromAssistantForm,
   paramOptions,
+  refusesSampling,
+  SAMPLING_NOTICE,
   toAssistantForm,
   toAssistantTool,
   toggleSystemTool,
@@ -190,6 +192,13 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
             placeholder="System prompt of the assistant..."
           />
         </div>
+
+        {refusesSampling(models.find((m) => m.id === form.model)) && (
+          <p role="note" className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+            <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+            {SAMPLING_NOTICE}
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-4">
           <div>

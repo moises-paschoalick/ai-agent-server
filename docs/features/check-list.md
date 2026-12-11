@@ -507,7 +507,8 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 - [x] Abrir a `ai-finops` (PRD 11)
 - [x] Aplicar a `ai-finops`: custo gravado na hora da chamada; custo por mensagem, por thread e total; página Costs; `GET /usage/costs`
 - [x] Conferir a `ai-finops` na tela, commitar e arquivar
-- [ ] Modelos novos da Anthropic (Haiku 5.5, Opus 5.x, Fable) recusam `temperature` ("`temperature` is deprecated for this model"): não mandar o parâmetro para eles
+- [x] Modelos novos da Anthropic (Opus 4.7 em diante, Sonnet 5, Haiku 5.5, Fable) recusam `temperature` e `top_p` ("`temperature` is deprecated for this model"): o servidor não manda os dois para eles, `GET /v1/models` traz `supports_sampling: false` e o editor de assistant mostra um aviso; conferido com o Haiku 5.5
+- [x] CI: o teste do PDF lento falhava às vezes (`PdfReaderTest`); uma etapa que passa do limite conta como demorada mesmo que termine antes da espera
 - [ ] Aplicar a `clearer-env` (PRD 09)
 - [ ] Escrever as tarefas e aplicar `default-ports`, `provider-keys-in-ui`, `assistant-onboarding` e `chat-image-reading`
 - [x] Enviar as branches e abrir os PRs para a `main` (#16 docs/v1-plan, #17 playground-polish, e o da zero-config-secrets)

@@ -41,6 +41,15 @@ final class LlmTestFixtures {
         final List<ChatRequest> requests = new ArrayList<>();
         final List<CallOptions> options = new ArrayList<>();
         final List<ProviderSettings> listerSettings = new ArrayList<>();
+        private final String type;
+
+        RecordingFactory() {
+            this("fake");
+        }
+
+        RecordingFactory(String type) {
+            this.type = type;
+        }
 
         @Override
         public ModelLister modelLister(ProviderSettings settings) {
@@ -50,7 +59,7 @@ final class LlmTestFixtures {
 
         @Override
         public String type() {
-            return "fake";
+            return type;
         }
 
         @Override
@@ -63,7 +72,7 @@ final class LlmTestFixtures {
 
                 @Override
                 public String type() {
-                    return "fake";
+                    return type;
                 }
 
                 @Override
@@ -81,7 +90,7 @@ final class LlmTestFixtures {
                 @Override
                 public ChatRequestParameters parameters(CallOptions callOptions) {
                     options.add(callOptions);
-                    return ChatRequestParameters.builder().temperature(callOptions.temperature()).build();
+                    return ChatRequestParameters.builder().temperature(callOptions.temperature()).topP(callOptions.topP()).build();
                 }
             };
         }

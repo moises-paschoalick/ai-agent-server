@@ -1,0 +1,70 @@
+package ai.agent.llm;
+
+import ai.agent.errors.ApiException;
+import ai.agent.llm.provider.AnthropicProviderFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import java.util.Locale;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Whether a model takes {@code temperature} and {@code top_p}. Anthropic's models after the 4.6
+ * generation (Opus 4.7 and later, Sonnet 5, Haiku 5.5, Fable, Mythos) refuse them with a 400
+ * ("temperature is deprecated for this model"), so they are not sent to those models. Every other
+ * provider takes them.
+ */
+@Component
+public class SamplingSupport {
+
+    /** claude-opus-4-6, claude-sonnet-4-20250514, claude-haiku-4-5-20251001, claude-haiku-5-5. */
+    private static final Pattern VERSIONED = Pattern.compile("claude-(?:opus|sonnet|haiku)-(\\d+)(?:-(\\d{1,2}))?(?:-\\d{8})?");
+
+    private final Function<String, ResolvedModel> resolver;
+    private final Function<String, String> typeOfProvider;
+
+    @Autowired
+    public SamplingSupport(ModelRouter router, ProviderRegistry registry) {
+        this(router::resolve, providerId -> registry.provider(providerId).type());
+    }
+
+    SamplingSupport(Function<String, ResolvedModel> resolver, Function<String, String> typeOfProvider) {
+        this.resolver = resolver;
+        this.typeOfProvider = typeOfProvider;
+    }
+
+    /** Every model takes them (tests). */
+    public static SamplingSupport any() {
+        return new SamplingSupport(model -> null, providerId -> null);
+    }
+
+    /** By the model value a client sends ("provider:model" or an alias). */
+    public boolean accepts(String model) {
+        try {
+            ResolvedModel resolved = resolver.apply(model);
+            return resolved == null || accepts(typeOfProvider.apply(resolved.providerId()), resolved.modelName());
+        } catch (ApiException e) {
+            return true; // the call itself reports the bad model
+        }
+    }
+
+    public static boolean accepts(String providerType, String modelName) {
+        if (!AnthropicProviderFactory.TYPE.equals(providerType) || modelName == null) {
+            return true;
+        }
+        String name = modelName.strip().toLowerCase(Locale.ROOT);
+        if (!name.startsWith("claude-") || name.startsWith("claude-3") || name.startsWith("claude-2")
+                || name.startsWith("claude-instant")) {
+            return true;
+        }
+        Matcher versioned = VERSIONED.matcher(name);
+        if (!versioned.matches()) {
+            return false; // Fable, Mythos and families that came after the 4.6 generation
+        }
+        int major = Integer.parseInt(versioned.group(1));
+        int minor = versioned.group(2) == null ? 0 : Integer.parseInt(versioned.group(2));
+        return major < 4 || (major == 4 && minor <= 6);
+    }
+}
