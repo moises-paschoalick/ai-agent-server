@@ -152,7 +152,7 @@ Depois, inicie o container com:
 
 ## Railway
 
-**Imagem única:** um serviço a partir deste repositório, com diretório raiz `/`, para a Railway usar o `Dockerfile` da raiz.
+**Imagem única:** um serviço a partir deste repositório, com diretório raiz `/`. O [`railway.json`](../railway.json) da raiz diz à Railway para usar o `Dockerfile` da raiz (em vez de adivinhar a build), conferir `/health` e reiniciar em caso de falha.
 
 - Variáveis: a chave do provedor, `FRONTEND_USER` e `FRONTEND_PASSWORD`, e `AGENT_API_KEYS` para os programas que chamam a API; os canais do Telegram não precisam de mais nada, porque a chave dos tokens é gerada em `/data/secrets.key`.
 - Acrescente um **volume** montado em `/data`. A Railway monta os volumes como root, então defina também `RAILWAY_RUN_UID=0`: o container começa como root, entrega `/data` ao usuário dele e roda o backend e o nginx com esse usuário.
@@ -161,6 +161,26 @@ Depois, inicie o container com:
 **Com PostgreSQL:** acrescente um serviço PostgreSQL e defina `AGENT_STORE=postgres` e `DATABASE_URL=${{Postgres.DATABASE_URL}}` no serviço do Agent Server; nesse caso, o volume é opcional (só para a primeira importação de `/data`). Sem volume, defina `AGENT_SECRETS_KEY` (32 bytes aleatórios em base64, sempre a mesma) para os canais do Telegram: uma chave gerada no container se perde a cada deploy, e todos os tokens de bot teriam de ser digitados de novo.
 
 Mantenha uma réplica (veja abaixo).
+
+### Template (MVP)
+
+Um template da Railway com dois serviços dá uma instalação funcionando em um clique: **Agent Server** (este repositório, raiz `/`) e **Postgres** (o PostgreSQL da Railway). As conversas sobrevivem aos redeploys, e o volume guarda a chave dos tokens de bot cifrados.
+
+| Variável | Valor no template | Nota |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | pedida no deploy | ou a chave de outro provedor (`OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`...) com `AGENT_LLM_DEFAULT` |
+| `AGENT_LLM_DEFAULT` | `openai:gpt-5.4-mini` | modelo padrão, `provedor:modelo` |
+| `FRONTEND_USER` | `admin` | autenticação básica no playground |
+| `FRONTEND_PASSWORD` | `${{secret(24)}}` | gerada; aparece nas variáveis do serviço |
+| `AGENT_API_KEYS` | `${{secret(48)}}` | chave dos programas que chamam a API (SDK, n8n, Node-RED) |
+| `AGENT_STORE` | `postgres` | |
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` | o serviço do banco precisa se chamar `Postgres` |
+| `RAILWAY_RUN_UID` | `0` | o volume é montado como root; o container o entrega ao usuário dele |
+
+- Volume do serviço Agent Server: montado em `/data`. Ele guarda o `secrets.key` (a chave dos tokens de bot), então `AGENT_SECRETS_KEY` não é necessária.
+- Domínio público só no serviço Agent Server, na porta `8080` (o `PORT` que a Railway injeta).
+- `${{secret(n)}}` é a função de template da Railway para valores aleatórios: confira no editor de templates antes de publicar.
+- Ligue os backups do PostgreSQL: o banco é a única parte que um `git push` não recria.
 
 ---
 
