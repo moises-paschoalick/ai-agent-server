@@ -312,11 +312,15 @@ SCHEMAS = {
     "ToolRequest": obj({"name": {**STR, "description": "1 to 64 letters, digits, '_' or '-'. Optional on PUT, where it must match the path."},
                         "description": STR, "parameters": JSON_SCHEMA, "strict": {**BOOL, "default": False}}),
     "Tool": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA, "strict": BOOL,
-                 "kind": {"type": "string", "enum": ["dynamic", "system", "internal"],
+                 "kind": {"type": "string", "enum": ["dynamic", "system", "internal", "flow"],
                           "description": "system tools run on the server; dynamic tools are executed by the client; "
                                          "internal tools (`generate_image`) run on the server and call a paid provider. "
                                          "They are listed only when configured (`AGENT_IMAGE_MODEL`), and assistants get "
-                                         "them only when they declare a function with that name."}}),
+                                         "them only when they declare a function with that name. flow tools are published "
+                                         "tool flows (`/flows`): the server runs them for assistants that declare them, and "
+                                         "they are changed only through `/flows`."},
+                 "flow_id": {**STR, "description": "Only for kind flow: the flow behind the tool."},
+                 "flow_version": {**INT, "description": "Only for kind flow: the published version the model runs."}}),
     "GenerateToolRequest": obj({"description": {**STR, "description": "What the tool should do, in plain language."},
                                 "model": {**STR, "description": "Optional model for the generation."}}, ["description"]),
     "GeneratedTool": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA}),
@@ -513,6 +517,97 @@ SCHEMAS.update({
         "can_cancel": BOOL, "can_retry": BOOL}),
 })
 
+FLOW_ID = "flow_jzcFQaX7O9GctsgYIevCnAOW"
+FCONN_ID = "fconn_YZl7nd1EhfFu5PUNZjqHM1al"
+FEXEC_ID = "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i"
+FLOW_TRIGGER = {"name": "get_order", "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+                "parameters": {"type": "object", "properties": {"order_id": {"type": "string", "description": "Order code, like A1001"}},
+                               "required": ["order_id"]}}
+FLOW_BODY = {"name": "Order lookup", "trigger": FLOW_TRIGGER,
+             "nodes": [{"id": "set_1", "type": "set", "config": {"operations": [
+                           {"op": "set", "path": "msg.payload", "value": {"order_id": "{{msg.payload.order_id}}", "status": "shipped"}}]}},
+                       {"id": "output_1", "type": "tool-output", "config": {"path": "msg.payload"}}],
+             "edges": [{"source": "trigger", "source_port": "0", "target": "set_1"},
+                       {"source": "set_1", "source_port": "0", "target": "output_1"}]}
+_pos = lambda nodes: [{**n, "error_port": False, "position": {"x": 300.0 * (i + 1), "y": 0.0}} for i, n in enumerate(nodes)]
+FLOW = {"id": FLOW_ID, "object": "flow", "name": "Order lookup", "status": "draft", "published_version": None, "tool_name": "get_order",
+        "draft_changed": True, "trigger": {**FLOW_TRIGGER, "position": {"x": 0.0, "y": 0.0}}, "nodes": _pos(FLOW_BODY["nodes"]),
+        "edges": FLOW_BODY["edges"], "versions": [], "last_test_arguments": None, "created_at": T0, "updated_at": T0}
+FLOW_PUBLISHED = {**FLOW, "status": "published", "published_version": 1, "draft_changed": False,
+                  "versions": [{"version": 1, "published_at": T0 + 60}], "updated_at": T0 + 60}
+FLOW_RESULT = "{\"order_id\":\"A1001\",\"status\":\"shipped\"}"
+FLOW_EXEC = {"id": FEXEC_ID, "object": "flow_execution", "flow_id": FLOW_ID, "flow_version": "draft", "status": "success",
+             "started_at": T0 + 30, "duration_ms": 3, "result": FLOW_RESULT}
+FLOW_EXEC_STEPS = {**FLOW_EXEC, "steps": [
+    {"node_id": "trigger", "node_type": "tool", "port": "0", "input": None, "output": {"payload": {"order_id": "A1001"}}, "duration_ms": 0},
+    {"node_id": "set_1", "node_type": "set", "port": "0", "input": {"payload": {"order_id": "A1001"}},
+     "output": {"payload": {"order_id": "A1001", "status": "shipped"}}, "duration_ms": 1},
+    {"node_id": "output_1", "node_type": "tool-output", "port": None, "input": {"payload": {"order_id": "A1001", "status": "shipped"}},
+     "output": {"order_id": "A1001", "status": "shipped"}, "duration_ms": 0}]}
+FLOW_EXEC_CHAT = {**FLOW_EXEC, "id": "fexec_9pQw2LmZx4KcTn7RbVs1YhGd", "flow_version": 1, "thread_id": THREAD_ID, "run_id": RUN_ID,
+                  "tool_call_id": CALL_ID, "started_at": T0 + 120}
+FCONN_HTTP = {"id": FCONN_ID, "object": "flow_connection", "name": "Shop API", "type": "http",
+              "http": {"base_url": "https://api.example.com", "auth": {"type": "bearer", "secret_set": True}, "headers": {"Accept": "application/json"}},
+              "secret_set": True, "created_at": T0, "updated_at": T0}
+FCONN_PG = {"id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s", "object": "flow_connection", "name": "Shop database", "type": "postgres",
+            "postgres": {"host": "db.example.com", "port": 5432, "database": "shop", "username": "reader", "ssl_mode": "require", "secret_set": True},
+            "secret_set": True, "created_at": T0, "updated_at": T0}
+_node = obj({"id": STR, "type": {"type": "string", "enum": ["http-request", "postgres", "switch", "set", "tool-output"]},
+             "config": {"type": "object", "additionalProperties": True,
+                        "description": "Per type. http-request: method, connection or url, path, headers, body, timeout_seconds. "
+                                       "postgres: connection, sql (with :name), params (name → expression), read_only (default true). "
+                                       "switch: property, mode (first or all), rules [{op, value, value2}]. "
+                                       "set: operations [{op: set|delete, path, value}]. tool-output: path (default msg.payload)."},
+             "error_port": {**BOOL, "description": "Adds the error output: a failure goes out through it with msg.error."},
+             "position": {"type": "object", "description": "{x, y} on the editor canvas; the engine ignores it."}}, ["id", "type"])
+_edge = obj({"source": {**STR, "description": "Node id, or trigger."},
+             "source_port": {**STR, "description": "\"0\", \"1\"… (one per output; a Switch has one per rule) or \"error\"."},
+             "target": STR}, ["source", "source_port", "target"])
+_trigger = obj({"name": {**STR, "description": "The tool name the model calls: 1 to 64 letters, digits, '_' or '-'."},
+                "description": STR, "parameters": JSON_SCHEMA, "position": {"type": "object"}}, ["name"])
+_flow_fields = {"name": STR, "trigger": _trigger, "nodes": {"type": "array", "items": _node}, "edges": {"type": "array", "items": _edge}}
+_conn_fields = {
+    "name": {**STR, "description": "Unique."}, "type": {"type": "string", "enum": ["http", "postgres"]},
+    "http": obj({"base_url": STR, "auth": obj({"type": {"type": "string", "enum": ["none", "bearer", "basic", "header"]},
+                                               "username": {**STR, "description": "basic only."},
+                                               "header_name": {**STR, "description": "header only."},
+                                               "secret": {**STR, "description": "Token, password or header value. Write only; missing or empty keeps the current one."}}),
+                 "headers": {"type": "object", "additionalProperties": {"type": "string"}}}),
+    "postgres": obj({"host": STR, "port": INT, "database": STR, "username": STR,
+                     "password": {**STR, "description": "Write only; missing or empty keeps the current one."},
+                     "ssl_mode": {"type": "string", "enum": ["disable", "require", "verify-full"]}})}
+SCHEMAS.update({
+    "FlowRequest": obj(_flow_fields, ["trigger", "nodes", "edges"]),
+    "Flow": obj({"id": STR, "object": STR, **_flow_fields,
+                 "status": {"type": "string", "enum": ["draft", "published"]},
+                 "published_version": {"type": "integer", "nullable": True}, "tool_name": STR,
+                 "draft_changed": {**BOOL, "description": "The draft differs from the published version."},
+                 "versions": {"type": "array", "items": obj({"version": INT, "published_at": INT})},
+                 "last_test_arguments": {"type": "object", "nullable": True},
+                 "created_at": INT, "updated_at": INT}),
+    "FlowTestRequest": obj({"arguments": {"type": "object", "description": "The tool arguments, checked against the trigger's schema."}}),
+    "FlowExecution": obj({"id": STR, "object": STR, "flow_id": STR,
+                          "flow_version": {"description": "The published version, or \"draft\" for a test.", "oneOf": [INT, STR]},
+                          "thread_id": {**STR, "description": "Only for a call from a conversation."}, "run_id": STR, "tool_call_id": STR,
+                          "status": {"type": "string", "enum": ["success", "error", "limit"]},
+                          "started_at": INT, "duration_ms": INT,
+                          "result": {**STR, "description": "What the model received, as JSON text."}, "error": STR,
+                          "steps": {"type": "array", "description": "Only in the detail and the test. Input and output cut at 64 KB, secrets as ***.",
+                                    "items": obj({"node_id": STR, "node_type": STR, "port": NSTR, "input": {}, "output": {},
+                                                  "duration_ms": INT, "error": STR})}}),
+    "FlowConnectionRequest": obj(_conn_fields, ["name", "type"]),
+    "FlowConnection": obj({"id": STR, "object": STR, "name": STR, "type": {"type": "string", "enum": ["http", "postgres"]},
+                           "http": obj({"base_url": STR, "auth": obj({"type": STR, "username": STR, "header_name": STR, "secret_set": BOOL}),
+                                        "headers": {"type": "object", "additionalProperties": {"type": "string"}}}),
+                           "postgres": obj({"host": STR, "port": INT, "database": STR, "username": STR, "ssl_mode": STR, "secret_set": BOOL}),
+                           "secret_set": BOOL, "created_at": INT, "updated_at": INT}),
+    "FlowConnectionTest": obj({"ok": BOOL, "status": {**INT, "description": "HTTP status, for an http connection."},
+                               "duration_ms": INT, "error": {**STR, "description": "Why it failed, without secrets."}}),
+})
+
+E404_FCONN = {"status": "404", "desc": "Not found", "schema": {"$ref": "#/components/schemas/Error"},
+              "example": {"error": {"message": "No flow connection found with id 'fconn_nope'.", "code": "not_found"}}}
+
 # Path parameters use {name} and map to Postman variables {{var}}.
 PATH_VARS = {
     "conversationId": ("conversation_id", "Thread id of the sync API (POST /threads)."),
@@ -524,6 +619,9 @@ PATH_VARS = {
     "channelId": ("channel_id", "Channel id (chn_...)."),
     "contactId": ("contact_id", "Contact id: the Telegram user id."),
     "channelMessageId": ("channel_message_id", "Channel message id (chm_...)."),
+    "flowId": ("flow_id", "Flow id (flow_...)."),
+    "executionId": ("execution_id", "Flow execution id (fexec_...)."),
+    "connectionId": ("flow_connection_id", "Flow connection id (fconn_...)."),
     "mediaId": ("media_id", "Media id (med_...), the last segment of a `/media/{id}` path of the history."),
 }
 PAGINATION = [
@@ -723,13 +821,14 @@ changed. `parameters` is a JSON Schema of type `object`.
              responses=[ok(S("GeneratedTool"), {k: TOOL_DOCS[k] for k in ("name", "description", "parameters")}),
                         e400(err("description is required", "invalid_request"))]),
         dict(id="updateTool", name="Update tool", method="PUT", path="/tools/{name}", var_defaults={"tool_name": "get_loyalty_points"},
-             desc="Replaces description, parameters and strict of a dynamic tool. System tools cannot be changed.",
+             desc="Replaces description, parameters and strict of a dynamic tool. System tools and flow tools cannot be changed "
+                  "here (flow tools through `/flows`).",
              body={k: TOOL_DOCS[k] for k in ("description", "parameters", "strict")}, body_schema=S("ToolRequest"),
              responses=[ok(S("Tool"), {**TOOL_DOCS, "kind": "dynamic"}), e404("tool"),
                         {"status": "409", "desc": "System tool", "schema": S("Error"),
                          "example": err("System tool 'calculate' cannot be changed or removed.", "conflict")}]),
         dict(id="deleteTool", name="Delete tool", method="DELETE", path="/tools/{name}", var_defaults={"tool_name": "get_loyalty_points"},
-             desc="Deletes a dynamic tool. System tools cannot be deleted.",
+             desc="Deletes a dynamic tool. System tools and flow tools cannot be deleted here (unpublish the flow instead).",
              responses=[ok(S("MessageText"), {"message": "Tool deleted"}), e404("tool"),
                         {"status": "409", "desc": "System tool", "schema": S("Error"),
                          "example": err("System tool 'calculate' cannot be changed or removed.", "conflict")}]),
@@ -913,6 +1012,90 @@ it generates in the data directory. Every message shows its three steps:
              desc="Deletes the channel, its contacts and messages. The threads are kept.",
              responses=[ok(S("Deleted"), {"id": CHANNEL["id"], "object": "channel.deleted", "deleted": True}), e404("channel")]),
     ]),
+    ("Tool flows", """\
+A tool flow is a tool the server runs itself: when the model calls it, the server runs its nodes (HTTP request,
+Postgres, Switch, Set, Tool output) and gives the result back to the model in the same run, with no
+`requires_action`. Saving changes the draft; publishing freezes it as a new version, puts the tool in the catalog
+(`kind: "flow"`) and runs it for every assistant that declares a `function` with its name. Turned off with
+`AGENT_FLOWS_ENABLED=false`: every route then answers 404. Guide: `docs/guide/tool-flows.md`.""", [
+        dict(id="createFlow", name="Create flow", method="POST", path="/flows",
+             desc="Creates a draft. The whole graph is checked: node configs, wires to existing outputs, connections that exist, "
+                  "`{{env.X}}` only for variables in `AGENT_FLOWS_ENV`, and no `{{` in SQL. A draft does not reserve the tool name.",
+             body=FLOW_BODY, body_schema=S("FlowRequest"), save={"flow_id": "id"},
+             responses=[ok(S("Flow"), FLOW), e400(err("Node 'http_1' (http-request): needs url, or a connection and path", "invalid_request"))]),
+        dict(id="listFlows", name="List flows", method="GET", path="/flows", desc="Every flow, without nodes and edges.",
+             responses=[ok(list_of("Flow"), v1_list([{k: v for k, v in FLOW.items() if k not in ("nodes", "edges")}])), e404("flow")]),
+        dict(id="getFlow", name="Get flow", method="GET", path="/flows/{flowId}", desc="One flow with its draft graph.",
+             responses=[ok(S("Flow"), FLOW), e404("flow")]),
+        dict(id="updateFlow", name="Update flow", method="PUT", path="/flows/{flowId}",
+             desc="Replaces the draft. The published version keeps running until the next publish.",
+             body=FLOW_BODY, body_schema=S("FlowRequest"),
+             responses=[ok(S("Flow"), FLOW), e400(err("Edge 'switch_1':3 -> 'set_1': node 'switch_1' (switch) has no output 3 (outputs 0 to 1)", "invalid_request")),
+                        e404("flow")]),
+        dict(id="testFlow", name="Test flow", method="POST", path="/flows/{flowId}/test",
+             desc="Runs the draft with these arguments and returns the execution with every step. Kept as the last test "
+                  "arguments, and listed in the executions as `draft`.",
+             body={"arguments": {"order_id": "A1001"}}, body_schema=S("FlowTestRequest"), save={"execution_id": "id"},
+             responses=[ok(S("FlowExecution"), FLOW_EXEC_STEPS), e404("flow")]),
+        dict(id="publishFlow", name="Publish flow", method="POST", path="/flows/{flowId}/publish",
+             desc="Freezes the draft as the next version. Needs a Tool output reachable from the trigger and a tool name "
+                  "no other tool or published flow uses.",
+             responses=[ok(S("Flow"), FLOW_PUBLISHED), e400(err("The flow has no path from the trigger to a Tool output node, so it would never return a result.", "invalid_request")),
+                        e409(err("A tool named 'get_order' already exists in the catalog; rename the trigger.", "conflict"))]),
+        dict(id="listFlowExecutions", name="List flow executions", method="GET", path="/flows/{flowId}/executions",
+             desc="Executions of the flow, newest first, without steps: tests of the draft and calls from conversations "
+                  "(with `thread_id`, `run_id` and `tool_call_id`). Kept for `AGENT_FLOWS_EXECUTION_RETENTION` and deleted with their thread.",
+             query=[("status", "string", "error = only errors and limits.", None), ("limit", "integer", "1 to 200, default 50.", "50")],
+             responses=[ok(list_of("FlowExecution"), v1_list([FLOW_EXEC_CHAT, FLOW_EXEC])), e404("flow")]),
+        dict(id="getFlowExecution", name="Get flow execution", method="GET", path="/flows/{flowId}/executions/{executionId}",
+             desc="One execution with its steps: the input and output of each node, cut at 64 KB, with connection secrets as `***`.",
+             responses=[ok(S("FlowExecution"), FLOW_EXEC_STEPS),
+                        {"status": "404", "desc": "Not found", "schema": S("Error"),
+                         "example": err("No execution found with id 'fexec_nope' in flow 'flow_jzcFQaX7O9GctsgYIevCnAOW'.", "not_found")}]),
+        dict(id="unpublishFlow", name="Unpublish flow", method="POST", path="/flows/{flowId}/unpublish",
+             desc="Takes the flow out of the catalog. Its versions are kept, and a function declared with its name goes back "
+                  "to being a client tool.",
+             responses=[ok(S("Flow"), {**FLOW_PUBLISHED, "status": "draft", "published_version": None}), e404("flow")]),
+        dict(id="deleteFlow", name="Delete flow", method="DELETE", path="/flows/{flowId}",
+             desc="Deletes the flow, published or not, with its executions. A function declared with its name goes back "
+                  "to being a client tool.",
+             responses=[ok(S("Deleted"), {"id": FLOW_ID, "object": "flow", "deleted": True}), e404("flow")]),
+    ]),
+    ("Flow connections", """\
+The APIs and PostgreSQL databases that flows call. The secret (token, password or header value) is encrypted with
+`AGENT_SECRETS_KEY` (or `secrets.key`) and never returned: responses only say `secret_set`. A Postgres connection
+to the server's own database is refused. The HTTP node only calls public addresses, unless the host is in
+`AGENT_FLOWS_ALLOWED_HOSTS`.""", [
+        dict(id="createFlowConnection", name="Create flow connection", method="POST", path="/flow-connections",
+             desc="Creates an `http` or `postgres` connection. Names are unique.",
+             body={"name": "Shop API", "type": "http", "http": {"base_url": "https://api.example.com",
+                                                               "auth": {"type": "bearer", "secret": "<token>"}, "headers": {"Accept": "application/json"}}},
+             body_schema=S("FlowConnectionRequest"), save={"flow_connection_id": "id"},
+             responses=[ok(S("FlowConnection"), FCONN_HTTP),
+                        e400(err("The connection points to the Agent Server's own database (DATABASE_URL); flows cannot use it. "
+                                 "Point it to another database.", "invalid_request")),
+                        e409(err("A flow connection named 'Shop API' already exists.", "conflict"))]),
+        dict(id="listFlowConnections", name="List flow connections", method="GET", path="/flow-connections",
+             desc="Every connection, without secrets.", responses=[ok(list_of("FlowConnection"), v1_list([FCONN_HTTP, FCONN_PG]))]),
+        dict(id="getFlowConnection", name="Get flow connection", method="GET", path="/flow-connections/{connectionId}",
+             desc="One connection, without its secret.", responses=[ok(S("FlowConnection"), FCONN_HTTP), E404_FCONN]),
+        dict(id="updateFlowConnection", name="Update flow connection", method="PUT", path="/flow-connections/{connectionId}",
+             desc="Replaces the connection. Without `secret` (or `password`), the current one is kept. Flows using it see "
+                  "the change on their next execution.",
+             body={"name": "Shop API", "type": "http", "http": {"base_url": "https://api.example.com/v2", "auth": {"type": "bearer"}, "headers": {}}},
+             body_schema=S("FlowConnectionRequest"),
+             responses=[ok(S("FlowConnection"), {**FCONN_HTTP, "http": {**FCONN_HTTP["http"], "base_url": "https://api.example.com/v2", "headers": {}}}),
+                        E404_FCONN]),
+        dict(id="testFlowConnection", name="Test flow connection", method="POST", path="/flow-connections/{connectionId}/test",
+             desc="HTTP: a `GET` on `path`, with the same address checks as the node. Postgres: `select 1`. "
+                  "Returns the status and the time, never the body or the secret.",
+             body={"path": "/health"}, body_schema=obj({"path": {**STR, "description": "HTTP only: path after the base URL."}}),
+             responses=[ok(S("FlowConnectionTest"), {"ok": True, "status": 200, "duration_ms": 174}), E404_FCONN]),
+        dict(id="deleteFlowConnection", name="Delete flow connection", method="DELETE", path="/flow-connections/{connectionId}",
+             desc="Deletes a connection no flow uses, in the draft or in any version.",
+             responses=[ok(S("Deleted"), {"id": FCONN_ID, "object": "flow_connection", "deleted": True}), E404_FCONN,
+                        e409(err("The connection is used by the flow(s) Order lookup; change them before deleting it.", "conflict"))]),
+    ]),
     ("Audit", "Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.", [
         dict(id="auditEvents", name="List audit events", method="GET", path="/audit/events",
              desc="Audit events with optional filters. Events never carry message text, tool arguments or "
@@ -1034,7 +1217,8 @@ def example_id(var, ep):
     return (ep.get("var_defaults") or {}).get(var) or {
         "conversation_id": THREAD_ID, "thread_id": THREAD_ID, "run_id": RUN_ID, "message_id": MSG_ID,
         "assistant_id": ASST_ID, "tool_name": "get_weather", "media_id": MEDIA_ID, "channel_id": CHANNEL["id"],
-        "channel_message_id": CHANNEL_MSG["id"], "contact_id": CHANNEL_CONTACT["id"]}[var]
+        "channel_message_id": CHANNEL_MSG["id"], "contact_id": CHANNEL_CONTACT["id"],
+        "flow_id": FLOW_ID, "execution_id": FEXEC_ID, "flow_connection_id": FCONN_ID}[var]
 
 
 def openapi_value(v):
@@ -1165,11 +1349,16 @@ POSTMAN_ORDER = [
     ("Threads (/v1)", ["createThread", "getThread", "updateThread"]),
     ("Messages (/v1)", ["createMessage", "listMessages", "getMessage"]),
     ("Runs (/v1)", ["createRun", "getRun", "submitToolOutputs", "listRuns", "createThreadAndRun", "cancelRun"]),
+    ("Tool flows", ["createFlow", "listFlows", "getFlow", "updateFlow", "testFlow", "publishFlow", "listFlowExecutions",
+                    "getFlowExecution", "unpublishFlow", "deleteFlow"]),
     ("Audit", ["auditEvents", "usageCosts"]),
     ("Cleanup", ["deleteThread", "deleteAssistant", "deleteTool"]),
     # After Cleanup: needs a real bot, so it is not part of the runnable flow
     ("Channels", ["createChannel", "listChannels", "getChannel", "updateChannel", "activateChannel", "listChannelContacts", "updateChannelContact", "listChannelMessages",
                   "cancelChannelMessage", "retryChannelMessage", "deactivateChannel", "deleteChannel"]),
+    # Needs a real API or database to test against
+    ("Flow connections", ["createFlowConnection", "listFlowConnections", "getFlowConnection", "updateFlowConnection",
+                          "testFlowConnection", "deleteFlowConnection"]),
 ]
 CLEANUP_DESC = "Deletes what the requests above created: the last `/v1` thread, the assistant and the dynamic tool."
 
@@ -1185,7 +1374,8 @@ def build_postman():
     items.append({"id": pid("folder/" + f), "name": f, "description": d, "item": [postman_item(e) for e in eps]})
     variables = [("baseUrl", PROD_URL), ("nodeRedUrl", NODE_RED_URL), ("conversation_id", ""), ("thread_id", ""),
                  ("assistant_id", ""), ("run_id", ""), ("message_id", ""), ("tool_call_id", ""), ("tool_name", "get_weather"), ("run_status", ""),
-                 ("media_id", ""), ("bot_token", ""), ("channel_id", ""), ("channel_message_id", ""), ("contact_id", "")]
+                 ("media_id", ""), ("bot_token", ""), ("channel_id", ""), ("channel_message_id", ""), ("contact_id", ""),
+                 ("flow_id", ""), ("execution_id", ""), ("flow_connection_id", "")]
     quick = """
 
 ## Quick start in Postman

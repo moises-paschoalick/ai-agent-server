@@ -59,8 +59,15 @@ const ANSWERS: Record<AudioReply, string> = {
   always: 'Answers in text and audio',
 };
 
-/** The fixed flow of a channel, with the path of the selected message, if any. */
-export function toFlow(channel: Channel, assistantName: string | null, message: ChannelMessage | null): { nodes: StepNode[]; edges: Edge[] } {
+/** "No flows", "1 flow", "2 flows". */
+export const flowsLine = (count: number) => (count === 0 ? 'No flows' : count === 1 ? '1 flow' : `${count} flows`);
+
+/**
+ * The fixed flow of a channel, with the path of the selected message, if any. `flowCount`: published flows the
+ * assistant declares; null when the server has flows turned off, and the line is not shown.
+ */
+export function toFlow(channel: Channel, assistantName: string | null, message: ChannelMessage | null,
+                       flowCount: number | null = null): { nodes: StepNode[]; edges: Edge[] } {
   const steps = message && stepsOf(message);
   const node = (step: Step, index: number, title: string, lines: string[]): StepNode => ({
     id: step,
@@ -87,7 +94,11 @@ export function toFlow(channel: Channel, assistantName: string | null, message: 
         ...(channel.keep_files ? ['Keeps the files received'] : []),
         channel.typing ? 'Shows "typing…"' : 'Does not show "typing…"',
       ]),
-      node('run', 1, '2. Run', [assistantName ?? `Assistant not found: ${channel.assistant_id}`, 'One thread per contact']),
+      node('run', 1, '2. Run', [
+        assistantName ?? `Assistant not found: ${channel.assistant_id}`,
+        'One thread per contact',
+        ...(flowCount === null ? [] : [flowsLine(flowCount)]),
+      ]),
       node('output', 2, '3. Output', [ANSWERS[channel.audio_reply], `Without one: "${channel.failure_text}"`]),
     ],
     edges: [

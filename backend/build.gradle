@@ -51,12 +51,16 @@ dependencies {
 	// Text and scanned pages of PDFs
 	implementation 'org.apache.pdfbox:pdfbox:3.0.8'
 
+	// Tool flows: the HTTP node, with a DNS resolver per client that blocks internal destinations (version from the Spring Boot BOM)
+	implementation 'org.apache.httpcomponents.client5:httpclient5'
+
 	// PostgreSQL (AGENT_STORE=postgres): plain JDBC + Flyway, wired by StoreConfiguration (no auto-configuration)
 	implementation 'org.springframework:spring-jdbc'
 	implementation 'com.zaxxer:HikariCP'
 	implementation 'org.flywaydb:flyway-core'
 	runtimeOnly 'org.flywaydb:flyway-database-postgresql'
-	runtimeOnly 'org.postgresql:postgresql'
+	// implementation: the Postgres node of the flows configures pools with the driver's options
+	implementation 'org.postgresql:postgresql'
 	testImplementation 'org.testcontainers:testcontainers-postgresql'
 	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 }

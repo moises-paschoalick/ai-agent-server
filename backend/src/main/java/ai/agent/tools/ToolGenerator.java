@@ -13,6 +13,7 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -41,12 +42,21 @@ public class ToolGenerator {
     private final ChatSettings settings;
     private final ModelRouter router;
     private final SystemToolExecutor systemTools;
+    private final FlowCatalog flows;
 
-    public ToolGenerator(LlmGateway gateway, ChatSettings settings, ModelRouter router, SystemToolExecutor systemTools) {
+    @Autowired
+    public ToolGenerator(LlmGateway gateway, ChatSettings settings, ModelRouter router, SystemToolExecutor systemTools,
+                         FlowCatalog flows) {
         this.gateway = gateway;
         this.settings = settings;
         this.router = router;
         this.systemTools = systemTools;
+        this.flows = flows;
+    }
+
+    /** Without flows (tests). */
+    public ToolGenerator(LlmGateway gateway, ChatSettings settings, ModelRouter router, SystemToolExecutor systemTools) {
+        this(gateway, settings, router, systemTools, FlowCatalog.none());
     }
 
     public record Request(String description, String model) {}
@@ -113,6 +123,9 @@ public class ToolGenerator {
         }
         if (InternalToolExecutor.RESERVED.contains(name)) {
             throw new InvalidTool("'" + name + "' is the name of an internal tool, choose another name");
+        }
+        if (flows.find(name).isPresent()) {
+            throw new InvalidTool("'" + name + "' is the tool of a published flow, choose another name");
         }
         Object description = object.get("description");
         if (description != null && !(description instanceof String)) {

@@ -1,12 +1,22 @@
 # 023 — Flows de tools
 
-**Depende de:** 022 · **Change OpenSpec:** `tool-flows` (a criar) · **Status:** ideia, sem proposta no OpenSpec
+**Depende de:** 022 · **Change OpenSpec:** [`tool-flows`](../../openspec/changes/tool-flows/proposal.md) · **Status:** fases 1 a 4 implementadas em 2026-12-15 (Function e contexto do fluxo ficam para uma próxima change) · **Guia:** [Fluxos de tools](../guide/tool-flows.pt-BR.md)
 
 ## Objetivo
 
 Permitir que uma tool de um assistant seja atendida por um fluxo montado na tela, no estilo do Node-RED, sem código no cliente. Quando a run pede a tool, o Agent Server executa o fluxo e devolve o resultado para a run. O fluxo pode chamar APIs HTTP, consultar o Postgres, rodar um trecho de JavaScript e desviar o caminho conforme o resultado.
 
-## Situação atual
+## O que a change `tool-flows` entregou
+
+- **Motor e ligação com o assistant:** um fluxo publicado roda no servidor quando o modelo chama a tool dele, no `/v1`, no `/chat` com assistant e nos canais, sem `requires_action`. Num turno misto, só as tools do cliente esperam. A mesma tool call nunca roda duas vezes, e o cancelamento para antes do próximo nó.
+- **Nós:** Tool (gatilho), HTTP request, Postgres (somente leitura por padrão), Switch (14 operadores), Set e Tool output, com porta de erro.
+- **Conexões HTTP e Postgres** com segredo cifrado, teste, bloqueio de SSRF no HTTP e o banco do próprio servidor protegido.
+- **Publicação com versões**, catálogo (`kind: "flow"` em `GET /tools`) com o nome reservado, execuções com passos mascarados, retenção e auditoria.
+- **Editor visual** no nó **2. Run** do canal: paleta, painel por nó, Test com o formulário dos argumentos, caminho percorrido, abas **Debug** e **Executions**, Publish que declara a tool no assistant e Remove from assistant.
+- **Exportar e importar em JSON**, com as conexões ligadas pelo nome.
+- **Ficou para depois:** nó Function (GraalJS) e contexto do fluxo (fase 3 e parte da 5), JSONata, YAML no export e o restante do [Backlog](#backlog).
+
+## Situação antes da change
 
 - **Tools do cliente (`function`):** a run para em `requires_action`, e quem chamou a API executa a tool e envia o resultado com `submit_tool_outputs`. No `/chat`, o resultado vai por `/tools/result`.
 - **Tools que o servidor já executa:** as system tools (data, cálculo) e as internas (`generate_image`) rodam dentro do motor (`AgentRunner`), sem parar a run. Elas são escritas em Java; ninguém cria uma pela tela.
@@ -265,10 +275,28 @@ Versões conferidas em 2026-12-07. Falta testar o GraalJS com isolate no Java 21
 
 ## Fases
 
-1. Motor de fluxos, nós Tool, Set e Tool output, ligação com o `AgentRunner`, com fluxos criados por JSON na API.
-2. HTTP request e Switch, com conexões HTTP e checagem de SSRF. Já cobrem o caso "se der 200 faça isso, senão aquilo".
-3. Function (GraalJS) e Postgres, com os limites.
-4. Editor no React Flow, teste, versões, execuções, exportar e importar.
-5. Contexto do fluxo, documentação e guia de migração do Node-RED.
+1. ✅ Motor de fluxos, nós Tool, Set e Tool output, ligação com o `AgentRunner`, com fluxos criados por JSON na API.
+2. ✅ HTTP request e Switch, com conexões HTTP e checagem de SSRF. Já cobrem o caso "se der 200 faça isso, senão aquilo".
+3. Function (GraalJS) e ✅ Postgres, com os limites.
+4. ✅ Editor no React Flow, teste, versões, execuções, exportar e importar.
+5. Contexto do fluxo, ✅ documentação e guia de migração do Node-RED.
 
-Os detalhes técnicos e as etapas de implementação serão escritos na change `tool-flows`, com `/opsx:propose tool-flows`.
+Os detalhes técnicos e as etapas de implementação estão na change [`tool-flows`](../../openspec/changes/tool-flows/).
+
+## Backlog
+
+- [ ] Ao clicar em **Save** no editor do fluxo, mostrar que salvou: um efeito no próprio botão (por exemplo, ícone de check e o texto "Saved" por 1–2 s, ou uma cor de sucesso) e desabilitar o botão enquanto o salvamento está em andamento. Hoje a única pista é a mensagem na barra de aviso, fácil de não ver.
+- [ ] Exportar e importar o fluxo em **YAML**, com a tool num **JSON separado**:
+  ```
+  flows/
+    consultar_pedido_loja.tool.json   ← name, description, parameters (JSON Schema)
+    consultar_pedido_loja.flow.yaml   ← format, version, tool: consultar_pedido_loja,
+                                         connections (por nome), nodes, edges, layout
+  ```
+  - **Por que a tool fica em JSON:** é JSON Schema, o mesmo formato dos provedores e do `/v1`. Pode ser colada direto numa chamada, num teste ou numa tool de cliente, e os editores a validam. É o contrato com o modelo e muda pouco, então um diff nela aparece sozinho no PR.
+  - **Por que o fluxo fica em YAML:** SQL, templates e corpos com várias linhas (`|`), comentários nos nós e diffs mais legíveis no git.
+  - **Aspas:** gerar o YAML com uma biblioteca (por exemplo, o pacote `yaml`), nunca montar o texto à mão. Valores como `{{msg.payload}}`, `*`, `@`, `yes`/`no`/`on` e `1.10` precisam de aspas. Ler com o schema YAML 1.2 (core).
+  - **Posições:** arredondar `x`/`y` e guardá-las num bloco `layout:` no fim, separado da lógica, para que mover um nó gere um diff só visual.
+  - **Import e export:** o export baixa o par de arquivos (ou um `.zip`). O import aceita os dois juntos, com seleção múltipla. Também aceita só o `.flow.yaml` quando a tool de mesmo nome já existe no servidor. Recusa se os nomes não baterem ou se faltar a tool. Continua aceitando o `.flow.json` atual.
+  - **Escopo:** YAML só para os arquivos exportados e versionados: fluxos e, depois, assistentes e conexões sem segredos. O banco (jsonb), a API REST e o export de assistente do `/v1` (compatível com a OpenAI) continuam em JSON.
+  - **Depois:** sync com o repositório, em que o servidor lê a pasta `flows/` do git, sem passar pelo navegador.

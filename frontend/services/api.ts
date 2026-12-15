@@ -1,7 +1,10 @@
 // Every call goes to /api on this origin; the proxy (Vite in dev, nginx in the container)
 // forwards it to the backend and adds the API key, which never reaches the browser.
 import { readSse } from './sse';
-import type { AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, MessageFile, ModelInfo } from '../types';
+import type {
+  AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, FlowConnection, FlowConnectionTest,
+  FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
+} from '../types';
 
 const BASE_URL = '/api';
 
@@ -253,4 +256,45 @@ export const apiService = {
       method: 'POST',
       body: { tool_outputs: outputs },
     }),
+
+  /** 404 when the server runs with AGENT_FLOWS_ENABLED=false. */
+  listFlows: async () => (await request<{ data: FlowView[] }>('/flows')).data ?? [],
+
+  getFlow: (id: string) => request<FlowView>(`/flows/${encodeURIComponent(id)}`),
+
+  createFlow: (draft: FlowDraft) => request<FlowView>('/flows', { method: 'POST', body: draft }),
+
+  /** Saves the draft; the published version does not change. */
+  updateFlow: (id: string, draft: FlowDraft) => request<FlowView>(`/flows/${encodeURIComponent(id)}`, { method: 'PUT', body: draft }),
+
+  deleteFlow: (id: string) => request<{ deleted: boolean }>(`/flows/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  publishFlow: (id: string) => request<FlowView>(`/flows/${encodeURIComponent(id)}/publish`, { method: 'POST' }),
+
+  unpublishFlow: (id: string) => request<FlowView>(`/flows/${encodeURIComponent(id)}/unpublish`, { method: 'POST' }),
+
+  /** Runs the draft with these arguments; the answer has the steps. */
+  testFlow: (id: string, args: Record<string, unknown>) =>
+    request<FlowExecution>(`/flows/${encodeURIComponent(id)}/test`, { method: 'POST', body: { arguments: args } }),
+
+  /** Newest first, without the steps. */
+  listFlowExecutions: async (id: string, onlyErrors = false) =>
+    (await request<{ data: FlowExecution[] }>(`/flows/${encodeURIComponent(id)}/executions?limit=50${onlyErrors ? '&status=error' : ''}`)).data ?? [],
+
+  getFlowExecution: (id: string, executionId: string) =>
+    request<FlowExecution>(`/flows/${encodeURIComponent(id)}/executions/${encodeURIComponent(executionId)}`),
+
+  listFlowConnections: async () => (await request<{ data: FlowConnection[] }>('/flow-connections')).data ?? [],
+
+  createFlowConnection: (body: Record<string, unknown>) => request<FlowConnection>('/flow-connections', { method: 'POST', body }),
+
+  /** A secret left out keeps the saved one. */
+  updateFlowConnection: (id: string, body: Record<string, unknown>) =>
+    request<FlowConnection>(`/flow-connections/${encodeURIComponent(id)}`, { method: 'PUT', body }),
+
+  deleteFlowConnection: (id: string) => request<{ deleted: boolean }>(`/flow-connections/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  /** HTTP: GET of `path` on the base URL; Postgres: SELECT 1. */
+  testFlowConnection: (id: string, path?: string) =>
+    request<FlowConnectionTest>(`/flow-connections/${encodeURIComponent(id)}/test`, { method: 'POST', body: path ? { path } : {} }),
 };

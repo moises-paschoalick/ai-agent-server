@@ -1,5 +1,12 @@
 package ai.agent.persistence;
 
+import ai.agent.flows.FlowConnectionStore;
+import ai.agent.flows.FlowExecutionStore;
+import ai.agent.flows.FlowStore;
+import ai.agent.flows.InMemoryFlowConnectionStore;
+import ai.agent.flows.InMemoryFlowExecutionStore;
+import ai.agent.flows.InMemoryFlowStore;
+import ai.agent.memory.ThreadDeletionConversationStore;
 import ai.agent.assistants.AssistantRepository;
 import ai.agent.audit.AuditLog;
 import ai.agent.audit.AuditingAssistantRepository;
@@ -64,8 +71,24 @@ public class StoreConfiguration {
         }
 
         @Bean
-        ConversationStore conversationStore(AuditLog audit, MediaStore media) {
-            return new AuditingConversationStore(new MediaConversationStore(new InMemoryConversationStore(), media), audit);
+        FlowExecutionStore flowExecutionStore(@Value("${agent.flows.memory-executions:500}") int capacity) {
+            return new InMemoryFlowExecutionStore(capacity);
+        }
+
+        @Bean
+        ConversationStore conversationStore(AuditLog audit, MediaStore media, FlowExecutionStore flowExecutions) {
+            return new AuditingConversationStore(new ThreadDeletionConversationStore(
+                    new MediaConversationStore(new InMemoryConversationStore(), media), flowExecutions::deleteThread), audit);
+        }
+
+        @Bean
+        FlowStore flowStore(@Value("${agent.data-dir:./data}") String dataDir, Clock clock) {
+            return new InMemoryFlowStore(dataDir, clock);
+        }
+
+        @Bean
+        FlowConnectionStore flowConnectionStore(@Value("${agent.data-dir:./data}") String dataDir, Clock clock) {
+            return new InMemoryFlowConnectionStore(dataDir, clock);
         }
 
         @Bean
@@ -126,6 +149,22 @@ public class StoreConfiguration {
         @Bean
         ChannelStore channelStore(PostgresDatabase database) {
             return new PostgresChannelStore(database);
+        }
+
+        @Bean
+        FlowStore flowStore(PostgresDatabase database) {
+            return new PostgresFlowStore(database);
+        }
+
+        @Bean
+        FlowConnectionStore flowConnectionStore(PostgresDatabase database) {
+            return new PostgresFlowConnectionStore(database);
+        }
+
+        /** Deleting a thread deletes its executions by foreign key. */
+        @Bean
+        FlowExecutionStore flowExecutionStore(PostgresDatabase database) {
+            return new PostgresFlowExecutionStore(database);
         }
 
         /** Before the web server takes requests: import the files, then close what the last process left running. */

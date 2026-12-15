@@ -8,17 +8,23 @@ import java.util.List;
 /**
  * What one execution uses: instructions (system message, optional), model value
  * (null = default), the client tools, call options such as temperature and top_p, the system
- * tools the runner may add (all of them unless said otherwise) and the internal tools it may add
- * (none unless said otherwise, since they cost money).
+ * tools the runner may add (all of them unless said otherwise), the internal tools it may add
+ * (none unless said otherwise, since they cost money) and the flow tools (none unless declared).
  */
 public record RunConfig(String instructions, String model, List<ToolSpecification> tools, CallOptions options,
-                        SystemToolSelection systemTools, InternalToolSelection internalTools) {
+                        SystemToolSelection systemTools, InternalToolSelection internalTools, FlowToolSelection flowTools) {
 
     public RunConfig {
         tools = tools == null ? List.of() : List.copyOf(tools);
         options = options == null ? CallOptions.defaults() : options;
         systemTools = systemTools == null ? SystemToolSelection.all() : systemTools;
         internalTools = internalTools == null ? InternalToolSelection.none() : internalTools;
+        flowTools = flowTools == null ? FlowToolSelection.none() : flowTools;
+    }
+
+    public RunConfig(String instructions, String model, List<ToolSpecification> tools, CallOptions options,
+                     SystemToolSelection systemTools, InternalToolSelection internalTools) {
+        this(instructions, model, tools, options, systemTools, internalTools, FlowToolSelection.none());
     }
 
     public RunConfig(String instructions, String model, List<ToolSpecification> tools, CallOptions options,

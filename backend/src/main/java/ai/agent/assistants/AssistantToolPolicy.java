@@ -1,5 +1,7 @@
 package ai.agent.assistants;
 
+import ai.agent.engine.FlowToolSelection;
+import ai.agent.engine.FlowTools;
 import ai.agent.engine.InternalToolSelection;
 import ai.agent.engine.SystemToolSelection;
 import ai.agent.tools.SystemToolExecutor;
@@ -17,7 +19,8 @@ import java.util.Locale;
  * tool named like a system tool is a declaration of that system tool: it never becomes a client
  * tool. With agent.tools.system-mode=all every system tool is offered; with "declared", only the
  * declared ones. Internal tools (they cost money) are offered only when declared, whatever the mode;
- * a function named like an internal tool is a declaration even while that tool is off.
+ * a function named like an internal tool is a declaration even while that tool is off. A function named
+ * like a published flow is a declaration of that flow: the flow runs on the server, with its own schema.
  */
 @Component
 public class AssistantToolPolicy {
@@ -26,21 +29,28 @@ public class AssistantToolPolicy {
 
     /** Client tools for the model, and the system and internal tools the execution may use. */
     public record ExecutionTools(List<ToolSpecification> clientTools, SystemToolSelection systemTools,
-                                 InternalToolSelection internalTools) {}
+                                 InternalToolSelection internalTools, FlowToolSelection flowTools) {}
 
     private final SystemToolExecutor systemTools;
     private final InternalToolExecutor internalTools;
+    private final FlowTools flowTools;
     private final Mode mode;
 
     @Autowired
-    public AssistantToolPolicy(SystemToolExecutor systemTools, InternalToolExecutor internalTools,
+    public AssistantToolPolicy(SystemToolExecutor systemTools, InternalToolExecutor internalTools, FlowTools flowTools,
                                @Value("${agent.tools.system-mode:all}") String mode) {
         this.systemTools = systemTools;
         this.internalTools = internalTools;
+        this.flowTools = flowTools;
         this.mode = parse(mode);
     }
 
-    /** Without internal tools (tests). */
+    /** Without flows (tests). */
+    public AssistantToolPolicy(SystemToolExecutor systemTools, InternalToolExecutor internalTools, String mode) {
+        this(systemTools, internalTools, FlowTools.none(), mode);
+    }
+
+    /** Without internal tools nor flows (tests). */
     public AssistantToolPolicy(SystemToolExecutor systemTools, String mode) {
         this(systemTools, InternalToolExecutor.none(), mode);
     }
@@ -61,12 +71,16 @@ public class AssistantToolPolicy {
     public ExecutionTools resolve(List<AssistantTool> tools) {
         List<AssistantTool> client = tools.stream()
                 .filter(t -> !systemTools.isSystem(t.function().name()) && !internalTools.isReserved(t.function().name()))
+                .filter(t -> !flowTools.isFlow(t.function().name()))
                 .toList();
+        List<String> declaredFlows = tools.stream().map(t -> t.function().name())
+                .filter(n -> !systemTools.isSystem(n) && !internalTools.isReserved(n))
+                .filter(flowTools::isFlow).toList();
         List<String> declared = tools.stream().map(t -> t.function().name()).filter(systemTools::isSystem).toList();
         List<String> declaredInternal = tools.stream().map(t -> t.function().name())
                 .filter(internalTools::isInternal).toList();
         return new ExecutionTools(AssistantTool.specifications(client),
                 mode == Mode.ALL ? SystemToolSelection.all() : SystemToolSelection.only(declared),
-                InternalToolSelection.only(declaredInternal));
+                InternalToolSelection.only(declaredInternal), FlowToolSelection.only(declaredFlows));
     }
 }

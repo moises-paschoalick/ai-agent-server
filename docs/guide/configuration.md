@@ -83,8 +83,12 @@ agent.llm.aliases.fast.temperature=0.2
 | `DATABASE_URL` | (empty) | PostgreSQL for `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (as Railway gives it) or `jdbc:postgresql://...`; the password is never logged |
 | `AGENT_AUDIT_RETENTION` | `90d` | audit events older than this are deleted once a day |
 | `AGENT_DATA_DIR` | `./data` | directory of `tools.json`, `assistants.json` and `channels.json`, and of the generated keys `playground.key` and `secrets.key` (all git-ignored); with `postgres`, the JSON files are only read for the first import. A backup of the directory takes the keys with the encrypted tokens |
-| `AGENT_SECRETS_KEY` | (empty) | encrypts the Telegram bot tokens: 32 bytes in base64. Empty = a key generated with the first [channel](telegram.md) in `secrets.key`, in the data directory |
+| `AGENT_SECRETS_KEY` | (empty) | encrypts the Telegram bot tokens and the [flow connection](tool-flows.md) secrets: 32 bytes in base64. Empty = a key generated with the first [channel](telegram.md) in `secrets.key`, in the data directory |
 | `AGENT_CHANNELS_RETENTION` | `30d` | channel messages finished longer ago than this are deleted once a day; the threads stay |
+| `AGENT_FLOWS_ENABLED` | `true` | [tool flows](tool-flows.md); `false` = `/flows` and `/flow-connections` answer 404 and no flow is offered to the model |
+| `AGENT_FLOWS_ALLOWED_HOSTS` | (empty) | hosts the HTTP node of a flow may call even on private or loopback addresses, comma-separated (exact names or IPs) |
+| `AGENT_FLOWS_ENV` | (empty) | environment variables flows may read as `{{env.NAME}}`, comma-separated |
+| `AGENT_FLOWS_EXECUTION_RETENTION` | `30d` | flow executions older than this are deleted once a day; other flow limits in [Tool flows](tool-flows.md#limits) |
 | `AGENT_CHANNELS_MAX_AUDIO` | `10m` | longer audios sent to a channel are refused without calling the model |
 | `AGENT_TIMEZONE` | `America/Sao_Paulo` | time zone of the date and time system tools |
 | `AGENT_SYSTEM_TOOLS_MODE` | `all` | system tools in executions with an assistant: `all` = every one; `declared` = only those the assistant declares (see [System tools](sync-api.md#system-tools)) |

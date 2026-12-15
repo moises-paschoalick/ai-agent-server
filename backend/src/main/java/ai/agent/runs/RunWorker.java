@@ -86,7 +86,7 @@ public class RunWorker {
             outcome = runner.run(threadId,
                     new RunConfig(run.instructions(), run.model(), tools.clientTools(),
                             new CallOptions(run.temperature(), run.topP(), null, false), tools.systemTools(),
-                            tools.internalTools()),
+                            tools.internalTools(), tools.flowTools()),
                     new RunContext(run.id(), run.assistantId(), cancel::get,
                             conversations.toolRoundsSinceLastUserMessage(threadId)));
         } catch (ApiException e) {

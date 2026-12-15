@@ -259,3 +259,111 @@ export interface UsageCosts {
   /** "memory": the totals cover only the last events the server keeps. */
   store: 'memory' | 'postgres';
 }
+
+// --- Tool flows: GET /flows, /flow-connections ---
+
+export type FlowNodeType = 'http-request' | 'postgres' | 'switch' | 'set' | 'tool-output';
+
+export interface FlowPosition {
+  x: number;
+  y: number;
+}
+
+/** The Tool trigger: the function the model sees. */
+export interface FlowTrigger {
+  name: string;
+  description: string;
+  parameters: Record<string, any>;
+  position?: FlowPosition | null;
+}
+
+export interface FlowGraphNode {
+  id: string;
+  type: FlowNodeType;
+  config: Record<string, any>;
+  error_port?: boolean;
+  position?: FlowPosition | null;
+}
+
+/** `source_port`: "0", "1"... or "error"; the trigger is the source "trigger". */
+export interface FlowGraphEdge {
+  source: string;
+  source_port?: string | null;
+  target: string;
+}
+
+/** The draft as the editor saves it: body of POST and PUT /flows. */
+export interface FlowDraft {
+  name: string | null;
+  trigger: FlowTrigger;
+  nodes: FlowGraphNode[];
+  edges: FlowGraphEdge[];
+}
+
+export interface FlowView extends FlowDraft {
+  id: string;
+  status: 'draft' | 'published';
+  published_version: number | null;
+  tool_name: string | null;
+  /** The draft differs from the published version. */
+  draft_changed: boolean;
+  versions: { version: number; published_at: number }[];
+  last_test_arguments: Record<string, any> | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface FlowStep {
+  node_id: string;
+  node_type: string;
+  /** Output taken: "0", "1"... or "error"; null when the node did not send msg on. */
+  port: string | null;
+  input: any;
+  output: any;
+  duration_ms: number;
+  error: string | null;
+}
+
+export interface FlowExecution {
+  id: string;
+  flow_id: string;
+  /** The published version, or "draft" for a test. */
+  flow_version: number | 'draft';
+  thread_id?: string;
+  run_id?: string;
+  tool_call_id?: string;
+  status: 'success' | 'error' | 'limit';
+  started_at: number;
+  duration_ms: number;
+  /** What the model receives. */
+  result?: string;
+  error?: string;
+  /** Only in the detail. */
+  steps?: FlowStep[];
+}
+
+export type FlowAuthType = 'none' | 'bearer' | 'basic' | 'header';
+export type FlowSslMode = 'disable' | 'require' | 'verify-full';
+
+/** A connection: the secret is write-only, `secret_set` says whether there is one. */
+export interface FlowConnection {
+  id: string;
+  name: string;
+  type: 'http' | 'postgres';
+  http: {
+    base_url: string;
+    auth: { type: FlowAuthType; username: string | null; header_name: string | null; secret_set: boolean };
+    headers: Record<string, string>;
+  } | null;
+  postgres: { host: string; port: number; database: string; username: string; ssl_mode: FlowSslMode; secret_set: boolean } | null;
+  secret_set: boolean;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface FlowConnectionTest {
+  ok: boolean;
+  status: number | null;
+  duration_ms: number;
+  error: string | null;
+}

@@ -1,5 +1,11 @@
 package ai.agent.persistence;
 
+import ai.agent.flows.FlowConnectionStore;
+import ai.agent.flows.FlowExecutionStore;
+import ai.agent.flows.FlowStore;
+import ai.agent.flows.InMemoryFlowConnectionStore;
+import ai.agent.flows.InMemoryFlowExecutionStore;
+import ai.agent.flows.InMemoryFlowStore;
 import ai.agent.assistants.AssistantRepository;
 import ai.agent.audit.AuditLog;
 import ai.agent.audit.AuditingAssistantRepository;
@@ -44,6 +50,9 @@ class StoreConfigurationTest {
             assertThat(context.getBean(AssistantRepository.class)).isInstanceOf(AuditingAssistantRepository.class);
             assertThat(context.getBean(ToolRepository.class)).isInstanceOf(AuditingToolRepository.class);
             assertThat(dir.resolve("tools.json")).exists();
+            assertThat(context.getBean(FlowStore.class)).isInstanceOf(InMemoryFlowStore.class);
+            assertThat(context.getBean(FlowConnectionStore.class)).isInstanceOf(InMemoryFlowConnectionStore.class);
+            assertThat(context.getBean(FlowExecutionStore.class)).isInstanceOf(InMemoryFlowExecutionStore.class);
             assertThat(context).doesNotHaveBean(PostgresDatabase.class);
         });
     }

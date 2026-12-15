@@ -1,5 +1,9 @@
 package ai.agent.persistence;
 
+import ai.agent.flows.Flow;
+import ai.agent.flows.FlowConnection;
+import ai.agent.flows.InMemoryFlowConnectionStore;
+import ai.agent.flows.InMemoryFlowStore;
 import ai.agent.assistants.Assistant;
 import ai.agent.assistants.FileAssistantRepository;
 import ai.agent.tools.FileToolRepository;
@@ -38,6 +42,12 @@ public class FileImporter {
             if (isEmpty("tools")) {
                 importTools();
             }
+            if (isEmpty("flows")) {
+                importFlows();
+            }
+            if (isEmpty("flow_connections")) {
+                importFlowConnections();
+            }
         });
     }
 
@@ -60,6 +70,30 @@ public class FileImporter {
         PostgresToolRepository target = new PostgresToolRepository(database, clock);
         tools.forEach(target::save);
         log.info("Imported {} tool(s) from {}", tools.size(), Files.exists(file) ? file : "the seed");
+    }
+
+    /** Same ids and versions; executions are not imported (in memory they are lost on restart anyway). */
+    private void importFlows() {
+        Path file = dataDir.resolve(InMemoryFlowStore.FILE_NAME);
+        if (!Files.exists(file)) {
+            return;
+        }
+        List<Flow> flows = new InMemoryFlowStore(dataDir.toString(), clock).list();
+        PostgresFlowStore target = new PostgresFlowStore(database);
+        flows.forEach(target::save);
+        log.info("Imported {} flow(s) from {}", flows.size(), file);
+    }
+
+    /** The secrets go as they are: they are bound to the connection id, which does not change. */
+    private void importFlowConnections() {
+        Path file = dataDir.resolve(InMemoryFlowConnectionStore.FILE_NAME);
+        if (!Files.exists(file)) {
+            return;
+        }
+        List<FlowConnection> connections = new InMemoryFlowConnectionStore(dataDir.toString(), clock).list();
+        PostgresFlowConnectionStore target = new PostgresFlowConnectionStore(database);
+        connections.forEach(target::save);
+        log.info("Imported {} flow connection(s) from {}", connections.size(), file);
     }
 
     private boolean isEmpty(String table) {
