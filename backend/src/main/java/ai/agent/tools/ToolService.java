@@ -22,15 +22,23 @@ public class ToolService {
     private final ToolRepository repository;
     private final SystemToolExecutor systemTools;
     private final InternalToolExecutor internalTools;
+    private final FlowCatalog flows;
 
     @Autowired
-    public ToolService(ToolRepository repository, SystemToolExecutor systemTools, InternalToolExecutor internalTools) {
+    public ToolService(ToolRepository repository, SystemToolExecutor systemTools, InternalToolExecutor internalTools,
+                       FlowCatalog flows) {
         this.repository = repository;
         this.systemTools = systemTools;
         this.internalTools = internalTools;
+        this.flows = flows;
     }
 
-    /** Without internal tools (tests). */
+    /** Without flows (tests). */
+    public ToolService(ToolRepository repository, SystemToolExecutor systemTools, InternalToolExecutor internalTools) {
+        this(repository, systemTools, internalTools, FlowCatalog.none());
+    }
+
+    /** Without internal tools nor flows (tests). */
     public ToolService(ToolRepository repository, SystemToolExecutor systemTools) {
         this(repository, systemTools, InternalToolExecutor.none());
     }
@@ -40,10 +48,15 @@ public class ToolService {
         repository.findAll().forEach(t -> views.add(ToolView.of(t, ToolKind.DYNAMIC)));
         systemTools.definitions().forEach(t -> views.add(ToolView.of(t, ToolKind.SYSTEM)));
         internalTools.definitions().forEach(t -> views.add(ToolView.of(t, ToolKind.INTERNAL)));
+        flows.published().forEach(f -> views.add(ToolView.of(f)));
         return views;
     }
 
     public ToolView get(String name) {
+        var flow = flows.find(name);
+        if (flow.isPresent()) {
+            return ToolView.of(flow.get());
+        }
         var internal = internalTools.definitions().stream().filter(t -> t.name().equals(name)).findFirst();
         if (internal.isPresent()) {
             return ToolView.of(internal.get(), ToolKind.INTERNAL);
@@ -60,7 +73,8 @@ public class ToolService {
     public ToolView create(ToolDefinition.Request request) {
         String name = request.name();
         SchemaValidator.validateName(name);
-        if (systemTools.isSystem(name) || internalTools.isReserved(name) || repository.find(name).isPresent()) {
+        if (systemTools.isSystem(name) || internalTools.isReserved(name) || repository.find(name).isPresent()
+                || flows.find(name).isPresent()) {
             throw new ConflictException("A tool named '" + name + "' already exists.");
         }
         ToolDefinition tool = validated(request.toDefinition(name));
@@ -110,6 +124,10 @@ public class ToolService {
         if (internalTools.isInternal(name)) {
             throw new ConflictException("Internal tool '" + name + "' cannot be changed or removed.");
         }
+        flows.find(name).ifPresent(f -> {
+            throw new ConflictException("'" + name + "' is the tool of flow " + f.flowId()
+                    + ": edit or unpublish it in /flows.");
+        });
     }
 
     private static NotFoundException notFound(String name) {

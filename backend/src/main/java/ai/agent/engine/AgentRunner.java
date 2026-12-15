@@ -44,8 +44,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
- * The agent loop: sends the history and tools to the model, runs system tools on the server
- * and repeats, and stops on text, on client (dynamic) tool calls, on the round limit or on a
+ * The agent loop: sends the history and tools to the model, runs system, internal and flow tools on
+ * the server and repeats, and stops on text, on client (dynamic) tool calls, on the round limit or on a
  * typed failure. Everything that happens is recorded in the conversation. With a stream listener
  * in the context, model calls stream and their text reaches it as it is generated; a cancelled
  * stream throws {@link StreamCancelledException} and leaves no answer in the conversation. A model
@@ -69,12 +69,13 @@ public class AgentRunner {
     private final MediaStore mediaStore;
     private final ToolSupport toolSupport;
     private final ModelPrices prices;
+    private final FlowTools flowTools;
 
     @Autowired
     public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
                        @Value("${agent.engine.max-tool-rounds:10}") int maxToolRounds, AuditLog audit,
                        MediaResolver media, InternalToolExecutor internalTools, MediaStore mediaStore,
-                       ToolSupport toolSupport, ModelPrices prices) {
+                       ToolSupport toolSupport, ModelPrices prices, FlowTools flowTools) {
         this.conversations = conversations;
         this.gateway = gateway;
         this.systemTools = systemTools;
@@ -85,6 +86,15 @@ public class AgentRunner {
         this.mediaStore = mediaStore;
         this.toolSupport = toolSupport;
         this.prices = prices;
+        this.flowTools = flowTools;
+    }
+
+    /** Without flows (tests). */
+    public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
+                       int maxToolRounds, AuditLog audit, MediaResolver media, InternalToolExecutor internalTools,
+                       MediaStore mediaStore, ToolSupport toolSupport, ModelPrices prices) {
+        this(conversations, gateway, systemTools, maxToolRounds, audit, media, internalTools, mediaStore, toolSupport, prices,
+                FlowTools.none());
     }
 
     /** Without prices: every call has an unknown cost (tests). */
@@ -123,6 +133,7 @@ public class AgentRunner {
             internalTools.definitions().stream()
                     .filter(t -> config.internalTools().allows(t.name()))
                     .forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
+            flowTools.definitions(config.flowTools()).forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
         }
         boolean retriedWithoutTools = false;
         Set<String> dynamicNames = config.tools().stream().map(ToolSpecification::name).collect(Collectors.toSet());
@@ -210,6 +221,16 @@ public class AgentRunner {
                     long toolStart = System.nanoTime();
                     runInternalTool(threadId, call, turnId, ctx);
                     auditTool(threadId, ctx, call.name(), "internal", millisSince(toolStart));
+                } else if (config.flowTools().allows(call.name()) && flowTools.isFlow(call.name())) {
+                    // One at a time, in the order the model asked; a cancelled run runs no more flows
+                    if (ctx.cancelRequested().getAsBoolean()) {
+                        record(threadId, call, NOT_EXECUTED, turnId, ctx);
+                        continue;
+                    }
+                    long toolStart = System.nanoTime();
+                    String result = executeFlowTool(threadId, call, ctx);
+                    auditTool(threadId, ctx, call.name(), "flow", millisSince(toolStart));
+                    record(threadId, call, result, turnId, ctx);
                 } else if (dynamicNames.contains(call.name())) {
                     auditTool(threadId, ctx, call.name(), "client", null);
                     pending.add(call);
@@ -255,7 +276,7 @@ public class AgentRunner {
         return cost;
     }
 
-    /** {@code kind}: system (run here, with its duration), client (returned to the caller) or unknown. */
+    /** {@code kind}: system, internal or flow (run here, with the duration), client (returned to the caller) or unknown. */
     private void auditTool(String threadId, RunContext ctx, String name, String kind, Long latencyMs) {
         audit.record(AuditEvent.of(AuditEvent.TOOL_CALL).withScope(threadId, ctx.runId(), ctx.assistantId())
                 .withTool(name, latencyMs).withOutcome(kind, null));
@@ -263,6 +284,16 @@ public class AgentRunner {
 
     private static long millisSince(long startNanos) {
         return (System.nanoTime() - startNanos) / 1_000_000;
+    }
+
+    private String executeFlowTool(String threadId, ToolCall call, RunContext ctx) {
+        try {
+            return flowTools.execute(call.name(), call.argumentsJson(),
+                    new FlowTools.Call(threadId, ctx.runId(), call.id(), ctx.cancelRequested()));
+        } catch (RuntimeException e) {
+            log.warn("Flow tool {} failed outside its nodes", call.name(), e);
+            return "{\"error\":\"The flow could not run.\"}";
+        }
     }
 
     private String executeSystemTool(ToolCall call) {
