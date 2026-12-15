@@ -261,7 +261,8 @@ class ChannelApiTest {
         assertThat(this.<String>newest(id, "contact.name")).isEqualTo("Ana Lima");
         assertThat(this.<Boolean>newest(id, "can_cancel")).isFalse();
         assertThat(this.<Boolean>newest(id, "can_retry")).isFalse();
-        assertThat(telegram.count("sendChatAction")).isPositive();
+        // "typing" is sent by a separate task, which may run after the answer on a busy machine
+        await().atMost(Duration.ofSeconds(5)).until(() -> telegram.count("sendChatAction") > 0);
 
         model.enqueueText("Às 18h.");
         telegram.text("7", "que horas fecha?");
