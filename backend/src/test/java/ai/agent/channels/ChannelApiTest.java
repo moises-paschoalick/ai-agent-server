@@ -254,15 +254,17 @@ class ChannelApiTest {
     @Test
     void answersInTheContactsThreadWithTheHistory() throws Exception {
         String id = connected("");
-        model.enqueueText("Olá, Ana!");
+        // The model holds the answer, so the run is still going when the typing action is due
+        CountDownLatch answer = new CountDownLatch(1);
+        model.enqueueBlockingText(answer, "Olá, Ana!");
         telegram.text("7", "oi");
+        await().atMost(Duration.ofSeconds(5)).until(() -> telegram.count("sendChatAction") > 0);
+        answer.countDown();
         awaitSteps(id, 0, "accepted/completed/sent");
         String thread = newest(id, "thread_id");
         assertThat(this.<String>newest(id, "contact.name")).isEqualTo("Ana Lima");
         assertThat(this.<Boolean>newest(id, "can_cancel")).isFalse();
         assertThat(this.<Boolean>newest(id, "can_retry")).isFalse();
-        // "typing" is sent by a separate task, which may run after the answer on a busy machine
-        await().atMost(Duration.ofSeconds(5)).until(() -> telegram.count("sendChatAction") > 0);
 
         model.enqueueText("Às 18h.");
         telegram.text("7", "que horas fecha?");
@@ -315,10 +317,13 @@ class ChannelApiTest {
 
         postJson("/channels/{id}", "{\"typing\":\"sim\"}", id).andExpect(status().isBadRequest());
         postJson("/channels/{id}", "{\"typing\":true}", id).andExpect(jsonPath("$.typing").value(true));
+        CountDownLatch answer = new CountDownLatch(1);
+        model.enqueueBlockingText(answer, "stub joke");
         telegram.text("7", "de novo");
+        await().atMost(Duration.ofSeconds(5)).until(() -> telegram.count("sendChatAction") > 0);
+        answer.countDown();
         awaitSteps(id, 1, "accepted/completed/sent");
         awaitSteps(id, 0, "accepted/completed/sent");
-        await().atMost(Duration.ofSeconds(5)).until(() -> telegram.count("sendChatAction") > 0);
     }
 
     @Test
