@@ -74,3 +74,36 @@ O editor SHALL ter uma aba com as execuções do fluxo, mais novas primeiro, com
 #### Scenario: Execução de uma conversa
 - **WHEN** um contato do canal faz o assistant chamar o fluxo e o usuário abre a aba de execuções
 - **THEN** a execução aparece com a thread, e o canvas mostra o caminho dela
+
+### Requirement: Debug por nó no editor
+Cada nó do fluxo SHALL ter um botão de debug que liga ou desliga o nó na aba **Debug**, guardado no navegador por fluxo. A aba SHALL listar, em ordem de execução, o `msg.payload` que saiu de cada nó ligado (todos quando nenhum está ligado) na execução mostrada, com a porta e o tempo, e permitir ver o `msg` inteiro e copiar o JSON. Para o Tool output, mostra o resultado; para um nó que falhou, a entrada e o erro. Depois de um **Test**, a aba Debug abre.
+
+#### Scenario: Só os nós escolhidos
+- **WHEN** o usuário liga o debug só no nó Postgres e testa o fluxo
+- **THEN** a aba Debug abre e lista só o Postgres, com o `msg.payload` que ele devolveu
+
+#### Scenario: Escolha mantida
+- **WHEN** o usuário liga o debug de um nó, sai do editor e abre o mesmo fluxo de novo
+- **THEN** o nó continua com o debug ligado
+
+### Requirement: Exportar fluxo
+**Export** SHALL baixar `<nome da tool>.flow.json` com o formato `agent-server.flow`, a versão do formato e o fluxo como está no editor (gatilho, nós com posições e fios). As conexões usadas SHALL ir só como referência (id, nome e tipo), sem host, usuário nem segredo.
+
+#### Scenario: Exportar sem segredos
+- **WHEN** o usuário exporta um fluxo com um nó Postgres numa conexão com senha
+- **THEN** o arquivo traz a conexão só com id, nome e tipo, e nenhum host, usuário ou senha
+
+### Requirement: Importar fluxo
+**Import**, na etapa da run do canal, SHALL criar um novo rascunho a partir de um arquivo exportado ou de um corpo do `POST /flows`, ligar cada nó à conexão local de mesmo nome e tipo (ou de mesmo id) e abrir o editor. Conexões que não existem no servidor e arquivos que não são um fluxo SHALL ser recusados, sem criar nada.
+
+#### Scenario: Importar em outro servidor
+- **WHEN** o arquivo cita a conexão "Banco da loja", que no servidor de destino existe com outro id
+- **THEN** o rascunho criado liga o nó à conexão local "Banco da loja" e o editor abre
+
+#### Scenario: Conexão que falta
+- **WHEN** o arquivo cita uma conexão Postgres que não existe no servidor
+- **THEN** nenhum fluxo é criado, e a tela pede para criar essa conexão, com o mesmo nome, antes de importar de novo
+
+#### Scenario: Arquivo inválido
+- **WHEN** o usuário importa um JSON sem `trigger.name`
+- **THEN** nenhum fluxo é criado, e a tela diz que o arquivo não é um fluxo e por quê
