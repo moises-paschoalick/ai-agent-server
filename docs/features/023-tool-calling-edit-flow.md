@@ -1,6 +1,6 @@
 # 023 — Flows de tools
 
-**Depende de:** 022 · **Change OpenSpec:** [`tool-flows`](../../openspec/changes/tool-flows/proposal.md) · **Status:** fases 1 a 4 implementadas em 2026-12-15 (Function e contexto do fluxo ficam para uma próxima change) · **Guia:** [Fluxos de tools](../guide/tool-flows.pt-BR.md)
+**Depende de:** 022 · **Change OpenSpec:** [`tool-flows`](../../openspec/changes/archive/2026-12-15-tool-flows/proposal.md) · **Status:** fases 1 a 4 implementadas em 2026-12-15 (Function e contexto do fluxo ficam para uma próxima change) · **Guia:** [Fluxos de tools](../guide/tool-flows.pt-BR.md)
 
 ## Objetivo
 
@@ -281,7 +281,7 @@ Versões conferidas em 2026-12-07. Falta testar o GraalJS com isolate no Java 21
 4. ✅ Editor no React Flow, teste, versões, execuções, exportar e importar.
 5. Contexto do fluxo, ✅ documentação e guia de migração do Node-RED.
 
-Os detalhes técnicos e as etapas de implementação estão na change [`tool-flows`](../../openspec/changes/tool-flows/).
+Os detalhes técnicos e as etapas de implementação estão na change [`tool-flows`](../../openspec/changes/archive/2026-12-15-tool-flows/).
 
 ## Backlog
 
