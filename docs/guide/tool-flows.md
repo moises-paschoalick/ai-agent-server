@@ -1,0 +1,141 @@
+<p align="right"><strong>ENG</strong> | <a href="tool-flows.pt-BR.md">PT</a></p>
+
+# Tool flows
+
+[← Back to the README](../../README.md)
+
+A tool flow is a tool the server runs itself. When the model calls it, the server runs the flow's nodes (call an API, query a database, choose a path, shape the answer) and hands the result back to the model in the same run. Nobody fills in tool outputs: there is no `requires_action`, on the channel, in the chat or on `/v1`.
+
+Flows are built on the channel screen: open **Channels**, click **2. Run** in the diagram and use the **Flows** list. They are also plain JSON on the API (`/flows` and `/flow-connections`), and both ways edit the same thing.
+
+## Nodes
+
+| Node | What it does | Output |
+| --- | --- | --- |
+| **Tool** (trigger) | The function the model sees: name, description and arguments. Every flow has one | `msg.payload` = the arguments, already checked against the schema |
+| **HTTP request** | `GET`, `POST`, `PUT` or `DELETE` on a URL or on the path of a connection, with headers, body and timeout | `msg.statusCode`, `msg.headers`, `msg.payload` (JSON when the response is JSON). A 4xx or 5xx is not an error |
+| **Postgres** | Runs a SQL query with named parameters (`:id`) on a connection. Read only by default | `msg.payload` = list of rows, `msg.rowCount`, `msg.truncated` |
+| **Switch** | Compares a property with rules in order, one output per rule: `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `between`, `in`, `contains`, `regex`, `isEmpty`, `isNotEmpty`, `isType` and `else` (last). First match or all | the same `msg`, on the output of the rule |
+| **Set** | Sets fields of `msg` (a fixed value or an expression) and removes fields | the changed `msg` |
+| **Tool output** | Ends the flow. The value of its path (default `msg.payload`) is what the model receives | — |
+
+**Expressions:** text fields accept `{{msg.payload.id}}`, `{{msg.payload.items[0].name}}` and `{{env.NAME}}` (only the variables listed in `AGENT_FLOWS_ENV`). A field that is only the expression keeps the type: a number stays a number. Inside a longer text it becomes text. A missing path is empty.
+
+**Error output:** every node except the trigger and Tool output can turn on **Error output**. When the node fails (timeout, network, SQL error, blocked address), `msg` goes out through it with `msg.error.message` and `msg.error.node`. Without it, the flow stops and the model gets `{"error": "..."}`, and the run goes on, so the model can say it could not check.
+
+## Example: looking up an order in an API
+
+The assistant answers "where is my order?" by calling the shop's API.
+
+1. **Connection.** In **2. Run**, click **Add flow**, add an **HTTP request** node and, in **Connection**, click **+**. Name it `Shop API`, base URL `https://api.example.com`, authentication **Bearer** with the token. **Test** calls a path with `GET` and shows the status. The token is encrypted on the server and never shows up again, not in the flow, not in the executions.
+2. **Trigger.** Click **Tool**: name `get_order`, description "Looks up an order by its code and returns status, total and date. Use it when the customer asks about an order.", one argument `order_id`, type `string`, required.
+3. **HTTP request:** method `GET`, connection `Shop API`, path `/orders/{{msg.payload.order_id}}`. Turn on **Error output**.
+4. **Switch:** property `msg.statusCode`, rules `between 200 299` and `else`.
+5. **Set** on the `else` output: `msg.payload` = `{"found": false, "message": "Order not found"}`. A second **Set** on the error output of the HTTP node: `msg.payload` = `{"found": false, "message": "Could not reach the shop: {{msg.error.message}}"}`.
+6. **Tool output** after the first rule of the Switch and after both Set nodes.
+7. **Save**, then **Test**: the form asks for `order_id`, the nodes are painted green or red, the path taken is highlighted, and clicking a node shows what came in and what went out. The **Debug** tab lists the `msg.payload` of each node.
+8. **Publish.** The flow is published and the function is added to the tools of the channel's assistant. From then on, a message on the channel such as "where is order A1002?" makes the model call `get_order`, and the answer comes with the data.
+
+The same flow as JSON, for `POST /flows`:
+
+```json
+{
+  "name": "Order lookup",
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns status, total and date.",
+    "parameters": { "type": "object", "properties": { "order_id": { "type": "string" } }, "required": ["order_id"] }
+  },
+  "nodes": [
+    { "id": "http_1", "type": "http-request", "error_port": true,
+      "config": { "method": "GET", "connection": "fconn_...", "path": "/orders/{{msg.payload.order_id}}", "timeout_seconds": 10 } },
+    { "id": "switch_1", "type": "switch",
+      "config": { "property": "msg.statusCode", "mode": "first", "rules": [ { "op": "between", "value": 200, "value2": 299 }, { "op": "else" } ] } },
+    { "id": "set_404", "type": "set",
+      "config": { "operations": [ { "op": "set", "path": "msg.payload", "value": { "found": false, "message": "Order not found" } } ] } },
+    { "id": "set_error", "type": "set",
+      "config": { "operations": [ { "op": "set", "path": "msg.payload", "value": { "found": false, "message": "Could not reach the shop: {{msg.error.message}}" } } ] } },
+    { "id": "output_1", "type": "tool-output", "config": { "path": "msg.payload" } }
+  ],
+  "edges": [
+    { "source": "trigger", "source_port": "0", "target": "http_1" },
+    { "source": "http_1", "source_port": "0", "target": "switch_1" },
+    { "source": "http_1", "source_port": "error", "target": "set_error" },
+    { "source": "switch_1", "source_port": "0", "target": "output_1" },
+    { "source": "switch_1", "source_port": "1", "target": "set_404" },
+    { "source": "set_404", "source_port": "0", "target": "output_1" },
+    { "source": "set_error", "source_port": "0", "target": "output_1" }
+  ]
+}
+```
+
+Then `POST /flows/{id}/publish`, and declare a `function` with the same name in the assistant (the screen does this for you).
+
+### Variation: the same lookup in Postgres
+
+Swap the HTTP node for a **Postgres** node on a Postgres connection (host, port, database, user, password and SSL; use a user that can only `SELECT`):
+
+```sql
+select id, status, total, created_at
+from orders
+where id = upper(:order_id)
+```
+
+with the parameter `order_id` ← `{{msg.payload.order_id}}`. The value goes to the database as a parameter, never pasted into the SQL, and a SQL with `{{` is refused on save. The Switch looks at `msg.rowCount` (`eq 0` → "not found", `else` → Tool output with the path `msg.payload[0]`).
+
+Numbers come as JSON numbers, dates as ISO 8601 text, `json` and `jsonb` as objects. **Read only** is on by default: the query runs in a read-only transaction, and an `insert`, `update` or `delete` fails into the error output. Turn it off only on nodes that must write.
+
+## Publishing, versions and the assistant
+
+- **Draft and versions:** saving changes the draft. **Publish** freezes it as version 1, 2, 3…, and the model always runs the last published version. Editing a published flow does not change what the model runs until you publish again.
+- **The assistant:** a flow runs for an assistant that declares a `function` with the flow's tool name. **Publish** on the screen adds it to the channel's assistant; **Remove from assistant** takes it out and keeps the flow published for other assistants. It is valid for every use of the assistant: this channel, other channels, the chat and `/v1`.
+- **The catalog:** a published flow shows in `GET /tools` with `kind: "flow"`, and its name is reserved: a tool or another flow with the same name is refused with 409. **Unpublish** gives the name back, and a function declared with it goes back to being a client tool.
+- **Mixed turns:** when the model calls a flow and a client tool in the same turn, the flow runs on the server and only the client tool goes to `requires_action`.
+
+## Executions and debugging
+
+- **Executions** (in the editor) lists the runs, newest first: tests of the draft and calls from conversations, with the version, the duration, the status (success, error, limit) and a link to the thread. **Only errors** filters the failures. Opening one paints the path it took.
+- **Debug:** the bug button on a node chooses which nodes show in the **Debug** tab (none chosen = all). It lists the `msg.payload`, or the whole `msg`, that came out of each node, in order.
+- Each step keeps its input and output, cut at 64 KB, with connection secrets replaced by `***`. Executions are deleted after `AGENT_FLOWS_EXECUTION_RETENTION` (30 days), and with their thread.
+- Every flow call is a `tool_call` event with `outcome: "flow"` and the duration in `latency_ms`, in `GET /audit/events`.
+
+## Export and import
+
+**Export** downloads `<tool>.flow.json` with the flow as it is on the screen and the connections it uses as references (id, name and type: no host, user or secret). **Import**, next to **Add flow**, creates a new draft from that file (or from a `POST /flows` body), linking each node to the local connection with the same name and type. If a connection does not exist here, the import is refused and lists the ones to create first.
+
+## Limits
+
+| Variable | Default | Limit |
+| --- | --- | --- |
+| `AGENT_FLOWS_TIMEOUT` | `30s` | one execution, including the wait for a free slot |
+| `AGENT_FLOWS_MAX_STEPS` | `200` | nodes run in one execution (stops loops) |
+| `AGENT_FLOWS_MAX_MSG_BYTES` | `1MB` | the `msg` passed between nodes |
+| `AGENT_FLOWS_MAX_CONCURRENT` | `20` | executions at the same time; the next ones wait |
+| `AGENT_FLOWS_HTTP_TIMEOUT` | `10s` | one HTTP call, when the node sets none |
+| `AGENT_FLOWS_HTTP_MAX_BYTES` | `1MB` | the response read by the HTTP node |
+| `AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT` | `5s` | one SQL command |
+| `AGENT_FLOWS_POSTGRES_MAX_ROWS` | `1000` | rows returned (`msg.truncated` when there are more) |
+
+Passing a limit ends the execution with an error the model receives (status `limit`). A node runs one at a time, in a single thread; there is no parallel branch. The same tool call never runs twice.
+
+## Security
+
+- **Blocked addresses (SSRF):** the HTTP node resolves the host, refuses loopback, private networks, link-local (including `169.254.169.254`, cloud metadata) and other non-routable addresses, and connects to the address it checked. Redirects (up to 5, only for `GET` and `HEAD`) are checked the same way. To call an API on your own network, list its host in `AGENT_FLOWS_ALLOWED_HOSTS` (exact names or IPs).
+- **The server's database:** a Postgres connection to the same host, port and database as the server's `DATABASE_URL` is refused. Another database on the same server is allowed.
+- **Secrets:** tokens and passwords are encrypted with the same key as the bot tokens (`AGENT_SECRETS_KEY` or `secrets.key`). The API only answers `secret_set: true`.
+- **Who can create flows:** any API key. A flow reaches what the server reaches, so keep the server's network limited to what flows should call, or turn flows off with `AGENT_FLOWS_ENABLED=false` (the routes answer 404 and no flow is offered to the model). More in [Security](../security.md).
+- **Repeated `POST`:** a flow runs once per tool call, but a channel **Retry** or a new run is a new call. A flow that creates something (an order, a payment) can do it twice: send an idempotency key the API understands, such as the order code.
+- **The data the model sees:** whatever reaches the Tool output goes to the model provider. Shape it with Set and return only the fields the answer needs.
+
+## Coming from Node-RED
+
+| Node-RED | Tool flow |
+| --- | --- |
+| `http in` + `http response`, called by the run's `requires_action` | **Tool** trigger and **Tool output**, called by the model, no round trip |
+| `http request` | **HTTP request**, with the connection's secret outside the flow |
+| `switch`, `change` | **Switch**, **Set** (same idea of `msg.payload` and properties) |
+| `postgresql` / `function` with SQL | **Postgres** with `:parameters` (the **Function** node is planned) |
+| debug sidebar | **Debug** tab and **Executions** |
+| `flows.json` export | **Export** / **Import** |
+
+Differences: there is no JavaScript (`function`) yet, no flow or global context, and the expressions are only paths (`{{msg.a.b}}`), not JSONata. A flow runs one node at a time. A Node-RED flow that answers runs through `/v1` keeps working; moving it to a tool flow removes the round trip and the `requires_action` wait.

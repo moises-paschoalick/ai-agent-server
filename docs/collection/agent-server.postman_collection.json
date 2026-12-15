@@ -2338,7 +2338,7 @@
                 "{{tool_name}}"
               ]
             },
-            "description": "Replaces description, parameters and strict of a dynamic tool. System tools cannot be changed.",
+            "description": "Replaces description, parameters and strict of a dynamic tool. System tools and flow tools cannot be changed here (flow tools through `/flows`).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"description\": \"Returns the loyalty points balance of a customer by CPF\",\n  \"parameters\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"cpf\": {\n        \"type\": \"string\",\n        \"description\": \"Customer CPF, with or without punctuation\"\n      }\n    },\n    \"required\": [\n      \"cpf\"\n    ]\n  },\n  \"strict\": false\n}",
@@ -2371,7 +2371,7 @@
                     "{{tool_name}}"
                   ]
                 },
-                "description": "Replaces description, parameters and strict of a dynamic tool. System tools cannot be changed.",
+                "description": "Replaces description, parameters and strict of a dynamic tool. System tools and flow tools cannot be changed here (flow tools through `/flows`).",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"description\": \"Returns the loyalty points balance of a customer by CPF\",\n  \"parameters\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"cpf\": {\n        \"type\": \"string\",\n        \"description\": \"Customer CPF, with or without punctuation\"\n      }\n    },\n    \"required\": [\n      \"cpf\"\n    ]\n  },\n  \"strict\": false\n}",
@@ -2414,7 +2414,7 @@
                     "{{tool_name}}"
                   ]
                 },
-                "description": "Replaces description, parameters and strict of a dynamic tool. System tools cannot be changed.",
+                "description": "Replaces description, parameters and strict of a dynamic tool. System tools and flow tools cannot be changed here (flow tools through `/flows`).",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"description\": \"Returns the loyalty points balance of a customer by CPF\",\n  \"parameters\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"cpf\": {\n        \"type\": \"string\",\n        \"description\": \"Customer CPF, with or without punctuation\"\n      }\n    },\n    \"required\": [\n      \"cpf\"\n    ]\n  },\n  \"strict\": false\n}",
@@ -2457,7 +2457,7 @@
                     "{{tool_name}}"
                   ]
                 },
-                "description": "Replaces description, parameters and strict of a dynamic tool. System tools cannot be changed.",
+                "description": "Replaces description, parameters and strict of a dynamic tool. System tools and flow tools cannot be changed here (flow tools through `/flows`).",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"description\": \"Returns the loyalty points balance of a customer by CPF\",\n  \"parameters\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"cpf\": {\n        \"type\": \"string\",\n        \"description\": \"Customer CPF, with or without punctuation\"\n      }\n    },\n    \"required\": [\n      \"cpf\"\n    ]\n  },\n  \"strict\": false\n}",
@@ -4696,6 +4696,1170 @@
       ]
     },
     {
+      "id": "372f0f59-6502-52ca-8731-57ec5e463388",
+      "name": "Tool flows",
+      "description": "A tool flow is a tool the server runs itself: when the model calls it, the server runs its nodes (HTTP request,\nPostgres, Switch, Set, Tool output) and gives the result back to the model in the same run, with no\n`requires_action`. Saving changes the draft; publishing freezes it as a new version, puts the tool in the catalog\n(`kind: \"flow\"`) and runs it for every assistant that declares a `function` with its name. Turned off with\n`AGENT_FLOWS_ENABLED=false`: every route then answers 404. Guide: `docs/guide/tool-flows.md`.",
+      "item": [
+        {
+          "id": "62024684-ef96-541e-a86e-a39d3b50de46",
+          "name": "Create flow",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/flows",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flows"
+              ]
+            },
+            "description": "Creates a draft. The whole graph is checked: node configs, wires to existing outputs, connections that exist, `{{env.X}}` only for variables in `AGENT_FLOWS_ENV`, and no `{{` in SQL. A draft does not reserve the tool name.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Order lookup\",\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "05e82ce4-0110-5efe-a4b7-1b4d433abb50",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flows",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows"
+                  ]
+                },
+                "description": "Creates a draft. The whole graph is checked: node configs, wires to existing outputs, connections that exist, `{{env.X}}` only for variables in `AGENT_FLOWS_ENV`, and no `{{` in SQL. A draft does not reserve the tool name.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Order lookup\",\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n  \"object\": \"flow\",\n  \"name\": \"Order lookup\",\n  \"status\": \"draft\",\n  \"published_version\": null,\n  \"tool_name\": \"get_order\",\n  \"draft_changed\": true,\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    },\n    \"position\": {\n      \"x\": 0.0,\n      \"y\": 0.0\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      },\n      \"error_port\": false,\n      \"position\": {\n        \"x\": 300.0,\n        \"y\": 0.0\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      },\n      \"error_port\": false,\n      \"position\": {\n        \"x\": 600.0,\n        \"y\": 0.0\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ],\n  \"versions\": [],\n  \"last_test_arguments\": null,\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524506\n}"
+            },
+            {
+              "id": "74607c3e-ea1b-5be3-94d4-c41a306d6ceb",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flows",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows"
+                  ]
+                },
+                "description": "Creates a draft. The whole graph is checked: node configs, wires to existing outputs, connections that exist, `{{env.X}}` only for variables in `AGENT_FLOWS_ENV`, and no `{{` in SQL. A draft does not reserve the tool name.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Order lookup\",\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"Node 'http_1' (http-request): needs url, or a connection and path\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "let body; try { body = pm.response.json(); } catch (e) { body = null; }",
+                  "if (body && body.id) pm.collectionVariables.set('flow_id', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "f34c97c7-3a4b-54f4-90bd-41e7966872ce",
+          "name": "List flows",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flows",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flows"
+              ]
+            },
+            "description": "Every flow, without nodes and edges."
+          },
+          "response": [
+            {
+              "id": "90d2faaa-85f0-52ba-af5c-8da053d6c991",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows"
+                  ]
+                },
+                "description": "Every flow, without nodes and edges."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n      \"object\": \"flow\",\n      \"name\": \"Order lookup\",\n      \"status\": \"draft\",\n      \"published_version\": null,\n      \"tool_name\": \"get_order\",\n      \"draft_changed\": true,\n      \"trigger\": {\n        \"name\": \"get_order\",\n        \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"order_id\": {\n              \"type\": \"string\",\n              \"description\": \"Order code, like A1001\"\n            }\n          },\n          \"required\": [\n            \"order_id\"\n          ]\n        },\n        \"position\": {\n          \"x\": 0.0,\n          \"y\": 0.0\n        }\n      },\n      \"versions\": [],\n      \"last_test_arguments\": null,\n      \"created_at\": 1794524506,\n      \"updated_at\": 1794524506\n    }\n  ],\n  \"first_id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n  \"last_id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n  \"has_more\": false\n}"
+            },
+            {
+              "id": "8a869077-47b9-5a4f-9094-ada10663b4b0",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows"
+                  ]
+                },
+                "description": "Every flow, without nodes and edges."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow found with id 'flow_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "8176ade6-37b4-5491-aa7d-e46858bf8123",
+          "name": "Get flow",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flows/{{flow_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flows",
+                "{{flow_id}}"
+              ]
+            },
+            "description": "One flow with its draft graph."
+          },
+          "response": [
+            {
+              "id": "5910f174-2bbf-570c-b7d0-6ab0982ab3a1",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}"
+                  ]
+                },
+                "description": "One flow with its draft graph."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n  \"object\": \"flow\",\n  \"name\": \"Order lookup\",\n  \"status\": \"draft\",\n  \"published_version\": null,\n  \"tool_name\": \"get_order\",\n  \"draft_changed\": true,\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    },\n    \"position\": {\n      \"x\": 0.0,\n      \"y\": 0.0\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      },\n      \"error_port\": false,\n      \"position\": {\n        \"x\": 300.0,\n        \"y\": 0.0\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      },\n      \"error_port\": false,\n      \"position\": {\n        \"x\": 600.0,\n        \"y\": 0.0\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ],\n  \"versions\": [],\n  \"last_test_arguments\": null,\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524506\n}"
+            },
+            {
+              "id": "c17e6c8a-2f59-589b-b8b1-222637a1587f",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}"
+                  ]
+                },
+                "description": "One flow with its draft graph."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow found with id 'flow_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "9ab087e1-8343-58e4-aa47-a1ac0e497b96",
+          "name": "Update flow",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/flows/{{flow_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flows",
+                "{{flow_id}}"
+              ]
+            },
+            "description": "Replaces the draft. The published version keeps running until the next publish.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Order lookup\",\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "b52407ce-2427-5e06-b70e-832a52260914",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}"
+                  ]
+                },
+                "description": "Replaces the draft. The published version keeps running until the next publish.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Order lookup\",\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n  \"object\": \"flow\",\n  \"name\": \"Order lookup\",\n  \"status\": \"draft\",\n  \"published_version\": null,\n  \"tool_name\": \"get_order\",\n  \"draft_changed\": true,\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    },\n    \"position\": {\n      \"x\": 0.0,\n      \"y\": 0.0\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      },\n      \"error_port\": false,\n      \"position\": {\n        \"x\": 300.0,\n        \"y\": 0.0\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      },\n      \"error_port\": false,\n      \"position\": {\n        \"x\": 600.0,\n        \"y\": 0.0\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ],\n  \"versions\": [],\n  \"last_test_arguments\": null,\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524506\n}"
+            },
+            {
+              "id": "ed50c41a-c811-50df-8a03-d01693b9c8d5",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}"
+                  ]
+                },
+                "description": "Replaces the draft. The published version keeps running until the next publish.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Order lookup\",\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"Edge 'switch_1':3 -> 'set_1': node 'switch_1' (switch) has no output 3 (outputs 0 to 1)\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            },
+            {
+              "id": "e8868a54-ff98-5559-91ac-145e5b2d3a5e",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}"
+                  ]
+                },
+                "description": "Replaces the draft. The published version keeps running until the next publish.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Order lookup\",\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow found with id 'flow_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "6fdff85f-1e99-5ec3-b646-7305575c77e2",
+          "name": "Test flow",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/flows/{{flow_id}}/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flows",
+                "{{flow_id}}",
+                "test"
+              ]
+            },
+            "description": "Runs the draft with these arguments and returns the execution with every step. Kept as the last test arguments, and listed in the executions as `draft`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arguments\": {\n    \"order_id\": \"A1001\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "7690e616-6ffe-5f48-a803-68a53d98b2ed",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}",
+                    "test"
+                  ]
+                },
+                "description": "Runs the draft with these arguments and returns the execution with every step. Kept as the last test arguments, and listed in the executions as `draft`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"arguments\": {\n    \"order_id\": \"A1001\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"fexec_rj1ZDSUVnTlOlVjBcqMOYn6i\",\n  \"object\": \"flow_execution\",\n  \"flow_id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n  \"flow_version\": \"draft\",\n  \"status\": \"success\",\n  \"started_at\": 1794524536,\n  \"duration_ms\": 3,\n  \"result\": \"{\\\"order_id\\\":\\\"A1001\\\",\\\"status\\\":\\\"shipped\\\"}\",\n  \"steps\": [\n    {\n      \"node_id\": \"trigger\",\n      \"node_type\": \"tool\",\n      \"port\": \"0\",\n      \"input\": null,\n      \"output\": {\n        \"payload\": {\n          \"order_id\": \"A1001\"\n        }\n      },\n      \"duration_ms\": 0\n    },\n    {\n      \"node_id\": \"set_1\",\n      \"node_type\": \"set\",\n      \"port\": \"0\",\n      \"input\": {\n        \"payload\": {\n          \"order_id\": \"A1001\"\n        }\n      },\n      \"output\": {\n        \"payload\": {\n          \"order_id\": \"A1001\",\n          \"status\": \"shipped\"\n        }\n      },\n      \"duration_ms\": 1\n    },\n    {\n      \"node_id\": \"output_1\",\n      \"node_type\": \"tool-output\",\n      \"port\": null,\n      \"input\": {\n        \"payload\": {\n          \"order_id\": \"A1001\",\n          \"status\": \"shipped\"\n        }\n      },\n      \"output\": {\n        \"order_id\": \"A1001\",\n        \"status\": \"shipped\"\n      },\n      \"duration_ms\": 0\n    }\n  ]\n}"
+            },
+            {
+              "id": "d038a664-ae06-5ccc-96c4-808db8a09b7e",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}",
+                    "test"
+                  ]
+                },
+                "description": "Runs the draft with these arguments and returns the execution with every step. Kept as the last test arguments, and listed in the executions as `draft`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"arguments\": {\n    \"order_id\": \"A1001\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow found with id 'flow_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "let body; try { body = pm.response.json(); } catch (e) { body = null; }",
+                  "if (body && body.id) pm.collectionVariables.set('execution_id', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "e0960b0f-795a-5d3f-8035-84e76f0cd105",
+          "name": "Publish flow",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flows/{{flow_id}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flows",
+                "{{flow_id}}",
+                "publish"
+              ]
+            },
+            "description": "Freezes the draft as the next version. Needs a Tool output reachable from the trigger and a tool name no other tool or published flow uses."
+          },
+          "response": [
+            {
+              "id": "dcb93cfa-c930-5f95-b36c-ec697da1b1a9",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}",
+                    "publish"
+                  ]
+                },
+                "description": "Freezes the draft as the next version. Needs a Tool output reachable from the trigger and a tool name no other tool or published flow uses."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n  \"object\": \"flow\",\n  \"name\": \"Order lookup\",\n  \"status\": \"published\",\n  \"published_version\": 1,\n  \"tool_name\": \"get_order\",\n  \"draft_changed\": false,\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    },\n    \"position\": {\n      \"x\": 0.0,\n      \"y\": 0.0\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      },\n      \"error_port\": false,\n      \"position\": {\n        \"x\": 300.0,\n        \"y\": 0.0\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      },\n      \"error_port\": false,\n      \"position\": {\n        \"x\": 600.0,\n        \"y\": 0.0\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ],\n  \"versions\": [\n    {\n      \"version\": 1,\n      \"published_at\": 1794524566\n    }\n  ],\n  \"last_test_arguments\": null,\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524566\n}"
+            },
+            {
+              "id": "a689c32a-a4ea-51e7-aaa9-e906f4d21473",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}",
+                    "publish"
+                  ]
+                },
+                "description": "Freezes the draft as the next version. Needs a Tool output reachable from the trigger and a tool name no other tool or published flow uses."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"The flow has no path from the trigger to a Tool output node, so it would never return a result.\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            },
+            {
+              "id": "16921942-ef3a-5a73-ac72-419f4f17ba09",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}/publish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}",
+                    "publish"
+                  ]
+                },
+                "description": "Freezes the draft as the next version. Needs a Tool output reachable from the trigger and a tool name no other tool or published flow uses."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"A tool named 'get_order' already exists in the catalog; rename the trigger.\",\n    \"code\": \"conflict\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "866337ee-f108-5185-9dc8-6b146f83e2d5",
+          "name": "List flow executions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flows/{{flow_id}}/executions?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flows",
+                "{{flow_id}}",
+                "executions"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "error = only errors and limits.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "1 to 200, default 50.",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "Executions of the flow, newest first, without steps: tests of the draft and calls from conversations (with `thread_id`, `run_id` and `tool_call_id`). Kept for `AGENT_FLOWS_EXECUTION_RETENTION` and deleted with their thread."
+          },
+          "response": [
+            {
+              "id": "593b5b6e-423f-5579-9afa-7b308c348b79",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}/executions?limit=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}",
+                    "executions"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "error = only errors and limits.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "1 to 200, default 50.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "Executions of the flow, newest first, without steps: tests of the draft and calls from conversations (with `thread_id`, `run_id` and `tool_call_id`). Kept for `AGENT_FLOWS_EXECUTION_RETENTION` and deleted with their thread."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"fexec_9pQw2LmZx4KcTn7RbVs1YhGd\",\n      \"object\": \"flow_execution\",\n      \"flow_id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n      \"flow_version\": 1,\n      \"status\": \"success\",\n      \"started_at\": 1794524626,\n      \"duration_ms\": 3,\n      \"result\": \"{\\\"order_id\\\":\\\"A1001\\\",\\\"status\\\":\\\"shipped\\\"}\",\n      \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n      \"run_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n      \"tool_call_id\": \"call_SUpexq2oXWtvquUeqz0JkquK\"\n    },\n    {\n      \"id\": \"fexec_rj1ZDSUVnTlOlVjBcqMOYn6i\",\n      \"object\": \"flow_execution\",\n      \"flow_id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n      \"flow_version\": \"draft\",\n      \"status\": \"success\",\n      \"started_at\": 1794524536,\n      \"duration_ms\": 3,\n      \"result\": \"{\\\"order_id\\\":\\\"A1001\\\",\\\"status\\\":\\\"shipped\\\"}\"\n    }\n  ],\n  \"first_id\": \"fexec_9pQw2LmZx4KcTn7RbVs1YhGd\",\n  \"last_id\": \"fexec_rj1ZDSUVnTlOlVjBcqMOYn6i\",\n  \"has_more\": false\n}"
+            },
+            {
+              "id": "fb70cd04-facb-54ba-9416-9b26e9808b41",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}/executions?limit=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}",
+                    "executions"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "",
+                      "description": "error = only errors and limits.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "1 to 200, default 50.",
+                      "disabled": false
+                    }
+                  ]
+                },
+                "description": "Executions of the flow, newest first, without steps: tests of the draft and calls from conversations (with `thread_id`, `run_id` and `tool_call_id`). Kept for `AGENT_FLOWS_EXECUTION_RETENTION` and deleted with their thread."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow found with id 'flow_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "4f85f9b6-ab48-5807-8b2f-9655a6a5cf88",
+          "name": "Get flow execution",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flows/{{flow_id}}/executions/{{execution_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flows",
+                "{{flow_id}}",
+                "executions",
+                "{{execution_id}}"
+              ]
+            },
+            "description": "One execution with its steps: the input and output of each node, cut at 64 KB, with connection secrets as `***`."
+          },
+          "response": [
+            {
+              "id": "2a878e9f-81e7-541d-9eb5-13a2b38d4a46",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}/executions/{{execution_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}",
+                    "executions",
+                    "{{execution_id}}"
+                  ]
+                },
+                "description": "One execution with its steps: the input and output of each node, cut at 64 KB, with connection secrets as `***`."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"fexec_rj1ZDSUVnTlOlVjBcqMOYn6i\",\n  \"object\": \"flow_execution\",\n  \"flow_id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n  \"flow_version\": \"draft\",\n  \"status\": \"success\",\n  \"started_at\": 1794524536,\n  \"duration_ms\": 3,\n  \"result\": \"{\\\"order_id\\\":\\\"A1001\\\",\\\"status\\\":\\\"shipped\\\"}\",\n  \"steps\": [\n    {\n      \"node_id\": \"trigger\",\n      \"node_type\": \"tool\",\n      \"port\": \"0\",\n      \"input\": null,\n      \"output\": {\n        \"payload\": {\n          \"order_id\": \"A1001\"\n        }\n      },\n      \"duration_ms\": 0\n    },\n    {\n      \"node_id\": \"set_1\",\n      \"node_type\": \"set\",\n      \"port\": \"0\",\n      \"input\": {\n        \"payload\": {\n          \"order_id\": \"A1001\"\n        }\n      },\n      \"output\": {\n        \"payload\": {\n          \"order_id\": \"A1001\",\n          \"status\": \"shipped\"\n        }\n      },\n      \"duration_ms\": 1\n    },\n    {\n      \"node_id\": \"output_1\",\n      \"node_type\": \"tool-output\",\n      \"port\": null,\n      \"input\": {\n        \"payload\": {\n          \"order_id\": \"A1001\",\n          \"status\": \"shipped\"\n        }\n      },\n      \"output\": {\n        \"order_id\": \"A1001\",\n        \"status\": \"shipped\"\n      },\n      \"duration_ms\": 0\n    }\n  ]\n}"
+            },
+            {
+              "id": "2252b28f-f5d4-5c4c-8a9a-a44297ee79b0",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}/executions/{{execution_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}",
+                    "executions",
+                    "{{execution_id}}"
+                  ]
+                },
+                "description": "One execution with its steps: the input and output of each node, cut at 64 KB, with connection secrets as `***`."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No execution found with id 'fexec_nope' in flow 'flow_jzcFQaX7O9GctsgYIevCnAOW'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "fed56dc8-1aae-5252-ad7b-0f3489a3e8b0",
+          "name": "Unpublish flow",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flows/{{flow_id}}/unpublish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flows",
+                "{{flow_id}}",
+                "unpublish"
+              ]
+            },
+            "description": "Takes the flow out of the catalog. Its versions are kept, and a function declared with its name goes back to being a client tool."
+          },
+          "response": [
+            {
+              "id": "ddc89f2c-158c-5d43-b206-a953f573110b",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}/unpublish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}",
+                    "unpublish"
+                  ]
+                },
+                "description": "Takes the flow out of the catalog. Its versions are kept, and a function declared with its name goes back to being a client tool."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n  \"object\": \"flow\",\n  \"name\": \"Order lookup\",\n  \"status\": \"draft\",\n  \"published_version\": null,\n  \"tool_name\": \"get_order\",\n  \"draft_changed\": false,\n  \"trigger\": {\n    \"name\": \"get_order\",\n    \"description\": \"Looks up an order by its code and returns its status. Use it when the customer asks about an order.\",\n    \"parameters\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"order_id\": {\n          \"type\": \"string\",\n          \"description\": \"Order code, like A1001\"\n        }\n      },\n      \"required\": [\n        \"order_id\"\n      ]\n    },\n    \"position\": {\n      \"x\": 0.0,\n      \"y\": 0.0\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"set_1\",\n      \"type\": \"set\",\n      \"config\": {\n        \"operations\": [\n          {\n            \"op\": \"set\",\n            \"path\": \"msg.payload\",\n            \"value\": {\n              \"order_id\": \"{{msg.payload.order_id}}\",\n              \"status\": \"shipped\"\n            }\n          }\n        ]\n      },\n      \"error_port\": false,\n      \"position\": {\n        \"x\": 300.0,\n        \"y\": 0.0\n      }\n    },\n    {\n      \"id\": \"output_1\",\n      \"type\": \"tool-output\",\n      \"config\": {\n        \"path\": \"msg.payload\"\n      },\n      \"error_port\": false,\n      \"position\": {\n        \"x\": 600.0,\n        \"y\": 0.0\n      }\n    }\n  ],\n  \"edges\": [\n    {\n      \"source\": \"trigger\",\n      \"source_port\": \"0\",\n      \"target\": \"set_1\"\n    },\n    {\n      \"source\": \"set_1\",\n      \"source_port\": \"0\",\n      \"target\": \"output_1\"\n    }\n  ],\n  \"versions\": [\n    {\n      \"version\": 1,\n      \"published_at\": 1794524566\n    }\n  ],\n  \"last_test_arguments\": null,\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524566\n}"
+            },
+            {
+              "id": "8de66ba2-f1d3-5e9b-a901-47ee50ba15bb",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}/unpublish",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}",
+                    "unpublish"
+                  ]
+                },
+                "description": "Takes the flow out of the catalog. Its versions are kept, and a function declared with its name goes back to being a client tool."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow found with id 'flow_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "922c844c-b33b-5195-b3bf-df4dee00a3e3",
+          "name": "Delete flow",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flows/{{flow_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flows",
+                "{{flow_id}}"
+              ]
+            },
+            "description": "Deletes the flow, published or not, with its executions. A function declared with its name goes back to being a client tool."
+          },
+          "response": [
+            {
+              "id": "f3921ab9-9312-501b-9bd4-b299a93483ee",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}"
+                  ]
+                },
+                "description": "Deletes the flow, published or not, with its executions. A function declared with its name goes back to being a client tool."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"flow_jzcFQaX7O9GctsgYIevCnAOW\",\n  \"object\": \"flow\",\n  \"deleted\": true\n}"
+            },
+            {
+              "id": "66a6a82b-5b37-524a-b6bb-0e002154714b",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flows/{{flow_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flows",
+                    "{{flow_id}}"
+                  ]
+                },
+                "description": "Deletes the flow, published or not, with its executions. A function declared with its name goes back to being a client tool."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow found with id 'flow_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "db2a7971-73f2-5c9c-8d1b-8722d80f4087",
       "name": "Audit",
       "description": "Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.",
@@ -5263,7 +6427,7 @@
                 "{{tool_name}}"
               ]
             },
-            "description": "Deletes a dynamic tool. System tools cannot be deleted."
+            "description": "Deletes a dynamic tool. System tools and flow tools cannot be deleted here (unpublish the flow instead)."
           },
           "response": [
             {
@@ -5282,7 +6446,7 @@
                     "{{tool_name}}"
                   ]
                 },
-                "description": "Deletes a dynamic tool. System tools cannot be deleted."
+                "description": "Deletes a dynamic tool. System tools and flow tools cannot be deleted here (unpublish the flow instead)."
               },
               "status": "OK",
               "code": 200,
@@ -5311,7 +6475,7 @@
                     "{{tool_name}}"
                   ]
                 },
-                "description": "Deletes a dynamic tool. System tools cannot be deleted."
+                "description": "Deletes a dynamic tool. System tools and flow tools cannot be deleted here (unpublish the flow instead)."
               },
               "status": "Not Found",
               "code": 404,
@@ -5340,7 +6504,7 @@
                     "{{tool_name}}"
                   ]
                 },
-                "description": "Deletes a dynamic tool. System tools cannot be deleted."
+                "description": "Deletes a dynamic tool. System tools and flow tools cannot be deleted here (unpublish the flow instead)."
               },
               "status": "Conflict",
               "code": 409,
@@ -6886,6 +8050,721 @@
       ]
     },
     {
+      "id": "b39a9a00-a673-531c-b526-379ae345183c",
+      "name": "Flow connections",
+      "description": "The APIs and PostgreSQL databases that flows call. The secret (token, password or header value) is encrypted with\n`AGENT_SECRETS_KEY` (or `secrets.key`) and never returned: responses only say `secret_set`. A Postgres connection\nto the server's own database is refused. The HTTP node only calls public addresses, unless the host is in\n`AGENT_FLOWS_ALLOWED_HOSTS`.",
+      "item": [
+        {
+          "id": "968e6440-baa7-51ee-9856-c7d100511628",
+          "name": "Create flow connection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections"
+              ]
+            },
+            "description": "Creates an `http` or `postgres` connection. Names are unique.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Shop API\",\n  \"type\": \"http\",\n  \"http\": {\n    \"base_url\": \"https://api.example.com\",\n    \"auth\": {\n      \"type\": \"bearer\",\n      \"secret\": \"<token>\"\n    },\n    \"headers\": {\n      \"Accept\": \"application/json\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "bfba51a2-893d-500f-9e63-13be13901cab",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections"
+                  ]
+                },
+                "description": "Creates an `http` or `postgres` connection. Names are unique.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Shop API\",\n  \"type\": \"http\",\n  \"http\": {\n    \"base_url\": \"https://api.example.com\",\n    \"auth\": {\n      \"type\": \"bearer\",\n      \"secret\": \"<token>\"\n    },\n    \"headers\": {\n      \"Accept\": \"application/json\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"fconn_YZl7nd1EhfFu5PUNZjqHM1al\",\n  \"object\": \"flow_connection\",\n  \"name\": \"Shop API\",\n  \"type\": \"http\",\n  \"http\": {\n    \"base_url\": \"https://api.example.com\",\n    \"auth\": {\n      \"type\": \"bearer\",\n      \"secret_set\": true\n    },\n    \"headers\": {\n      \"Accept\": \"application/json\"\n    }\n  },\n  \"secret_set\": true,\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524506\n}"
+            },
+            {
+              "id": "8498ffa7-76d3-5032-8a4c-1ee3d979f0b7",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections"
+                  ]
+                },
+                "description": "Creates an `http` or `postgres` connection. Names are unique.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Shop API\",\n  \"type\": \"http\",\n  \"http\": {\n    \"base_url\": \"https://api.example.com\",\n    \"auth\": {\n      \"type\": \"bearer\",\n      \"secret\": \"<token>\"\n    },\n    \"headers\": {\n      \"Accept\": \"application/json\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"The connection points to the Agent Server's own database (DATABASE_URL); flows cannot use it. Point it to another database.\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            },
+            {
+              "id": "4a506c63-acc4-514a-9b09-d4630e73af34",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections"
+                  ]
+                },
+                "description": "Creates an `http` or `postgres` connection. Names are unique.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Shop API\",\n  \"type\": \"http\",\n  \"http\": {\n    \"base_url\": \"https://api.example.com\",\n    \"auth\": {\n      \"type\": \"bearer\",\n      \"secret\": \"<token>\"\n    },\n    \"headers\": {\n      \"Accept\": \"application/json\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"A flow connection named 'Shop API' already exists.\",\n    \"code\": \"conflict\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "let body; try { body = pm.response.json(); } catch (e) { body = null; }",
+                  "if (body && body.id) pm.collectionVariables.set('flow_connection_id', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "3b27bc48-6754-53db-a70d-1cadd2a10ca8",
+          "name": "List flow connections",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections"
+              ]
+            },
+            "description": "Every connection, without secrets."
+          },
+          "response": [
+            {
+              "id": "323c1db0-f67c-5895-839a-cafead4dd5dc",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections"
+                  ]
+                },
+                "description": "Every connection, without secrets."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"fconn_YZl7nd1EhfFu5PUNZjqHM1al\",\n      \"object\": \"flow_connection\",\n      \"name\": \"Shop API\",\n      \"type\": \"http\",\n      \"http\": {\n        \"base_url\": \"https://api.example.com\",\n        \"auth\": {\n          \"type\": \"bearer\",\n          \"secret_set\": true\n        },\n        \"headers\": {\n          \"Accept\": \"application/json\"\n        }\n      },\n      \"secret_set\": true,\n      \"created_at\": 1794524506,\n      \"updated_at\": 1794524506\n    },\n    {\n      \"id\": \"fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n      \"object\": \"flow_connection\",\n      \"name\": \"Shop database\",\n      \"type\": \"postgres\",\n      \"postgres\": {\n        \"host\": \"db.example.com\",\n        \"port\": 5432,\n        \"database\": \"shop\",\n        \"username\": \"reader\",\n        \"ssl_mode\": \"require\",\n        \"secret_set\": true\n      },\n      \"secret_set\": true,\n      \"created_at\": 1794524506,\n      \"updated_at\": 1794524506\n    }\n  ],\n  \"first_id\": \"fconn_YZl7nd1EhfFu5PUNZjqHM1al\",\n  \"last_id\": \"fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n  \"has_more\": false\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "dd6cbf9d-c7a5-5e54-afe1-01b461bde188",
+          "name": "Get flow connection",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections",
+                "{{flow_connection_id}}"
+              ]
+            },
+            "description": "One connection, without its secret."
+          },
+          "response": [
+            {
+              "id": "35eeba79-ab77-54a0-96d2-3227c3d24272",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}"
+                  ]
+                },
+                "description": "One connection, without its secret."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"fconn_YZl7nd1EhfFu5PUNZjqHM1al\",\n  \"object\": \"flow_connection\",\n  \"name\": \"Shop API\",\n  \"type\": \"http\",\n  \"http\": {\n    \"base_url\": \"https://api.example.com\",\n    \"auth\": {\n      \"type\": \"bearer\",\n      \"secret_set\": true\n    },\n    \"headers\": {\n      \"Accept\": \"application/json\"\n    }\n  },\n  \"secret_set\": true,\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524506\n}"
+            },
+            {
+              "id": "5e3e947c-0f39-5081-a5c6-d3cde940c551",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}"
+                  ]
+                },
+                "description": "One connection, without its secret."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow connection found with id 'fconn_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "4cfa1164-afcb-5b96-ab43-0342de24c383",
+          "name": "Update flow connection",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections",
+                "{{flow_connection_id}}"
+              ]
+            },
+            "description": "Replaces the connection. Without `secret` (or `password`), the current one is kept. Flows using it see the change on their next execution.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Shop API\",\n  \"type\": \"http\",\n  \"http\": {\n    \"base_url\": \"https://api.example.com/v2\",\n    \"auth\": {\n      \"type\": \"bearer\"\n    },\n    \"headers\": {}\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "4223bae0-d4cf-55d9-bf5d-d78f65d4b334",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}"
+                  ]
+                },
+                "description": "Replaces the connection. Without `secret` (or `password`), the current one is kept. Flows using it see the change on their next execution.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Shop API\",\n  \"type\": \"http\",\n  \"http\": {\n    \"base_url\": \"https://api.example.com/v2\",\n    \"auth\": {\n      \"type\": \"bearer\"\n    },\n    \"headers\": {}\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"fconn_YZl7nd1EhfFu5PUNZjqHM1al\",\n  \"object\": \"flow_connection\",\n  \"name\": \"Shop API\",\n  \"type\": \"http\",\n  \"http\": {\n    \"base_url\": \"https://api.example.com/v2\",\n    \"auth\": {\n      \"type\": \"bearer\",\n      \"secret_set\": true\n    },\n    \"headers\": {}\n  },\n  \"secret_set\": true,\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524506\n}"
+            },
+            {
+              "id": "d69dd86c-50db-5c36-b9c6-b43f1109e2f8",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}"
+                  ]
+                },
+                "description": "Replaces the connection. Without `secret` (or `password`), the current one is kept. Flows using it see the change on their next execution.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Shop API\",\n  \"type\": \"http\",\n  \"http\": {\n    \"base_url\": \"https://api.example.com/v2\",\n    \"auth\": {\n      \"type\": \"bearer\"\n    },\n    \"headers\": {}\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow connection found with id 'fconn_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "41d14a22-21e3-540b-bff0-26041af3f926",
+          "name": "Test flow connection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections",
+                "{{flow_connection_id}}",
+                "test"
+              ]
+            },
+            "description": "HTTP: a `GET` on `path`, with the same address checks as the node. Postgres: `select 1`. Returns the status and the time, never the body or the secret.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"path\": \"/health\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "e4631c46-a87a-5718-ab96-28cd631ca33e",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "test"
+                  ]
+                },
+                "description": "HTTP: a `GET` on `path`, with the same address checks as the node. Postgres: `select 1`. Returns the status and the time, never the body or the secret.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"path\": \"/health\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": true,\n  \"status\": 200,\n  \"duration_ms\": 174\n}"
+            },
+            {
+              "id": "d46175f7-4ee3-5bee-878a-6c44dc863e5b",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "test"
+                  ]
+                },
+                "description": "HTTP: a `GET` on `path`, with the same address checks as the node. Postgres: `select 1`. Returns the status and the time, never the body or the secret.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"path\": \"/health\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow connection found with id 'fconn_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "73c13cd9-edbf-5dfc-b564-be04f2e1a577",
+          "name": "Delete flow connection",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections",
+                "{{flow_connection_id}}"
+              ]
+            },
+            "description": "Deletes a connection no flow uses, in the draft or in any version."
+          },
+          "response": [
+            {
+              "id": "95dd690f-68fe-5a57-bc19-6767c558cbd8",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}"
+                  ]
+                },
+                "description": "Deletes a connection no flow uses, in the draft or in any version."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"fconn_YZl7nd1EhfFu5PUNZjqHM1al\",\n  \"object\": \"flow_connection\",\n  \"deleted\": true\n}"
+            },
+            {
+              "id": "a5abc6b8-0f4c-55fc-b4f1-cdb9365d5d73",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}"
+                  ]
+                },
+                "description": "Deletes a connection no flow uses, in the draft or in any version."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow connection found with id 'fconn_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            },
+            {
+              "id": "ca85e6a2-4a68-5ca6-afe9-b1e9b486d6c5",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}"
+                  ]
+                },
+                "description": "Deletes a connection no flow uses, in the draft or in any version."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"The connection is used by the flow(s) Order lookup; change them before deleting it.\",\n    \"code\": \"conflict\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "41e50c66-6f10-5237-9e1b-f1c2f7fc5589",
       "name": "Node-RED E2E flows (local)",
       "description": "Flows of the end-to-end suite, reachable while the E2E stack runs\n(`docker compose -f docker-compose.e2e.yml up`, see `e2e/README.md`). Each flow drives the Agent Server\nwith a mock model and answers PASS/FAIL details. They use `{{nodeRedUrl}}` and need no API key.",
@@ -7038,6 +8917,21 @@
     },
     {
       "key": "contact_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "flow_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "execution_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "flow_connection_id",
       "value": "",
       "type": "string"
     }

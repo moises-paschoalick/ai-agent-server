@@ -107,6 +107,19 @@ tags:
     in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
     it generates in the data directory. Every message shows its three steps:
     `message`, `run` and `output`.
+- name: Tool flows
+  description: |-
+    A tool flow is a tool the server runs itself: when the model calls it, the server runs its nodes (HTTP request,
+    Postgres, Switch, Set, Tool output) and gives the result back to the model in the same run, with no
+    `requires_action`. Saving changes the draft; publishing freezes it as a new version, puts the tool in the catalog
+    (`kind: "flow"`) and runs it for every assistant that declares a `function` with its name. Turned off with
+    `AGENT_FLOWS_ENABLED=false`: every route then answers 404. Guide: `docs/guide/tool-flows.md`.
+- name: Flow connections
+  description: |-
+    The APIs and PostgreSQL databases that flows call. The secret (token, password or header value) is encrypted with
+    `AGENT_SECRETS_KEY` (or `secrets.key`) and never returned: responses only say `secret_set`. A Postgres connection
+    to the server's own database is refused. The HTTP node only calls public addresses, unless the host is in
+    `AGENT_FLOWS_ALLOWED_HOSTS`.
 - name: Audit
   description: Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
 paths:
@@ -863,7 +876,8 @@ paths:
       - Tools catalog
       operationId: updateTool
       summary: Update tool
-      description: Replaces description, parameters and strict of a dynamic tool. System tools cannot be changed.
+      description: Replaces description, parameters and strict of a dynamic tool. System tools and flow tools cannot be changed
+        here (flow tools through `/flows`).
       parameters:
       - name: name
         in: path
@@ -936,7 +950,7 @@ paths:
       - Tools catalog
       operationId: deleteTool
       summary: Delete tool
-      description: Deletes a dynamic tool. System tools cannot be deleted.
+      description: Deletes a dynamic tool. System tools and flow tools cannot be deleted here (unpublish the flow instead).
       parameters:
       - name: name
         in: path
@@ -3358,6 +3372,1268 @@ paths:
                   code: not_found
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /flows:
+    post:
+      tags:
+      - Tool flows
+      operationId: createFlow
+      summary: Create flow
+      description: 'Creates a draft. The whole graph is checked: node configs, wires to existing outputs, connections that
+        exist, `{{env.X}}` only for variables in `AGENT_FLOWS_ENV`, and no `{{` in SQL. A draft does not reserve the tool
+        name.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowRequest'
+            example:
+              name: Order lookup
+              trigger:
+                name: get_order
+                description: Looks up an order by its code and returns its status. Use it when the customer asks about an
+                  order.
+                parameters:
+                  type: object
+                  properties:
+                    order_id:
+                      type: string
+                      description: Order code, like A1001
+                  required:
+                  - order_id
+              nodes:
+              - id: set_1
+                type: set
+                config:
+                  operations:
+                  - op: set
+                    path: msg.payload
+                    value:
+                      order_id: '{{msg.payload.order_id}}'
+                      status: shipped
+              - id: output_1
+                type: tool-output
+                config:
+                  path: msg.payload
+              edges:
+              - source: trigger
+                source_port: '0'
+                target: set_1
+              - source: set_1
+                source_port: '0'
+                target: output_1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flow'
+              example:
+                id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                object: flow
+                name: Order lookup
+                status: draft
+                published_version: null
+                tool_name: get_order
+                draft_changed: true
+                trigger:
+                  name: get_order
+                  description: Looks up an order by its code and returns its status. Use it when the customer asks about an
+                    order.
+                  parameters:
+                    type: object
+                    properties:
+                      order_id:
+                        type: string
+                        description: Order code, like A1001
+                    required:
+                    - order_id
+                  position:
+                    x: 0.0
+                    y: 0.0
+                nodes:
+                - id: set_1
+                  type: set
+                  config:
+                    operations:
+                    - op: set
+                      path: msg.payload
+                      value:
+                        order_id: '{{msg.payload.order_id}}'
+                        status: shipped
+                  error_port: false
+                  position:
+                    x: 300.0
+                    y: 0.0
+                - id: output_1
+                  type: tool-output
+                  config:
+                    path: msg.payload
+                  error_port: false
+                  position:
+                    x: 600.0
+                    y: 0.0
+                edges:
+                - source: trigger
+                  source_port: '0'
+                  target: set_1
+                - source: set_1
+                  source_port: '0'
+                  target: output_1
+                versions: []
+                last_test_arguments: null
+                created_at: 1794524506
+                updated_at: 1794524506
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: 'Node ''http_1'' (http-request): needs url, or a connection and path'
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - Tool flows
+      operationId: listFlows
+      summary: List flows
+      description: Every flow, without nodes and edges.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Flow'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                  object: flow
+                  name: Order lookup
+                  status: draft
+                  published_version: null
+                  tool_name: get_order
+                  draft_changed: true
+                  trigger:
+                    name: get_order
+                    description: Looks up an order by its code and returns its status. Use it when the customer asks about
+                      an order.
+                    parameters:
+                      type: object
+                      properties:
+                        order_id:
+                          type: string
+                          description: Order code, like A1001
+                      required:
+                      - order_id
+                    position:
+                      x: 0.0
+                      y: 0.0
+                  versions: []
+                  last_test_arguments: null
+                  created_at: 1794524506
+                  updated_at: 1794524506
+                first_id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                last_id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                has_more: false
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow found with id 'flow_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flows/{flowId}:
+    get:
+      tags:
+      - Tool flows
+      operationId: getFlow
+      summary: Get flow
+      description: One flow with its draft graph.
+      parameters:
+      - name: flowId
+        in: path
+        required: true
+        description: Flow id (flow_...).
+        schema:
+          type: string
+        example: flow_jzcFQaX7O9GctsgYIevCnAOW
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flow'
+              example:
+                id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                object: flow
+                name: Order lookup
+                status: draft
+                published_version: null
+                tool_name: get_order
+                draft_changed: true
+                trigger:
+                  name: get_order
+                  description: Looks up an order by its code and returns its status. Use it when the customer asks about an
+                    order.
+                  parameters:
+                    type: object
+                    properties:
+                      order_id:
+                        type: string
+                        description: Order code, like A1001
+                    required:
+                    - order_id
+                  position:
+                    x: 0.0
+                    y: 0.0
+                nodes:
+                - id: set_1
+                  type: set
+                  config:
+                    operations:
+                    - op: set
+                      path: msg.payload
+                      value:
+                        order_id: '{{msg.payload.order_id}}'
+                        status: shipped
+                  error_port: false
+                  position:
+                    x: 300.0
+                    y: 0.0
+                - id: output_1
+                  type: tool-output
+                  config:
+                    path: msg.payload
+                  error_port: false
+                  position:
+                    x: 600.0
+                    y: 0.0
+                edges:
+                - source: trigger
+                  source_port: '0'
+                  target: set_1
+                - source: set_1
+                  source_port: '0'
+                  target: output_1
+                versions: []
+                last_test_arguments: null
+                created_at: 1794524506
+                updated_at: 1794524506
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow found with id 'flow_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags:
+      - Tool flows
+      operationId: updateFlow
+      summary: Update flow
+      description: Replaces the draft. The published version keeps running until the next publish.
+      parameters:
+      - name: flowId
+        in: path
+        required: true
+        description: Flow id (flow_...).
+        schema:
+          type: string
+        example: flow_jzcFQaX7O9GctsgYIevCnAOW
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowRequest'
+            example:
+              name: Order lookup
+              trigger:
+                name: get_order
+                description: Looks up an order by its code and returns its status. Use it when the customer asks about an
+                  order.
+                parameters:
+                  type: object
+                  properties:
+                    order_id:
+                      type: string
+                      description: Order code, like A1001
+                  required:
+                  - order_id
+              nodes:
+              - id: set_1
+                type: set
+                config:
+                  operations:
+                  - op: set
+                    path: msg.payload
+                    value:
+                      order_id: '{{msg.payload.order_id}}'
+                      status: shipped
+              - id: output_1
+                type: tool-output
+                config:
+                  path: msg.payload
+              edges:
+              - source: trigger
+                source_port: '0'
+                target: set_1
+              - source: set_1
+                source_port: '0'
+                target: output_1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flow'
+              example:
+                id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                object: flow
+                name: Order lookup
+                status: draft
+                published_version: null
+                tool_name: get_order
+                draft_changed: true
+                trigger:
+                  name: get_order
+                  description: Looks up an order by its code and returns its status. Use it when the customer asks about an
+                    order.
+                  parameters:
+                    type: object
+                    properties:
+                      order_id:
+                        type: string
+                        description: Order code, like A1001
+                    required:
+                    - order_id
+                  position:
+                    x: 0.0
+                    y: 0.0
+                nodes:
+                - id: set_1
+                  type: set
+                  config:
+                    operations:
+                    - op: set
+                      path: msg.payload
+                      value:
+                        order_id: '{{msg.payload.order_id}}'
+                        status: shipped
+                  error_port: false
+                  position:
+                    x: 300.0
+                    y: 0.0
+                - id: output_1
+                  type: tool-output
+                  config:
+                    path: msg.payload
+                  error_port: false
+                  position:
+                    x: 600.0
+                    y: 0.0
+                edges:
+                - source: trigger
+                  source_port: '0'
+                  target: set_1
+                - source: set_1
+                  source_port: '0'
+                  target: output_1
+                versions: []
+                last_test_arguments: null
+                created_at: 1794524506
+                updated_at: 1794524506
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: 'Edge ''switch_1'':3 -> ''set_1'': node ''switch_1'' (switch) has no output 3 (outputs 0 to 1)'
+                  code: invalid_request
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow found with id 'flow_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - Tool flows
+      operationId: deleteFlow
+      summary: Delete flow
+      description: Deletes the flow, published or not, with its executions. A function declared with its name goes back to
+        being a client tool.
+      parameters:
+      - name: flowId
+        in: path
+        required: true
+        description: Flow id (flow_...).
+        schema:
+          type: string
+        example: flow_jzcFQaX7O9GctsgYIevCnAOW
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                object: flow
+                deleted: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow found with id 'flow_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flows/{flowId}/test:
+    post:
+      tags:
+      - Tool flows
+      operationId: testFlow
+      summary: Test flow
+      description: Runs the draft with these arguments and returns the execution with every step. Kept as the last test arguments,
+        and listed in the executions as `draft`.
+      parameters:
+      - name: flowId
+        in: path
+        required: true
+        description: Flow id (flow_...).
+        schema:
+          type: string
+        example: flow_jzcFQaX7O9GctsgYIevCnAOW
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowTestRequest'
+            example:
+              arguments:
+                order_id: A1001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowExecution'
+              example:
+                id: fexec_rj1ZDSUVnTlOlVjBcqMOYn6i
+                object: flow_execution
+                flow_id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                flow_version: draft
+                status: success
+                started_at: 1794524536
+                duration_ms: 3
+                result: '{"order_id":"A1001","status":"shipped"}'
+                steps:
+                - node_id: trigger
+                  node_type: tool
+                  port: '0'
+                  input: null
+                  output:
+                    payload:
+                      order_id: A1001
+                  duration_ms: 0
+                - node_id: set_1
+                  node_type: set
+                  port: '0'
+                  input:
+                    payload:
+                      order_id: A1001
+                  output:
+                    payload:
+                      order_id: A1001
+                      status: shipped
+                  duration_ms: 1
+                - node_id: output_1
+                  node_type: tool-output
+                  port: null
+                  input:
+                    payload:
+                      order_id: A1001
+                      status: shipped
+                  output:
+                    order_id: A1001
+                    status: shipped
+                  duration_ms: 0
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow found with id 'flow_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flows/{flowId}/publish:
+    post:
+      tags:
+      - Tool flows
+      operationId: publishFlow
+      summary: Publish flow
+      description: Freezes the draft as the next version. Needs a Tool output reachable from the trigger and a tool name no
+        other tool or published flow uses.
+      parameters:
+      - name: flowId
+        in: path
+        required: true
+        description: Flow id (flow_...).
+        schema:
+          type: string
+        example: flow_jzcFQaX7O9GctsgYIevCnAOW
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flow'
+              example:
+                id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                object: flow
+                name: Order lookup
+                status: published
+                published_version: 1
+                tool_name: get_order
+                draft_changed: false
+                trigger:
+                  name: get_order
+                  description: Looks up an order by its code and returns its status. Use it when the customer asks about an
+                    order.
+                  parameters:
+                    type: object
+                    properties:
+                      order_id:
+                        type: string
+                        description: Order code, like A1001
+                    required:
+                    - order_id
+                  position:
+                    x: 0.0
+                    y: 0.0
+                nodes:
+                - id: set_1
+                  type: set
+                  config:
+                    operations:
+                    - op: set
+                      path: msg.payload
+                      value:
+                        order_id: '{{msg.payload.order_id}}'
+                        status: shipped
+                  error_port: false
+                  position:
+                    x: 300.0
+                    y: 0.0
+                - id: output_1
+                  type: tool-output
+                  config:
+                    path: msg.payload
+                  error_port: false
+                  position:
+                    x: 600.0
+                    y: 0.0
+                edges:
+                - source: trigger
+                  source_port: '0'
+                  target: set_1
+                - source: set_1
+                  source_port: '0'
+                  target: output_1
+                versions:
+                - version: 1
+                  published_at: 1794524566
+                last_test_arguments: null
+                created_at: 1794524506
+                updated_at: 1794524566
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The flow has no path from the trigger to a Tool output node, so it would never return a result.
+                  code: invalid_request
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: A tool named 'get_order' already exists in the catalog; rename the trigger.
+                  code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flows/{flowId}/executions:
+    get:
+      tags:
+      - Tool flows
+      operationId: listFlowExecutions
+      summary: List flow executions
+      description: 'Executions of the flow, newest first, without steps: tests of the draft and calls from conversations (with
+        `thread_id`, `run_id` and `tool_call_id`). Kept for `AGENT_FLOWS_EXECUTION_RETENTION` and deleted with their thread.'
+      parameters:
+      - name: flowId
+        in: path
+        required: true
+        description: Flow id (flow_...).
+        schema:
+          type: string
+        example: flow_jzcFQaX7O9GctsgYIevCnAOW
+      - name: status
+        in: query
+        required: false
+        description: error = only errors and limits.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 200, default 50.
+        schema:
+          type: integer
+        example: 50
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FlowExecution'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: fexec_9pQw2LmZx4KcTn7RbVs1YhGd
+                  object: flow_execution
+                  flow_id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                  flow_version: 1
+                  status: success
+                  started_at: 1794524626
+                  duration_ms: 3
+                  result: '{"order_id":"A1001","status":"shipped"}'
+                  thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                  run_id: run_Po2cKgF1BotHLiThX1gkBi1w
+                  tool_call_id: call_SUpexq2oXWtvquUeqz0JkquK
+                - id: fexec_rj1ZDSUVnTlOlVjBcqMOYn6i
+                  object: flow_execution
+                  flow_id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                  flow_version: draft
+                  status: success
+                  started_at: 1794524536
+                  duration_ms: 3
+                  result: '{"order_id":"A1001","status":"shipped"}'
+                first_id: fexec_9pQw2LmZx4KcTn7RbVs1YhGd
+                last_id: fexec_rj1ZDSUVnTlOlVjBcqMOYn6i
+                has_more: false
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow found with id 'flow_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flows/{flowId}/executions/{executionId}:
+    get:
+      tags:
+      - Tool flows
+      operationId: getFlowExecution
+      summary: Get flow execution
+      description: 'One execution with its steps: the input and output of each node, cut at 64 KB, with connection secrets
+        as `***`.'
+      parameters:
+      - name: flowId
+        in: path
+        required: true
+        description: Flow id (flow_...).
+        schema:
+          type: string
+        example: flow_jzcFQaX7O9GctsgYIevCnAOW
+      - name: executionId
+        in: path
+        required: true
+        description: Flow execution id (fexec_...).
+        schema:
+          type: string
+        example: fexec_rj1ZDSUVnTlOlVjBcqMOYn6i
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowExecution'
+              example:
+                id: fexec_rj1ZDSUVnTlOlVjBcqMOYn6i
+                object: flow_execution
+                flow_id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                flow_version: draft
+                status: success
+                started_at: 1794524536
+                duration_ms: 3
+                result: '{"order_id":"A1001","status":"shipped"}'
+                steps:
+                - node_id: trigger
+                  node_type: tool
+                  port: '0'
+                  input: null
+                  output:
+                    payload:
+                      order_id: A1001
+                  duration_ms: 0
+                - node_id: set_1
+                  node_type: set
+                  port: '0'
+                  input:
+                    payload:
+                      order_id: A1001
+                  output:
+                    payload:
+                      order_id: A1001
+                      status: shipped
+                  duration_ms: 1
+                - node_id: output_1
+                  node_type: tool-output
+                  port: null
+                  input:
+                    payload:
+                      order_id: A1001
+                      status: shipped
+                  output:
+                    order_id: A1001
+                    status: shipped
+                  duration_ms: 0
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No execution found with id 'fexec_nope' in flow 'flow_jzcFQaX7O9GctsgYIevCnAOW'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flows/{flowId}/unpublish:
+    post:
+      tags:
+      - Tool flows
+      operationId: unpublishFlow
+      summary: Unpublish flow
+      description: Takes the flow out of the catalog. Its versions are kept, and a function declared with its name goes back
+        to being a client tool.
+      parameters:
+      - name: flowId
+        in: path
+        required: true
+        description: Flow id (flow_...).
+        schema:
+          type: string
+        example: flow_jzcFQaX7O9GctsgYIevCnAOW
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flow'
+              example:
+                id: flow_jzcFQaX7O9GctsgYIevCnAOW
+                object: flow
+                name: Order lookup
+                status: draft
+                published_version: null
+                tool_name: get_order
+                draft_changed: false
+                trigger:
+                  name: get_order
+                  description: Looks up an order by its code and returns its status. Use it when the customer asks about an
+                    order.
+                  parameters:
+                    type: object
+                    properties:
+                      order_id:
+                        type: string
+                        description: Order code, like A1001
+                    required:
+                    - order_id
+                  position:
+                    x: 0.0
+                    y: 0.0
+                nodes:
+                - id: set_1
+                  type: set
+                  config:
+                    operations:
+                    - op: set
+                      path: msg.payload
+                      value:
+                        order_id: '{{msg.payload.order_id}}'
+                        status: shipped
+                  error_port: false
+                  position:
+                    x: 300.0
+                    y: 0.0
+                - id: output_1
+                  type: tool-output
+                  config:
+                    path: msg.payload
+                  error_port: false
+                  position:
+                    x: 600.0
+                    y: 0.0
+                edges:
+                - source: trigger
+                  source_port: '0'
+                  target: set_1
+                - source: set_1
+                  source_port: '0'
+                  target: output_1
+                versions:
+                - version: 1
+                  published_at: 1794524566
+                last_test_arguments: null
+                created_at: 1794524506
+                updated_at: 1794524566
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow found with id 'flow_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections:
+    post:
+      tags:
+      - Flow connections
+      operationId: createFlowConnection
+      summary: Create flow connection
+      description: Creates an `http` or `postgres` connection. Names are unique.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowConnectionRequest'
+            example:
+              name: Shop API
+              type: http
+              http:
+                base_url: https://api.example.com
+                auth:
+                  type: bearer
+                  secret: <token>
+                headers:
+                  Accept: application/json
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowConnection'
+              example:
+                id: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+                object: flow_connection
+                name: Shop API
+                type: http
+                http:
+                  base_url: https://api.example.com
+                  auth:
+                    type: bearer
+                    secret_set: true
+                  headers:
+                    Accept: application/json
+                secret_set: true
+                created_at: 1794524506
+                updated_at: 1794524506
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The connection points to the Agent Server's own database (DATABASE_URL); flows cannot use it. Point
+                    it to another database.
+                  code: invalid_request
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: A flow connection named 'Shop API' already exists.
+                  code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - Flow connections
+      operationId: listFlowConnections
+      summary: List flow connections
+      description: Every connection, without secrets.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FlowConnection'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+                  object: flow_connection
+                  name: Shop API
+                  type: http
+                  http:
+                    base_url: https://api.example.com
+                    auth:
+                      type: bearer
+                      secret_set: true
+                    headers:
+                      Accept: application/json
+                  secret_set: true
+                  created_at: 1794524506
+                  updated_at: 1794524506
+                - id: fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                  object: flow_connection
+                  name: Shop database
+                  type: postgres
+                  postgres:
+                    host: db.example.com
+                    port: 5432
+                    database: shop
+                    username: reader
+                    ssl_mode: require
+                    secret_set: true
+                  secret_set: true
+                  created_at: 1794524506
+                  updated_at: 1794524506
+                first_id: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+                last_id: fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}:
+    get:
+      tags:
+      - Flow connections
+      operationId: getFlowConnection
+      summary: Get flow connection
+      description: One connection, without its secret.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowConnection'
+              example:
+                id: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+                object: flow_connection
+                name: Shop API
+                type: http
+                http:
+                  base_url: https://api.example.com
+                  auth:
+                    type: bearer
+                    secret_set: true
+                  headers:
+                    Accept: application/json
+                secret_set: true
+                created_at: 1794524506
+                updated_at: 1794524506
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow connection found with id 'fconn_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags:
+      - Flow connections
+      operationId: updateFlowConnection
+      summary: Update flow connection
+      description: Replaces the connection. Without `secret` (or `password`), the current one is kept. Flows using it see
+        the change on their next execution.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlowConnectionRequest'
+            example:
+              name: Shop API
+              type: http
+              http:
+                base_url: https://api.example.com/v2
+                auth:
+                  type: bearer
+                headers: {}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowConnection'
+              example:
+                id: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+                object: flow_connection
+                name: Shop API
+                type: http
+                http:
+                  base_url: https://api.example.com/v2
+                  auth:
+                    type: bearer
+                    secret_set: true
+                  headers: {}
+                secret_set: true
+                created_at: 1794524506
+                updated_at: 1794524506
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow connection found with id 'fconn_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - Flow connections
+      operationId: deleteFlowConnection
+      summary: Delete flow connection
+      description: Deletes a connection no flow uses, in the draft or in any version.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                id: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+                object: flow_connection
+                deleted: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow connection found with id 'fconn_nope'.
+                  code: not_found
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The connection is used by the flow(s) Order lookup; change them before deleting it.
+                  code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/test:
+    post:
+      tags:
+      - Flow connections
+      operationId: testFlowConnection
+      summary: Test flow connection
+      description: 'HTTP: a `GET` on `path`, with the same address checks as the node. Postgres: `select 1`. Returns the status
+        and the time, never the body or the secret.'
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                path:
+                  type: string
+                  description: 'HTTP only: path after the base URL.'
+            example:
+              path: /health
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlowConnectionTest'
+              example:
+                ok: true
+                status: 200
+                duration_ms: 174
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow connection found with id 'fconn_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /audit/events:
     get:
       tags:
@@ -4040,9 +5316,17 @@ components:
           - dynamic
           - system
           - internal
-          description: system tools run on the server; dynamic tools are executed by the client; internal tools (`generate_image`)
+          - flow
+          description: 'system tools run on the server; dynamic tools are executed by the client; internal tools (`generate_image`)
             run on the server and call a paid provider. They are listed only when configured (`AGENT_IMAGE_MODEL`), and assistants
-            get them only when they declare a function with that name.
+            get them only when they declare a function with that name. flow tools are published tool flows (`/flows`): the
+            server runs them for assistants that declare them, and they are changed only through `/flows`.'
+        flow_id:
+          type: string
+          description: 'Only for kind flow: the flow behind the tool.'
+        flow_version:
+          type: integer
+          description: 'Only for kind flow: the published version the model runs.'
     GenerateToolRequest:
       type: object
       properties:
@@ -4953,3 +6237,369 @@ components:
           type: boolean
         can_retry:
           type: boolean
+    FlowRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        trigger:
+          type: object
+          properties:
+            name:
+              type: string
+              description: 'The tool name the model calls: 1 to 64 letters, digits, ''_'' or ''-''.'
+            description:
+              type: string
+            parameters:
+              type: object
+              additionalProperties: true
+              description: 'JSON Schema of the arguments (type: object).'
+            position:
+              type: object
+          required:
+          - name
+        nodes:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              type:
+                type: string
+                enum:
+                - http-request
+                - postgres
+                - switch
+                - set
+                - tool-output
+              config:
+                type: object
+                additionalProperties: true
+                description: 'Per type. http-request: method, connection or url, path, headers, body, timeout_seconds. postgres:
+                  connection, sql (with :name), params (name → expression), read_only (default true). switch: property, mode
+                  (first or all), rules [{op, value, value2}]. set: operations [{op: set|delete, path, value}]. tool-output:
+                  path (default msg.payload).'
+              error_port:
+                type: boolean
+                description: 'Adds the error output: a failure goes out through it with msg.error.'
+              position:
+                type: object
+                description: '{x, y} on the editor canvas; the engine ignores it.'
+            required:
+            - id
+            - type
+        edges:
+          type: array
+          items:
+            type: object
+            properties:
+              source:
+                type: string
+                description: Node id, or trigger.
+              source_port:
+                type: string
+                description: '"0", "1"… (one per output; a Switch has one per rule) or "error".'
+              target:
+                type: string
+            required:
+            - source
+            - source_port
+            - target
+      required:
+      - trigger
+      - nodes
+      - edges
+    Flow:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+        name:
+          type: string
+        trigger:
+          type: object
+          properties:
+            name:
+              type: string
+              description: 'The tool name the model calls: 1 to 64 letters, digits, ''_'' or ''-''.'
+            description:
+              type: string
+            parameters:
+              type: object
+              additionalProperties: true
+              description: 'JSON Schema of the arguments (type: object).'
+            position:
+              type: object
+          required:
+          - name
+        nodes:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              type:
+                type: string
+                enum:
+                - http-request
+                - postgres
+                - switch
+                - set
+                - tool-output
+              config:
+                type: object
+                additionalProperties: true
+                description: 'Per type. http-request: method, connection or url, path, headers, body, timeout_seconds. postgres:
+                  connection, sql (with :name), params (name → expression), read_only (default true). switch: property, mode
+                  (first or all), rules [{op, value, value2}]. set: operations [{op: set|delete, path, value}]. tool-output:
+                  path (default msg.payload).'
+              error_port:
+                type: boolean
+                description: 'Adds the error output: a failure goes out through it with msg.error.'
+              position:
+                type: object
+                description: '{x, y} on the editor canvas; the engine ignores it.'
+            required:
+            - id
+            - type
+        edges:
+          type: array
+          items:
+            type: object
+            properties:
+              source:
+                type: string
+                description: Node id, or trigger.
+              source_port:
+                type: string
+                description: '"0", "1"… (one per output; a Switch has one per rule) or "error".'
+              target:
+                type: string
+            required:
+            - source
+            - source_port
+            - target
+        status:
+          type: string
+          enum:
+          - draft
+          - published
+        published_version:
+          type: integer
+          nullable: true
+        tool_name:
+          type: string
+        draft_changed:
+          type: boolean
+          description: The draft differs from the published version.
+        versions:
+          type: array
+          items:
+            type: object
+            properties:
+              version:
+                type: integer
+              published_at:
+                type: integer
+        last_test_arguments:
+          type: object
+          nullable: true
+        created_at:
+          type: integer
+        updated_at:
+          type: integer
+    FlowTestRequest:
+      type: object
+      properties:
+        arguments:
+          type: object
+          description: The tool arguments, checked against the trigger's schema.
+    FlowExecution:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+        flow_id:
+          type: string
+        flow_version:
+          description: The published version, or "draft" for a test.
+          oneOf:
+          - type: integer
+          - type: string
+        thread_id:
+          type: string
+          description: Only for a call from a conversation.
+        run_id:
+          type: string
+        tool_call_id:
+          type: string
+        status:
+          type: string
+          enum:
+          - success
+          - error
+          - limit
+        started_at:
+          type: integer
+        duration_ms:
+          type: integer
+        result:
+          type: string
+          description: What the model received, as JSON text.
+        error:
+          type: string
+        steps:
+          type: array
+          description: Only in the detail and the test. Input and output cut at 64 KB, secrets as ***.
+          items:
+            type: object
+            properties:
+              node_id:
+                type: string
+              node_type:
+                type: string
+              port:
+                type: string
+                nullable: true
+              input: {}
+              output: {}
+              duration_ms:
+                type: integer
+              error:
+                type: string
+    FlowConnectionRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Unique.
+        type:
+          type: string
+          enum:
+          - http
+          - postgres
+        http:
+          type: object
+          properties:
+            base_url:
+              type: string
+            auth:
+              type: object
+              properties:
+                type:
+                  type: string
+                  enum:
+                  - none
+                  - bearer
+                  - basic
+                  - header
+                username:
+                  type: string
+                  description: basic only.
+                header_name:
+                  type: string
+                  description: header only.
+                secret:
+                  type: string
+                  description: Token, password or header value. Write only; missing or empty keeps the current one.
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+        postgres:
+          type: object
+          properties:
+            host:
+              type: string
+            port:
+              type: integer
+            database:
+              type: string
+            username:
+              type: string
+            password:
+              type: string
+              description: Write only; missing or empty keeps the current one.
+            ssl_mode:
+              type: string
+              enum:
+              - disable
+              - require
+              - verify-full
+      required:
+      - name
+      - type
+    FlowConnection:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - http
+          - postgres
+        http:
+          type: object
+          properties:
+            base_url:
+              type: string
+            auth:
+              type: object
+              properties:
+                type:
+                  type: string
+                username:
+                  type: string
+                header_name:
+                  type: string
+                secret_set:
+                  type: boolean
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+        postgres:
+          type: object
+          properties:
+            host:
+              type: string
+            port:
+              type: integer
+            database:
+              type: string
+            username:
+              type: string
+            ssl_mode:
+              type: string
+            secret_set:
+              type: boolean
+        secret_set:
+          type: boolean
+        created_at:
+          type: integer
+        updated_at:
+          type: integer
+    FlowConnectionTest:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        status:
+          type: integer
+          description: HTTP status, for an http connection.
+        duration_ms:
+          type: integer
+        error:
+          type: string
+          description: Why it failed, without secrets.
