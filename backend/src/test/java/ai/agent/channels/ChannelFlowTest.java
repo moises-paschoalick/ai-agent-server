@@ -6,6 +6,7 @@ import ai.agent.support.FakeTelegram;
 import ai.agent.support.StubChatModel;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,7 @@ import static ai.agent.support.FakeTelegram.TOKEN;
 import static ai.agent.support.StubChatModel.call;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +47,14 @@ class ChannelFlowTest {
         registry.add("agent.data-dir", dataDir::toString);
     }
 
+    /** Deleting stops the bot, so no poller of this cached context keeps running into the next test classes. */
+    @AfterEach
+    void removeChannels() throws Exception {
+        for (Channel channel : store.channels()) {
+            mvc.perform(delete("/channels/{id}", channel.id())).andExpect(status().isOk());
+        }
+    }
+
     @AfterAll
     static void close() {
         telegram.close();
@@ -56,6 +66,8 @@ class ChannelFlowTest {
     private StubChatModel model;
     @Autowired
     private FlowService flows;
+    @Autowired
+    private ChannelStore store;
 
     private String postJson(String path, String json, Object... vars) throws Exception {
         return mvc.perform(post(path, vars).contentType(MediaType.APPLICATION_JSON).content(json)).andExpect(status().isOk())
@@ -86,6 +98,5 @@ class ChannelFlowTest {
 
         await().atMost(Duration.ofSeconds(8)).untilAsserted(() -> assertThat(telegram.sent).extracting(FakeTelegram.Sent::text)
                 .contains("Seu pedido foi enviado."));
-        mvc.perform(post("/channels/{id}/deactivate", channel)).andExpect(status().isOk());
     }
 }
