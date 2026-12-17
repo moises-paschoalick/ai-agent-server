@@ -826,7 +826,7 @@
                 "chat"
               ]
             },
-            "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).",
+            "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see `/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"conversation_id\": \"{{conversation_id}}\",\n  \"prompt\": \"How is the weather in Campinas?\"\n}",
@@ -858,7 +858,7 @@
                     "chat"
                   ]
                 },
-                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).",
+                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see `/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"conversation_id\": \"{{conversation_id}}\",\n  \"prompt\": \"How is the weather in Campinas?\"\n}",
@@ -900,7 +900,7 @@
                     "chat"
                   ]
                 },
-                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).",
+                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see `/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"conversation_id\": \"{{conversation_id}}\",\n  \"prompt\": \"How is the weather in Campinas?\"\n}",
@@ -942,7 +942,7 @@
                     "chat"
                   ]
                 },
-                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).",
+                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see `/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"conversation_id\": \"{{conversation_id}}\",\n  \"prompt\": \"How is the weather in Campinas?\"\n}",
@@ -984,7 +984,7 @@
                     "chat"
                   ]
                 },
-                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).",
+                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see `/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"conversation_id\": \"{{conversation_id}}\",\n  \"prompt\": \"How is the weather in Campinas?\"\n}",
@@ -1026,7 +1026,7 @@
                     "chat"
                   ]
                 },
-                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).",
+                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see `/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"conversation_id\": \"{{conversation_id}}\",\n  \"prompt\": \"Draw an orange cat\"\n}",
@@ -1068,7 +1068,7 @@
                     "chat"
                   ]
                 },
-                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).",
+                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see `/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"conversation_id\": \"{{conversation_id}}\",\n  \"prompt\": \"What is in this image?\",\n  \"images\": [\n    \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=\"\n  ]\n}",
@@ -1110,7 +1110,7 @@
                     "chat"
                   ]
                 },
-                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).",
+                "description": "Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see `/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"conversation_id\": \"{{conversation_id}}\",\n  \"prompt\": \"What is the total?\",\n  \"files\": [\n    {\n      \"name\": \"invoice.pdf\",\n      \"data\": \"data:application/pdf;base64,JVBERi0xLjQK...\"\n    }\n  ]\n}",
@@ -1752,6 +1752,156 @@
                 }
               ],
               "body": "[\n  {\n    \"conversation_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n    \"created_at\": 1794524506,\n    \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n    \"title\": \"How is the weather in Campinas?\",\n    \"message_count\": 4,\n    \"last_activity_at\": 1794524566,\n    \"contact\": null\n  }\n]"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "afde295d-fd98-5b73-8581-0d70246a9bd6",
+          "name": "List playground messages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/playground/messages?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "playground",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "assistant_id",
+                  "value": "",
+                  "description": "One assistant; `none` for messages without one.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "1 to 100, default 50.",
+                  "disabled": false
+                },
+                {
+                  "key": "before",
+                  "value": "",
+                  "description": "Cursor: the last run_id of the previous page.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
+          },
+          "response": [
+            {
+              "id": "ecfbd305-2943-566f-9b8a-9dc79f3bb98a",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/playground/messages?limit=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "playground",
+                    "messages"
+                  ],
+                  "query": [
+                    {
+                      "key": "assistant_id",
+                      "value": "",
+                      "description": "One assistant; `none` for messages without one.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "1 to 100, default 50.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "Cursor: the last run_id of the previous page.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"first_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"last_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"has_more\": false,\n  \"data\": [\n    {\n      \"run_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n      \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n      \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n      \"status\": \"completed\",\n      \"model\": \"openai:gpt-5.4-mini\",\n      \"created_at\": 1794524506,\n      \"completed_at\": 1794524509,\n      \"usage\": {\n        \"prompt_tokens\": 410,\n        \"completion_tokens\": 38,\n        \"total_tokens\": 448\n      },\n      \"last_error\": null,\n      \"incomplete_reason\": null,\n      \"input\": {\n        \"text\": \"Look up order A1002\",\n        \"input_truncated\": null,\n        \"images\": 0,\n        \"files\": 0\n      },\n      \"tools\": {\n        \"count\": 1,\n        \"failed\": 0,\n        \"names\": [\n          \"get_order\"\n        ]\n      },\n      \"answer\": \"Order A1002 was shipped yesterday.\"\n    }\n  ]\n}"
+            },
+            {
+              "id": "5b931c55-9d1d-5cff-9d77-c33c3845a403",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/playground/messages?limit=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "playground",
+                    "messages"
+                  ],
+                  "query": [
+                    {
+                      "key": "assistant_id",
+                      "value": "",
+                      "description": "One assistant; `none` for messages without one.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "1 to 100, default 50.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "Cursor: the last run_id of the previous page.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No playground run found with id 'run_x'.\",\n    \"code\": \"invalid_request\"\n  }\n}"
             }
           ],
           "event": [

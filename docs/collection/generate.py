@@ -264,6 +264,19 @@ SCHEMAS = {
                           "message_count": INT, "last_activity_at": INT,
                           "contact": {"anyOf": [obj({"channel_id": STR, "id": STR, "name": STR}), {"type": "null"}],
                                       "description": "The channel contact talking in the thread now; null when none."}}),
+    "PlaygroundMessage": obj({
+        "run_id": STR, "thread_id": STR, "assistant_id": NSTR,
+        "status": {**STR, "description": "Status of the run, as in `/v1` runs."},
+        "model": NSTR, "created_at": INT, "completed_at": {"type": "integer", "nullable": True, "description": "When it completed, failed or was cancelled."},
+        "usage": obj({"prompt_tokens": INT, "completion_tokens": INT, "total_tokens": INT}),
+        "last_error": {"anyOf": [obj({"code": STR, "message": STR}), {"type": "null"}]},
+        "incomplete_reason": NSTR,
+        "input": {"anyOf": [obj({"text": {**STR, "description": "Up to 2000 characters."},
+                                 "input_truncated": {"type": "boolean", "nullable": True}, "images": INT, "files": INT}),
+                            {"type": "null"}], "description": "The user message that started the run; null when the thread was deleted."},
+        "tools": obj({"count": INT, "failed": {**INT, "description": "Flows that ended in error, system tools that answered an error and tools never run."},
+                      "names": {"type": "array", "items": STR}}),
+        "answer": {**NSTR, "description": "Start of the answer (up to 300 characters)."}}),
     "MessageText": obj({"message": STR}),
     "ModelValue": obj({"model": STR}, ["model"]),
     "Model": obj({
@@ -777,7 +790,9 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
         dict(id="chat", name="Send message", method="POST", path="/chat",
              desc="Sends the user's message and answers with the model's reply, or with a client tool call. "
                   "With `assistant_id`, the assistant's model, instructions and tools answer; without it, "
-                  "the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).",
+                  "the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). "
+                  "Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see "
+                  "`/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.",
              body={"conversation_id": "{{conversation_id}}", "prompt": "What is 17 * 23?"},
              postman_body={"conversation_id": "{{conversation_id}}", "prompt": "How is the weather in Campinas?"},
              body_schema=S("ChatRequest"),
@@ -799,6 +814,21 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
                               {"type": "message", "content": "The total is $382.50.",
                                "metadata": {"latency_ms": 1320, "ttft_ms": 1180, "total_tokens": 240, "model": "gpt-5.4-mini-2026-03-17"}})],
              save_tool_call=True),
+        dict(id="listPlaygroundMessages", name="List playground messages", method="GET", path="/playground/messages",
+             desc="The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called "
+                  "(how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.",
+             query=[("assistant_id", "string", "One assistant; `none` for messages without one.", None),
+                    ("limit", "integer", "1 to 100, default 50.", "50"),
+                    ("before", "string", "Cursor: the last run_id of the previous page.", None)],
+             responses=[ok(list_of("PlaygroundMessage"), {"object": "list", "first_id": RUN_ID, "last_id": RUN_ID, "has_more": False, "data": [{
+                 "run_id": RUN_ID, "thread_id": THREAD_ID, "assistant_id": ASST_ID, "status": "completed",
+                 "model": "openai:gpt-5.4-mini", "created_at": T0, "completed_at": T0 + 3,
+                 "usage": {"prompt_tokens": 410, "completion_tokens": 38, "total_tokens": 448},
+                 "last_error": None, "incomplete_reason": None,
+                 "input": {"text": "Look up order A1002", "input_truncated": None, "images": 0, "files": 0},
+                 "tools": {"count": 1, "failed": 0, "names": ["get_order"]},
+                 "answer": "Order A1002 was shipped yesterday."}]}),
+                        e400(err("No playground run found with id 'run_x'.", "invalid_request"))]),
         dict(id="chatStream", name="Send message (streaming)", method="POST", path="/chat",
              desc="Same as above with `\"stream\": true`: the answer is `text/event-stream`. Each `delta` event "
                   "carries a piece of text; the stream ends with exactly one `message`, `tool_call` or `error` "
@@ -1492,7 +1522,7 @@ POSTMAN_ORDER = [
     ("Health and diagnostics", ["health", "jokeGet", "jokePost"]),
     ("Settings", ["listModels", "listAudioModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
     ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "getMedia",
-                         "listSyncThreads", "listThreadSummaries", "deleteSyncThread"]),
+                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "deleteSyncThread"]),
     ("Tools catalog", ["listTools", "generateTool", "createTool", "getTool", "updateTool"]),
     ("Models (/v1)", ["listModelsV1"]),
     ("Assistants (/v1)", ["createAssistant", "listAssistants", "getAssistant", "updateAssistant"]),
