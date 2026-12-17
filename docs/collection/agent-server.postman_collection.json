@@ -4451,6 +4451,186 @@
           ]
         },
         {
+          "id": "5c05af16-e20a-5040-895f-7cb1713b4ed4",
+          "name": "List run steps",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/threads/{{thread_id}}/runs/{{run_id}}/steps?limit=20&order=desc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "threads",
+                "{{thread_id}}",
+                "runs",
+                "{{run_id}}",
+                "steps"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "1 to 100, default 20.",
+                  "disabled": false
+                },
+                {
+                  "key": "order",
+                  "value": "desc",
+                  "description": "desc (default) or asc, by creation time.",
+                  "disabled": false
+                },
+                {
+                  "key": "after",
+                  "value": "",
+                  "description": "Cursor: id to start after.",
+                  "disabled": true
+                },
+                {
+                  "key": "before",
+                  "value": "",
+                  "description": "Cursor: id to end before.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output) and a `message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and the kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log."
+          },
+          "response": [
+            {
+              "id": "3f261e97-f2cf-5f4e-b183-a8857cfbbb5c",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/threads/{{thread_id}}/runs/{{run_id}}/steps?limit=20&order=desc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "threads",
+                    "{{thread_id}}",
+                    "runs",
+                    "{{run_id}}",
+                    "steps"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "description": "1 to 100, default 20.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "order",
+                      "value": "desc",
+                      "description": "desc (default) or asc, by creation time.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "after",
+                      "value": "",
+                      "description": "Cursor: id to start after.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "Cursor: id to end before.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output) and a `message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and the kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"step_msg_2\",\n      \"object\": \"thread.run.step\",\n      \"created_at\": 1794524506,\n      \"run_id\": \"run_1\",\n      \"thread_id\": \"thread_1\",\n      \"assistant_id\": \"asst_1\",\n      \"type\": \"tool_calls\",\n      \"status\": \"completed\",\n      \"completed_at\": 1794524506,\n      \"step_details\": {\n        \"type\": \"tool_calls\",\n        \"tool_calls\": [\n          {\n            \"id\": \"call_1\",\n            \"type\": \"function\",\n            \"function\": {\n              \"name\": \"consultar_pedido\",\n              \"arguments\": \"{\\\"id\\\":\\\"A-1001\\\"}\",\n              \"output\": \"{\\\"status\\\":\\\"enviado\\\"}\"\n            },\n            \"kind\": \"flow\",\n            \"duration_ms\": 95,\n            \"flow_execution\": {\n              \"flow_id\": \"flow_1\",\n              \"id\": \"fexec_1\",\n              \"status\": \"success\",\n              \"duration_ms\": 95\n            }\n          }\n        ]\n      },\n      \"model\": \"openai:gpt-4.1-mini\",\n      \"usage\": {\n        \"prompt_tokens\": 410,\n        \"completion_tokens\": 22,\n        \"total_tokens\": 432\n      },\n      \"latency_ms\": 820\n    }\n  ],\n  \"first_id\": \"step_msg_2\",\n  \"last_id\": \"step_msg_2\",\n  \"has_more\": false\n}"
+            },
+            {
+              "id": "2cd1c2dc-b458-5e9d-9a11-ff05bc4c2bf0",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/threads/{{thread_id}}/runs/{{run_id}}/steps?limit=20&order=desc",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "threads",
+                    "{{thread_id}}",
+                    "runs",
+                    "{{run_id}}",
+                    "steps"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20",
+                      "description": "1 to 100, default 20.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "order",
+                      "value": "desc",
+                      "description": "desc (default) or asc, by creation time.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "after",
+                      "value": "",
+                      "description": "Cursor: id to start after.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "Cursor: id to end before.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output) and a `message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and the kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No run found with id 'run_nope'.\",\n    \"type\": \"invalid_request_error\",\n    \"param\": null,\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "id": "2e1136d6-1d8c-5c2a-ac72-c6d4389b0fc5",
           "name": "Create thread and run",
           "request": {

@@ -88,7 +88,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 6. **Assistants (/v1)**: Create assistant → List assistants → Get assistant → Update assistant
 7. **Threads (/v1)**: Create thread → Get thread → Update thread
 8. **Messages (/v1)**: Add message → List messages → Get message
-9. **Runs (/v1)**: Create run → Get run (poll) → Submit tool outputs → List runs → Create thread and run → Cancel run
+9. **Runs (/v1)**: Create run → Get run (poll) → Submit tool outputs → List runs → List run steps → Create thread and run → Cancel run
 10. **Tool flows**: Create flow → List flows → Get flow → Update flow → Test flow → Publish flow → List flow executions → Get flow execution → Unpublish flow → Delete flow
 11. **Audit**: List audit events → Usage costs
 12. **Cleanup**: Delete thread → Delete assistant → Delete tool
@@ -253,6 +253,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs` | List runs |
 | Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs/{runId}` | Get run (poll) |
 | Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/submit_tool_outputs` | Submit tool outputs |
+| Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs/{runId}/steps` | List run steps |
 | Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/cancel` | Cancel run |
 | Channels | `POST` | `/channels` | Create channel |
 | Channels | `GET` | `/channels` | List channels |
@@ -3283,7 +3284,104 @@ In Postman, the test script polls the run every 2 s (up to ~40 s) until it leave
 }
 ```
 
-### 15.6 Cancel run
+### 15.6 List run steps
+
+`GET /v1/threads/{threadId}/runs/{runId}/steps` · requires `Authorization: Bearer`
+
+What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output) and a `message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and the kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+| `runId` | `{{run_id}}` | Run id (run_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `limit` | integer | 1 to 100, default 20. |
+| `order` | string | desc (default) or asc, by creation time. |
+| `after` | string | Cursor: id to start after. |
+| `before` | string | Cursor: id to end before. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/steps?limit=20&order=desc" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "step_msg_2",
+      "object": "thread.run.step",
+      "created_at": 1794524506,
+      "run_id": "run_1",
+      "thread_id": "thread_1",
+      "assistant_id": "asst_1",
+      "type": "tool_calls",
+      "status": "completed",
+      "completed_at": 1794524506,
+      "step_details": {
+        "type": "tool_calls",
+        "tool_calls": [
+          {
+            "id": "call_1",
+            "type": "function",
+            "function": {
+              "name": "consultar_pedido",
+              "arguments": "{\"id\":\"A-1001\"}",
+              "output": "{\"status\":\"enviado\"}"
+            },
+            "kind": "flow",
+            "duration_ms": 95,
+            "flow_execution": {
+              "flow_id": "flow_1",
+              "id": "fexec_1",
+              "status": "success",
+              "duration_ms": 95
+            }
+          }
+        ]
+      },
+      "model": "openai:gpt-4.1-mini",
+      "usage": {
+        "prompt_tokens": 410,
+        "completion_tokens": 22,
+        "total_tokens": 432
+      },
+      "latency_ms": 820
+    }
+  ],
+  "first_id": "step_msg_2",
+  "last_id": "step_msg_2",
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No run found with id 'run_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 15.7 Cancel run
 
 `POST /v1/threads/{threadId}/runs/{runId}/cancel` · requires `Authorization: Bearer`
 

@@ -2470,6 +2470,131 @@ paths:
                   code: invalid_request
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /v1/threads/{threadId}/runs/{runId}/steps:
+    get:
+      tags:
+      - Runs (/v1)
+      operationId: listRunSteps
+      summary: List run steps
+      description: 'What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output)
+        and a `message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and
+        the kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log.'
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      - name: runId
+        in: path
+        required: true
+        description: Run id (run_...).
+        schema:
+          type: string
+        example: run_Po2cKgF1BotHLiThX1gkBi1w
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100, default 20.
+        schema:
+          type: integer
+        example: 20
+      - name: order
+        in: query
+        required: false
+        description: desc (default) or asc, by creation time.
+        schema:
+          type: string
+        example: desc
+      - name: after
+        in: query
+        required: false
+        description: 'Cursor: id to start after.'
+        schema:
+          type: string
+      - name: before
+        in: query
+        required: false
+        description: 'Cursor: id to end before.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RunStep'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: step_msg_2
+                  object: thread.run.step
+                  created_at: 1794524506
+                  run_id: run_1
+                  thread_id: thread_1
+                  assistant_id: asst_1
+                  type: tool_calls
+                  status: completed
+                  completed_at: 1794524506
+                  step_details:
+                    type: tool_calls
+                    tool_calls:
+                    - id: call_1
+                      type: function
+                      function:
+                        name: consultar_pedido
+                        arguments: '{"id":"A-1001"}'
+                        output: '{"status":"enviado"}'
+                      kind: flow
+                      duration_ms: 95
+                      flow_execution:
+                        flow_id: flow_1
+                        id: fexec_1
+                        status: success
+                        duration_ms: 95
+                  model: openai:gpt-4.1-mini
+                  usage:
+                    prompt_tokens: 410
+                    completion_tokens: 22
+                    total_tokens: 432
+                  latency_ms: 820
+                first_id: step_msg_2
+                last_id: step_msg_2
+                has_more: false
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No run found with id 'run_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /v1/threads/{threadId}/runs/{runId}/cancel:
     post:
       tags:
@@ -7265,6 +7390,107 @@ components:
             the SQL goes as it is, so ? and : are plain text. A :name without a value answers 400.'
       required:
       - sql
+    RunStepToolCall:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+          - function
+        function:
+          type: object
+          properties:
+            name:
+              type: string
+            arguments:
+              type: string
+            output:
+              type: string
+              description: Absent while a client tool has no result. Cut at 16 000 characters.
+            output_truncated:
+              type: boolean
+        kind:
+          type: string
+          enum:
+          - flow
+          - client
+          - system
+          - internal
+          - unknown
+          description: 'Server field: who ran the tool.'
+        duration_ms:
+          type: integer
+          description: Server field.
+        flow_execution:
+          type: object
+          properties:
+            flow_id:
+              type: string
+            id:
+              type: string
+            status:
+              type: string
+            duration_ms:
+              type: integer
+          description: 'Server field, for a flow tool: GET /flows/{flow_id}/executions/{id} has the node steps.'
+    RunStep:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+          - thread.run.step
+        created_at:
+          type: integer
+        run_id:
+          type: string
+        thread_id:
+          type: string
+        assistant_id:
+          type: string
+        type:
+          type: string
+          enum:
+          - tool_calls
+          - message_creation
+        status:
+          type: string
+          description: in_progress while a tool has no result, else completed.
+        completed_at:
+          type: integer
+        step_details:
+          type: object
+          properties:
+            type:
+              type: string
+            tool_calls:
+              type: array
+              items:
+                $ref: '#/components/schemas/RunStepToolCall'
+            message_creation:
+              type: object
+              properties:
+                message_id:
+                  type: string
+        model:
+          type: string
+          description: 'Server field: the model call that made the step.'
+        usage:
+          type: object
+          properties:
+            prompt_tokens:
+              type: integer
+            completion_tokens:
+              type: integer
+            total_tokens:
+              type: integer
+        latency_ms:
+          type: integer
+          description: Server field.
     DbQueryResult:
       type: object
       properties:
