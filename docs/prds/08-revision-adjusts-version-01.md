@@ -27,8 +27,8 @@ As [prioridades de segurança](#3-prioridades-de-segurança) juntam a revisão c
 | Uma variável só no lugar de `AGENT_API_KEYS` e `AGENT_API_KEY`, que repetem o valor | [04](04-zero-config-secrets.md) e [09](09-clearer-env.md) | a repetição saiu na 04; o nome parecido vira `AGENT_PLAYGROUND_KEY` na 09 (proposta) |
 | Definir a chave da OpenAI pelo front | [05](05-provider-keys-in-ui.md) | proposta |
 | Trocar as portas do front e do backend, sem deixar as padrão | [06](06-default-ports.md) | proposta |
-| Onboarding com IA, que gera o assistant | [07](07-assistant-onboarding.md) | proposta |
-| Trocar o "Sem assistant (global)", que confunde, por um assistant de exemplo no onboarding | [07](07-assistant-onboarding.md) | proposta |
+| Onboarding com IA, que gera o assistant | [07](07-assistant-onboarding.md) | implementado na branch `feat/assistant-onboarding`; falta conferir no navegador |
+| Trocar o "Sem assistant (global)", que confunde, por um assistant de exemplo no onboarding | [07](07-assistant-onboarding.md) | fica para a mudança seguinte à 07 |
 
 A correção do Windows está no commit `0f7aa1d`: `.gitattributes` com LF para `.sh` e `.template`, remoção de CRLF nos Dockerfiles e o nginx resolvendo o backend a cada requisição.
 
