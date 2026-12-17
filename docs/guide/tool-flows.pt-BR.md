@@ -12,7 +12,7 @@ Os fluxos são montados na tela do canal: abra **Channels**, clique em **2. Run*
 
 | Nó | O que faz | Saída |
 | --- | --- | --- |
-| **Tool** (gatilho) | A function que o modelo vê: nome, descrição e argumentos. Todo fluxo tem um | `msg.payload` = os argumentos, já conferidos pelo schema |
+| **Tool (input)** (gatilho) | A function que o modelo vê: nome, descrição e argumentos. Todo fluxo tem um | `msg.payload` = os argumentos, já conferidos pelo schema |
 | **HTTP request** | `GET`, `POST`, `PUT` ou `DELETE` numa URL ou no caminho de uma conexão, com headers, corpo e timeout | `msg.statusCode`, `msg.headers`, `msg.payload` (JSON quando a resposta é JSON). Um 4xx ou 5xx não é erro |
 | **Postgres** | Executa um SQL com parâmetros nomeados (`:id`) numa conexão. Somente leitura por padrão | `msg.payload` = lista de linhas, `msg.rowCount`, `msg.truncated` |
 | **Switch** | Compara uma propriedade com regras em ordem, uma saída por regra: `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `between`, `in`, `contains`, `regex`, `isEmpty`, `isNotEmpty`, `isType` e `else` (a última). A primeira que casar ou todas | o mesmo `msg`, na saída da regra |
@@ -84,6 +84,40 @@ where id = upper(:pedido_id)
 com o parâmetro `pedido_id` ← `{{msg.payload.pedido_id}}`. O valor vai ao banco como parâmetro, nunca colado no SQL, e um SQL com `{{` é recusado ao salvar. O Switch olha `msg.rowCount` (`eq 0` → "não encontrado", `else` → Tool output com o caminho `msg.payload[0]`).
 
 Números vêm como números JSON, datas como texto ISO 8601, `json` e `jsonb` como objetos. **Read only** vem ligado: a consulta roda numa transação somente leitura, e um `insert`, `update` ou `delete` falha e vai para a porta de erro. Desligue só nos nós que precisam gravar.
+
+Para ver as tabelas e testar o SELECT antes de escrever o nó, use o [visualizador de tabelas](#visualizador-de-tabelas).
+
+## Visualizador de tabelas
+
+Clicar em **2. Run** num canal abre o espaço de trabalho da run: uma aba **Assistant & threads**, uma aba por fluxo do assistant (trocar de aba mantém as alterações não salvas, marcadas com um ponto) e uma aba **Databases** com as tabelas das conexões Postgres que os fluxos usam, para escrever o SQL de um nó sem outra ferramenta. Databases é só leitura e aparece só com os fluxos ligados.
+
+- **A árvore:** cada conexão abre nos seus schemas e tabelas (tabelas, views, views materializadas e tabelas externas), só as que o usuário da conexão pode ler. **New connection** cria uma aqui; os fluxos também a veem.
+- **Structure:** colunas com tipo, null, default e chave primária, chaves estrangeiras e índices.
+- **Data:** páginas de 50 linhas, ordenadas por um clique no cabeçalho (a chave primária desempata), com filtros por coluna (`=`, `≠`, `<`, `≤`, `>`, `≥`, `contains`, `is null`, `is not null`). A contagem de linhas é a estimativa do planner; **Exact count** roda um `count(*)` sob o statement timeout. Uma célula com mais de 10 000 caracteres vem cortada, marcada com `…`; um clique mostra o que chegou, com o JSON formatado.
+- **Copy as query:** copia o SELECT do que está na tela no formato do nó, com cada valor de filtro como `:parâmetro`, pronto para colar num nó Postgres.
+- **SQL:** ao lado da conexão, um editor para um `SELECT`, `WITH`, `TABLE`, `VALUES`, `EXPLAIN` ou `SHOW` (Ctrl/⌘+Enter roda). Qualquer outra coisa, ou dois comandos, é recusado antes de chegar ao banco, e a consulta roda numa transação somente leitura de todo jeito, com o mesmo timeout e limite de linhas do nó.
+- **A partir do nó:** **View tables**, abaixo da conexão de um nó Postgres, mostra a aba Databases nessa conexão; o fluxo continua aberto na aba dele.
+
+O visualizador tem um pool próprio (uma conexão por conexão de banco) e limpa a sessão depois de cada SQL do editor, então um `SET` ali nunca chega aos fluxos. Cada leitura é um evento `db_query` em `GET /audit/events`, com a conexão, a tabela e o número de linhas, nunca o SQL, os valores dos filtros ou os dados.
+
+## Conectar ao Supabase
+
+1. No painel do Supabase, abra **Connect** e copie a URI do **Session pooler** (`postgresql://postgres.<ref>:[PASSWORD]@aws-0-<região>.pooler.supabase.com:5432/postgres`). O host direto `db.<ref>.supabase.co` é só IPv6, a não ser que o projeto tenha o add-on de IPv4, e muitos servidores não têm IPv6.
+2. No formulário da conexão, clique em **Supabase** (preenche o pooler, a porta 5432 e o SSL `require`) ou cole a URI em **Paste connection string**: ela é separada nos campos, a senha vai para o campo de senha e a URI não é guardada.
+3. **Test** e salve.
+
+**Transaction pooler (6543):** ele divide as conexões entre os clientes, então quebra os prepared statements no servidor. Colar uma URI na porta 6543 marca **Transaction pooler** (`transaction_pooler: true`), e o driver passa a mandar cada consulta sem prepará-la. Marque à mão para um PgBouncer em modo transação em outro lugar.
+
+**Um papel só de leitura:** em vez de `postgres`, dê aos fluxos um papel que só lê o que eles precisam. No SQL editor do Supabase:
+
+```sql
+create role agent_reader login password 'uma-senha-longa-e-aleatoria';
+grant usage on schema public to agent_reader;
+grant select on public.pedidos, public.clientes to agent_reader;
+alter role agent_reader set default_transaction_read_only = on;
+```
+
+O usuário no pooler fica `agent_reader.<ref>`. O Row Level Security vale para esse papel como para qualquer outro: dê políticas a ele, ou `bypassrls` só se ele precisar ver todas as linhas.
 
 ## Publicação, versões e o assistant
 

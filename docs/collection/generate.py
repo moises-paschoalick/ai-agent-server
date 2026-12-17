@@ -175,6 +175,13 @@ AUDIT_EVENT = {"id": 136, "at": "2026-11-12T18:04:44.145Z", "type": "llm_call", 
                "prompt_tokens": 1547, "completion_tokens": 30, "total_tokens": 1577, "tool_name": None,
                "outcome": "message", "error_code": None, "detail": {},
                "cost_usd": 0.0004318, "input_cost_usd": 0.00038675, "output_cost_usd": 0.000045}
+DB_QUERY_EVENT = {"id": 141, "at": "2026-11-12T18:06:02.311Z", "type": "db_query", "thread_id": None, "run_id": None,
+                  "assistant_id": None, "api_key_hash": "77a5efc608e0", "model": None, "latency_ms": 4, "ttft_ms": None,
+                  "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "tool_name": None,
+                  "outcome": "success", "error_code": None,
+                  "detail": {"connection_id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s", "kind": "rows", "schema": "public",
+                             "table": "orders", "rows": 50},
+                  "cost_usd": None, "input_cost_usd": None, "output_cost_usd": None}
 
 # 1x1 PNG, the smallest valid image for the examples
 MEDIA_ID = "med_4fGh7KlPq2RtVwXy9ZaBc3De"
@@ -550,7 +557,8 @@ FCONN_HTTP = {"id": FCONN_ID, "object": "flow_connection", "name": "Shop API", "
               "http": {"base_url": "https://api.example.com", "auth": {"type": "bearer", "secret_set": True}, "headers": {"Accept": "application/json"}},
               "secret_set": True, "created_at": T0, "updated_at": T0}
 FCONN_PG = {"id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s", "object": "flow_connection", "name": "Shop database", "type": "postgres",
-            "postgres": {"host": "db.example.com", "port": 5432, "database": "shop", "username": "reader", "ssl_mode": "require", "secret_set": True},
+            "postgres": {"host": "db.example.com", "port": 5432, "database": "shop", "username": "reader", "ssl_mode": "require",
+                         "provider": "postgres", "transaction_pooler": False, "secret_set": True},
             "secret_set": True, "created_at": T0, "updated_at": T0}
 _node = obj({"id": STR, "type": {"type": "string", "enum": ["http-request", "postgres", "switch", "set", "tool-output"]},
              "config": {"type": "object", "additionalProperties": True,
@@ -575,7 +583,11 @@ _conn_fields = {
                  "headers": {"type": "object", "additionalProperties": {"type": "string"}}}),
     "postgres": obj({"host": STR, "port": INT, "database": STR, "username": STR,
                      "password": {**STR, "description": "Write only; missing or empty keeps the current one."},
-                     "ssl_mode": {"type": "string", "enum": ["disable", "require", "verify-full"]}})}
+                     "ssl_mode": {"type": "string", "enum": ["disable", "require", "verify-full"]},
+                     "provider": {"type": "string", "enum": ["postgres", "supabase"],
+                                  "description": "Only for the screen (icon and hints); default postgres."},
+                     "transaction_pooler": {**BOOL, "description": "Behind a pooler in transaction mode (Supabase on 6543, PgBouncer): "
+                                                                   "the driver uses no server-side prepared statements. Default false."}})}
 SCHEMAS.update({
     "FlowRequest": obj(_flow_fields, ["trigger", "nodes", "edges"]),
     "Flow": obj({"id": STR, "object": STR, **_flow_fields,
@@ -599,8 +611,47 @@ SCHEMAS.update({
     "FlowConnection": obj({"id": STR, "object": STR, "name": STR, "type": {"type": "string", "enum": ["http", "postgres"]},
                            "http": obj({"base_url": STR, "auth": obj({"type": STR, "username": STR, "header_name": STR, "secret_set": BOOL}),
                                         "headers": {"type": "object", "additionalProperties": {"type": "string"}}}),
-                           "postgres": obj({"host": STR, "port": INT, "database": STR, "username": STR, "ssl_mode": STR, "secret_set": BOOL}),
+                           "postgres": obj({"host": STR, "port": INT, "database": STR, "username": STR, "ssl_mode": STR,
+                                            "provider": STR, "transaction_pooler": BOOL, "secret_set": BOOL}),
                            "secret_set": BOOL, "created_at": INT, "updated_at": INT}),
+    "DbFilter": obj({"column": {**STR, "description": "A column of the table, as the catalog names it."},
+                     "op": {"type": "string", "enum": ["eq", "neq", "lt", "lte", "gt", "gte", "contains", "is_null", "not_null"],
+                            "description": "contains: part of the value as text, case ignored, % and _ taken literally."},
+                     "value": {"description": "Sent as a parameter, typed by the column. Not used by is_null and not_null."}},
+                    ["column", "op"]),
+    "DbTable": obj({"name": STR, "kind": {"type": "string", "enum": ["table", "view", "materialized_view", "foreign_table"]},
+                    "estimated_rows": {**INT, "nullable": True, "description": "From the planner statistics; null for a view "
+                                                                                  "or a table never analyzed."}}),
+    "DbStructure": obj({"object": STR, "schema": STR, "name": STR, "kind": STR, "estimated_rows": {**INT, "nullable": True},
+                        "columns": {"type": "array", "items": obj({"name": STR, "type": STR, "nullable": BOOL, "default": NSTR,
+                                                                   "primary_key": BOOL})},
+                        "foreign_keys": {"type": "array", "items": obj({"name": STR, "columns": {"type": "array", "items": STR},
+                                                                        "ref_schema": STR, "ref_table": STR,
+                                                                        "ref_columns": {"type": "array", "items": STR}})},
+                        "indexes": {"type": "array", "items": obj({"name": STR, "columns": {"type": "array", "items": STR},
+                                                                   "unique": BOOL, "primary": BOOL})}}),
+    "DbRowsRequest": obj({"limit": {**INT, "description": "1 to 200, default 50."}, "offset": {**INT, "description": "Default 0."},
+                          "order_by": {**STR, "description": "A column; default: the primary key."},
+                          "direction": {"type": "string", "enum": ["asc", "desc"]},
+                          "filters": {"type": "array", "items": S("DbFilter"), "description": "Combined with AND."}}),
+    "DbCell": obj({"row": INT, "column": STR}),
+    "DbRows": obj({"object": STR, "columns": {"type": "array", "items": STR},
+                   "rows": {"type": "array", "items": {"type": "object"}, "description": "One object per row, by column name. "
+                            "Numbers, booleans, JSON and arrays keep their JSON type; dates, UUIDs and bytea (base64) come as text."},
+                   "limit": INT, "offset": INT, "has_more": BOOL,
+                   "truncated_cells": {"type": "array", "items": S("DbCell"), "description": "Cells cut at 10 000 characters."},
+                   "duration_ms": INT}),
+    "DbCountRequest": obj({"filters": {"type": "array", "items": S("DbFilter")}}),
+    "DbCount": obj({"object": STR, "count": INT, "duration_ms": INT}),
+    "DbQueryRequest": obj({"sql": {**STR, "description": "One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW."},
+                           "params": {"type": "object", "additionalProperties": STR,
+                                      "description": "Values for the :name parameters of the SQL, sent as parameters as a Postgres node does. "
+                                                     "Without it the SQL goes as it is, so ? and : are plain text. A :name without a value answers 400."}},
+                          ["sql"]),
+    "DbQueryResult": obj({"object": STR, "columns": {"type": "array", "items": STR, "description": "A repeated name gets a suffix: id_2."},
+                          "rows": {"type": "array", "items": {"type": "object"}},
+                          "truncated": {**BOOL, "description": "Cut at AGENT_FLOWS_POSTGRES_MAX_ROWS rows or AGENT_FLOWS_MAX_MSG_BYTES."},
+                          "truncated_cells": {"type": "array", "items": S("DbCell")}, "duration_ms": INT}),
     "FlowConnectionTest": obj({"ok": BOOL, "status": {**INT, "description": "HTTP status, for an http connection."},
                                "duration_ms": INT, "error": {**STR, "description": "Why it failed, without secrets."}}),
 })
@@ -622,6 +673,8 @@ PATH_VARS = {
     "flowId": ("flow_id", "Flow id (flow_...)."),
     "executionId": ("execution_id", "Flow execution id (fexec_...)."),
     "connectionId": ("flow_connection_id", "Flow connection id (fconn_...)."),
+    "schema": ("db_schema", "Schema name, as the catalog has it (e.g. public)."),
+    "table": ("db_table", "Table or view name, as the catalog has it (case matters)."),
     "mediaId": ("media_id", "Media id (med_...), the last segment of a `/media/{id}` path of the history."),
 }
 PAGINATION = [
@@ -640,6 +693,15 @@ def ok(schema, example, status="200", desc="OK", content_type="application/json"
 
 def e400(example, v1=False):
     return {"status": "400", "desc": "Invalid request", "schema": S("V1Error" if v1 else "Error"), "example": example}
+
+
+def plain_list(items):
+    """The lists of the table viewer: no ids, so no cursors."""
+    return {"object": "list", "data": items, "first_id": None, "last_id": None, "has_more": False}
+
+
+def e404x(example):
+    return {"status": "404", "desc": "Not found", "schema": S("Error"), "example": example}
 
 
 def e404(what, v1=False):
@@ -1096,16 +1158,72 @@ to the server's own database is refused. The HTTP node only calls public address
              responses=[ok(S("Deleted"), {"id": FCONN_ID, "object": "flow_connection", "deleted": True}), E404_FCONN,
                         e409(err("The connection is used by the flow(s) Order lookup; change them before deleting it.", "conflict"))]),
     ]),
+    ("Table viewer", "Read-only view of the tables of a `postgres` flow connection: catalog, rows, count and one read "
+                     "statement. Every query runs in a read-only transaction with the statement timeout, on a pool of its own; "
+                     "names come from the catalog, filter values go as parameters, and the server's own database is refused. "
+                     "Each read of data is audited as `db_query`, without the rows, the filter values or the SQL. Off (404) "
+                     "with `AGENT_FLOWS_ENABLED=false`.", [
+        dict(id="listDbSchemas", name="List schemas", method="GET", path="/flow-connections/{connectionId}/schemas",
+             desc="The schemas the connection's user can use, without `pg_catalog`, `information_schema` and the temporary ones.",
+             responses=[ok(list_of(obj({"name": STR})), plain_list([{"name": "public"}, {"name": "sales"}])),
+                        e400(err("Only Postgres connections have tables; 'Shop API' is an http connection.", "invalid_request")),
+                        E404_FCONN]),
+        dict(id="listDbTables", name="List tables", method="GET", path="/flow-connections/{connectionId}/schemas/{schema}/tables",
+             desc="Tables, views and materialized views of the schema that the user can read.",
+             responses=[ok(list_of(S("DbTable")), plain_list([{"name": "customers", "kind": "table", "estimated_rows": 2},
+                                                           {"name": "open_orders", "kind": "view", "estimated_rows": None},
+                                                           {"name": "orders", "kind": "table", "estimated_rows": 1204}])),
+                        e404x(err("No schema 'nope' visible to the connection's user.", "not_found"))]),
+        dict(id="getDbTable", name="Get table structure", method="GET",
+             path="/flow-connections/{connectionId}/schemas/{schema}/tables/{table}",
+             desc="Columns in table order, foreign keys and indexes.",
+             responses=[ok(S("DbStructure"), {"object": "table", "schema": "public", "name": "orders", "kind": "table", "estimated_rows": 1204,
+                                              "columns": [{"name": "id", "type": "integer", "nullable": False, "default": None, "primary_key": True},
+                                                          {"name": "customer_id", "type": "integer", "nullable": True, "default": None, "primary_key": False},
+                                                          {"name": "status", "type": "text", "nullable": True, "default": "'new'::text", "primary_key": False}],
+                                              "foreign_keys": [{"name": "orders_customer_id_fkey", "columns": ["customer_id"],
+                                                                "ref_schema": "public", "ref_table": "customers", "ref_columns": ["id"]}],
+                                              "indexes": [{"name": "orders_pkey", "columns": ["id"], "unique": True, "primary": True}]}),
+                        e404x(err("No table or view 'nope' in schema 'public' visible to the connection's user.", "not_found"))]),
+        dict(id="listDbRows", name="List rows", method="POST",
+             path="/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows",
+             desc="A page of rows, ordered by `order_by` or the primary key, with simple filters. For the next page, add "
+                  "the number of rows received to `offset`.",
+             body={"limit": 50, "offset": 0, "order_by": "id", "direction": "desc", "filters": [{"column": "status", "op": "eq", "value": "paid"}]},
+             body_schema=S("DbRowsRequest"),
+             responses=[ok(S("DbRows"), {"object": "rows", "columns": ["id", "customer_id", "status"],
+                                         "rows": [{"id": 1204, "customer_id": 2, "status": "paid"}, {"id": 1201, "customer_id": 1, "status": "paid"}],
+                                         "limit": 50, "offset": 0, "has_more": False, "truncated_cells": [], "duration_ms": 4}),
+                        e400(err("limit must be between 1 and 200.", "invalid_request")),
+                        e404x(err("No column 'nope' in public.orders.", "not_found"))]),
+        dict(id="countDbRows", name="Count rows", method="POST",
+             path="/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count",
+             desc="The exact number of rows, with the same filters as the rows. Slow on a big table: it stops at the statement timeout.",
+             body={"filters": [{"column": "status", "op": "eq", "value": "paid"}]}, body_schema=S("DbCountRequest"),
+             responses=[ok(S("DbCount"), {"object": "count", "count": 402, "duration_ms": 12}),
+                        e400(err("The query passed the statement timeout of 5000ms (AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT) and was cancelled",
+                                 "invalid_request"))]),
+        dict(id="runDbQuery", name="Run a read statement", method="POST", path="/flow-connections/{connectionId}/query",
+             desc="One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW, cut at "
+                  "`AGENT_FLOWS_POSTGRES_MAX_ROWS` rows. A second statement after `;` or a write is refused; whatever it sets "
+                  "in the session is discarded afterwards.",
+             body={"sql": "select o.id, c.name from orders o join customers c on c.id = o.customer_id order by o.id desc limit 10"},
+             body_schema=S("DbQueryRequest"),
+             responses=[ok(S("DbQueryResult"), {"object": "query_result", "columns": ["id", "name"],
+                                                "rows": [{"id": 1204, "name": "Ana"}], "truncated": False, "truncated_cells": [],
+                                                "duration_ms": 6}),
+                        e400(err("Only one statement is accepted; remove what comes after the ';'.", "invalid_request"))]),
+    ]),
     ("Audit", "Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.", [
         dict(id="auditEvents", name="List audit events", method="GET", path="/audit/events",
              desc="Audit events with optional filters. Events never carry message text, tool arguments or "
                   "results, instructions or keys.",
              query=[("thread_id", "string", "Filter by thread.", None), ("run_id", "string", "Filter by run.", None),
                     ("assistant_id", "string", "Filter by assistant.", None),
-                    ("type", "string", "Filter by type, e.g. llm_call, tool_call, run_status.", None),
+                    ("type", "string", "Filter by type, e.g. llm_call, tool_call, run_status, db_query.", None),
                     ("since", "string", "ISO-8601 instant, e.g. 2026-11-01T12:00:00Z.", None),
                     ("limit", "integer", "1 to 500, default 50.", "50")],
-             responses=[ok({"type": "array", "items": S("AuditEvent")}, [AUDIT_EVENT]),
+             responses=[ok({"type": "array", "items": S("AuditEvent")}, [AUDIT_EVENT, DB_QUERY_EVENT]),
                         e400(err("since must be an ISO-8601 instant, like 2026-11-01T12:00:00Z", "invalid_request"))]),
         dict(id="usageCosts", name="Usage costs", method="GET", path="/usage/costs",
              desc="What the model calls cost (FinOps for AI): totals of a period and the same sums by model, thread "
@@ -1218,7 +1336,8 @@ def example_id(var, ep):
         "conversation_id": THREAD_ID, "thread_id": THREAD_ID, "run_id": RUN_ID, "message_id": MSG_ID,
         "assistant_id": ASST_ID, "tool_name": "get_weather", "media_id": MEDIA_ID, "channel_id": CHANNEL["id"],
         "channel_message_id": CHANNEL_MSG["id"], "contact_id": CHANNEL_CONTACT["id"],
-        "flow_id": FLOW_ID, "execution_id": FEXEC_ID, "flow_connection_id": FCONN_ID}[var]
+        "flow_id": FLOW_ID, "execution_id": FEXEC_ID, "flow_connection_id": FCONN_ID, "db_schema": "public",
+        "db_table": "orders"}[var]
 
 
 def openapi_value(v):
@@ -1359,6 +1478,8 @@ POSTMAN_ORDER = [
     # Needs a real API or database to test against
     ("Flow connections", ["createFlowConnection", "listFlowConnections", "getFlowConnection", "updateFlowConnection",
                           "testFlowConnection", "deleteFlowConnection"]),
+    # Needs a Postgres connection with tables
+    ("Table viewer", ["listDbSchemas", "listDbTables", "getDbTable", "listDbRows", "countDbRows", "runDbQuery"]),
 ]
 CLEANUP_DESC = "Deletes what the requests above created: the last `/v1` thread, the assistant and the dynamic tool."
 
@@ -1375,7 +1496,7 @@ def build_postman():
     variables = [("baseUrl", PROD_URL), ("nodeRedUrl", NODE_RED_URL), ("conversation_id", ""), ("thread_id", ""),
                  ("assistant_id", ""), ("run_id", ""), ("message_id", ""), ("tool_call_id", ""), ("tool_name", "get_weather"), ("run_status", ""),
                  ("media_id", ""), ("bot_token", ""), ("channel_id", ""), ("channel_message_id", ""), ("contact_id", ""),
-                 ("flow_id", ""), ("execution_id", ""), ("flow_connection_id", "")]
+                 ("flow_id", ""), ("execution_id", ""), ("flow_connection_id", ""), ("db_schema", "public"), ("db_table", "orders")]
     quick = """
 
 ## Quick start in Postman

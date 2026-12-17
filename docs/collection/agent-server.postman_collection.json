@@ -5901,7 +5901,7 @@
                 {
                   "key": "type",
                   "value": "",
-                  "description": "Filter by type, e.g. llm_call, tool_call, run_status.",
+                  "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query.",
                   "disabled": true
                 },
                 {
@@ -5958,7 +5958,7 @@
                     {
                       "key": "type",
                       "value": "",
-                      "description": "Filter by type, e.g. llm_call, tool_call, run_status.",
+                      "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query.",
                       "disabled": true
                     },
                     {
@@ -5986,7 +5986,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "[\n  {\n    \"id\": 136,\n    \"at\": \"2026-11-12T18:04:44.145Z\",\n    \"type\": \"llm_call\",\n    \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n    \"run_id\": null,\n    \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n    \"api_key_hash\": \"77a5efc608e0\",\n    \"model\": \"openai:gpt-5.4-mini-2026-03-17\",\n    \"latency_ms\": 2465,\n    \"ttft_ms\": 2266,\n    \"prompt_tokens\": 1547,\n    \"completion_tokens\": 30,\n    \"total_tokens\": 1577,\n    \"tool_name\": null,\n    \"outcome\": \"message\",\n    \"error_code\": null,\n    \"detail\": {},\n    \"cost_usd\": 0.0004318,\n    \"input_cost_usd\": 0.00038675,\n    \"output_cost_usd\": 4.5e-05\n  }\n]"
+              "body": "[\n  {\n    \"id\": 136,\n    \"at\": \"2026-11-12T18:04:44.145Z\",\n    \"type\": \"llm_call\",\n    \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n    \"run_id\": null,\n    \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n    \"api_key_hash\": \"77a5efc608e0\",\n    \"model\": \"openai:gpt-5.4-mini-2026-03-17\",\n    \"latency_ms\": 2465,\n    \"ttft_ms\": 2266,\n    \"prompt_tokens\": 1547,\n    \"completion_tokens\": 30,\n    \"total_tokens\": 1577,\n    \"tool_name\": null,\n    \"outcome\": \"message\",\n    \"error_code\": null,\n    \"detail\": {},\n    \"cost_usd\": 0.0004318,\n    \"input_cost_usd\": 0.00038675,\n    \"output_cost_usd\": 4.5e-05\n  },\n  {\n    \"id\": 141,\n    \"at\": \"2026-11-12T18:06:02.311Z\",\n    \"type\": \"db_query\",\n    \"thread_id\": null,\n    \"run_id\": null,\n    \"assistant_id\": null,\n    \"api_key_hash\": \"77a5efc608e0\",\n    \"model\": null,\n    \"latency_ms\": 4,\n    \"ttft_ms\": null,\n    \"prompt_tokens\": null,\n    \"completion_tokens\": null,\n    \"total_tokens\": null,\n    \"tool_name\": null,\n    \"outcome\": \"success\",\n    \"error_code\": null,\n    \"detail\": {\n      \"connection_id\": \"fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n      \"kind\": \"rows\",\n      \"schema\": \"public\",\n      \"table\": \"orders\",\n      \"rows\": 50\n    },\n    \"cost_usd\": null,\n    \"input_cost_usd\": null,\n    \"output_cost_usd\": null\n  }\n]"
             },
             {
               "id": "8c9864bf-ab9f-5c99-b2e0-e38c6263e8b4",
@@ -6025,7 +6025,7 @@
                     {
                       "key": "type",
                       "value": "",
-                      "description": "Filter by type, e.g. llm_call, tool_call, run_status.",
+                      "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query.",
                       "disabled": true
                     },
                     {
@@ -8271,7 +8271,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"fconn_YZl7nd1EhfFu5PUNZjqHM1al\",\n      \"object\": \"flow_connection\",\n      \"name\": \"Shop API\",\n      \"type\": \"http\",\n      \"http\": {\n        \"base_url\": \"https://api.example.com\",\n        \"auth\": {\n          \"type\": \"bearer\",\n          \"secret_set\": true\n        },\n        \"headers\": {\n          \"Accept\": \"application/json\"\n        }\n      },\n      \"secret_set\": true,\n      \"created_at\": 1794524506,\n      \"updated_at\": 1794524506\n    },\n    {\n      \"id\": \"fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n      \"object\": \"flow_connection\",\n      \"name\": \"Shop database\",\n      \"type\": \"postgres\",\n      \"postgres\": {\n        \"host\": \"db.example.com\",\n        \"port\": 5432,\n        \"database\": \"shop\",\n        \"username\": \"reader\",\n        \"ssl_mode\": \"require\",\n        \"secret_set\": true\n      },\n      \"secret_set\": true,\n      \"created_at\": 1794524506,\n      \"updated_at\": 1794524506\n    }\n  ],\n  \"first_id\": \"fconn_YZl7nd1EhfFu5PUNZjqHM1al\",\n  \"last_id\": \"fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n  \"has_more\": false\n}"
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"fconn_YZl7nd1EhfFu5PUNZjqHM1al\",\n      \"object\": \"flow_connection\",\n      \"name\": \"Shop API\",\n      \"type\": \"http\",\n      \"http\": {\n        \"base_url\": \"https://api.example.com\",\n        \"auth\": {\n          \"type\": \"bearer\",\n          \"secret_set\": true\n        },\n        \"headers\": {\n          \"Accept\": \"application/json\"\n        }\n      },\n      \"secret_set\": true,\n      \"created_at\": 1794524506,\n      \"updated_at\": 1794524506\n    },\n    {\n      \"id\": \"fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n      \"object\": \"flow_connection\",\n      \"name\": \"Shop database\",\n      \"type\": \"postgres\",\n      \"postgres\": {\n        \"host\": \"db.example.com\",\n        \"port\": 5432,\n        \"database\": \"shop\",\n        \"username\": \"reader\",\n        \"ssl_mode\": \"require\",\n        \"provider\": \"postgres\",\n        \"transaction_pooler\": false,\n        \"secret_set\": true\n      },\n      \"secret_set\": true,\n      \"created_at\": 1794524506,\n      \"updated_at\": 1794524506\n    }\n  ],\n  \"first_id\": \"fconn_YZl7nd1EhfFu5PUNZjqHM1al\",\n  \"last_id\": \"fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n  \"has_more\": false\n}"
             }
           ],
           "event": [
@@ -8765,6 +8765,814 @@
       ]
     },
     {
+      "id": "60625f44-8f7f-514f-85da-7909debe8b62",
+      "name": "Table viewer",
+      "description": "Read-only view of the tables of a `postgres` flow connection: catalog, rows, count and one read statement. Every query runs in a read-only transaction with the statement timeout, on a pool of its own; names come from the catalog, filter values go as parameters, and the server's own database is refused. Each read of data is audited as `db_query`, without the rows, the filter values or the SQL. Off (404) with `AGENT_FLOWS_ENABLED=false`.",
+      "item": [
+        {
+          "id": "5e9f3a92-c821-50ca-a958-ab0b9724e391",
+          "name": "List schemas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections",
+                "{{flow_connection_id}}",
+                "schemas"
+              ]
+            },
+            "description": "The schemas the connection's user can use, without `pg_catalog`, `information_schema` and the temporary ones."
+          },
+          "response": [
+            {
+              "id": "1e0b7614-9b20-5478-bb04-82b80546b21c",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas"
+                  ]
+                },
+                "description": "The schemas the connection's user can use, without `pg_catalog`, `information_schema` and the temporary ones."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"name\": \"public\"\n    },\n    {\n      \"name\": \"sales\"\n    }\n  ],\n  \"first_id\": null,\n  \"last_id\": null,\n  \"has_more\": false\n}"
+            },
+            {
+              "id": "7fc11f5a-97da-5803-95e2-e8efca7b4d18",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas"
+                  ]
+                },
+                "description": "The schemas the connection's user can use, without `pg_catalog`, `information_schema` and the temporary ones."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"Only Postgres connections have tables; 'Shop API' is an http connection.\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            },
+            {
+              "id": "0776f532-1d85-5af7-869a-4c8dcacdefe8",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas"
+                  ]
+                },
+                "description": "The schemas the connection's user can use, without `pg_catalog`, `information_schema` and the temporary ones."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No flow connection found with id 'fconn_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "b5913b88-e4ef-58d6-845a-6545b7577549",
+          "name": "List tables",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections",
+                "{{flow_connection_id}}",
+                "schemas",
+                "{{db_schema}}",
+                "tables"
+              ]
+            },
+            "description": "Tables, views and materialized views of the schema that the user can read."
+          },
+          "response": [
+            {
+              "id": "982f8efc-8800-5661-94c9-1cc8cbda5176",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas",
+                    "{{db_schema}}",
+                    "tables"
+                  ]
+                },
+                "description": "Tables, views and materialized views of the schema that the user can read."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"name\": \"customers\",\n      \"kind\": \"table\",\n      \"estimated_rows\": 2\n    },\n    {\n      \"name\": \"open_orders\",\n      \"kind\": \"view\",\n      \"estimated_rows\": null\n    },\n    {\n      \"name\": \"orders\",\n      \"kind\": \"table\",\n      \"estimated_rows\": 1204\n    }\n  ],\n  \"first_id\": null,\n  \"last_id\": null,\n  \"has_more\": false\n}"
+            },
+            {
+              "id": "a3d312bf-5812-5d7b-b8c8-922dde3e23d7",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas",
+                    "{{db_schema}}",
+                    "tables"
+                  ]
+                },
+                "description": "Tables, views and materialized views of the schema that the user can read."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No schema 'nope' visible to the connection's user.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "9d1eac1f-b437-5332-8c39-a637e972de38",
+          "name": "Get table structure",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables/{{db_table}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections",
+                "{{flow_connection_id}}",
+                "schemas",
+                "{{db_schema}}",
+                "tables",
+                "{{db_table}}"
+              ]
+            },
+            "description": "Columns in table order, foreign keys and indexes."
+          },
+          "response": [
+            {
+              "id": "3851395f-6eb5-50c3-9565-f7d253c7ed77",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables/{{db_table}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas",
+                    "{{db_schema}}",
+                    "tables",
+                    "{{db_table}}"
+                  ]
+                },
+                "description": "Columns in table order, foreign keys and indexes."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"table\",\n  \"schema\": \"public\",\n  \"name\": \"orders\",\n  \"kind\": \"table\",\n  \"estimated_rows\": 1204,\n  \"columns\": [\n    {\n      \"name\": \"id\",\n      \"type\": \"integer\",\n      \"nullable\": false,\n      \"default\": null,\n      \"primary_key\": true\n    },\n    {\n      \"name\": \"customer_id\",\n      \"type\": \"integer\",\n      \"nullable\": true,\n      \"default\": null,\n      \"primary_key\": false\n    },\n    {\n      \"name\": \"status\",\n      \"type\": \"text\",\n      \"nullable\": true,\n      \"default\": \"'new'::text\",\n      \"primary_key\": false\n    }\n  ],\n  \"foreign_keys\": [\n    {\n      \"name\": \"orders_customer_id_fkey\",\n      \"columns\": [\n        \"customer_id\"\n      ],\n      \"ref_schema\": \"public\",\n      \"ref_table\": \"customers\",\n      \"ref_columns\": [\n        \"id\"\n      ]\n    }\n  ],\n  \"indexes\": [\n    {\n      \"name\": \"orders_pkey\",\n      \"columns\": [\n        \"id\"\n      ],\n      \"unique\": true,\n      \"primary\": true\n    }\n  ]\n}"
+            },
+            {
+              "id": "56bead4e-77b9-5c4f-b730-c8689cf35505",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables/{{db_table}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas",
+                    "{{db_schema}}",
+                    "tables",
+                    "{{db_table}}"
+                  ]
+                },
+                "description": "Columns in table order, foreign keys and indexes."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No table or view 'nope' in schema 'public' visible to the connection's user.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "42ea35a1-81fd-55e7-8b4c-6bc39c46d602",
+          "name": "List rows",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables/{{db_table}}/rows",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections",
+                "{{flow_connection_id}}",
+                "schemas",
+                "{{db_schema}}",
+                "tables",
+                "{{db_table}}",
+                "rows"
+              ]
+            },
+            "description": "A page of rows, ordered by `order_by` or the primary key, with simple filters. For the next page, add the number of rows received to `offset`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"limit\": 50,\n  \"offset\": 0,\n  \"order_by\": \"id\",\n  \"direction\": \"desc\",\n  \"filters\": [\n    {\n      \"column\": \"status\",\n      \"op\": \"eq\",\n      \"value\": \"paid\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "0e69450c-d98c-5263-a515-c654536e5d61",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables/{{db_table}}/rows",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas",
+                    "{{db_schema}}",
+                    "tables",
+                    "{{db_table}}",
+                    "rows"
+                  ]
+                },
+                "description": "A page of rows, ordered by `order_by` or the primary key, with simple filters. For the next page, add the number of rows received to `offset`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"limit\": 50,\n  \"offset\": 0,\n  \"order_by\": \"id\",\n  \"direction\": \"desc\",\n  \"filters\": [\n    {\n      \"column\": \"status\",\n      \"op\": \"eq\",\n      \"value\": \"paid\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"rows\",\n  \"columns\": [\n    \"id\",\n    \"customer_id\",\n    \"status\"\n  ],\n  \"rows\": [\n    {\n      \"id\": 1204,\n      \"customer_id\": 2,\n      \"status\": \"paid\"\n    },\n    {\n      \"id\": 1201,\n      \"customer_id\": 1,\n      \"status\": \"paid\"\n    }\n  ],\n  \"limit\": 50,\n  \"offset\": 0,\n  \"has_more\": false,\n  \"truncated_cells\": [],\n  \"duration_ms\": 4\n}"
+            },
+            {
+              "id": "d3fb477b-0571-50a3-914b-90d396bcbdde",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables/{{db_table}}/rows",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas",
+                    "{{db_schema}}",
+                    "tables",
+                    "{{db_table}}",
+                    "rows"
+                  ]
+                },
+                "description": "A page of rows, ordered by `order_by` or the primary key, with simple filters. For the next page, add the number of rows received to `offset`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"limit\": 50,\n  \"offset\": 0,\n  \"order_by\": \"id\",\n  \"direction\": \"desc\",\n  \"filters\": [\n    {\n      \"column\": \"status\",\n      \"op\": \"eq\",\n      \"value\": \"paid\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"limit must be between 1 and 200.\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            },
+            {
+              "id": "d01bdfdd-4b50-57dd-8601-6829c442abd3",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables/{{db_table}}/rows",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas",
+                    "{{db_schema}}",
+                    "tables",
+                    "{{db_table}}",
+                    "rows"
+                  ]
+                },
+                "description": "A page of rows, ordered by `order_by` or the primary key, with simple filters. For the next page, add the number of rows received to `offset`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"limit\": 50,\n  \"offset\": 0,\n  \"order_by\": \"id\",\n  \"direction\": \"desc\",\n  \"filters\": [\n    {\n      \"column\": \"status\",\n      \"op\": \"eq\",\n      \"value\": \"paid\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No column 'nope' in public.orders.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "1f25ccbb-7410-527d-91e1-89111809f668",
+          "name": "Count rows",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables/{{db_table}}/count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections",
+                "{{flow_connection_id}}",
+                "schemas",
+                "{{db_schema}}",
+                "tables",
+                "{{db_table}}",
+                "count"
+              ]
+            },
+            "description": "The exact number of rows, with the same filters as the rows. Slow on a big table: it stops at the statement timeout.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filters\": [\n    {\n      \"column\": \"status\",\n      \"op\": \"eq\",\n      \"value\": \"paid\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "654583a7-1125-5863-9442-8aa901f434ac",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables/{{db_table}}/count",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas",
+                    "{{db_schema}}",
+                    "tables",
+                    "{{db_table}}",
+                    "count"
+                  ]
+                },
+                "description": "The exact number of rows, with the same filters as the rows. Slow on a big table: it stops at the statement timeout.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"filters\": [\n    {\n      \"column\": \"status\",\n      \"op\": \"eq\",\n      \"value\": \"paid\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"count\",\n  \"count\": 402,\n  \"duration_ms\": 12\n}"
+            },
+            {
+              "id": "db6e0efa-07e9-511c-81c6-9449a9ff0f53",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/schemas/{{db_schema}}/tables/{{db_table}}/count",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "schemas",
+                    "{{db_schema}}",
+                    "tables",
+                    "{{db_table}}",
+                    "count"
+                  ]
+                },
+                "description": "The exact number of rows, with the same filters as the rows. Slow on a big table: it stops at the statement timeout.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"filters\": [\n    {\n      \"column\": \"status\",\n      \"op\": \"eq\",\n      \"value\": \"paid\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"The query passed the statement timeout of 5000ms (AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT) and was cancelled\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "6553af5f-bc7c-5196-8871-f3b9d9c13084",
+          "name": "Run a read statement",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/query",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "flow-connections",
+                "{{flow_connection_id}}",
+                "query"
+              ]
+            },
+            "description": "One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW, cut at `AGENT_FLOWS_POSTGRES_MAX_ROWS` rows. A second statement after `;` or a write is refused; whatever it sets in the session is discarded afterwards.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sql\": \"select o.id, c.name from orders o join customers c on c.id = o.customer_id order by o.id desc limit 10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "40ca02b0-03b9-5d03-aa97-3b77be522473",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/query",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "query"
+                  ]
+                },
+                "description": "One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW, cut at `AGENT_FLOWS_POSTGRES_MAX_ROWS` rows. A second statement after `;` or a write is refused; whatever it sets in the session is discarded afterwards.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sql\": \"select o.id, c.name from orders o join customers c on c.id = o.customer_id order by o.id desc limit 10\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"query_result\",\n  \"columns\": [\n    \"id\",\n    \"name\"\n  ],\n  \"rows\": [\n    {\n      \"id\": 1204,\n      \"name\": \"Ana\"\n    }\n  ],\n  \"truncated\": false,\n  \"truncated_cells\": [],\n  \"duration_ms\": 6\n}"
+            },
+            {
+              "id": "2501f5a2-567f-5f82-b6bb-73b0e9fb80cb",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/flow-connections/{{flow_connection_id}}/query",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "flow-connections",
+                    "{{flow_connection_id}}",
+                    "query"
+                  ]
+                },
+                "description": "One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW, cut at `AGENT_FLOWS_POSTGRES_MAX_ROWS` rows. A second statement after `;` or a write is refused; whatever it sets in the session is discarded afterwards.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sql\": \"select o.id, c.name from orders o join customers c on c.id = o.customer_id order by o.id desc limit 10\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"Only one statement is accepted; remove what comes after the ';'.\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "41e50c66-6f10-5237-9e1b-f1c2f7fc5589",
       "name": "Node-RED E2E flows (local)",
       "description": "Flows of the end-to-end suite, reachable while the E2E stack runs\n(`docker compose -f docker-compose.e2e.yml up`, see `e2e/README.md`). Each flow drives the Agent Server\nwith a mock model and answers PASS/FAIL details. They use `{{nodeRedUrl}}` and need no API key.",
@@ -8933,6 +9741,16 @@
     {
       "key": "flow_connection_id",
       "value": "",
+      "type": "string"
+    },
+    {
+      "key": "db_schema",
+      "value": "public",
+      "type": "string"
+    },
+    {
+      "key": "db_table",
+      "value": "orders",
       "type": "string"
     }
   ]

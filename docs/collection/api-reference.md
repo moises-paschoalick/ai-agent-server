@@ -24,8 +24,9 @@ Everything about the API collections of this project in one file: what each file
 - [16. Channels](#16-channels)
 - [17. Tool flows](#17-tool-flows)
 - [18. Flow connections](#18-flow-connections)
-- [19. Audit](#19-audit)
-- [20. Node-RED E2E flows (local)](#20-node-red-e2e-flows-local)
+- [19. Table viewer](#19-table-viewer)
+- [20. Audit](#20-audit)
+- [21. Node-RED E2E flows (local)](#21-node-red-e2e-flows-local)
 
 ## 1. Files
 
@@ -93,7 +94,8 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 12. **Cleanup**: Delete thread → Delete assistant → Delete tool
 13. **Channels**: Create channel → List channels → Get channel → Update channel → Activate channel → List channel contacts → Choose contact thread → List channel messages → Cancel channel message → Try channel message again → Deactivate channel → Delete channel
 14. **Flow connections**: Create flow connection → List flow connections → Get flow connection → Update flow connection → Test flow connection → Delete flow connection
-15. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
+15. **Table viewer**: List schemas → List tables → Get table structure → List rows → Count rows → Run a read statement
+16. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
 
 ### 2.4 Typical flows by hand
 
@@ -280,6 +282,12 @@ models each active provider publishes, discovered from its own API and cached fo
 | Flow connections | `PUT` | `/flow-connections/{connectionId}` | Update flow connection |
 | Flow connections | `POST` | `/flow-connections/{connectionId}/test` | Test flow connection |
 | Flow connections | `DELETE` | `/flow-connections/{connectionId}` | Delete flow connection |
+| Table viewer | `GET` | `/flow-connections/{connectionId}/schemas` | List schemas |
+| Table viewer | `GET` | `/flow-connections/{connectionId}/schemas/{schema}/tables` | List tables |
+| Table viewer | `GET` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}` | Get table structure |
+| Table viewer | `POST` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows` | List rows |
+| Table viewer | `POST` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count` | Count rows |
+| Table viewer | `POST` | `/flow-connections/{connectionId}/query` | Run a read statement |
 | Audit | `GET` | `/audit/events` | List audit events |
 | Audit | `GET` | `/usage/costs` | Usage costs |
 | Node-RED E2E flows (local) | `POST` | `/e2e/orders` | E2E orders flow |
@@ -5459,6 +5467,8 @@ Creates an `http` or `postgres` connection. Names are unique.
 | `postgres.username` | string |  |  |
 | `postgres.password` | string |  | Write only; missing or empty keeps the current one. |
 | `postgres.ssl_mode` | string |  | One of: `disable`, `require`, `verify-full`. |
+| `postgres.provider` | string |  | Only for the screen (icon and hints); default postgres. One of: `postgres`, `supabase`. |
+| `postgres.transaction_pooler` | boolean |  | Behind a pooler in transaction mode (Supabase on 6543, PgBouncer): the driver uses no server-side prepared statements. Default false. |
 
 **Example request**
 
@@ -5583,6 +5593,8 @@ curl -X GET "$BASE_URL/flow-connections" \
         "database": "shop",
         "username": "reader",
         "ssl_mode": "require",
+        "provider": "postgres",
+        "transaction_pooler": false,
         "secret_set": true
       },
       "secret_set": true,
@@ -5685,6 +5697,8 @@ Replaces the connection. Without `secret` (or `password`), the current one is ke
 | `postgres.username` | string |  |  |
 | `postgres.password` | string |  | Write only; missing or empty keeps the current one. |
 | `postgres.ssl_mode` | string |  | One of: `disable`, `require`, `verify-full`. |
+| `postgres.provider` | string |  | Only for the screen (icon and hints); default postgres. One of: `postgres`, `supabase`. |
+| `postgres.transaction_pooler` | boolean |  | Behind a pooler in transaction mode (Supabase on 6543, PgBouncer): the driver uses no server-side prepared statements. Default false. |
 
 **Example request**
 
@@ -5845,11 +5859,459 @@ curl -X DELETE "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
 }
 ```
 
-## 19. Audit
+## 19. Table viewer
+
+Read-only view of the tables of a `postgres` flow connection: catalog, rows, count and one read statement. Every query runs in a read-only transaction with the statement timeout, on a pool of its own; names come from the catalog, filter values go as parameters, and the server's own database is refused. Each read of data is audited as `db_query`, without the rows, the filter values or the SQL. Off (404) with `AGENT_FLOWS_ENABLED=false`.
+
+### 19.1 List schemas
+
+`GET /flow-connections/{connectionId}/schemas` · requires `Authorization: Bearer`
+
+The schemas the connection's user can use, without `pg_catalog`, `information_schema` and the temporary ones.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "name": "public"
+    },
+    {
+      "name": "sales"
+    }
+  ],
+  "first_id": null,
+  "last_id": null,
+  "has_more": false
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Only Postgres connections have tables; 'Shop API' is an http connection.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow connection found with id 'fconn_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 19.2 List tables
+
+`GET /flow-connections/{connectionId}/schemas/{schema}/tables` · requires `Authorization: Bearer`
+
+Tables, views and materialized views of the schema that the user can read.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+| `schema` | `{{db_schema}}` | Schema name, as the catalog has it (e.g. public). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "name": "customers",
+      "kind": "table",
+      "estimated_rows": 2
+    },
+    {
+      "name": "open_orders",
+      "kind": "view",
+      "estimated_rows": null
+    },
+    {
+      "name": "orders",
+      "kind": "table",
+      "estimated_rows": 1204
+    }
+  ],
+  "first_id": null,
+  "last_id": null,
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No schema 'nope' visible to the connection's user.",
+    "code": "not_found"
+  }
+}
+```
+
+### 19.3 Get table structure
+
+`GET /flow-connections/{connectionId}/schemas/{schema}/tables/{table}` · requires `Authorization: Bearer`
+
+Columns in table order, foreign keys and indexes.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+| `schema` | `{{db_schema}}` | Schema name, as the catalog has it (e.g. public). |
+| `table` | `{{db_table}}` | Table or view name, as the catalog has it (case matters). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables/orders" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "table",
+  "schema": "public",
+  "name": "orders",
+  "kind": "table",
+  "estimated_rows": 1204,
+  "columns": [
+    {
+      "name": "id",
+      "type": "integer",
+      "nullable": false,
+      "default": null,
+      "primary_key": true
+    },
+    {
+      "name": "customer_id",
+      "type": "integer",
+      "nullable": true,
+      "default": null,
+      "primary_key": false
+    },
+    {
+      "name": "status",
+      "type": "text",
+      "nullable": true,
+      "default": "'new'::text",
+      "primary_key": false
+    }
+  ],
+  "foreign_keys": [
+    {
+      "name": "orders_customer_id_fkey",
+      "columns": [
+        "customer_id"
+      ],
+      "ref_schema": "public",
+      "ref_table": "customers",
+      "ref_columns": [
+        "id"
+      ]
+    }
+  ],
+  "indexes": [
+    {
+      "name": "orders_pkey",
+      "columns": [
+        "id"
+      ],
+      "unique": true,
+      "primary": true
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No table or view 'nope' in schema 'public' visible to the connection's user.",
+    "code": "not_found"
+  }
+}
+```
+
+### 19.4 List rows
+
+`POST /flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows` · requires `Authorization: Bearer`
+
+A page of rows, ordered by `order_by` or the primary key, with simple filters. For the next page, add the number of rows received to `offset`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+| `schema` | `{{db_schema}}` | Schema name, as the catalog has it (e.g. public). |
+| `table` | `{{db_table}}` | Table or view name, as the catalog has it (case matters). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `limit` | integer |  | 1 to 200, default 50. |
+| `offset` | integer |  | Default 0. |
+| `order_by` | string |  | A column; default: the primary key. |
+| `direction` | string |  | One of: `asc`, `desc`. |
+| `filters` | array of DbFilter |  | Combined with AND. |
+| `filters[].column` | string | yes | A column of the table, as the catalog names it. |
+| `filters[].op` | string | yes | contains: part of the value as text, case ignored, % and _ taken literally. One of: `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `contains`, `is_null`, `not_null`. |
+| `filters[].value` | any |  | Sent as a parameter, typed by the column. Not used by is_null and not_null. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables/orders/rows" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "limit": 50,
+  "offset": 0,
+  "order_by": "id",
+  "direction": "desc",
+  "filters": [
+    {
+      "column": "status",
+      "op": "eq",
+      "value": "paid"
+    }
+  ]
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "rows",
+  "columns": [
+    "id",
+    "customer_id",
+    "status"
+  ],
+  "rows": [
+    {
+      "id": 1204,
+      "customer_id": 2,
+      "status": "paid"
+    },
+    {
+      "id": 1201,
+      "customer_id": 1,
+      "status": "paid"
+    }
+  ],
+  "limit": 50,
+  "offset": 0,
+  "has_more": false,
+  "truncated_cells": [],
+  "duration_ms": 4
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "limit must be between 1 and 200.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No column 'nope' in public.orders.",
+    "code": "not_found"
+  }
+}
+```
+
+### 19.5 Count rows
+
+`POST /flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count` · requires `Authorization: Bearer`
+
+The exact number of rows, with the same filters as the rows. Slow on a big table: it stops at the statement timeout.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+| `schema` | `{{db_schema}}` | Schema name, as the catalog has it (e.g. public). |
+| `table` | `{{db_table}}` | Table or view name, as the catalog has it (case matters). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `filters` | array of DbFilter |  |  |
+| `filters[].column` | string | yes | A column of the table, as the catalog names it. |
+| `filters[].op` | string | yes | contains: part of the value as text, case ignored, % and _ taken literally. One of: `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `contains`, `is_null`, `not_null`. |
+| `filters[].value` | any |  | Sent as a parameter, typed by the column. Not used by is_null and not_null. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables/orders/count" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "filters": [
+    {
+      "column": "status",
+      "op": "eq",
+      "value": "paid"
+    }
+  ]
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "count",
+  "count": 402,
+  "duration_ms": 12
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "The query passed the statement timeout of 5000ms (AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT) and was cancelled",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 19.6 Run a read statement
+
+`POST /flow-connections/{connectionId}/query` · requires `Authorization: Bearer`
+
+One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW, cut at `AGENT_FLOWS_POSTGRES_MAX_ROWS` rows. A second statement after `;` or a write is refused; whatever it sets in the session is discarded afterwards.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sql` | string | yes | One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW. |
+| `params` | object |  | Values for the :name parameters of the SQL, sent as parameters as a Postgres node does. Without it the SQL goes as it is, so ? and : are plain text. A :name without a value answers 400. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/query" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "sql": "select o.id, c.name from orders o join customers c on c.id = o.customer_id order by o.id desc limit 10"
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "query_result",
+  "columns": [
+    "id",
+    "name"
+  ],
+  "rows": [
+    {
+      "id": 1204,
+      "name": "Ana"
+    }
+  ],
+  "truncated": false,
+  "truncated_cells": [],
+  "duration_ms": 6
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Only one statement is accepted; remove what comes after the ';'.",
+    "code": "invalid_request"
+  }
+}
+```
+
+## 20. Audit
 
 Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
 
-### 19.1 List audit events
+### 20.1 List audit events
 
 `GET /audit/events` · requires `Authorization: Bearer`
 
@@ -5862,7 +6324,7 @@ Audit events with optional filters. Events never carry message text, tool argume
 | `thread_id` | string | Filter by thread. |
 | `run_id` | string | Filter by run. |
 | `assistant_id` | string | Filter by assistant. |
-| `type` | string | Filter by type, e.g. llm_call, tool_call, run_status. |
+| `type` | string | Filter by type, e.g. llm_call, tool_call, run_status, db_query. |
 | `since` | string | ISO-8601 instant, e.g. 2026-11-01T12:00:00Z. |
 | `limit` | integer | 1 to 500, default 50. |
 
@@ -5900,6 +6362,34 @@ curl -X GET "$BASE_URL/audit/events?limit=50" \
     "cost_usd": 0.0004318,
     "input_cost_usd": 0.00038675,
     "output_cost_usd": 4.5e-05
+  },
+  {
+    "id": 141,
+    "at": "2026-11-12T18:06:02.311Z",
+    "type": "db_query",
+    "thread_id": null,
+    "run_id": null,
+    "assistant_id": null,
+    "api_key_hash": "77a5efc608e0",
+    "model": null,
+    "latency_ms": 4,
+    "ttft_ms": null,
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "total_tokens": null,
+    "tool_name": null,
+    "outcome": "success",
+    "error_code": null,
+    "detail": {
+      "connection_id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+      "kind": "rows",
+      "schema": "public",
+      "table": "orders",
+      "rows": 50
+    },
+    "cost_usd": null,
+    "input_cost_usd": null,
+    "output_cost_usd": null
   }
 ]
 ```
@@ -5915,7 +6405,7 @@ curl -X GET "$BASE_URL/audit/events?limit=50" \
 }
 ```
 
-### 19.2 Usage costs
+### 20.2 Usage costs
 
 `GET /usage/costs` · requires `Authorization: Bearer`
 
@@ -6006,13 +6496,13 @@ curl -X GET "$BASE_URL/usage/costs" \
 }
 ```
 
-## 20. Node-RED E2E flows (local)
+## 21. Node-RED E2E flows (local)
 
 Flows of the end-to-end suite, reachable while the E2E stack runs
 (`docker compose -f docker-compose.e2e.yml up`, see `e2e/README.md`). Each flow drives the Agent Server
 with a mock model and answers PASS/FAIL details. They use `{{nodeRedUrl}}` and need no API key.
 
-### 20.1 E2E orders flow
+### 21.1 E2E orders flow
 
 `POST /e2e/orders` · no API key
 
@@ -6024,7 +6514,7 @@ Orders support: client tool cycle with `get_order_status`.
 curl -X POST "$NODE_RED_URL/e2e/orders"
 ```
 
-### 20.2 E2E weather flow
+### 21.2 E2E weather flow
 
 `POST /e2e/weather` · no API key
 
@@ -6036,7 +6526,7 @@ Weather assistant: `/v1` run with `requires_action` and `submit_tool_outputs`.
 curl -X POST "$NODE_RED_URL/e2e/weather"
 ```
 
-### 20.3 E2E retry flow
+### 21.3 E2E retry flow
 
 `POST /e2e/retry` · no API key
 
