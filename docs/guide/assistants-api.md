@@ -16,7 +16,7 @@ Clients of the OpenAI Assistants API can point to this server by changing only t
 | `POST` | `/v1/threads/{id}/messages` | `{"role":"user"\|"assistant","content":"..." or text parts,"metadata"?}` |
 | `GET` | `/v1/threads/{id}/messages` | list visible messages, newest first (`limit`, `order`, `after`, `before`, `run_id`) |
 | `GET` | `/v1/threads/{id}/messages/{msg_id}` | one message |
-| `POST` | `/v1/threads/{id}/runs` | start a run: `assistant_id` plus optional `model`, `instructions`, `additional_instructions`, `additional_messages`, `tools`, `temperature`, `top_p`, `metadata` (`stream:true` → 400) |
+| `POST` | `/v1/threads/{id}/runs` | start a run: `assistant_id` plus optional `model`, `instructions`, `additional_instructions`, `additional_messages`, `tools`, `parallel_tool_calls`, `temperature`, `top_p`, `metadata` (`stream:true` → 400) |
 | `POST` | `/v1/threads/runs` | create a thread (`thread.messages`, `thread.metadata`) and start a run on it |
 | `GET` | `/v1/threads/{id}/runs` | list runs, newest first (`limit`, `order`, `after`, `before`) |
 | `GET` | `/v1/threads/{id}/runs/{run_id}` | one run (poll this) |
@@ -78,6 +78,8 @@ A run executes an assistant on a thread in the background. `POST /runs` answers 
 | `cancelled`, `expired` | cancelled, or left in `requires_action` longer than `AGENT_RUN_EXPIRES` (default `600s`); pending calls get `Tool call cancelled.` / `Tool call expired.` | |
 
 The run uses its own `model`, `instructions`, `tools`, `temperature` and `top_p` when given, otherwise the assistant's; `additional_instructions` are appended after a blank line. Only the run's (or assistant's) tools and the system tools reach the model, never the global `/tools` catalog. `usage` sums every model call of the run and is filled once the run ends. `tool_choice` is accepted and returned but not applied.
+
+**Parallel tool calls.** With `parallel_tool_calls` on, the model may ask for several tools in one answer (for example two flows), which saves a model call per tool; off, it asks for one tool per answer. A run uses its own `parallel_tool_calls`, otherwise the assistant's, otherwise `true`. The assistant's `parallel_tool_calls` (on by default; not in the OpenAI assistant object, which has it only on runs) is also used by `/chat` and the channels. Tools asked together still run one after the other on the server, in the order asked; client tools all go to `requires_action`. Turn it off for models that get the arguments wrong when asking for several tools. Gemini has no such control.
 
 A thread has at most one active run: creating another run, adding a message (`/v1` or `/chat`, `/tools/result`) while one is active answers 400 until the run ends or is cancelled. With `AGENT_STORE=memory`, runs are lost on restart (the client gets 404); with `postgres`, they survive it (see [Storage](configuration.md#storage)).
 

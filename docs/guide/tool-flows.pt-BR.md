@@ -32,9 +32,9 @@ O assistente responde "cadê meu pedido?" chamando a API da loja.
 3. **HTTP request:** método `GET`, conexão `API da loja`, caminho `/pedidos/{{msg.payload.pedido_id}}`. Ligue **Error output**.
 4. **Switch:** propriedade `msg.statusCode`, regras `between 200 299` e `else`.
 5. **Set** na saída `else`: `msg.payload` = `{"encontrado": false, "mensagem": "Pedido não encontrado"}`. Um segundo **Set** na porta de erro do HTTP: `msg.payload` = `{"encontrado": false, "mensagem": "Não consegui falar com a loja: {{msg.error.message}}"}`.
-6. **Tool output** depois da primeira regra do Switch e depois dos dois Set.
-7. **Save** e **Test**: o formulário pede o `pedido_id`, os nós ficam verdes ou vermelhos, o caminho percorrido é destacado, e clicar num nó mostra o que entrou e o que saiu. A aba **Debug** lista o `msg.payload` de cada nó.
-8. **Publish.** O fluxo é publicado e a function entra nas tools do assistant do canal. A partir daí, uma mensagem no canal como "cadê o pedido A1002?" faz o modelo chamar `consultar_pedido`, e a resposta já vem com os dados.
+6. **Tool (output)** depois da primeira regra do Switch e depois dos dois Set.
+7. **Test** (salva o rascunho; não há Save separado, e o primeiro salvamento declara `consultar_pedido` no assistant do canal, fora das runs até a publicação): o formulário pede o `pedido_id`, os nós ficam verdes ou vermelhos, o caminho percorrido é destacado, e clicar num nó mostra o que entrou e o que saiu. A aba **Debug** lista o `msg.payload` de cada nó.
+8. **Publish.** Salva e publica o fluxo, e a cópia da function no assistant recebe a descrição e os argumentos do gatilho. A partir daí, uma mensagem no canal como "cadê o pedido A1002?" faz o modelo chamar `consultar_pedido`, e a resposta já vem com os dados. Com **Parallel tool calls** ligado no assistant (o padrão), uma mensagem como "teste 500 e busque o pedido A1002" pode chamar dois fluxos numa resposta: eles rodam um depois do outro, e o modelo responde com os dois resultados. Para conferir sem o Telegram, mande a mensagem no chat com esse assistant e abra **Channels** › **Playground**: a linha mostra se `consultar_pedido` foi chamada e como foi, e o log da run mostra os nós.
 
 O mesmo fluxo em JSON, para o `POST /flows`:
 

@@ -47,6 +47,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 025 | [Log da run](025-log-da-run.md) | `run-log` | 019 | — | 🚧 implementada, falta conferir no navegador |
 | 026 | [O fluxo define a tool](026-fluxo-define-a-tool.md) | `flow-tool-sync` | 023, 024 | — | 🚧 implementada, falta conferir no navegador |
 | 027 | [Runs do playground](027-runs-do-playground.md) | `playground-runs` | 025 | — | 🚧 implementada, falta conferir no navegador |
+| 028 | [Várias tools numa resposta](028-tools-em-paralelo.md) | `parallel-tool-calls` | 008, 023 | — | 🚧 implementada, falta conferir no navegador |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 
@@ -96,6 +97,7 @@ Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes
    019 --> 025 Log da run
    024 --> 026 O fluxo define a tool
    025 --> 027 Runs do playground
+   023 --> 028 Várias tools numa resposta
 ```
 
 A 010 é pequena e vem primeiro: vira o teste rápido de que o modelo responde durante a 002.
