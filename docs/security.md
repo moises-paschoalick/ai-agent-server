@@ -33,7 +33,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 - [ ] Com PostgreSQL, trocar a senha padrão `agent` e manter o banco em rede privada. Fora dela, usar `?sslmode=require`.
 - [ ] Com canais do Telegram, definir `AGENT_SECRETS_KEY` (o conteúdo de `secrets.key`) e guardá-la fora do diretório de dados e do backup dele. Sem ela, a chave gerada fica junto dos dados.
 - [ ] Nos canais, definir o grupo obrigatório se o bot não for para o público.
-- [ ] Sem uso de [fluxos de tools](guide/tool-flows.pt-BR.md), definir `AGENT_FLOWS_ENABLED=false`. Com eles, deixar a rede do servidor limitada ao que os fluxos devem chamar, manter `AGENT_FLOWS_ALLOWED_HOSTS` só com os hosts internos necessários e usar nas conexões Postgres um usuário que só pode fazer `SELECT`.
+- [ ] Sem uso de [fluxos de tools](guide/tool-flows.pt-BR.md), definir `AGENT_FLOWS_ENABLED=false`. Com eles, deixar a rede do servidor limitada ao que os fluxos devem chamar, manter `AGENT_FLOWS_ALLOWED_HOSTS` só com os hosts internos necessários e usar nas conexões Postgres um usuário que só pode fazer `SELECT` nas tabelas que os fluxos precisam: a aba Databases da run mostra a quem tem uma chave tudo o que esse usuário lê.
 - [ ] Definir um limite de gasto na conta do provedor de modelos.
 - [ ] Limitar as requisições no proxy, se a API for pública.
 
@@ -130,7 +130,14 @@ Um [fluxo de tool](guide/tool-flows.pt-BR.md) é uma tool que o servidor executa
 - **Variáveis de ambiente:** `{{env.NOME}}` só lê as variáveis listadas em `AGENT_FLOWS_ENV`. Um fluxo que cita outra é recusado ao salvar, então `DATABASE_URL` e as chaves não são legíveis.
 - **Limites:** 30 s por execução, 200 nós, `msg` de até 1 MB e 20 execuções ao mesmo tempo. Ciclos param no limite de nós.
 - **Repetição:** a mesma tool call nunca executa duas vezes. Um **Retry** do canal ou uma run nova é outra chamada, então um fluxo que cria algo pode criar de novo; use chaves de idempotência na API chamada.
-- **Exportar:** o arquivo exportado leva as conexões só por id, nome e tipo, sem host, usuário nem segredo.
+- **Exportar:** o arquivo exportado leva, de cada conexão usada, o que a recria (host, porta, banco, usuário, SSL; ou URL base, tipo de autenticação, usuário ou nome do header, e headers), nunca senha, token ou valor do header de autenticação. Host e usuário não são segredos, mas mostram a infraestrutura: trate o arquivo como interno. Ao importar, a conexão que falta é criada só com o segredo digitado na hora. Headers comuns vão no arquivo: um segredo vai em **Authentication**, não num header.
+- **Visualizador de tabelas** (aba Databases do espaço da run, rotas `/flow-connections/{id}/schemas` e `/query`):
+  - Só leitura em três camadas: o editor aceita **um** comando `SELECT`, `WITH`, `TABLE`, `VALUES`, `EXPLAIN` ou `SHOW` (o driver separa o texto no `;`, então um `COMMIT` no meio encerraria a transação; por isso um segundo comando é recusado antes de chegar ao banco), tudo roda numa transação `READ ONLY`, e a sessão do pool do visualizador tem `default_transaction_read_only = on`.
+  - Na grade, os nomes de schema, tabela e coluna vêm do catálogo e vão entre aspas; os valores dos filtros vão como parâmetros. Um nome desconhecido responde 404.
+  - **Pool separado** do pool dos nós, com uma conexão por conexão de banco. Depois de cada SQL do editor roda `DISCARD ALL`, então um `SET search_path` ou `SET ROLE` ali não chega à próxima consulta nem aos fluxos.
+  - Mesmos limites do nó: `statement_timeout`, 1.000 linhas, células cortadas em 10.000 caracteres e a resposta limitada a `AGENT_FLOWS_MAX_MSG_BYTES`.
+  - As mesmas regras das conexões valem: o banco do servidor é recusado e não há bloqueio de endereço para Postgres. **Quem tem uma chave da API lê o que o usuário da conexão lê**, então use um papel que só lê o que os fluxos precisam.
+  - Cada leitura é um evento `db_query` com a conexão, a tabela, o número de linhas e a duração, **sem o SQL, os valores dos filtros ou os dados**.
 - **Auditoria:** cada chamada é um `tool_call` com `outcome: "flow"`, e criar, alterar e apagar fluxos e conexões fica registrado, sem argumentos nem resultados.
 
 ### Telegram

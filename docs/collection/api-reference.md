@@ -1637,7 +1637,7 @@ Reusable configuration (model, instructions, tools) for runs and for `/chat` wit
 
 `POST /v1/assistants` · requires `Authorization: Bearer`
 
-Creates an assistant. `model` is required; only `function` tools are kept.
+Creates an assistant. `model` is required; only `function` tools are kept. A `function` named like a tool flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.
 
 **Request body** (`application/json`)
 
@@ -1947,7 +1947,7 @@ curl -X GET "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
 
 `POST /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
 
-Changes only the fields sent (OpenAI uses POST for updates).
+Changes only the fields sent (OpenAI uses POST for updates). A `function` named like a tool flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.
 
 **Path parameters**
 
@@ -4475,6 +4475,7 @@ In Postman this request saves `{{flow_id}}`.
   "status": "draft",
   "published_version": null,
   "tool_name": "get_order",
+  "declared_name": "get_order",
   "draft_changed": true,
   "trigger": {
     "name": "get_order",
@@ -4589,6 +4590,7 @@ curl -X GET "$BASE_URL/flows" \
       "status": "draft",
       "published_version": null,
       "tool_name": "get_order",
+      "declared_name": "get_order",
       "draft_changed": true,
       "trigger": {
         "name": "get_order",
@@ -4664,6 +4666,7 @@ curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
   "status": "draft",
   "published_version": null,
   "tool_name": "get_order",
+  "declared_name": "get_order",
   "draft_changed": true,
   "trigger": {
     "name": "get_order",
@@ -4859,6 +4862,7 @@ curl -X PUT "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
   "status": "draft",
   "published_version": null,
   "tool_name": "get_order",
+  "declared_name": "get_order",
   "draft_changed": true,
   "trigger": {
     "name": "get_order",
@@ -5095,6 +5099,7 @@ curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/publish" \
   "status": "published",
   "published_version": 1,
   "tool_name": "get_order",
+  "declared_name": "get_order",
   "draft_changed": false,
   "trigger": {
     "name": "get_order",
@@ -5398,6 +5403,7 @@ curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/unpublish" \
   "status": "draft",
   "published_version": null,
   "tool_name": "get_order",
+  "declared_name": "get_order",
   "draft_changed": false,
   "trigger": {
     "name": "get_order",

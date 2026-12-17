@@ -45,6 +45,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 023 | [Flows de tools](023-tool-calling-edit-flow.md) | `tool-flows` | 022 | — | ✅ arquivada em 2026-12-15 (smoke HTTP pelo bot pendente; Function e contexto do fluxo ficam para depois) |
 | 024 | [Visualizador de tabelas e conexão Supabase](024-visualizador-de-tabelas.md) | `table-viewer` | 023 | — | 🚧 em implementação |
 | 025 | [Log da run](025-log-da-run.md) | `run-log` | 019 | — | 🚧 implementada, falta conferir no navegador |
+| 026 | [O fluxo define a tool](026-fluxo-define-a-tool.md) | `flow-tool-sync` | 023, 024 | — | 🚧 implementada, falta conferir no navegador |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 
@@ -92,6 +93,7 @@ Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes
    022 --> 023 Flows de tools
    023 --> 024 Visualizador de tabelas
    019 --> 025 Log da run
+   024 --> 026 O fluxo define a tool
 ```
 
 A 010 é pequena e vem primeiro: vira o teste rápido de que o modelo responde durante a 002.
