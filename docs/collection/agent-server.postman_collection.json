@@ -2205,6 +2205,181 @@
           ]
         },
         {
+          "id": "114650e6-81fe-51e2-a8db-fd748d712397",
+          "name": "Generate assistant with AI",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/assistants/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assistants",
+                "generate"
+              ]
+            },
+            "description": "Asks the model for the instructions and tools of a new assistant, from its name and what it will do. It may reuse published flows and system tools, and create new tools with the rules of `POST /tools/generate`. Nothing is saved: review the proposal and send it to `POST /v1/assistants`. An invalid reply gets one more attempt; a second one answers `502`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Store attendant\",\n  \"description\": \"Answers customers about their orders by code\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "9ae5aee9-6903-553e-bf88-2f00534660f6",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/assistants/generate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "assistants",
+                    "generate"
+                  ]
+                },
+                "description": "Asks the model for the instructions and tools of a new assistant, from its name and what it will do. It may reuse published flows and system tools, and create new tools with the rules of `POST /tools/generate`. Nothing is saved: review the proposal and send it to `POST /v1/assistants`. An invalid reply gets one more attempt; a second one answers `502`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Store attendant\",\n  \"description\": \"Answers customers about their orders by code\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"instructions\": \"You are the store's virtual attendant...\\n\\n## Orders\\n- Use `consultar_pedido_loja`...\",\n  \"tools\": [\n    {\n      \"type\": \"function\",\n      \"function\": {\n        \"name\": \"consultar_pedido_loja\",\n        \"description\": \"Looks up an order by code\",\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"pedido_id\": {\n              \"type\": \"string\"\n            }\n          },\n          \"required\": [\n            \"pedido_id\"\n          ]\n        }\n      }\n    }\n  ]\n}"
+            },
+            {
+              "id": "2a2bf848-494d-5e6c-aef0-503777ddc518",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/assistants/generate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "assistants",
+                    "generate"
+                  ]
+                },
+                "description": "Asks the model for the instructions and tools of a new assistant, from its name and what it will do. It may reuse published flows and system tools, and create new tools with the rules of `POST /tools/generate`. Nothing is saved: review the proposal and send it to `POST /v1/assistants`. An invalid reply gets one more attempt; a second one answers `502`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Store attendant\",\n  \"description\": \"Answers customers about their orders by code\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"description is required\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            },
+            {
+              "id": "6215538f-0bfa-507c-b21e-d6ca7aeeeef5",
+              "name": "502 Invalid replies",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/assistants/generate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "assistants",
+                    "generate"
+                  ]
+                },
+                "description": "Asks the model for the instructions and tools of a new assistant, from its name and what it will do. It may reuse published flows and system tools, and create new tools with the rules of `POST /tools/generate`. Nothing is saved: review the proposal and send it to `POST /v1/assistants`. An invalid reply gets one more attempt; a second one answers `502`.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Store attendant\",\n  \"description\": \"Answers customers about their orders by code\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "",
+              "code": 502,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"The model did not return a valid assistant: instructions must be a non-empty string\",\n    \"code\": \"server_error\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "id": "5aaed476-aa5c-5dc1-b386-a72987ee7da3",
           "name": "Create tool",
           "request": {

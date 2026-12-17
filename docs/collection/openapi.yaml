@@ -1135,6 +1135,72 @@ paths:
                   code: invalid_request
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /assistants/generate:
+    post:
+      tags:
+      - Tools catalog
+      operationId: generateAssistant
+      summary: Generate assistant with AI
+      description: 'Asks the model for the instructions and tools of a new assistant, from its name and what it will do. It
+        may reuse published flows and system tools, and create new tools with the rules of `POST /tools/generate`. Nothing
+        is saved: review the proposal and send it to `POST /v1/assistants`. An invalid reply gets one more attempt; a second
+        one answers `502`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateAssistantRequest'
+            example:
+              name: Store attendant
+              description: Answers customers about their orders by code
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantProposal'
+              example:
+                instructions: |-
+                  You are the store's virtual attendant...
+
+                  ## Orders
+                  - Use `consultar_pedido_loja`...
+                tools:
+                - type: function
+                  function:
+                    name: consultar_pedido_loja
+                    description: Looks up an order by code
+                    parameters:
+                      type: object
+                      properties:
+                        pedido_id:
+                          type: string
+                      required:
+                      - pedido_id
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: description is required
+                  code: invalid_request
+        '502':
+          description: Invalid replies
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: 'The model did not return a valid assistant: instructions must be a non-empty string'
+                  code: server_error
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /v1/models:
     get:
       tags:
@@ -6129,6 +6195,33 @@ components:
           type: object
           additionalProperties: true
           description: 'JSON Schema of the arguments (type: object).'
+    GenerateAssistantRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Name of the new assistant, up to 256 characters.
+        description:
+          type: string
+          description: What the assistant will do, in plain language, up to 2,000 characters.
+        model:
+          type: string
+          description: Optional model for the generation; default the chat's global model.
+      required:
+      - name
+      - description
+    AssistantProposal:
+      type: object
+      properties:
+        instructions:
+          type: string
+          description: Instructions in the language of the description.
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssistantTool'
+          description: Published flows (with their definition), system tools (by name only) and new client tools; possibly
+            empty.
     AssistantTool:
       type: object
       properties:
