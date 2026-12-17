@@ -49,6 +49,22 @@ class InMemoryFlowStoresTest {
     }
 
     @Test
+    void aPostgresConnectionSavedBeforeProviderAndPoolerReadsWithTheDefaults() throws Exception {
+        // As written before the change, plus a field from a newer version: both must read
+        Files.writeString(dir.resolve(InMemoryFlowConnectionStore.FILE_NAME), """
+                [{"id":"fconn_old","name":"old","type":"POSTGRES","postgres":{"host":"db.shop.test","port":5432,
+                "database":"shop","username":"reader","ssl_mode":"REQUIRE","future_field":1},
+                "encrypted_secret":"ENCRYPTED","created_at":1,"updated_at":1}]
+                """);
+
+        FlowConnection.Postgres p = new InMemoryFlowConnectionStore(dir.toString(), clock).find("fconn_old").orElseThrow().postgres();
+
+        assertThat(p.provider()).isEqualTo(FlowConnection.Provider.POSTGRES);
+        assertThat(p.transactionPooler()).isFalse();
+        assertThat(p.host()).isEqualTo("db.shop.test");
+    }
+
+    @Test
     void executionsKeepOnlyTheNewest() {
         InMemoryFlowExecutionStore store = new InMemoryFlowExecutionStore(2);
         store.save(execution("e1", "flow_1", null, FlowExecution.Status.SUCCESS, 1));

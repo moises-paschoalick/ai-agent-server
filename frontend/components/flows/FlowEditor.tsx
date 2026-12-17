@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Background, Connection, Controls, Edge, ReactFlow, ReactFlowProvider, addEdge, useEdgesState, useNodesState, useReactFlow,
 } from '@xyflow/react';
-import { ArrowLeft, Database, Download, FileOutput, FlaskConical, Globe, ListTree, PencilLine, Save, Unlink, Upload, X } from 'lucide-react';
+import { Database, FileOutput, FlaskConical, Globe, ListTree, PencilLine, Save, Unlink, Upload, X } from 'lucide-react';
 import { ApiError, apiService } from '../../services/api';
 import type { Channel, FlowConnection, FlowExecution, FlowNodeType, FlowTrigger, FlowView } from '../../types';
 import {
@@ -52,10 +52,17 @@ interface FlowEditorProps {
   flowId: string | null;
   channel: Channel;
   assistantName: string | null;
-  onBack: () => void;
   /** A flow was saved, published or taken from the assistant: the channel reads its flows again. */
   onChanged: () => void;
   onOpenThread?: (threadId: string) => void;
+  /** View tables in a Postgres node: the Databases tab of the run workspace, on that connection. */
+  onViewTables?: (connectionId: string) => void;
+  /** The tab of this flow is the one shown: the connections are read again (one may have been made in Databases). */
+  active?: boolean;
+  /** The name, the id once saved and whether there are unsaved changes, for the tab and the exit check. */
+  onStatus?: (status: { name: string; flowId: string | null; dirty: boolean }) => void;
+  /** Gives the run workspace the export of this tab, for its menu. */
+  registerExport?: (exportFile: () => void) => void;
 }
 
 interface Shown {
@@ -64,7 +71,7 @@ interface Shown {
   source: 'test' | 'list';
 }
 
-const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onBack, onChanged, onOpenThread }) => {
+const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onChanged, onOpenThread, onViewTables, active = true, onStatus, registerExport }) => {
   const [flow, setFlow] = useState<FlowView | null>(null);
   const [loading, setLoading] = useState(flowId !== null);
   const [nodes, setNodes, onNodesChange] = useNodesState<EditorNode>([]);
@@ -143,10 +150,18 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onB
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  const back = () => {
-    if (dirty && !window.confirm('Discard the changes not saved in this flow?')) return;
-    onBack();
-  };
+  // The other tabs stay mounted, so nothing is lost when switching: the workspace asks only when it closes
+  const viewTables = onViewTables;
+
+  const firstActive = useRef(true);
+  useEffect(() => {
+    if (firstActive.current) {
+      firstActive.current = false;
+      return;
+    }
+    if (!active) return;
+    apiService.listFlowConnections().then(setConnections).catch(() => {});
+  }, [active]);
 
   // --- Editing ---
 
@@ -351,29 +366,33 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onB
   const selected = nodes.find((n) => n.id === selectedId) ?? null;
   const trigger = triggerOf();
   const toolName = flow?.tool_name ?? trigger?.name ?? '';
+
+  useEffect(() => {
+    if (!loading) onStatus?.({ name: trigger?.name || '(no name)', flowId: flow?.id ?? null, dirty });
+  }, [trigger?.name, flow?.id, dirty, loading]);
   const isDeclared = !!declared && !!toolName && declared.includes(toolName);
+
   const state = flow ? flowState(flow) : 'not published';
+  useEffect(() => {
+    registerExport?.(exportFile);
+  });
 
   if (loading) return <div className="m-auto text-sm text-gray-400">Loading the flow…</div>;
 
   return (
     <div className="flex-1 min-w-0 flex flex-col text-gray-200 bg-[#0b0b0b]">
       <header className="min-h-14 flex flex-wrap items-center gap-2 px-4 py-2 border-b border-[#2d2d2d] bg-[#111]">
-        <button onClick={back} className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white mr-2">
-          <ArrowLeft className="w-4 h-4" />Back to channel
-        </button>
         <div className="min-w-0 mr-auto">
           <h2 className="text-sm font-semibold text-white font-mono truncate">{trigger?.name || '(no name)'}</h2>
           <p className="text-xs text-gray-500 truncate">
-            {channel.name} · {assistantName ?? channel.assistant_id} · {state}
+            {state}
             {flow?.published_version ? ` · version ${flow.published_version}` : ''}
             {dirty ? ' · not saved' : ''}
           </p>
         </div>
         <button className={button} onClick={onSave} disabled={!!busy || !dirty}><Save className="w-4 h-4" />{busy === 'save' ? 'Saving…' : 'Save'}</button>
-        <button className={button} onClick={() => setTesting(true)} disabled={!!busy}><FlaskConical className="w-4 h-4" />Test</button>
-        <button className={button} onClick={exportFile} title="Download the flow as JSON, to import it here or in another server. Secrets are not included.">
-          <Download className="w-4 h-4" />Export
+        <button className={button} onClick={() => setTesting(true)} disabled={!!busy}>
+          <FlaskConical className="w-4 h-4" />Test
         </button>
         {isDeclared && (
           <button className={button} onClick={removeFromAssistant} disabled={!!busy} title="The flow stays published for other assistants">
@@ -495,6 +514,7 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onB
                 onErrorPort={setErrorPort}
                 onRemoveRule={removeRule}
                 onDelete={deleteNode}
+                onViewTables={viewTables}
               />
             ) : (
               <p className="text-sm text-gray-500">Select a node to edit it. The Tool node is the function the model calls.</p>
@@ -538,7 +558,7 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onB
   );
 };
 
-/** The editor of a flow: a screen of its own, opened from the run step of a channel. */
+/** The editor of one flow: a tab of the run workspace of a channel. */
 const FlowEditor: React.FC<FlowEditorProps> = (props) => (
   <ReactFlowProvider>
     <Editor {...props} />

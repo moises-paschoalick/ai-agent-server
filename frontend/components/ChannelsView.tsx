@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Pencil, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { AssistantSummary, Channel, ChannelMessage, ModelInfo } from '../types';
 import { ApiError, apiService } from '../services/api';
@@ -8,7 +8,8 @@ import ChannelEditor, { ChannelSection } from './ChannelEditor';
 import ChannelFlow from './ChannelFlow';
 import ChannelMessages from './ChannelMessages';
 import StatusBadge from './StatusBadge';
-import FlowEditor from './flows/FlowEditor';
+import RunWorkspace from './RunWorkspace';
+import { flowState } from '../services/flows';
 import { useAssistantFlows } from '../hooks/useAssistantFlows';
 
 interface ChannelsViewProps {
@@ -38,14 +39,18 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
   const [messageId, setMessageId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ section: ChannelSection; channel: Channel | null } | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  /** The flow open in the editor: an id, or 'new'. */
-  const [openFlow, setOpenFlow] = useState<string | null>(null);
+  /** The run workspace of the selected channel is open in place of the channel. */
+  const [runOpen, setRunOpen] = useState(false);
   // An answer that was requested before the last change or selection is old news
   const version = useRef(0);
 
   const channel = channels?.find((c) => c.id === selectedId) ?? channels?.[0] ?? null;
   const message = messages.items.find((m) => m.id === messageId) ?? null;
   const flows = useAssistantFlows(channel?.assistant_id ?? null);
+  const flowNames = useMemo(
+    () => (flows.enabled ? flows.mine.map((f) => ({ name: f.tool_name ?? f.trigger.name, published: flowState(f) === 'published' })) : null),
+    [flows.enabled, flows.mine],
+  );
   const assistantName = (c: Channel) => {
     const a = assistants.find((x) => x.id === c.assistant_id);
     return a ? a.name ?? '(unnamed)' : null;
@@ -156,20 +161,21 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
     await refresh();
   };
 
-  if (openFlow && channel) {
+  if (runOpen && channel) {
     return (
-      <FlowEditor
-        key={openFlow}
-        flowId={openFlow === 'new' ? null : openFlow}
+      <RunWorkspace
+        // Another assistant has other flows: the tabs start again
+        key={`${channel.id}:${channel.assistant_id}`}
         channel={channel}
-        assistantName={assistantName(channel)}
+        assistants={assistants}
+        flows={flows}
         onBack={() => {
-          setOpenFlow(null);
+          setRunOpen(false);
           flows.reload();
-          setEditor({ section: 'run', channel });
         }}
-        onChanged={flows.reload}
+        onChannelSaved={replaceChannel}
         onOpenThread={onOpenThread}
+        onError={onError}
       />
     );
   }
@@ -239,7 +245,8 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
                 assistantName={assistantName(channel)}
                 message={message}
                 flowCount={flows.enabled ? flows.count : null}
-                onConfigure={(section) => setEditor({ section, channel })}
+                flows={flowNames}
+                onConfigure={(section) => (section === 'run' ? setRunOpen(true) : setEditor({ section, channel }))}
               />
             </section>
             <section aria-label="Messages" className="flex-1 overflow-y-auto">
@@ -277,12 +284,6 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
         assistants={assistants}
         models={models}
         onClose={() => setEditor(null)}
-        onOpenThread={onOpenThread}
-        flows={flows}
-        onOpenFlow={(id) => {
-          setEditor(null);
-          setOpenFlow(id ?? 'new');
-        }}
         onSaved={(saved) => {
           setEditor(null);
           replaceChannel(saved);

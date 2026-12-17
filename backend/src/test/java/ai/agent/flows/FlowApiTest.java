@@ -283,6 +283,57 @@ class FlowApiTest {
     }
 
     @Test
+    void aPostgresConnectionKeepsProviderAndPooler() throws Exception {
+        String body = "{\"name\":\"supabase-shop\",\"type\":\"postgres\",\"postgres\":{\"host\":\"aws-0-sa-east-1.pooler.supabase.com\","
+                + "\"port\":6543,\"database\":\"postgres\",\"username\":\"postgres.abcd\",\"password\":\"pw-supabase-123\","
+                + "\"provider\":\"supabase\",\"transaction_pooler\":true}}";
+        String created = call(post("/flow-connections"), body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.postgres.provider").value("supabase"))
+                .andExpect(jsonPath("$.postgres.transaction_pooler").value(true))
+                .andExpect(jsonPath("$.postgres.ssl_mode").value("require"))
+                .andExpect(content().string(not(containsString("pw-supabase-123"))))
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(created, "$.id");
+
+        // Editing another field keeps both
+        call(put("/flow-connections/" + id), "{\"postgres\":{\"port\":5432}}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.postgres.provider").value("supabase"))
+                .andExpect(jsonPath("$.postgres.transaction_pooler").value(true));
+        call(put("/flow-connections/" + id), "{\"postgres\":{\"transaction_pooler\":false}}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.postgres.transaction_pooler").value(false));
+
+        String plain = "{\"name\":\"plain-db\",\"type\":\"postgres\",\"postgres\":{\"host\":\"db.shop.test\",\"database\":\"shop\","
+                + "\"username\":\"reader\",\"password\":\"pw\"}}";
+        String plainId = JsonPath.read(call(post("/flow-connections"), plain).andExpect(status().isOk())
+                .andExpect(jsonPath("$.postgres.provider").value("postgres"))
+                .andExpect(jsonPath("$.postgres.transaction_pooler").value(false))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+
+        call(post("/flow-connections"), body.replace("supabase-shop", "other").replace("\"supabase\"", "\"neon\""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value(containsString("postgres.provider")));
+        mvc.perform(delete("/flow-connections/" + id)).andExpect(status().isOk());
+        mvc.perform(delete("/flow-connections/" + plainId)).andExpect(status().isOk());
+    }
+
+    @Test
+    void theTableViewerRoutesAnswerForPostgresConnectionsOnly() throws Exception {
+        mvc.perform(get("/flow-connections/fconn_nope/schemas")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("not_found"));
+        String http = "{\"name\":\"viewer-http\",\"type\":\"http\",\"http\":{\"base_url\":\"" + base() + "\"}}";
+        String id = JsonPath.read(call(post("/flow-connections"), http).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(get("/flow-connections/" + id + "/schemas")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid_request"))
+                .andExpect(jsonPath("$.error.message").value(containsString("Only Postgres")));
+        call(post("/flow-connections/" + id + "/query"), "{\"sql\":\"SELECT 1; SELECT 2\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value(containsString("one statement")));
+        call(post("/flow-connections/" + id + "/schemas/public/tables/t/rows"), "{\"limit\":500}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.message").value(containsString("200")));
+        mvc.perform(delete("/flow-connections/" + id)).andExpect(status().isOk());
+    }
+
+    @Test
     void catalogShowsPublishedFlowsAndKeepsThemOutOfItsEdits() throws Exception {
         String id = create(orderFlow("consultar_catalogo", base() + "/orders/{{msg.payload.id}}"));
         mvc.perform(get("/tools")).andExpect(jsonPath("$[?(@.name == 'consultar_catalogo')]").isEmpty());

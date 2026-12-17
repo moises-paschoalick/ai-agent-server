@@ -3,10 +3,14 @@
 import { readSse } from './sse';
 import type {
   AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, FlowConnection, FlowConnectionTest,
+  DbFilter, DbQueryResult, DbRows, DbStructure, DbTable,
   FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
 } from '../types';
 
 const BASE_URL = '/api';
+
+const dbTablePath = (connectionId: string, schema: string) =>
+  `/flow-connections/${encodeURIComponent(connectionId)}/schemas/${encodeURIComponent(schema)}/tables`;
 
 /** Error answered by the backend, with its `error.message` when the body has one. */
 export class ApiError extends Error {
@@ -297,4 +301,27 @@ export const apiService = {
   /** HTTP: GET of `path` on the base URL; Postgres: SELECT 1. */
   testFlowConnection: (id: string, path?: string) =>
     request<FlowConnectionTest>(`/flow-connections/${encodeURIComponent(id)}/test`, { method: 'POST', body: path ? { path } : {} }),
+
+  // Table viewer: read-only, on a postgres connection
+  listDbSchemas: async (connectionId: string) =>
+    (await request<{ data: { name: string }[] }>(`/flow-connections/${encodeURIComponent(connectionId)}/schemas`)).data.map((s) => s.name),
+
+  listDbTables: async (connectionId: string, schema: string) =>
+    (await request<{ data: DbTable[] }>(`${dbTablePath(connectionId, schema)}`)).data,
+
+  getDbTable: (connectionId: string, schema: string, table: string) =>
+    request<DbStructure>(`${dbTablePath(connectionId, schema)}/${encodeURIComponent(table)}`),
+
+  listDbRows: (connectionId: string, schema: string, table: string,
+               page: { limit: number; offset: number; order_by?: string; direction?: 'asc' | 'desc'; filters: DbFilter[] }) =>
+    request<DbRows>(`${dbTablePath(connectionId, schema)}/${encodeURIComponent(table)}/rows`, { method: 'POST', body: page }),
+
+  countDbRows: async (connectionId: string, schema: string, table: string, filters: DbFilter[]) =>
+    (await request<{ count: number }>(`${dbTablePath(connectionId, schema)}/${encodeURIComponent(table)}/count`,
+      { method: 'POST', body: { filters } })).count,
+
+  /** `params`: values of the :name parameters, sent as parameters like the Postgres node does (Run in its panel). */
+  runDbQuery: (connectionId: string, sql: string, params?: Record<string, string>) =>
+    request<DbQueryResult>(`/flow-connections/${encodeURIComponent(connectionId)}/query`,
+      { method: 'POST', body: params && Object.keys(params).length ? { sql, params } : { sql } }),
 };
