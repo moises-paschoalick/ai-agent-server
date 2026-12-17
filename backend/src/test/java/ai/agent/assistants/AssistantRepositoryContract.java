@@ -65,7 +65,8 @@ public abstract class AssistantRepositoryContract {
                 "openai:gpt-5.4-mini", "Use get_weather before answering.",
                 List.of(AssistantTool.function("get_weather", "Current weather in a city", parameters, true)),
                 metadata, 0.2, 0.9,
-                JsonMapper.builder().build().readTree("{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"w\",\"strict\":true}}"));
+                JsonMapper.builder().build().readTree("{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"w\",\"strict\":true}}"),
+                false);
         repository.save(full);
 
         Assistant read = reopen().find("asst_full").orElseThrow();

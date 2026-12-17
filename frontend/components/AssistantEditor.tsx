@@ -228,6 +228,18 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
           </div>
         </div>
 
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" className="mt-0.5 accent-emerald-500" checked={form.parallelToolCalls}
+                 onChange={(e) => setForm((f) => ({ ...f, parallelToolCalls: e.target.checked }))} />
+          <span>
+            <span className="block text-sm text-gray-200">Parallel tool calls</span>
+            <span className="block text-[11px] text-gray-500">
+              The model may ask for several tools in one answer, such as two flows, which saves a call to the model. They still run one after
+              the other, in order. Turn it off for models that get the arguments wrong when they do this.
+            </span>
+          </span>
+        </label>
+
         {systemTools.length > 0 && (
           <div>
             <Label>System tools</Label>

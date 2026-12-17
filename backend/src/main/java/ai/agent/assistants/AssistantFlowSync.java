@@ -55,6 +55,6 @@ public class AssistantFlowSync implements FlowToolListener {
 
     private static Assistant withTools(Assistant a, List<AssistantTool> tools) {
         return new Assistant(a.id(), a.createdAt(), a.name(), a.description(), a.model(), a.instructions(), tools, a.metadata(),
-                a.temperature(), a.topP(), a.responseFormat());
+                a.temperature(), a.topP(), a.responseFormat(), a.parallelToolCalls());
     }
 }

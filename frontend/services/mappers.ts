@@ -403,6 +403,7 @@ export function toAssistantDetail(a: any): AssistantDetail {
     metadata: a.metadata ?? {},
     temperature: a.temperature ?? null,
     topP: a.top_p ?? null,
+    parallelToolCalls: a.parallel_tool_calls !== false,
     responseFormat: a.response_format ?? null,
     raw: a,
   };
@@ -417,6 +418,7 @@ export function toAssistantForm(a: any | null, defaultModel = ''): AssistantForm
     instructions: a?.instructions ?? '',
     temperature: a?.temperature == null ? '' : String(a.temperature),
     topP: a?.top_p == null ? '' : String(a.top_p),
+    parallelToolCalls: a?.parallel_tool_calls !== false,
     tools: JSON.stringify(a?.tools ?? [], null, 2),
     metadata: JSON.stringify(a?.metadata ?? {}, null, 2),
   };
@@ -499,6 +501,7 @@ export function fromAssistantForm(form: AssistantForm): AssistantBodyResult {
       instructions: text(form.instructions),
       temperature,
       top_p: topP,
+      parallel_tool_calls: form.parallelToolCalls,
       tools,
       metadata,
     },

@@ -156,7 +156,7 @@ public class ChatService {
         Assistant assistant = assistants.find(assistantId).orElseThrow(() -> new NotFoundException(notFoundMessage));
         AssistantToolPolicy.ExecutionTools executionTools = toolPolicy.resolve(assistant.tools());
         return new RunConfig(assistant.instructions(), assistant.model(), executionTools.clientTools(),
-                new CallOptions(assistant.temperature(), assistant.topP(), null, false), executionTools.systemTools(),
+                new CallOptions(assistant.temperature(), assistant.topP(), null, !assistant.parallel()), executionTools.systemTools(),
                 executionTools.internalTools(), executionTools.flowTools());
     }
 

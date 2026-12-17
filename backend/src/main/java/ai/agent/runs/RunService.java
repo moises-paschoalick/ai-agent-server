@@ -93,7 +93,8 @@ public class RunService {
                 now + expiresAfter.toSeconds(), null, null, null, null, null, model, instructions, tools,
                 request.metadata(), null, temperature, topP,
                 request.toolChoice() != null && !request.toolChoice().isNull() ? request.toolChoice() : StringNode.valueOf("auto"),
-                request.parallelToolCalls() != null ? request.parallelToolCalls() : Boolean.TRUE);
+                // The run's value, else the assistant's (on by default)
+                request.parallelToolCalls() != null ? request.parallelToolCalls() : Boolean.valueOf(assistant.parallel()));
     }
 
     public Run create(String threadId, RunRequest request) {

@@ -66,7 +66,8 @@ public class AssistantService {
                 metadata(json),
                 number(json, "temperature"),
                 number(json, "top_p"),
-                nullIfMissing(json.get("response_format"))));
+                nullIfMissing(json.get("response_format")),
+                bool(json, "parallel_tool_calls")));
         repository.save(assistant);
         return assistant;
     }
@@ -86,7 +87,8 @@ public class AssistantService {
                 json.has("metadata") ? metadata(json) : current.metadata(),
                 json.has("temperature") ? number(json, "temperature") : current.temperature(),
                 json.has("top_p") ? number(json, "top_p") : current.topP(),
-                json.has("response_format") ? nullIfMissing(json.get("response_format")) : current.responseFormat()));
+                json.has("response_format") ? nullIfMissing(json.get("response_format")) : current.responseFormat(),
+                json.has("parallel_tool_calls") ? bool(json, "parallel_tool_calls") : current.parallelToolCalls()));
         repository.save(updated);
         return updated;
     }
@@ -213,6 +215,17 @@ public class AssistantService {
             throw new ValidationException(field + " must be a number", field);
         }
         return value.doubleValue();
+    }
+
+    private static Boolean bool(JsonNode json, String field) {
+        JsonNode value = json.get(field);
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isBoolean()) {
+            throw new ValidationException(field + " must be a boolean", field);
+        }
+        return value.booleanValue();
     }
 
     private static void range(String field, Double value, double max) {
