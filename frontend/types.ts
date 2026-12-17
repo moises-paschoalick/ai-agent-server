@@ -215,6 +215,30 @@ export interface ChannelMessage {
   can_retry: boolean;
 }
 
+/** A message sent from the playground and its run: GET /playground/messages. */
+export interface PlaygroundMessage {
+  run_id: string;
+  thread_id: string;
+  assistant_id: string | null;
+  status: string;
+  model: string | null;
+  created_at: number; // seconds
+  completed_at: number | null;
+  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+  last_error: { code: string; message: string } | null;
+  incomplete_reason: string | null;
+  /** null when the thread was deleted. */
+  input: { text: string; input_truncated?: boolean | null; images: number; files: number } | null;
+  tools: { count: number; failed: number; names: string[] };
+  answer: string | null;
+}
+
+export interface PlaygroundMessagePage {
+  data: PlaygroundMessage[];
+  last_id: string | null;
+  has_more: boolean;
+}
+
 export interface ChannelMessagePage {
   data: ChannelMessage[];
   last_id: string | null;

@@ -18,11 +18,15 @@ import ai.agent.errors.ConflictException;
 import ai.agent.errors.NotFoundException;
 import ai.agent.llm.CallOptions;
 import ai.agent.llm.CancelSignal;
+import ai.agent.llm.StreamCancelledException;
 import ai.agent.errors.ValidationException;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.MessageImage;
 import ai.agent.memory.StoredMessage;
 import ai.agent.memory.ToolCall;
+import ai.agent.errors.ApiException;
+import ai.agent.runs.PlaygroundRuns;
+import ai.agent.runs.Run;
 import ai.agent.runs.RunGuard;
 import ai.agent.runs.ThreadLocks;
 import ai.agent.tools.ToolService;
@@ -52,10 +56,11 @@ public class ChatService {
     private final AssistantRepository assistants;
     private final AssistantToolPolicy toolPolicy;
     private final ChatFiles chatFiles;
+    private final PlaygroundRuns playgroundRuns;
 
     public ChatService(ConversationStore conversations, AgentRunner runner, ToolService tools, ChatSettings settings,
                        ThreadLocks locks, RunGuard guard, AssistantRepository assistants, AssistantToolPolicy toolPolicy,
-                       ChatFiles chatFiles) {
+                       ChatFiles chatFiles, PlaygroundRuns playgroundRuns) {
         this.conversations = conversations;
         this.runner = runner;
         this.tools = tools;
@@ -65,6 +70,7 @@ public class ChatService {
         this.assistants = assistants;
         this.toolPolicy = toolPolicy;
         this.chatFiles = chatFiles;
+        this.playgroundRuns = playgroundRuns;
     }
 
     /**
@@ -118,9 +124,15 @@ public class ChatService {
                                  String assistantId, Stream stream) {
         String id = blankToNull(assistantId);
         RunConfig config = configFor(id, missing(id));
+        playgroundRuns.closePaused(conversationId);
         conversations.closePendingToolCalls(conversationId, AgentRunner.NOT_EXECUTED);
-        conversations.append(conversationId, StoredMessage.user(conversationId, prompt, images, chatFiles.store(conversationId, files)));
-        return execute(conversationId, id, config, 0, stream);
+        StoredMessage user = StoredMessage.user(conversationId, prompt, images, chatFiles.store(conversationId, files));
+        conversations.append(conversationId, user);
+        // Every message of the playground is a run, so its steps (the tools called and how they went) can be read
+        Run run = playgroundRuns.start(conversationId, id, config.model(), config.instructions(),
+                id == null ? List.of() : assistants.find(id).map(Assistant::tools).orElse(List.of()),
+                config.options().temperature(), config.options().topP(), !config.options().oneToolAtATime(), user.id());
+        return execute(conversationId, id, config, 0, stream, run);
     }
 
     private static String blankToNull(String assistantId) {
@@ -175,26 +187,54 @@ public class ChatService {
 
         conversations.appendToolResult(conversationId, call, request.toolOutput());
 
+        // The run that asked for the tool goes on (none for a thread paused before playground runs existed)
+        Run run = playgroundRuns.paused(conversationId).orElse(null);
         List<ToolCall> remaining = conversations.pendingToolCalls(conversationId);
         if (!remaining.isEmpty()) {
+            if (run != null) {
+                playgroundRuns.stillWaiting(run, remaining);
+            }
             return toolCallReply(remaining.getFirst());
         }
-        return execute(conversationId, assistantId, config, conversations.toolRoundsSinceLastUserMessage(conversationId), stream);
+        return execute(conversationId, assistantId, config, conversations.toolRoundsSinceLastUserMessage(conversationId), stream,
+                run == null ? null : playgroundRuns.resume(run));
     }
 
     /**
      * Runs the agent; with a {@code stream}, model text goes to it as it is generated. TTFT is the
      * time from here to the first piece of text (the whole latency without streaming).
      */
-    private ChatReply execute(String conversationId, String assistantId, RunConfig config, int initialRounds, Stream stream) {
+    private ChatReply execute(String conversationId, String assistantId, RunConfig config, int initialRounds, Stream stream, Run run) {
         long start = System.nanoTime();
         AtomicLong firstPiece = new AtomicLong();
         StreamListener listener = stream == null ? null : piece -> {
             firstPiece.compareAndSet(0, System.nanoTime());
             stream.listener().onDelta(piece);
         };
-        RunOutcome outcome = runner.run(conversationId, config, new RunContext(null, assistantId, () -> false, initialRounds,
-                listener, stream == null ? null : stream.cancel()));
+        RunOutcome outcome;
+        try {
+            outcome = runner.run(conversationId, config, new RunContext(run == null ? null : run.id(), assistantId, () -> false,
+                    initialRounds, listener, stream == null ? null : stream.cancel()));
+        } catch (StreamCancelledException e) {
+            // the client of the stream left
+            if (run != null) {
+                playgroundRuns.finish(run, new RunOutcome.CancelledOutcome(null));
+            }
+            throw e;
+        } catch (ApiException e) {
+            if (run != null) {
+                playgroundRuns.fail(run, e.getCode(), e.getMessage());
+            }
+            throw e;
+        } catch (RuntimeException e) {
+            if (run != null) {
+                playgroundRuns.fail(run, "server_error", "Internal server error.");
+            }
+            throw e;
+        }
+        if (run != null) {
+            playgroundRuns.finish(run, outcome);
+        }
         long end = System.nanoTime();
         long latencyMs = (end - start) / 1_000_000;
         long ttftMs = ((firstPiece.get() == 0 ? end : firstPiece.get()) - start) / 1_000_000;
