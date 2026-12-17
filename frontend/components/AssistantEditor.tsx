@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, Copy, Lock, Plus, Save, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, Copy, Lock, Plus, Save, Sparkles, Unlink, Workflow } from 'lucide-react';
+import { FlowToolInfo, declaredNames, flowToolStates, withoutFunction } from '../services/flows';
 import Modal from './Modal';
 import JsonEditor from './JsonEditor';
 import ToolGenerator from './ToolGenerator';
@@ -51,6 +52,8 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
   const [generatorError, setGeneratorError] = useState<string | null>(null);
   // Server-run tools (GET /tools, kind "system" or "internal"): declared as {type:function, function:{name}}
   const [systemTools, setSystemTools] = useState<{ name: string; description: string }[]>([]);
+  // Functions that declare a flow: the server keeps the flow's definition in them, so they are not edited here
+  const [flowTools, setFlowTools] = useState<Record<string, FlowToolInfo>>({});
 
   useEffect(() => {
     if (!isOpen) return;
@@ -58,6 +61,8 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
       .getTools()
       .then((tools) => setSystemTools(tools.filter((t) => t.kind === 'system' || t.kind === 'internal').map((t) => ({ name: t.name, description: t.description ?? '' }))))
       .catch(() => setSystemTools([]));
+    // 404 with flows off: no flow tools
+    apiService.listFlows().then((flows) => setFlowTools(flowToolStates(flows))).catch(() => setFlowTools({}));
   }, [isOpen]);
 
   useEffect(() => {
@@ -299,6 +304,42 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
               {generatorError && <p className="text-xs text-red-400">{generatorError}</p>}
             </div>
           )}
+          {(() => {
+            let declared: string[] = [];
+            try {
+              declared = declaredNames(JSON.parse(form.tools)).filter((n) => flowTools[n]);
+            } catch {
+              declared = [];
+            }
+            if (!declared.length) return null;
+            return (
+              <div className="mb-3 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-2.5">
+                <p className="text-[11px] text-gray-400 mb-2">
+                  Tool flows: name, description and arguments come from the flow and are edited in the flow editor (Channels → 2. Run).
+                  Changes to them in the JSON below are replaced by the flow's on save.
+                </p>
+                <ul className="space-y-1">
+                  {declared.map((name) => (
+                    <li key={name} className="flex items-center gap-2 text-xs">
+                      <Workflow className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="font-mono text-gray-200">{name}</span>
+                      <span className={flowTools[name].state === 'published' ? 'text-emerald-300' : 'text-amber-300'}>
+                        {flowTools[name].state === 'published' ? 'published' : 'not published · left out of runs'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => set('tools')(JSON.stringify(withoutFunction(JSON.parse(form.tools), name), null, 2))}
+                        className="ml-auto inline-flex items-center gap-1 text-gray-400 hover:text-red-400"
+                        title="Remove from this assistant (the flow stays)"
+                      >
+                        <Unlink className="w-3 h-3" />Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
           <JsonEditor value={form.tools} onChange={set('tools')} height="h-56" />
           {fieldError('tools')}
         </div>

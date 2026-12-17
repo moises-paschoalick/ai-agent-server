@@ -7,9 +7,11 @@ import ai.agent.common.Page;
 import ai.agent.errors.NotFoundException;
 import ai.agent.errors.ValidationException;
 import ai.agent.llm.ModelRouter;
+import ai.agent.tools.FlowCatalog;
 import ai.agent.tools.SchemaValidator;
 import ai.agent.tools.SystemToolExecutor;
 import ai.agent.tools.ToolDefinition;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
@@ -36,11 +38,19 @@ public class AssistantService {
     private final AssistantRepository repository;
     private final ModelRouter router;
     private final SystemToolExecutor systemTools;
+    private final FlowCatalog flows;
 
-    public AssistantService(AssistantRepository repository, ModelRouter router, SystemToolExecutor systemTools) {
+    @Autowired
+    public AssistantService(AssistantRepository repository, ModelRouter router, SystemToolExecutor systemTools, FlowCatalog flows) {
         this.repository = repository;
         this.router = router;
         this.systemTools = systemTools;
+        this.flows = flows;
+    }
+
+    /** Without flows (tests). */
+    public AssistantService(AssistantRepository repository, ModelRouter router, SystemToolExecutor systemTools) {
+        this(repository, router, systemTools, FlowCatalog.none());
     }
 
     public Assistant create(JsonNode body) {
@@ -52,7 +62,7 @@ public class AssistantService {
                 text(json, "description"),
                 text(json, "model"),
                 text(json, "instructions"),
-                parseTools(json),
+                withFlowDefinitions(parseTools(json)),
                 metadata(json),
                 number(json, "temperature"),
                 number(json, "top_p"),
@@ -72,7 +82,7 @@ public class AssistantService {
                 json.has("description") ? text(json, "description") : current.description(),
                 json.has("model") ? text(json, "model") : current.model(),
                 json.has("instructions") ? text(json, "instructions") : current.instructions(),
-                json.has("tools") ? parseTools(json) : current.tools(),
+                json.has("tools") ? withFlowDefinitions(parseTools(json)) : current.tools(),
                 json.has("metadata") ? metadata(json) : current.metadata(),
                 json.has("temperature") ? number(json, "temperature") : current.temperature(),
                 json.has("top_p") ? number(json, "top_p") : current.topP(),
@@ -94,6 +104,17 @@ public class AssistantService {
         if (!repository.delete(id)) {
             throw new NotFoundException("No assistant found with id '" + id + "'.");
         }
+    }
+
+    /**
+     * The flow decides its tool: a function that names a flow keeps the flow's description and parameters, not the
+     * ones sent, so {"name": "x"} is enough to declare it. Nothing changes with flows off.
+     */
+    public List<AssistantTool> withFlowDefinitions(List<AssistantTool> tools) {
+        return tools.stream().map(t -> flows.definitionOf(t.function().name())
+                        .map(d -> AssistantTool.function(d.name(), d.description(), d.parameters(), t.function().strict()))
+                        .orElse(t))
+                .toList();
     }
 
     private Assistant validated(Assistant assistant) {

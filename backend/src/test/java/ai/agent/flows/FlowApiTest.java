@@ -183,10 +183,11 @@ class FlowApiTest {
         mvc.perform(post("/flows/" + calculate + "/publish")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("conflict"));
 
+        // A second flow cannot even be created with a name another flow uses
         String first = create(orderFlow("lookup_twice", base() + "/orders/x"));
-        String second = create(orderFlow("lookup_twice", base() + "/orders/y"));
+        call(post("/flows"), orderFlow("lookup_twice", base() + "/orders/y")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.message").value(containsString("already uses the tool name 'lookup_twice'")));
         mvc.perform(post("/flows/" + first + "/publish")).andExpect(status().isOk());
-        mvc.perform(post("/flows/" + second + "/publish")).andExpect(status().isConflict());
     }
 
     @Test

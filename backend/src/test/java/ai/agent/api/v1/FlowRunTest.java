@@ -108,4 +108,23 @@ class FlowRunTest {
 
         mvc.perform(get("/v1/threads/{t}/runs/{r}/steps", thread, "run_nope")).andExpect(status().isNotFound());
     }
+
+    @Test
+    void anAssistantKeepsTheDefinitionOfTheFlow() throws Exception {
+        String byName = api.body(api.postJson("/v1/assistants", """
+                {"model":"stub:stub-model","tools":[{"type":"function","function":{"name":"consultar_pedido"}}]}""").andExpect(status().isOk()));
+        assertThat(JsonPath.<String>read(byName, "$.tools[0].function.description")).isEqualTo("Order status");
+        assertThat(JsonPath.<List<String>>read(byName, "$.tools[0].function.parameters.required")).containsExactly("id");
+
+        String id = JsonPath.read(byName, "$.id");
+        String other = api.body(api.postJson("/v1/assistants/" + id, """
+                {"tools":[{"type":"function","function":{"name":"consultar_pedido","description":"another copy",
+                  "parameters":{"type":"object","properties":{}}}},
+                 {"type":"function","function":{"name":"abrir_chamado","description":"client","parameters":{"type":"object","properties":{}}}}]}""")
+                .andExpect(status().isOk()));
+        assertThat(JsonPath.<String>read(other, "$.tools[0].function.description")).isEqualTo("Order status");
+        assertThat(JsonPath.<String>read(other, "$.tools[1].function.description")).isEqualTo("client");
+        String read = api.body(mvc.perform(get("/v1/assistants/{a}", id)).andExpect(status().isOk()));
+        assertThat(JsonPath.<String>read(read, "$.tools[0].function.description")).isEqualTo("Order status");
+    }
 }
