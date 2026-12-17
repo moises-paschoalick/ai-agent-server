@@ -357,7 +357,7 @@ const ConnectionField: React.FC<{
       {test && (
         <p role="status" className={`flex items-start gap-1.5 mt-1 text-xs ${test.ok ? 'text-emerald-300' : 'text-red-300'}`}>
           {test.ok ? <CheckCircle2 className="w-3.5 h-3.5 mt-px shrink-0" /> : <XCircle className="w-3.5 h-3.5 mt-px shrink-0" />}
-          <span>{test.ok ? 'Connected' : test.error ?? 'Failed'}{test.status !== null ? ` · HTTP ${test.status}` : ''} · {test.duration_ms} ms</span>
+          <span>{test.ok ? 'Connected' : test.error ?? 'Failed'}{test.status != null ? ` · HTTP ${test.status}` : ''} · {test.duration_ms} ms</span>
         </p>
       )}
       {testError && <p role="alert" className="mt-1 text-xs text-red-400">{testError}</p>}

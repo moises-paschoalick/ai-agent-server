@@ -409,7 +409,8 @@ export interface FlowConnection {
 
 export interface FlowConnectionTest {
   ok: boolean;
-  status: number | null;
+  /** HTTP status of an HTTP connection's test; absent (or null) for Postgres. */
+  status?: number | null;
   duration_ms: number;
   error: string | null;
 }
