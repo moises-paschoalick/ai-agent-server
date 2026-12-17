@@ -36,6 +36,8 @@ interface SidebarProps {
   flowTools?: Record<string, FlowToolInfo>;
   /** Opens the flow of a tool in the flow editor of a channel of this assistant. */
   onEditFlow?: (flowId: string) => void;
+  /** Changes when the instructions of the selected assistant should open in the modal (from the assistant editor). */
+  openInstructions?: number;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -56,6 +58,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   readingModels,
   onReadingModelsChange,
   flowTools = {},
+  openInstructions = 0,
   onEditFlow,
 }) => {
   const audio = useAudioModels();
@@ -86,6 +89,13 @@ const Sidebar: React.FC<SidebarProps> = ({
   const tools: ToolDefinition[] = assistant
     ? toAssistantToolDefinitions(assistant.tools, systemNames).map(t => (t.is_system ? config.tools.find(c => c.name === t.name) ?? t : t))
     : config.tools;
+
+  // Asked from the assistant editor: open its instructions in the modal
+  useEffect(() => {
+    if (!openInstructions || !assistant) return;
+    setTempSystemInstructions(assistant.instructions ?? '');
+    setIsSystemInstructionsModalOpen(true);
+  }, [openInstructions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveInstructions = () =>
     assistant
@@ -502,11 +512,13 @@ const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => {
                   setInstructions(tempSystemInstructions);
                   setIsSystemInstructionsModalOpen(false);
+                  // An assistant's instructions are saved at once; the global prompt still waits for Save in the sidebar
+                  if (assistant) onUpdateAssistant({ instructions: tempSystemInstructions.trim() === '' ? null : tempSystemInstructions });
                 }}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold rounded shadow-lg transition flex items-center space-x-2"
               >
                 <Save className="w-4 h-4" />
-                <span>Apply Changes</span>
+                <span>{assistant ? 'Save to the assistant' : 'Apply Changes'}</span>
               </button>
             </div>
           </div>

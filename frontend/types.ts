@@ -115,12 +115,17 @@ export interface AssistantDetail extends AssistantSummary {
   raw: unknown;
 }
 
+/** POST /assistants/generate: instructions and tools (OpenAI format) proposed for a new assistant. */
+export interface AssistantProposal {
+  instructions: string;
+  tools: { type: 'function'; function: { name: string; description?: string; parameters?: unknown } }[];
+}
+
 /** Fields of the assistant editor; numbers and JSON stay as text while being edited. */
 export interface AssistantForm {
   name: string;
   description: string;
   model: string;
-  instructions: string;
   temperature: string;
   topP: string;
   parallelToolCalls: boolean;

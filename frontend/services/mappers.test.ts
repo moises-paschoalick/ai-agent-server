@@ -347,7 +347,7 @@ describe('mappers', () => {
     expect(detail.tools).toEqual([{ name: 'ping', description: undefined, parameters: undefined }]);
   });
 
-  it('assistant form goes back to the same /v1 fields', () => {
+  it('assistant form goes back to the same /v1 fields, without the instructions (edited in the System prompt)', () => {
     const result = fromAssistantForm(toAssistantForm(weather));
 
     expect(result).toEqual({
@@ -356,7 +356,6 @@ describe('mappers', () => {
         name: 'Weather',
         description: 'Answers about the weather',
         model: 'openai:gpt-5.4-mini',
-        instructions: 'Use get_weather.',
         temperature: 0.2,
         top_p: 0.9,
         parallel_tool_calls: true,
@@ -380,7 +379,7 @@ describe('mappers', () => {
     expect(form).toMatchObject({ name: '', model: 'openai:gpt-5.4-mini', tools: '[]', metadata: '{}', temperature: '' });
     expect(fromAssistantForm(form)).toEqual({
       ok: true,
-      body: { name: null, description: null, model: 'openai:gpt-5.4-mini', instructions: null, temperature: null, top_p: null, parallel_tool_calls: true, tools: [], metadata: {} },
+      body: { name: null, description: null, model: 'openai:gpt-5.4-mini', temperature: null, top_p: null, parallel_tool_calls: true, tools: [], metadata: {} },
     });
   });
 
