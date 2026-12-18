@@ -55,6 +55,8 @@ class FlowsDisabledTest {
         mvc.perform(get("/flows")).andExpect(status().isNotFound());
         mvc.perform(post("/flows")).andExpect(status().isNotFound());
         mvc.perform(get("/flow-connections")).andExpect(status().isNotFound());
+        mvc.perform(get("/flow-connections/fconn_1/schemas")).andExpect(status().isNotFound());
+        mvc.perform(post("/flow-connections/fconn_1/query")).andExpect(status().isNotFound());
     }
 
     @Test

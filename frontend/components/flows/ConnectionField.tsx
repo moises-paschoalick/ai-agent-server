@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { CheckCircle2, KeyRound, Pencil, Plus, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardPaste, Info, KeyRound, Pencil, Plus, XCircle } from 'lucide-react';
 import Modal from '../Modal';
 import { apiService } from '../../services/api';
-import type { FlowAuthType, FlowConnection, FlowConnectionTest, FlowSslMode } from '../../types';
+import type { FlowAuthType, FlowConnection, FlowConnectionTest, FlowPgProvider, FlowSslMode } from '../../types';
+import {
+  SUPABASE_HOST_TEMPLATE, SUPABASE_SESSION_PORT, SUPABASE_TRANSACTION_PORT, SUPABASE_USER_TEMPLATE, parseConnectionString,
+} from '../../services/databases';
 import { Field, KeyValueEditor, button, input, inputBase, mono, primary, textOf } from './ui';
 
 type Kind = 'http' | 'postgres';
@@ -19,6 +22,8 @@ interface Form {
   database: string;
   pgUser: string;
   sslMode: FlowSslMode;
+  provider: FlowPgProvider;
+  transactionPooler: boolean;
   /** Empty keeps the saved one. */
   secret: string;
 }
@@ -35,8 +40,38 @@ const toForm = (c: FlowConnection | null): Form => ({
   database: c?.postgres?.database ?? '',
   pgUser: c?.postgres?.username ?? '',
   sslMode: c?.postgres?.ssl_mode ?? 'require',
+  provider: c?.postgres?.provider ?? 'postgres',
+  transactionPooler: c?.postgres?.transaction_pooler ?? false,
   secret: '',
 });
+
+/** The Supabase button: the session pooler, which works over IPv4; region and project ref are left to fill in. */
+export function supabasePreset(f: Form): Partial<Form> {
+  return {
+    provider: 'supabase',
+    host: f.host && f.host.includes('supabase') ? f.host : SUPABASE_HOST_TEMPLATE,
+    port: String(SUPABASE_SESSION_PORT),
+    database: f.database || 'postgres',
+    pgUser: f.pgUser && f.pgUser.startsWith('postgres.') ? f.pgUser : SUPABASE_USER_TEMPLATE,
+    sslMode: 'require',
+    transactionPooler: false,
+  };
+}
+
+/** The fields from a pasted URI, or the reason it was not taken. Nothing of the URI itself is kept. */
+export function fromConnectionString(text: string): Partial<Form> | { error: string } {
+  const parsed = parseConnectionString(text);
+  if ('error' in parsed) return parsed;
+  return {
+    host: parsed.host,
+    port: String(parsed.port),
+    database: parsed.database,
+    pgUser: parsed.user,
+    ...(parsed.password ? { secret: parsed.password } : {}),
+    ...(parsed.supabase ? { provider: 'supabase' as const, sslMode: 'require' as const } : {}),
+    transactionPooler: parsed.port === SUPABASE_TRANSACTION_PORT,
+  };
+}
 
 /** Body of POST and PUT /flow-connections: the secret only when typed. */
 export function connectionBody(kind: Kind, f: Form): Record<string, unknown> {
@@ -66,6 +101,8 @@ export function connectionBody(kind: Kind, f: Form): Record<string, unknown> {
       database: f.database.trim(),
       username: f.pgUser.trim(),
       ssl_mode: f.sslMode,
+      provider: f.provider,
+      transaction_pooler: f.transactionPooler,
       ...(secret !== undefined ? { password: secret } : {}),
     },
   };
@@ -73,7 +110,7 @@ export function connectionBody(kind: Kind, f: Form): Record<string, unknown> {
 
 const SECRET_LABEL: Record<FlowAuthType, string> = { none: '', bearer: 'Token', basic: 'Password', header: 'Header value' };
 
-const ConnectionForm: React.FC<{
+export const ConnectionForm: React.FC<{
   kind: Kind;
   connection: FlowConnection | null;
   onClose: () => void;
@@ -82,7 +119,20 @@ const ConnectionForm: React.FC<{
   const [form, setForm] = useState<Form>(() => toForm(connection));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const [pasteError, setPasteError] = useState<string | null>(null);
   const set = (patch: Partial<Form>) => setForm((prev) => ({ ...prev, ...patch }));
+  const takeConnectionString = (text: string) => {
+    const fields = fromConnectionString(text);
+    if ('error' in fields) {
+      setPasteError(fields.error);
+      return;
+    }
+    set(fields);
+    setPasteError(null);
+    setPasted(''); // the URI holds the password: not kept once split
+  };
+  const setPort = (port: string) => set(port === String(SUPABASE_TRANSACTION_PORT) ? { port, transactionPooler: true } : { port });
   const secretSet = connection?.secret_set ?? false;
   const secretHint = secretSet ? 'A secret is saved. Leave empty to keep it.' : 'Stored encrypted; never shown again.';
 
@@ -159,9 +209,34 @@ const ConnectionForm: React.FC<{
           </>
         ) : (
           <>
+            <div className="flex items-center gap-2">
+              <button type="button" className={button} onClick={() => set(supabasePreset(form))} aria-pressed={form.provider === 'supabase'}
+                      title="Fill in the Supabase session pooler">
+                Supabase
+              </button>
+              <span className="text-xs text-gray-500">{form.provider === 'supabase' ? 'Supabase project' : 'Any Postgres'}</span>
+            </div>
+            <Field label="Paste connection string" hint="The URI is split into the fields below; the password goes to the password field.">
+              <div className="flex gap-1.5">
+                <input
+                  className={`${mono} flex-1 min-w-0`}
+                  type="password"
+                  autoComplete="off"
+                  value={pasted}
+                  placeholder="postgresql://user:password@host:5432/postgres"
+                  aria-label="Paste connection string"
+                  onChange={(e) => setPasted(e.target.value)}
+                  onPaste={(e) => { e.preventDefault(); takeConnectionString(e.clipboardData.getData('text')); }}
+                />
+                <button type="button" className={button} onClick={() => takeConnectionString(pasted)} disabled={!pasted} aria-label="Use connection string">
+                  <ClipboardPaste className="w-4 h-4" />
+                </button>
+              </div>
+              {pasteError && <span role="alert" className="block text-xs text-red-400 mt-1">{pasteError}</span>}
+            </Field>
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-2"><Field label="Host"><input className={mono} value={form.host} onChange={(e) => set({ host: e.target.value })} required /></Field></div>
-              <Field label="Port"><input className={mono} inputMode="numeric" value={form.port} onChange={(e) => set({ port: e.target.value })} required /></Field>
+              <Field label="Port"><input className={mono} inputMode="numeric" value={form.port} onChange={(e) => setPort(e.target.value)} required /></Field>
             </div>
             <Field label="Database"><input className={mono} value={form.database} onChange={(e) => set({ database: e.target.value })} required /></Field>
             <Field label="User" hint="Prefer a user that can only read what the flows need.">
@@ -175,6 +250,23 @@ const ConnectionForm: React.FC<{
                 <option value="disable">Disable</option>
               </select>
             </Field>
+            <label className="flex items-start gap-2 text-sm text-gray-200">
+              <input type="checkbox" className="mt-0.5 accent-emerald-500" checked={form.transactionPooler}
+                     onChange={(e) => set({ transactionPooler: e.target.checked })} />
+              <span>
+                Transaction pooler
+                <span className="block text-xs text-gray-500">Supabase on port 6543 or PgBouncer in transaction mode: no prepared statements on the server.</span>
+              </span>
+            </label>
+            {form.provider === 'supabase' && (
+              <p className="flex gap-1.5 text-xs text-gray-400">
+                <Info className="w-3.5 h-3.5 shrink-0 mt-px" />
+                <span>
+                  Use the pooler host from Connect in the Supabase dashboard: the direct host (db.&lt;ref&gt;.supabase.co) is IPv6 only
+                  unless the project has the IPv4 add-on. Create a role that can only read what the flows need, instead of postgres.
+                </span>
+              </p>
+            )}
           </>
         )}
       </form>

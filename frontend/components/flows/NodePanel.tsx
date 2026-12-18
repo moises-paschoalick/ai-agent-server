@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Plus, Table2, Trash2 } from 'lucide-react';
+import SqlRun from './SqlRun';
 import JsonEditor from '../JsonEditor';
 import type { FlowConnection, FlowTrigger } from '../../types';
 import {
@@ -104,6 +105,7 @@ const TriggerPanel: React.FC<{ trigger: FlowTrigger; onChange: (t: FlowTrigger) 
 
 type Config = Record<string, any>;
 interface ConfigProps {
+  onViewTables?: (connectionId: string) => void;
   config: Config;
   set: (patch: Config) => void;
   connections: FlowConnection[];
@@ -172,15 +174,24 @@ const HttpPanel: React.FC<ConfigProps> = ({ config, set, connections, onConnecti
   );
 };
 
-const PostgresPanel: React.FC<ConfigProps> = ({ config, set, connections, onConnectionSaved }) => {
+const PostgresPanel: React.FC<ConfigProps> = ({ config, set, connections, onConnectionSaved, onViewTables }) => {
   const readOnly = config.read_only !== false;
+  const connection = connections.find((c) => c.id === config.connection && c.type === 'postgres');
   return (
     <div className="space-y-3">
       <ConnectionField kind="postgres" value={config.connection ?? ''} connections={connections} onSaved={onConnectionSaved} onChange={(connection) => set({ connection })} />
+      {onViewTables && (
+        <button type="button" className="inline-flex items-center gap-1.5 text-xs text-violet-300 hover:text-violet-200 disabled:opacity-40 disabled:pointer-events-none"
+                disabled={!connection} onClick={() => connection && onViewTables(connection.id)}
+                title={connection ? 'Open the tables of this connection' : 'Choose a connection first'}>
+          <Table2 className="w-3.5 h-3.5" />View tables
+        </button>
+      )}
       <Field label="SQL" hint="Use :name for each value, from the parameters below. {{ }} is not allowed here: it would let the model write SQL.">
         <textarea className={`${mono} text-xs leading-5`} rows={7} value={config.sql ?? ''} spellCheck={false}
                   placeholder="select status, total from orders where id = :id" onChange={(e) => set({ sql: e.target.value })} />
       </Field>
+      <SqlRun connectionId={connection?.id ?? null} sql={config.sql ?? ''} params={config.params ?? {}} writes={!readOnly} />
       <Field label="Parameters" hint={EXPRESSION_HINT}>
         <KeyValueEditor value={config.params ?? {}} onChange={(params) => set({ params })} keyPlaceholder="name" valuePlaceholder="{{msg.payload.id}}" addLabel="Add parameter" />
       </Field>
@@ -302,9 +313,10 @@ export interface NodePanelProps {
   onErrorPort: (id: string, on: boolean) => void;
   onRemoveRule: (id: string, index: number) => void;
   onDelete: (id: string) => void;
+  onViewTables?: (connectionId: string) => void;
 }
 
-const NodePanel: React.FC<NodePanelProps> = ({ node, state, connections, onConnectionSaved, onTrigger, onConfig, onErrorPort, onRemoveRule, onDelete }) => {
+const NodePanel: React.FC<NodePanelProps> = ({ node, state, connections, onConnectionSaved, onTrigger, onConfig, onErrorPort, onRemoveRule, onDelete, onViewTables }) => {
   const header = (title: string, subtitle: string, deletable: boolean) => (
     <div className="flex items-center gap-2 mb-3">
       <div className="flex-1 min-w-0">
@@ -339,7 +351,7 @@ const NodePanel: React.FC<NodePanelProps> = ({ node, state, connections, onConne
   }
 
   const { nodeType, config, errorPort } = node.data;
-  const props: ConfigProps = { config, connections, onConnectionSaved, set: (patch) => onConfig(node.id, { ...config, ...patch }) };
+  const props: ConfigProps = { config, connections, onConnectionSaved, onViewTables, set: (patch) => onConfig(node.id, { ...config, ...patch }) };
   return (
     <div>
       {header(labelOf(nodeType), node.id, true)}

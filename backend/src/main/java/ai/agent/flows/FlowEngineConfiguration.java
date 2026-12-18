@@ -55,6 +55,11 @@ public class FlowEngineConfiguration {
     }
 
     @Bean
+    TableViewerService tableViewerService(FlowConnectionService connections, PostgresPools pools, FlowSettings settings, AuditLog audit) {
+        return new TableViewerService(connections, pools, settings, audit);
+    }
+
+    @Bean
     PostgresNode postgresNode(FlowConnectionService connections, PostgresPools pools, FlowSettings settings) {
         return new PostgresNode(connections, pools, settings);
     }

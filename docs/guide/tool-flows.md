@@ -12,7 +12,7 @@ Flows are built on the channel screen: open **Channels**, click **2. Run** in th
 
 | Node | What it does | Output |
 | --- | --- | --- |
-| **Tool** (trigger) | The function the model sees: name, description and arguments. Every flow has one | `msg.payload` = the arguments, already checked against the schema |
+| **Tool (input)** (trigger) | The function the model sees: name, description and arguments. Every flow has one | `msg.payload` = the arguments, already checked against the schema |
 | **HTTP request** | `GET`, `POST`, `PUT` or `DELETE` on a URL or on the path of a connection, with headers, body and timeout | `msg.statusCode`, `msg.headers`, `msg.payload` (JSON when the response is JSON). A 4xx or 5xx is not an error |
 | **Postgres** | Runs a SQL query with named parameters (`:id`) on a connection. Read only by default | `msg.payload` = list of rows, `msg.rowCount`, `msg.truncated` |
 | **Switch** | Compares a property with rules in order, one output per rule: `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `between`, `in`, `contains`, `regex`, `isEmpty`, `isNotEmpty`, `isType` and `else` (last). First match or all | the same `msg`, on the output of the rule |
@@ -84,6 +84,40 @@ where id = upper(:order_id)
 with the parameter `order_id` ← `{{msg.payload.order_id}}`. The value goes to the database as a parameter, never pasted into the SQL, and a SQL with `{{` is refused on save. The Switch looks at `msg.rowCount` (`eq 0` → "not found", `else` → Tool output with the path `msg.payload[0]`).
 
 Numbers come as JSON numbers, dates as ISO 8601 text, `json` and `jsonb` as objects. **Read only** is on by default: the query runs in a read-only transaction, and an `insert`, `update` or `delete` fails into the error output. Turn it off only on nodes that must write.
+
+To see the tables and test the SELECT before writing the node, use the [table viewer](#table-viewer).
+
+## Table viewer
+
+Clicking **2. Run** on a channel opens the run workspace: an **Assistant & threads** tab, one tab per flow of the assistant (switching tabs keeps unsaved changes; a dot marks them) and a **Databases** tab with the tables of the Postgres connections the flows use, to write a node's SQL without another tool. Databases is read only and appears only with flows on.
+
+- **The tree:** each connection opens into its schemas and tables (tables, views, materialized views and foreign tables), only the ones the connection's user can read. **New connection** creates one here; the flows see it too.
+- **Structure:** columns with type, null, default and primary key, foreign keys and indexes.
+- **Data:** pages of 50 rows, ordered by a click on the header (the primary key breaks ties), with filters by column (`=`, `≠`, `<`, `≤`, `>`, `≥`, `contains`, `is null`, `is not null`). The row count is the planner estimate; **Exact count** runs a `count(*)` under the statement timeout. A cell over 10 000 characters comes cut, marked with `…`; a click shows what arrived, with JSON formatted.
+- **Copy as query:** copies the SELECT of what is on the screen in the node's format, with each filter value as a `:parameter`, ready to paste into a Postgres node.
+- **SQL:** next to the connection, an editor for one `SELECT`, `WITH`, `TABLE`, `VALUES`, `EXPLAIN` or `SHOW` (Ctrl/⌘+Enter runs it). Anything else, or two statements, is refused before reaching the database, and the query runs in a read-only transaction anyway, with the same timeout and row limit as the node.
+- **From the node:** **View tables**, below the connection of a Postgres node, shows the Databases tab on that connection; the flow stays open in its tab.
+
+The viewer has its own pool (one connection per database connection) and clears the session after each SQL from the editor, so a `SET` there never reaches the flows. Each read is a `db_query` event in `GET /audit/events`, with the connection, the table and the number of rows, never the SQL, the filter values or the data.
+
+## Connecting to Supabase
+
+1. In the Supabase dashboard, open **Connect** and copy the **Session pooler** URI (`postgresql://postgres.<ref>:[PASSWORD]@aws-0-<region>.pooler.supabase.com:5432/postgres`). The direct host `db.<ref>.supabase.co` is IPv6 only unless the project has the IPv4 add-on, and many servers have no IPv6.
+2. In the connection form, click **Supabase** (it fills in the pooler, port 5432 and SSL `require`) or paste the URI in **Paste connection string**: it is split into the fields, the password goes to the password field and the URI is not kept.
+3. **Test** and save.
+
+**Transaction pooler (6543):** it shares connections between clients, so it breaks prepared statements on the server. Pasting a URI on port 6543 checks **Transaction pooler** (`transaction_pooler: true`), and the driver then sends each query without preparing it. Check it by hand for PgBouncer in transaction mode elsewhere.
+
+**A read-only role:** instead of `postgres`, give the flows a role that only reads what they need. In the Supabase SQL editor:
+
+```sql
+create role agent_reader login password 'a-long-random-password';
+grant usage on schema public to agent_reader;
+grant select on public.orders, public.customers to agent_reader;
+alter role agent_reader set default_transaction_read_only = on;
+```
+
+The user in the pooler is then `agent_reader.<ref>`. Row Level Security applies to this role like to any other: give it policies, or grant it `bypassrls` only if it must see every row.
 
 ## Publishing, versions and the assistant
 

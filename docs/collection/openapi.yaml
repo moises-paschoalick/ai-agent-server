@@ -120,6 +120,11 @@ tags:
     `AGENT_SECRETS_KEY` (or `secrets.key`) and never returned: responses only say `secret_set`. A Postgres connection
     to the server's own database is refused. The HTTP node only calls public addresses, unless the host is in
     `AGENT_FLOWS_ALLOWED_HOSTS`.
+- name: Table viewer
+  description: 'Read-only view of the tables of a `postgres` flow connection: catalog, rows, count and one read statement.
+    Every query runs in a read-only transaction with the statement timeout, on a pool of its own; names come from the catalog,
+    filter values go as parameters, and the server''s own database is refused. Each read of data is audited as `db_query`,
+    without the rows, the filter values or the SQL. Off (404) with `AGENT_FLOWS_ENABLED=false`.'
 - name: Audit
   description: Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
 paths:
@@ -4416,6 +4421,8 @@ paths:
                     database: shop
                     username: reader
                     ssl_mode: require
+                    provider: postgres
+                    transaction_pooler: false
                     secret_set: true
                   secret_set: true
                   created_at: 1794524506
@@ -4634,6 +4641,444 @@ paths:
                   code: not_found
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/schemas:
+    get:
+      tags:
+      - Table viewer
+      operationId: listDbSchemas
+      summary: List schemas
+      description: The schemas the connection's user can use, without `pg_catalog`, `information_schema` and the temporary
+        ones.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/{''type'': ''object'', ''properties'': {''name'': {''type'': ''string''}}}'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - name: public
+                - name: sales
+                first_id: null
+                last_id: null
+                has_more: false
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Only Postgres connections have tables; 'Shop API' is an http connection.
+                  code: invalid_request
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow connection found with id 'fconn_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/schemas/{schema}/tables:
+    get:
+      tags:
+      - Table viewer
+      operationId: listDbTables
+      summary: List tables
+      description: Tables, views and materialized views of the schema that the user can read.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      - name: schema
+        in: path
+        required: true
+        description: Schema name, as the catalog has it (e.g. public).
+        schema:
+          type: string
+        example: public
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/{''$ref'': ''#/components/schemas/DbTable''}'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - name: customers
+                  kind: table
+                  estimated_rows: 2
+                - name: open_orders
+                  kind: view
+                  estimated_rows: null
+                - name: orders
+                  kind: table
+                  estimated_rows: 1204
+                first_id: null
+                last_id: null
+                has_more: false
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No schema 'nope' visible to the connection's user.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/schemas/{schema}/tables/{table}:
+    get:
+      tags:
+      - Table viewer
+      operationId: getDbTable
+      summary: Get table structure
+      description: Columns in table order, foreign keys and indexes.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      - name: schema
+        in: path
+        required: true
+        description: Schema name, as the catalog has it (e.g. public).
+        schema:
+          type: string
+        example: public
+      - name: table
+        in: path
+        required: true
+        description: Table or view name, as the catalog has it (case matters).
+        schema:
+          type: string
+        example: orders
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbStructure'
+              example:
+                object: table
+                schema: public
+                name: orders
+                kind: table
+                estimated_rows: 1204
+                columns:
+                - name: id
+                  type: integer
+                  nullable: false
+                  default: null
+                  primary_key: true
+                - name: customer_id
+                  type: integer
+                  nullable: true
+                  default: null
+                  primary_key: false
+                - name: status
+                  type: text
+                  nullable: true
+                  default: '''new''::text'
+                  primary_key: false
+                foreign_keys:
+                - name: orders_customer_id_fkey
+                  columns:
+                  - customer_id
+                  ref_schema: public
+                  ref_table: customers
+                  ref_columns:
+                  - id
+                indexes:
+                - name: orders_pkey
+                  columns:
+                  - id
+                  unique: true
+                  primary: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No table or view 'nope' in schema 'public' visible to the connection's user.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows:
+    post:
+      tags:
+      - Table viewer
+      operationId: listDbRows
+      summary: List rows
+      description: A page of rows, ordered by `order_by` or the primary key, with simple filters. For the next page, add the
+        number of rows received to `offset`.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      - name: schema
+        in: path
+        required: true
+        description: Schema name, as the catalog has it (e.g. public).
+        schema:
+          type: string
+        example: public
+      - name: table
+        in: path
+        required: true
+        description: Table or view name, as the catalog has it (case matters).
+        schema:
+          type: string
+        example: orders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DbRowsRequest'
+            example:
+              limit: 50
+              offset: 0
+              order_by: id
+              direction: desc
+              filters:
+              - column: status
+                op: eq
+                value: paid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbRows'
+              example:
+                object: rows
+                columns:
+                - id
+                - customer_id
+                - status
+                rows:
+                - id: 1204
+                  customer_id: 2
+                  status: paid
+                - id: 1201
+                  customer_id: 1
+                  status: paid
+                limit: 50
+                offset: 0
+                has_more: false
+                truncated_cells: []
+                duration_ms: 4
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: limit must be between 1 and 200.
+                  code: invalid_request
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No column 'nope' in public.orders.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count:
+    post:
+      tags:
+      - Table viewer
+      operationId: countDbRows
+      summary: Count rows
+      description: 'The exact number of rows, with the same filters as the rows. Slow on a big table: it stops at the statement
+        timeout.'
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      - name: schema
+        in: path
+        required: true
+        description: Schema name, as the catalog has it (e.g. public).
+        schema:
+          type: string
+        example: public
+      - name: table
+        in: path
+        required: true
+        description: Table or view name, as the catalog has it (case matters).
+        schema:
+          type: string
+        example: orders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DbCountRequest'
+            example:
+              filters:
+              - column: status
+                op: eq
+                value: paid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbCount'
+              example:
+                object: count
+                count: 402
+                duration_ms: 12
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The query passed the statement timeout of 5000ms (AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT) and was
+                    cancelled
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/query:
+    post:
+      tags:
+      - Table viewer
+      operationId: runDbQuery
+      summary: Run a read statement
+      description: One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW, cut at `AGENT_FLOWS_POSTGRES_MAX_ROWS`
+        rows. A second statement after `;` or a write is refused; whatever it sets in the session is discarded afterwards.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DbQueryRequest'
+            example:
+              sql: select o.id, c.name from orders o join customers c on c.id = o.customer_id order by o.id desc limit 10
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbQueryResult'
+              example:
+                object: query_result
+                columns:
+                - id
+                - name
+                rows:
+                - id: 1204
+                  name: Ana
+                truncated: false
+                truncated_cells: []
+                duration_ms: 6
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Only one statement is accepted; remove what comes after the ';'.
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /audit/events:
     get:
       tags:
@@ -4664,7 +5109,7 @@ paths:
       - name: type
         in: query
         required: false
-        description: Filter by type, e.g. llm_call, tool_call, run_status.
+        description: Filter by type, e.g. llm_call, tool_call, run_status, db_query.
         schema:
           type: string
       - name: since
@@ -4710,6 +5155,31 @@ paths:
                 cost_usd: 0.0004318
                 input_cost_usd: 0.00038675
                 output_cost_usd: 4.5e-05
+              - id: 141
+                at: '2026-11-12T18:06:02.311Z'
+                type: db_query
+                thread_id: null
+                run_id: null
+                assistant_id: null
+                api_key_hash: 77a5efc608e0
+                model: null
+                latency_ms: 4
+                ttft_ms: null
+                prompt_tokens: null
+                completion_tokens: null
+                total_tokens: null
+                tool_name: null
+                outcome: success
+                error_code: null
+                detail:
+                  connection_id: fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                  kind: rows
+                  schema: public
+                  table: orders
+                  rows: 50
+                cost_usd: null
+                input_cost_usd: null
+                output_cost_usd: null
         '400':
           description: Invalid request
           content:
@@ -6532,6 +7002,16 @@ components:
               - disable
               - require
               - verify-full
+            provider:
+              type: string
+              enum:
+              - postgres
+              - supabase
+              description: Only for the screen (icon and hints); default postgres.
+            transaction_pooler:
+              type: boolean
+              description: 'Behind a pooler in transaction mode (Supabase on 6543, PgBouncer): the driver uses no server-side
+                prepared statements. Default false.'
       required:
       - name
       - type
@@ -6582,6 +7062,10 @@ components:
               type: string
             ssl_mode:
               type: string
+            provider:
+              type: string
+            transaction_pooler:
+              type: boolean
             secret_set:
               type: boolean
         secret_set:
@@ -6589,6 +7073,220 @@ components:
         created_at:
           type: integer
         updated_at:
+          type: integer
+    DbFilter:
+      type: object
+      properties:
+        column:
+          type: string
+          description: A column of the table, as the catalog names it.
+        op:
+          type: string
+          enum:
+          - eq
+          - neq
+          - lt
+          - lte
+          - gt
+          - gte
+          - contains
+          - is_null
+          - not_null
+          description: 'contains: part of the value as text, case ignored, % and _ taken literally.'
+        value:
+          description: Sent as a parameter, typed by the column. Not used by is_null and not_null.
+      required:
+      - column
+      - op
+    DbTable:
+      type: object
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - table
+          - view
+          - materialized_view
+          - foreign_table
+        estimated_rows:
+          type: integer
+          nullable: true
+          description: From the planner statistics; null for a view or a table never analyzed.
+    DbStructure:
+      type: object
+      properties:
+        object:
+          type: string
+        schema:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        estimated_rows:
+          type: integer
+          nullable: true
+        columns:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              type:
+                type: string
+              nullable:
+                type: boolean
+              default:
+                type: string
+                nullable: true
+              primary_key:
+                type: boolean
+        foreign_keys:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              columns:
+                type: array
+                items:
+                  type: string
+              ref_schema:
+                type: string
+              ref_table:
+                type: string
+              ref_columns:
+                type: array
+                items:
+                  type: string
+        indexes:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              columns:
+                type: array
+                items:
+                  type: string
+              unique:
+                type: boolean
+              primary:
+                type: boolean
+    DbRowsRequest:
+      type: object
+      properties:
+        limit:
+          type: integer
+          description: 1 to 200, default 50.
+        offset:
+          type: integer
+          description: Default 0.
+        order_by:
+          type: string
+          description: 'A column; default: the primary key.'
+        direction:
+          type: string
+          enum:
+          - asc
+          - desc
+        filters:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbFilter'
+          description: Combined with AND.
+    DbCell:
+      type: object
+      properties:
+        row:
+          type: integer
+        column:
+          type: string
+    DbRows:
+      type: object
+      properties:
+        object:
+          type: string
+        columns:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            type: object
+          description: One object per row, by column name. Numbers, booleans, JSON and arrays keep their JSON type; dates,
+            UUIDs and bytea (base64) come as text.
+        limit:
+          type: integer
+        offset:
+          type: integer
+        has_more:
+          type: boolean
+        truncated_cells:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbCell'
+          description: Cells cut at 10 000 characters.
+        duration_ms:
+          type: integer
+    DbCountRequest:
+      type: object
+      properties:
+        filters:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbFilter'
+    DbCount:
+      type: object
+      properties:
+        object:
+          type: string
+        count:
+          type: integer
+        duration_ms:
+          type: integer
+    DbQueryRequest:
+      type: object
+      properties:
+        sql:
+          type: string
+          description: One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW.
+        params:
+          type: object
+          additionalProperties:
+            type: string
+          description: 'Values for the :name parameters of the SQL, sent as parameters as a Postgres node does. Without it
+            the SQL goes as it is, so ? and : are plain text. A :name without a value answers 400.'
+      required:
+      - sql
+    DbQueryResult:
+      type: object
+      properties:
+        object:
+          type: string
+        columns:
+          type: array
+          items:
+            type: string
+          description: 'A repeated name gets a suffix: id_2.'
+        rows:
+          type: array
+          items:
+            type: object
+        truncated:
+          type: boolean
+          description: Cut at AGENT_FLOWS_POSTGRES_MAX_ROWS rows or AGENT_FLOWS_MAX_MSG_BYTES.
+        truncated_cells:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbCell'
+        duration_ms:
           type: integer
     FlowConnectionTest:
       type: object
