@@ -52,7 +52,7 @@ cp .env.example .env     # preencha OPENAI_API_KEY
 docker compose up --build
 ```
 
-Só isso: o servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (qualquer texto longo e aleatório). O playground fica aberto para quem alcançar a porta 3000: antes de expô-lo, defina `FRONTEND_USER` e `FRONTEND_PASSWORD`.
+Só isso: o servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (pelo menos 24 caracteres aleatórios: `openssl rand -hex 24`). O playground fica aberto para quem alcançar a porta 3000: antes de expô-lo, defina `FRONTEND_USER` e `FRONTEND_PASSWORD`.
 
 | | |
 | --- | --- |
@@ -114,7 +114,7 @@ Acrescente `"stream": true` para receber o texto enquanto ele é escrito. Veja a
 1. Cadastre o assistant: envie o JSON exportado da OpenAI para `POST /v1/assistants`.
 2. No seu cliente, troque o endereço para `https://<seu-host>/v1`, a chave para uma das `AGENT_API_KEYS` e o `assistant_id` para o novo.
 
-As runs funcionam por polling, com `requires_action` e `submit_tool_outputs`. Não há streaming nem run steps em `/v1`, e só são aceitas tools do tipo `function`. Veja a [API `/v1`](docs/guide/assistants-api.pt-BR.md).
+As runs funcionam por polling, com `requires_action` e `submit_tool_outputs`. `GET /v1/threads/{thread_id}/runs/{run_id}/steps` mostra o que a run fez. Não há streaming em `/v1`, e só são aceitas tools do tipo `function`. Veja a [API `/v1`](docs/guide/assistants-api.pt-BR.md).
 
 ## Provedores
 

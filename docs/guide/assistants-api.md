@@ -37,7 +37,7 @@ Nothing else changes: the same calls, polling and `submit_tool_outputs`. The [E2
 
 ## Known differences from OpenAI
 
-- No streaming on `/v1` runs (`stream: true` → 400) and no run steps; the sync `/chat` streams (see [Streaming](sync-api.md#streaming)).
+- No streaming on `/v1` runs (`stream: true` → 400); the sync `/chat` streams (see [Streaming](sync-api.md#streaming)).
 - Only `function` tools; `code_interpreter` and `file_search` → 400 (`retrieval` is ignored). `tool_resources` is always `{}`.
 - `tool_choice`, `max_prompt_tokens`, `max_completion_tokens`, `truncation_strategy` and `response_format` on runs are accepted but have no effect (returned as `auto`/`null`).
 - Messages are text only; `attachments` and `annotations` are always empty.
