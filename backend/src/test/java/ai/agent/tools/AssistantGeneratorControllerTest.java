@@ -119,6 +119,29 @@ class AssistantGeneratorControllerTest {
     }
 
     @Test
+    void aToolNamedInTheInstructionsAndNotDeclaredGetsASecondAttempt() throws Exception {
+        model.enqueueText("{\"instructions\":\"# Tools\\n- `find_patient`: call it first.\\n- Then call get_weather.\"}");
+        model.enqueueText("{\"instructions\":\"- `get_weather`: call it with `city`.\",\"tools\":[" + NEW_TOOL + "]}");
+
+        generate(REQUEST).andExpect(status().isOk()).andExpect(jsonPath("$.tools[0].function.name").value("get_weather"));
+
+        assertThat(model.calls()).isEqualTo(2);
+        assertThat(((UserMessage) model.lastRequest().messages().getLast()).singleText()).contains("find_patient, get_weather");
+    }
+
+    @Test
+    void argumentsAndFixedValuesInTheInstructionsAreNotTools() throws Exception {
+        String tool = "{\"name\":\"open_ticket\",\"description\":\"x\",\"parameters\":{\"type\":\"object\",\"properties\":"
+                + "{\"order_code\":{\"type\":\"string\",\"description\":\"x\"}}}}";
+        model.enqueueText("{\"instructions\":\"- `order_code`: ask for it.\\nCount days with date_calc, use `business_days`.\",\"tools\":["
+                + "{\"use\":\"date_calc\"}," + tool + "]}");
+
+        generate(REQUEST).andExpect(status().isOk());
+
+        assertThat(model.calls()).isEqualTo(1);
+    }
+
+    @Test
     void aNewToolWithAReservedOrRepeatedNameIsRejected() throws Exception {
         String calculate = "{\"instructions\":\"x\",\"tools\":[{\"name\":\"calculate\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}]}";
         model.enqueueText(calculate);

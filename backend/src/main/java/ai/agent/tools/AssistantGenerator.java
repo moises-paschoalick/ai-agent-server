@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -44,6 +46,14 @@ public class AssistantGenerator {
      */
     static final String LANGUAGE_RULE = "Write the instructions and the descriptions of new tools in English, even when the "
             + "name, the \"What it will do\" text or the existing tools are in another language.";
+
+    /** A snake_case name: one word alone (calculate) could be plain text. */
+    private static final String TOOL_NAME = "([a-z][a-z0-9]*(?:_[a-z0-9]+)+)";
+    /** A list item or heading about the tool: "- `find_order`: ...", "## find_order". */
+    private static final Pattern TOOL_LABEL =
+            Pattern.compile("(?m)^\\s*(?:[-*]|#+|\\d+\\.)\\s*[`*]*" + TOOL_NAME + "[`*]*\\s*(?:[:(]|$)");
+    private static final Pattern TOOL_CALL =
+            Pattern.compile("\\b(?i:call|calling|use|using)\\s+(?:the\\s+)?(?:tool\\s+)?[`*]*" + TOOL_NAME + "\\b");
 
     private final LlmGateway gateway;
     private final ChatSettings settings;
@@ -148,7 +158,47 @@ public class AssistantGenerator {
             }
             result.add(Map.of("type", "function", "function", function));
         }
+        Set<String> missing = undeclared(instructions, names, result);
+        if (!missing.isEmpty()) {
+            throw new ToolGenerator.InvalidTool("the instructions tell the assistant to use " + String.join(", ", missing)
+                    + ", missing from tools; declare every tool the instructions name, or do not name it");
+        }
         return new Proposal(instructions.strip(), result);
+    }
+
+    /**
+     * Names the instructions present as tools ("- `find_order`: call it when...", "call find_order") and that are not in the
+     * proposal: the assistant would be told to use a tool it does not have. Arguments and their fixed values are not tools.
+     */
+    private Set<String> undeclared(String instructions, Set<String> declared, List<Map<String, Object>> proposed) {
+        Set<String> found = new TreeSet<>();
+        for (Pattern pattern : List.of(TOOL_LABEL, TOOL_CALL)) {
+            pattern.matcher(instructions).results().forEach(m -> found.add(m.group(1)));
+        }
+        found.removeAll(declared);
+        if (!found.isEmpty()) {
+            Set<String> arguments = new HashSet<>();
+            proposed.forEach(tool -> argumentNames(tool, arguments));
+            systemTools.definitions().forEach(tool -> argumentNames(tool.parameters(), arguments));
+            found.removeAll(arguments);
+        }
+        return found;
+    }
+
+    /** Property names and enum values anywhere in a JSON Schema. */
+    private static void argumentNames(Object schema, Set<String> names) {
+        if (schema instanceof Map<?, ?> map) {
+            map.forEach((key, value) -> {
+                if ("properties".equals(key) && value instanceof Map<?, ?> properties) {
+                    properties.keySet().forEach(name -> names.add(String.valueOf(name)));
+                } else if ("enum".equals(key) && value instanceof List<?> values) {
+                    values.forEach(v -> names.add(String.valueOf(v)));
+                }
+                argumentNames(value, names);
+            });
+        } else if (schema instanceof List<?> list) {
+            list.forEach(item -> argumentNames(item, names));
+        }
     }
 
     /** A published flow (with its definition) or a system tool (by name only), as an assistant declares them. */
@@ -203,7 +253,7 @@ public class AssistantGenerator {
                 - description: when the assistant should call it and what it returns, in English.
                 - parameters: a JSON Schema with "type": "object" and "properties"; every property has "type" and \
                 "description"; "required" lists only what the tool cannot guess.
-                Do not repeat a tool.
+                Do not repeat a tool. Every tool the instructions name must be in "tools", and the other way around.
                 """.formatted(available.isEmpty() ? "(none)" : available, tools.reservedNames());
     }
 }

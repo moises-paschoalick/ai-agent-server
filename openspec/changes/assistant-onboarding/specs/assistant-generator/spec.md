@@ -35,6 +35,13 @@ As tools SHALL seguir as regras de `POST /tools/generate` (nome válido e schema
 - **WHEN** o modelo propõe uma tool nova chamada como uma tool de sistema, com parâmetros diferentes
 - **THEN** o sistema pede ao modelo uma nova resposta com o motivo
 
+### Requirement: Tools citadas nas instructions
+Toda tool que as instructions mandam usar SHALL estar em `tools`. Quando faltar alguma, a resposta é inválida e o motivo diz quais. Nomes de parâmetros e valores fixos dos schemas não contam como tools.
+
+#### Scenario: Instructions citam uma tool não declarada
+- **WHEN** as instructions dizem quando chamar `find_patient` e `tools` não a inclui
+- **THEN** o sistema pede ao modelo uma nova resposta citando `find_patient`
+
 ### Requirement: Resposta inválida do modelo
 Quando a resposta do modelo não for um objeto com `instructions` não vazias e `tools` válidas, o sistema SHALL tentar mais uma vez enviando o motivo ao modelo. Se a segunda resposta também for inválida, responde 502 com a mensagem do motivo.
 
