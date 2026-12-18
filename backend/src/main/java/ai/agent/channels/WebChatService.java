@@ -1,6 +1,7 @@
 package ai.agent.channels;
 
 import ai.agent.channels.ChannelMessage.Output;
+import ai.agent.channels.WebChatGuard.Caller;
 import ai.agent.common.Ids;
 import ai.agent.errors.ApiException;
 import ai.agent.errors.ConflictException;
@@ -9,17 +10,21 @@ import ai.agent.errors.ValidationException;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.StoredMessage;
 import ai.agent.security.SecretCipher;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 
 /**
  * The public side of a web channel: visitors, their messages and the answers. A visitor is a contact of the channel; its
  * token is its id encrypted (AES-GCM, so it cannot be forged) for that channel alone, so nothing else is stored for it.
- * Each visitor has at most one message being answered, which also limits how fast a page can spend the model.
+ * Each visitor has at most one message being answered, which also limits how fast a page can spend the model. Every call
+ * goes through the channel's site and browser checks ({@link WebChatGuard}); new visitors and messages also go through
+ * the rate limits ({@link WebChatLimiter}). A token carries when it was issued and expires after {@code agent.web-chat.token-ttl}.
  */
 @Service
 public class WebChatService {
@@ -49,14 +54,29 @@ public class WebChatService {
     private final ChannelProcessor processor;
     private final ConversationStore conversations;
     private final SecretCipher cipher;
+    private final WebChatGuard guard;
+    private final WebChatLimiter limiter;
     private final Clock clock;
+    private final Duration tokenTtl;
 
-    public WebChatService(ChannelStore store, ChannelProcessor processor, ConversationStore conversations, SecretCipher cipher, Clock clock) {
+    public WebChatService(ChannelStore store, ChannelProcessor processor, ConversationStore conversations, SecretCipher cipher,
+                          WebChatGuard guard, WebChatLimiter limiter, Clock clock,
+                          @Value("${agent.web-chat.token-ttl:30d}") Duration tokenTtl) {
         this.store = store;
         this.processor = processor;
         this.conversations = conversations;
         this.cipher = cipher;
+        this.guard = guard;
+        this.limiter = limiter;
         this.clock = clock;
+        this.tokenTtl = tokenTtl;
+    }
+
+    /** The channel, if this caller may use it. */
+    public Channel channel(String id, Caller caller) {
+        Channel channel = channel(id);
+        guard.check(channel, caller);
+        return channel;
     }
 
     /** Only web channels exist here: the others answer as if they did not. */
@@ -65,18 +85,19 @@ public class WebChatService {
                 .orElseThrow(() -> new NotFoundException("No web chat found with id '" + id + "'."));
     }
 
-    public Visitor createVisitor(String channelId) {
-        channel(channelId);
+    public Visitor createVisitor(String channelId, Caller caller) {
+        Channel channel = channel(channelId, caller);
+        limiter.visitor(channel, caller.ip());
         String visitorId = Ids.newId("vis_");
         try {
-            return new Visitor(visitorId, cipher.encrypt(owner(channelId), visitorId));
+            return new Visitor(visitorId, cipher.encrypt(owner(channelId), visitorId + "|" + clock.instant().getEpochSecond()));
         } catch (SecretCipher.KeyUnavailableException e) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "server_error", "server_error", "The chat is not available now.");
         }
     }
 
-    public Tracked send(String channelId, String token, String text) {
-        Channel channel = channel(channelId);
+    public Tracked send(String channelId, String token, String text, Caller caller) {
+        Channel channel = channel(channelId, caller);
         String visitorId = visitor(channelId, token);
         if (!channel.active()) {
             throw new ConflictException("This chat is not available now.");
@@ -91,6 +112,7 @@ public class WebChatService {
         if (store.nextPending(channelId, visitorId).isPresent()) {
             throw new ConflictException("Wait for the answer to the previous message.");
         }
+        limiter.message(channel, visitorId, caller.ip());
         // No Telegram update here: a random positive number keeps the (channel, bot, update) uniqueness of the store
         long updateId = RANDOM.nextLong(1, Long.MAX_VALUE);
         ChannelMessage message = ChannelMessage.received(Ids.newId("chm_"), channel, updateId, visitorId,
@@ -100,8 +122,8 @@ public class WebChatService {
         return new Tracked(message.id(), Status.PENDING, null);
     }
 
-    public Tracked status(String channelId, String token, String messageId) {
-        Channel channel = channel(channelId);
+    public Tracked status(String channelId, String token, String messageId, Caller caller) {
+        Channel channel = channel(channelId, caller);
         String visitorId = visitor(channelId, token);
         ChannelMessage message = store.message(messageId)
                 .filter(m -> m.channelId().equals(channelId) && m.contactId().equals(visitorId))
@@ -121,8 +143,8 @@ public class WebChatService {
     }
 
     /** What the visitor and the assistant said in the visitor's current thread, oldest first. */
-    public History history(String channelId, String token) {
-        channel(channelId);
+    public History history(String channelId, String token, Caller caller) {
+        channel(channelId, caller);
         String visitorId = visitor(channelId, token);
         String pending = store.nextPending(channelId, visitorId).map(ChannelMessage::id).orElse(null);
         String threadId = store.contact(channelId, visitorId).map(ChannelContact::threadId).orElse(null);
@@ -158,11 +180,27 @@ public class WebChatService {
         if (token == null || token.isBlank()) {
             throw unauthorized();
         }
+        String payload;
         try {
-            return cipher.decrypt(owner(channelId), token.strip());
+            payload = cipher.decrypt(owner(channelId), token.strip());
         } catch (SecretCipher.UnreadableSecretException e) {
             throw unauthorized();
         }
+        // visitorId|issuedAt; a token without the time (first version) is treated as expired
+        int bar = payload.indexOf('|');
+        if (bar < 0) {
+            throw unauthorized();
+        }
+        long issuedAt;
+        try {
+            issuedAt = Long.parseLong(payload.substring(bar + 1));
+        } catch (NumberFormatException e) {
+            throw unauthorized();
+        }
+        if (clock.instant().getEpochSecond() - issuedAt > tokenTtl.toSeconds()) {
+            throw unauthorized();
+        }
+        return payload.substring(0, bar);
     }
 
     private static String owner(String channelId) {

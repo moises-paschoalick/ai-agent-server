@@ -20,6 +20,8 @@ final class ChannelViews {
                        String transcriptionModel, String imageModel, String audioReply, String speechModel, String speechVoice,
                        boolean readPdf, boolean keepFiles,
                        String welcomeText, List<String> starterPrompts, boolean quickReplies,
+                       List<String> allowedOrigins, boolean blockBots,
+                       Integer messagesPerMinutePerIp, Integer messagesPerHourPerVisitor, Integer messagesPerDay,
                        boolean active, StepView connection) {
 
         static ChannelView of(Channel c, String tokenHint, ChannelConnections.State state) {
@@ -28,7 +30,9 @@ final class ChannelViews {
                     c.assistantId(), c.requiredGroupId(), c.refusalText(), c.failureText(), c.typing(),
                     c.media().transcriptionModel(), c.media().imageModel(), c.media().audioReply().json(), c.media().speechModel(),
                     c.media().speechVoice(), c.media().readPdf(), c.media().keepFiles(),
-                    c.web().welcomeText(), c.web().starterPrompts(), c.web().quickReplies(), c.active(),
+                    c.web().welcomeText(), c.web().starterPrompts(), c.web().quickReplies(),
+                    c.web().allowedOrigins(), c.web().blockBots(),
+                    c.web().messagesPerMinutePerIp(), c.web().messagesPerHourPerVisitor(), c.web().messagesPerDay(), c.active(),
                     new StepView(state.status().json(), state.error()));
         }
     }

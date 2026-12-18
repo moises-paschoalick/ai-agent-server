@@ -4,6 +4,7 @@ import ai.agent.channels.WebChatService.Entry;
 import ai.agent.channels.WebChatService.History;
 import ai.agent.channels.WebChatService.Tracked;
 import ai.agent.errors.ValidationException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,9 +31,11 @@ public class WebChatController {
     static final String VISITOR_HEADER = "X-Visitor-Token";
 
     private final WebChatService chat;
+    private final WebChatGuard guard;
 
-    public WebChatController(WebChatService chat) {
+    public WebChatController(WebChatService chat, WebChatGuard guard) {
         this.chat = chat;
+        this.guard = guard;
     }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
@@ -64,25 +67,26 @@ public class WebChatController {
     }
 
     @GetMapping
-    public ChatView get(@PathVariable String id) {
-        Channel c = chat.channel(id);
+    public ChatView get(@PathVariable String id, HttpServletRequest request) {
+        Channel c = chat.channel(id, guard.caller(request));
         return new ChatView(c.id(), "web_chat", c.name(), c.web().welcomeText(), c.web().starterPrompts(), c.web().quickReplies(), c.active());
     }
 
     @PostMapping("/visitors")
-    public VisitorView createVisitor(@PathVariable String id) {
-        WebChatService.Visitor visitor = chat.createVisitor(id);
+    public VisitorView createVisitor(@PathVariable String id, HttpServletRequest request) {
+        WebChatService.Visitor visitor = chat.createVisitor(id, guard.caller(request));
         return new VisitorView(visitor.id(), visitor.token());
     }
 
     @GetMapping("/messages")
-    public HistoryView history(@PathVariable String id, @RequestHeader(value = VISITOR_HEADER, required = false) String token) {
-        return HistoryView.of(chat.history(id, token));
+    public HistoryView history(@PathVariable String id, @RequestHeader(value = VISITOR_HEADER, required = false) String token,
+                               HttpServletRequest request) {
+        return HistoryView.of(chat.history(id, token, guard.caller(request)));
     }
 
     @PostMapping("/messages")
     public MessageStatusView send(@PathVariable String id, @RequestHeader(value = VISITOR_HEADER, required = false) String token,
-                                  @RequestBody(required = false) JsonNode body) {
+                                  @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
         if (body == null || !body.isObject()) {
             throw new ValidationException("The body must be a JSON object with text.");
         }
@@ -90,13 +94,14 @@ public class WebChatController {
         if (text != null && !text.isNull() && !text.isString()) {
             throw new ValidationException("text must be a string", "text");
         }
-        return MessageStatusView.of(chat.send(id, token, text == null || text.isNull() ? null : text.asString()));
+        return MessageStatusView.of(chat.send(id, token, text == null || text.isNull() ? null : text.asString(), guard.caller(request)));
     }
 
     @GetMapping("/messages/{messageId}")
     public MessageStatusView status(@PathVariable String id, @PathVariable String messageId,
-                                    @RequestHeader(value = VISITOR_HEADER, required = false) String token) {
-        return MessageStatusView.of(chat.status(id, token, messageId));
+                                    @RequestHeader(value = VISITOR_HEADER, required = false) String token,
+                                    HttpServletRequest request) {
+        return MessageStatusView.of(chat.status(id, token, messageId, guard.caller(request)));
     }
 
     /** The chat on a page of its own, to share as a link: the same widget, full screen. */

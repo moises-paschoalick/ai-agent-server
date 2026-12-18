@@ -33,6 +33,14 @@ public class ApiErrorAdvice {
         return body(request, ex.getStatus(), ex.getType(), ex.getCode(), ex.getParam(), ex.getMessage());
     }
 
+    /** With Retry-After, so a client knows when to send again. */
+    @ExceptionHandler(RateLimitedException.class)
+    public ResponseEntity<Map<String, Object>> handleRateLimited(RateLimitedException ex, HttpServletRequest request) {
+        ResponseEntity<Map<String, Object>> response = handleApi(ex, request);
+        return ResponseEntity.status(response.getStatusCode()).headers(response.getHeaders())
+                .header("Retry-After", String.valueOf(ex.getRetryAfterSeconds())).body(response.getBody());
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, Object>> handleResponseStatus(ResponseStatusException ex, HttpServletRequest request) {
         String message = ex.getReason() != null ? ex.getReason() : ex.getMessage();

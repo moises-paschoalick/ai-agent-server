@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => {
       host: '0.0.0.0',
       proxy: {
         // Web chat of the web channels (widget and visitors' API): no key, as for any site that embeds it
-        '/public/': { target: backendUrl, changeOrigin: true },
+        '/public/': { target: backendUrl, changeOrigin: true, xfwd: true },
         // http-proxy pipes the response as it comes, so streamed answers (text/event-stream) are not held
         '/api': {
           target: backendUrl,

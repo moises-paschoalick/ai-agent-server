@@ -271,8 +271,28 @@ public class ChannelService {
         }
         List<String> prompts = json.has("starter_prompts") ? starterPrompts(json.get("starter_prompts")) : web.starterPrompts();
         boolean quickReplies = flag(json, "quick_replies", web.quickReplies());
-        return c.withTyping(false).withMedia(MediaSettings.NONE).withRequiredGroupId(null)
-                .withWeb(new WebSettings(welcome, prompts, quickReplies));
+        List<String> origins = json.has("allowed_origins") ? WebChatGuard.origins(json.get("allowed_origins")) : web.allowedOrigins();
+        boolean blockBots = flag(json, "block_bots", web.blockBots());
+        WebSettings settings = new WebSettings(welcome, prompts, quickReplies, origins, blockBots,
+                limit(json, "messages_per_minute_per_ip", web.messagesPerMinutePerIp()),
+                limit(json, "messages_per_hour_per_visitor", web.messagesPerHourPerVisitor()),
+                limit(json, "messages_per_day", web.messagesPerDay()));
+        return c.withTyping(false).withMedia(MediaSettings.NONE).withRequiredGroupId(null).withWeb(settings);
+    }
+
+    /** A positive whole number, or null to use the server's default. */
+    private static Integer limit(JsonNode json, String field, Integer current) {
+        if (!json.has(field)) {
+            return current;
+        }
+        JsonNode value = json.get(field);
+        if (value.isNull()) {
+            return null;
+        }
+        if (!value.isIntegralNumber() || value.asLong() < 1 || value.asLong() > 1_000_000) {
+            throw new ValidationException(field + " must be a whole number from 1 to 1000000, or null for the default", field);
+        }
+        return value.asInt();
     }
 
     private static List<String> starterPrompts(JsonNode value) {
