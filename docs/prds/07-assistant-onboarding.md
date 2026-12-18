@@ -21,7 +21,7 @@ A proposta foi dividida: esta mudança entrega a geração com IA e as instructi
 - [x] Onboarding com IA para gerar o assistant: nome, o que ele vai fazer e modelo → **Generate** → revisão → **Create**
 - [x] **Start blank**, que cria só com o nome, sem chamar o modelo
 - [x] `POST /assistants/generate`, que devolve instructions e tools sem gravar nada
-- [x] Instructions no idioma da descrição, mesmo com fluxos e tools em outro idioma
+- [x] Instructions e descrições das tools novas sempre em inglês, mesmo com a descrição, os fluxos e as tools em outro idioma
 - [x] Instructions editadas só no System prompt; o editor do assistant leva até lá
 - [x] Aviso de conversa nova ao salvar o System prompt com uma conversa aberta
 - [ ] Trocar o "Sem assistant (global)", que confunde, por um assistant de exemplo no onboarding (próxima mudança)
