@@ -29,6 +29,21 @@ Uma tarefa a cada 5 minutos remove janelas vazias. Fica em memória: o Agent Ser
 
 User-Agent precisa começar com `Mozilla/` e não conter nomes de ferramentas, automação headless ou crawlers.
 
-## D6. Token com validade
+## D6. Token com validade e renovação
 
-Conteúdo cifrado: `visitorId|emitidoEm`. Token sem `|` (primeira versão) ou mais velho que `token-ttl` responde 401; o widget já cria outro visitante quando recebe 401.
+O token é a identidade do visitante: quando ele vence, o widget cria outro visitante e a conversa recomeça numa thread nova. O prazo equilibra duas coisas: não perder o histórico de quem volta, e não deixar valer por muito tempo um token roubado do `localStorage` (por um script do site ou por uma extensão do navegador). O banco não guarda o token: quem prova a identidade é a cifra AES-GCM com a chave de segredos, amarrada ao canal (`web:{canal}`).
+
+Conteúdo cifrado: `visitorId|criadoEm|usadoEm` (segundos).
+
+- **Validade**: recusa com 401 se `agora - usadoEm > token-ttl` (padrão 24 h) ou `agora - criadoEm > token-max-age` (padrão 7 dias).
+- **Renovação**: toda resposta 2xx das rotas com token (`GET/POST /messages`, `GET /messages/{id}`) traz `X-Visitor-Token` com o mesmo `visitorId` e `criadoEm` e `usadoEm = agora`. O header é exposto no CORS (`Access-Control-Expose-Headers`). O widget troca o token guardado sempre que recebe um novo. O polling de 1 segundo também renova, então uma conversa aberta nunca vence.
+- **Compatibilidade**: tokens da primeira versão (`visitorId` sem `|`) e da segunda (`visitorId|emitidoEm`) respondem 401, e o widget já cria outro visitante quando recebe 401.
+- **Revogação**: não há revogação de um visitante só. Trocar a chave de segredos invalida todos os tokens de visitante e também os tokens dos bots do Telegram.
+
+| Situação | Resultado |
+|---|---|
+| Visitante conversando | Token renovado a cada resposta, nunca vence |
+| Volta no dia seguinte (menos de 24 h desde a última resposta) | Continua a conversa |
+| Volta depois de 2 dias | 401, nova conversa |
+| Conversa todo dia por 8 dias | No 8º dia, 401 pelo `token-max-age` |
+| Token copiado do `localStorage` e não usado | Morre 24 h depois do último uso do visitante |

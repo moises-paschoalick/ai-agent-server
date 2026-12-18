@@ -37,9 +37,21 @@ Com `block_bots` ligado, o sistema SHALL recusar com 403 requisições sem User-
 - **WHEN** `curl` chama o chat de um canal com `block_bots`
 - **THEN** a resposta é 403
 
-### Requirement: Validade do token do visitante
-O token do visitante SHALL expirar depois de `AGENT_WEB_CHAT_TOKEN_TTL`; um token vencido ou sem data de emissão responde 401.
+### Requirement: Validade e renovação do token do visitante
+O token do visitante SHALL vencer `AGENT_WEB_CHAT_TOKEN_TTL` (padrão 24 horas) depois do último uso e `AGENT_WEB_CHAT_TOKEN_MAX_AGE` (padrão 7 dias) depois da criação do visitante. Toda resposta de sucesso das rotas com token SHALL trazer um token renovado no header `X-Visitor-Token`, com o mesmo visitante, e o widget SHALL guardar o token novo. Token vencido, sem as datas ou de outro canal responde 401.
 
-#### Scenario: Token vencido
-- **WHEN** o visitante usa um token emitido há mais tempo que o TTL
+#### Scenario: Conversa em andamento
+- **WHEN** o visitante envia uma mensagem e acompanha a resposta
+- **THEN** cada resposta traz `X-Visitor-Token` renovado, e o visitante continua o mesmo
+
+#### Scenario: Token sem uso há mais de 24 horas
+- **WHEN** o visitante usa um token cujo último uso foi há mais de 24 horas
 - **THEN** a resposta é 401 e o widget começa outra conversa
+
+#### Scenario: Visitante com mais de 7 dias
+- **WHEN** o visitante usa todo dia um token de um visitante criado há mais de 7 dias
+- **THEN** a resposta é 401, mesmo com uso recente
+
+#### Scenario: Token da versão anterior
+- **WHEN** chega um token sem a data do último uso
+- **THEN** a resposta é 401

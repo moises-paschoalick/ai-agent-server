@@ -9,6 +9,14 @@
 - [x] 1.5 `agent.web-chat.*` em `application.properties` e `.env.example`; `X-Forwarded-Host` nos nginx e `xfwd` no Vite
 - [ ] 1.6 Rodar `WebChatGuardTest`, `WebChatLimiterTest`, `WebChannelTest` e `ChannelStoreContract` (escritos; não rodaram no ambiente da implementação, sem Maven Central)
 
+## 1b. Token com renovação (revisão; ainda não implementado)
+
+- [ ] 1b.1 Token `visitorId|criadoEm|usadoEm`; validade por `token-ttl` (24 h) e `token-max-age` (7 dias); `agent.web-chat.token-max-age` em `application.properties` e `.env.example` (design D6)
+- [ ] 1b.2 `X-Visitor-Token` renovado nas respostas 2xx das rotas com token; header exposto no CORS
+- [ ] 1b.3 Widget: guardar o token novo de cada resposta
+- [ ] 1b.4 Testes: renovação mantém o visitante; 401 depois de 24 h sem uso, depois de 7 dias de vida e com token sem `usadoEm` (relógio controlado)
+- [ ] 1b.5 Documentação: tabela de situações do design D6 no guia
+
 ## 2. Widget e painel
 
 - [x] 2.1 Widget: mensagens para 429 (com o tempo de espera) e 403, texto não enviado volta para a caixa

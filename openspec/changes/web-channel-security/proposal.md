@@ -10,7 +10,8 @@ O canal Web aceita mensagens de qualquer pessoa, e cada mensagem é uma chamada 
 - **Limites por canal**: `messages_per_minute_per_ip`, `messages_per_hour_per_visitor` e `messages_per_day` (nulo = padrão do servidor, `AGENT_WEB_CHAT_*`).
 - **Sites permitidos** (`allowed_origins`): o servidor confere `Origin` (ou `Referer`) e responde `403` para outros sites. A página do próprio servidor sempre passa.
 - **Só navegadores** (`block_bots`): recusa User-Agent vazio, de ferramentas (`curl`, `python-requests`...) e de crawlers.
-- **Validade do token do visitante**: o token leva a data de emissão e expira em `AGENT_WEB_CHAT_TOKEN_TTL` (30 dias); o widget começa outra conversa.
+- **Validade do token do visitante, com renovação**: o token leva quando o visitante foi criado e quando foi usado pela última vez. Ele vence 24 horas depois do último uso (`AGENT_WEB_CHAT_TOKEN_TTL`) e, mesmo em uso, 7 dias depois da criação (`AGENT_WEB_CHAT_TOKEN_MAX_AGE`). Cada resposta do chat traz um token renovado no header `X-Visitor-Token`, com o mesmo visitante, e o widget troca o que guardou. Quem está conversando não percebe; um token esquecido ou roubado morre em um dia sem uso.
+  - A primeira implementação desta change usou um prazo fixo de 30 dias desde a emissão. Foi revisto porque um token roubado do `localStorage` valeria 30 dias mesmo sem a pessoa voltar.
 - **IP do cliente** pelo `X-Forwarded-For`, lido só de proxy (endereço privado), pulando `AGENT_WEB_CHAT_PROXY_HOPS` proxies a partir do fim.
 - Widget: mensagens para 429 e 403, devolvendo o texto não enviado à caixa.
 - Painel: seção "Access and limits" no canal Web.
@@ -19,7 +20,15 @@ O canal Web aceita mensagens de qualquer pessoa, e cada mensagem é uma chamada 
 
 - Limite compartilhado entre várias instâncias (Redis ou Postgres).
 - CAPTCHA (Turnstile) e teto por custo em dinheiro.
+- Revogar um visitante específico (exigiria guardar estado, como `revoked_at` em `channel_contacts`). Hoje só é possível invalidar todos os tokens trocando a chave de segredos.
 - Troca do polling por SSE (próxima change).
+
+## Changes seguintes, na ordem combinada
+
+1. `whatsapp-channel`: canal do WhatsApp só com texto.
+2. Mídia no WhatsApp.
+3. `web-whatsapp-handoff`: passagem da conversa do chat Web para o WhatsApp, com código de uso único.
+4. SSE no lugar do polling de 1 segundo do widget.
 
 ## Avisos
 
