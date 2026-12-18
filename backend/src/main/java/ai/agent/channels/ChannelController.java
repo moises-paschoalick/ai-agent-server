@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 
-/** Telegram channels: configuration, activation and the messages received. */
+/** Telegram and web channels: configuration, activation and the messages received. */
 @RestController
 @RequestMapping("/channels")
 public class ChannelController {
@@ -102,6 +102,8 @@ public class ChannelController {
     }
 
     private ChannelView view(Channel channel) {
-        return ChannelView.of(channel, channels.tokenHint(channel), connections.state(channel.id()));
+        ChannelConnections.State state = !channel.isWeb() ? connections.state(channel.id())
+                : new ChannelConnections.State(channel.active() ? ChannelConnections.Status.CONNECTED : ChannelConnections.Status.INACTIVE, null);
+        return ChannelView.of(channel, channels.tokenHint(channel), state);
     }
 }

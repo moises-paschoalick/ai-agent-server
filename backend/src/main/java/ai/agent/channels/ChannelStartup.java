@@ -21,6 +21,7 @@ public class ChannelStartup {
     @EventListener(ApplicationReadyEvent.class)
     public void start() {
         processor.recover();
-        store.channels().stream().filter(Channel::active).forEach(connections::start);
+        // Web channels have nothing to connect: their visitors call /public/channels
+        store.channels().stream().filter(c -> c.active() && !c.isWeb()).forEach(connections::start);
     }
 }

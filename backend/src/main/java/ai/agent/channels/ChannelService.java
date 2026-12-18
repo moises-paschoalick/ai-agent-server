@@ -20,12 +20,16 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
-/** Channel rules: the token is checked with Telegram and stored encrypted, and one bot belongs to one channel. */
+/**
+ * Channel rules: the token is checked with Telegram and stored encrypted, and one bot belongs to one channel. A web channel
+ * has no bot: it is answered through {@code /public/channels} and only has the settings of the chat.
+ */
 @Service
 public class ChannelService {
 
@@ -68,9 +72,18 @@ public class ChannelService {
 
     public synchronized Channel create(JsonNode body) {
         JsonNode json = object(body);
+        String typeName = text(json, "type");
+        ChannelType type = typeName == null ? ChannelType.TELEGRAM : ChannelType.of(typeName)
+                .orElseThrow(() -> new ValidationException("type must be telegram or web", "type"));
+        // The visitors' tokens of a web channel are signed with the secrets key too
         requireKey();
-        Channel channel = withFields(new Channel(Ids.newId("chn_"), clock.instant().getEpochSecond(), null, 0, null, null, null, null,
-                DEFAULT_REFUSAL, DEFAULT_FAILURE, false, true, MediaSettings.NONE), json);
+        Channel empty = new Channel(Ids.newId("chn_"), clock.instant().getEpochSecond(), null, 0, null, null, null, null,
+                DEFAULT_REFUSAL, DEFAULT_FAILURE, false, type == ChannelType.TELEGRAM, MediaSettings.NONE, type, WebSettings.EMPTY);
+        Channel channel = withFields(empty, json);
+        if (type == ChannelType.WEB) {
+            store.saveChannel(channel);
+            return channel;
+        }
         if (text(json, "bot_token") == null) {
             throw new ValidationException("bot_token is required", "bot_token");
         }
@@ -86,6 +99,9 @@ public class ChannelService {
     public synchronized Channel update(String id, JsonNode body) {
         JsonNode json = object(body);
         Channel current = get(id);
+        if (text(json, "type") != null && !current.type().json().equals(text(json, "type"))) {
+            throw new ValidationException("type cannot be changed; create another channel", "type");
+        }
         Channel channel = withFields(current, json);
         if (text(json, "bot_token") != null) {
             if (current.active()) {
@@ -109,6 +125,11 @@ public class ChannelService {
 
     public synchronized Channel activate(String id, boolean replaceWebhook) {
         Channel channel = get(id);
+        if (channel.isWeb()) {
+            Channel active = channel.withActive(true);
+            store.saveChannel(active);
+            return active;
+        }
         String token;
         try {
             token = cipher.decrypt(channel.id(), channel.encryptedToken());
@@ -193,6 +214,9 @@ public class ChannelService {
 
     /** Start (the bot id, which is public) and last 4 characters of the token, to recognize it; null when it cannot be read. */
     public String tokenHint(Channel channel) {
+        if (channel.isWeb() || channel.encryptedToken() == null) {
+            return null;
+        }
         try {
             String token = cipher.decrypt(channel.id(), channel.encryptedToken());
             return token.length() < MIN_HINTED_TOKEN ? "…" : token.substring(0, 6) + "…" + token.substring(token.length() - 4);
@@ -220,6 +244,10 @@ public class ChannelService {
                 throw new ValidationException("assistant_id: " + e.getMessage(), "assistant_id");
             }
         }
+        if (c.isWeb()) {
+            return webFields(c, json).withName(name).withAssistantId(assistantId)
+                    .withFailureText(notice(json, "failure_text", c.failureText(), DEFAULT_FAILURE));
+        }
         String group = json.has("required_group_id") ? text(json, "required_group_id") : c.requiredGroupId();
         if (group != null && !GROUP.matcher(group).matches()) {
             throw new ValidationException("required_group_id must be a Telegram group id (such as -1001234567890) or @name", "required_group_id");
@@ -227,6 +255,52 @@ public class ChannelService {
         return c.withMedia(media(json, c.media())).withTyping(flag(json, "typing", c.typing())).withName(name).withAssistantId(assistantId).withRequiredGroupId(group)
                 .withRefusalText(notice(json, "refusal_text", c.refusalText(), DEFAULT_REFUSAL))
                 .withFailureText(notice(json, "failure_text", c.failureText(), DEFAULT_FAILURE));
+    }
+
+    /** Only the chat settings; a bot token or a group would be a mistake (a Telegram channel was meant), so they are refused. */
+    private Channel webFields(Channel c, JsonNode json) {
+        for (String field : List.of("bot_token", "required_group_id")) {
+            if (text(json, field) != null) {
+                throw new ValidationException(field + " is only for Telegram channels", field);
+            }
+        }
+        WebSettings web = c.web();
+        String welcome = json.has("welcome_text") ? text(json, "welcome_text") : web.welcomeText();
+        if (welcome != null && welcome.length() > WebSettings.MAX_WELCOME) {
+            throw new ValidationException("welcome_text must have at most " + WebSettings.MAX_WELCOME + " characters", "welcome_text");
+        }
+        List<String> prompts = json.has("starter_prompts") ? starterPrompts(json.get("starter_prompts")) : web.starterPrompts();
+        boolean quickReplies = flag(json, "quick_replies", web.quickReplies());
+        return c.withTyping(false).withMedia(MediaSettings.NONE).withRequiredGroupId(null)
+                .withWeb(new WebSettings(welcome, prompts, quickReplies));
+    }
+
+    private static List<String> starterPrompts(JsonNode value) {
+        if (value == null || value.isNull()) {
+            return List.of();
+        }
+        if (!value.isArray()) {
+            throw new ValidationException("starter_prompts must be a list of texts", "starter_prompts");
+        }
+        List<String> prompts = new ArrayList<>();
+        for (JsonNode item : value) {
+            if (!item.isString()) {
+                throw new ValidationException("starter_prompts must be a list of texts", "starter_prompts");
+            }
+            String prompt = item.asString().strip();
+            if (prompt.isEmpty()) {
+                continue;
+            }
+            if (prompt.length() > WebSettings.MAX_STARTER_PROMPT) {
+                throw new ValidationException("each starter prompt must have at most " + WebSettings.MAX_STARTER_PROMPT + " characters",
+                        "starter_prompts");
+            }
+            prompts.add(prompt);
+        }
+        if (prompts.size() > WebSettings.MAX_STARTER_PROMPTS) {
+            throw new ValidationException("starter_prompts must have at most " + WebSettings.MAX_STARTER_PROMPTS + " items", "starter_prompts");
+        }
+        return prompts;
     }
 
     private MediaSettings media(JsonNode json, MediaSettings current) {

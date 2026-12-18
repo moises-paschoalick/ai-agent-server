@@ -65,6 +65,16 @@ http {
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         }
 
+        # Web chat of the web channels: open to any site, without basic auth and without the playground key
+        # (the visitors have their own token). Also serves the widget, /public/web-chat.js
+        location /public/ {
+            auth_basic off;
+            client_max_body_size 64k;
+            proxy_pass http://backend;
+            proxy_set_header Connection "";
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+
         # Playground: the browser only calls /api; the key is added here and never reaches it
         location /api/ {
             proxy_pass http://backend/;

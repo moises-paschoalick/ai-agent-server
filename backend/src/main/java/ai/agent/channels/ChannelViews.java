@@ -8,7 +8,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
-/** JSON of /channels. The bot token has no field here, only a hint to recognize it. */
+/** JSON of /channels. The bot token has no field here, only a hint to recognize it. {@code bot} is null in web channels. */
 final class ChannelViews {
 
     private ChannelViews() {
@@ -19,13 +19,16 @@ final class ChannelViews {
                        String assistantId, String requiredGroupId, String refusalText, String failureText, boolean typing,
                        String transcriptionModel, String imageModel, String audioReply, String speechModel, String speechVoice,
                        boolean readPdf, boolean keepFiles,
+                       String welcomeText, List<String> starterPrompts, boolean quickReplies,
                        boolean active, StepView connection) {
 
         static ChannelView of(Channel c, String tokenHint, ChannelConnections.State state) {
-            return new ChannelView(c.id(), "channel", "telegram", c.createdAt(), c.name(), new BotView(c.botId(), c.botUsername()), true, tokenHint,
+            return new ChannelView(c.id(), "channel", c.type().json(), c.createdAt(), c.name(),
+                    c.isWeb() ? null : new BotView(c.botId(), c.botUsername()), !c.isWeb(), tokenHint,
                     c.assistantId(), c.requiredGroupId(), c.refusalText(), c.failureText(), c.typing(),
                     c.media().transcriptionModel(), c.media().imageModel(), c.media().audioReply().json(), c.media().speechModel(),
-                    c.media().speechVoice(), c.media().readPdf(), c.media().keepFiles(), c.active(),
+                    c.media().speechVoice(), c.media().readPdf(), c.media().keepFiles(),
+                    c.web().welcomeText(), c.web().starterPrompts(), c.web().quickReplies(), c.active(),
                     new StepView(state.status().json(), state.error()));
         }
     }

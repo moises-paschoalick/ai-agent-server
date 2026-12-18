@@ -180,7 +180,8 @@ public class ChannelProcessor implements DisposableBean {
         }
         try {
             Channel channel = store.channel(message.channelId()).orElseThrow(GoneException::new);
-            String token = cipher.decrypt(channel.id(), channel.encryptedToken());
+            // A web channel has no bot: its answers are read by the visitor from the thread
+            String token = channel.isWeb() ? null : cipher.decrypt(channel.id(), channel.encryptedToken());
             ChannelMessage current = message;
             if (current.inbound().waiting()) {
                 current = admit(channel, token, current);
@@ -359,7 +360,8 @@ public class ChannelProcessor implements DisposableBean {
         boolean stored = conversations.messages(m.threadId()).stream().anyMatch(s -> s.id().equals(m.userMessageId()));
         List<StoredMessage> text = stored ? List.of() : List.of(new StoredMessage(m.userMessageId(), m.threadId(), StoredMessage.Role.USER,
                 m.text(), List.of(), null, null, null, null, null, now(), Map.of(), List.of(), List.of()));
-        return runs.create(m.threadId(), new RunRequest(channel.assistantId(), null, null, null, null, null, null, null, null,
+        String additional = channel.isWeb() && channel.web().quickReplies() ? WebReply.INSTRUCTIONS : null;
+        return runs.create(m.threadId(), new RunRequest(channel.assistantId(), null, null, additional, null, null, null, null, null,
                 Map.of(RUN_MESSAGE, m.id(), RUN_ATTEMPT, String.valueOf(m.attempt())), text, false));
     }
 
@@ -383,6 +385,12 @@ public class ChannelProcessor implements DisposableBean {
     private void deliver(Channel channel, String token, ChannelMessage message) throws InterruptedException {
         String answer = message.runStatus() == RunStatus.COMPLETED ? answer(message) : "";
         boolean notice = answer.isBlank();
+        if (channel.isWeb()) {
+            // Nothing to send: the visitor polls /public/channels and reads the answer (or the failure text) there
+            update(message, m -> m.withOutput(notice ? Output.NOTICE_SENT : Output.SENT).withOutputError(null)
+                    .withPartsSent(notice ? 0 : 1).withFinishedAt(now()));
+            return;
+        }
         String text = !notice ? answer : message.inbound() == Inbound.REJECTED ? channel.refusalText() : channel.failureText();
         FormattedText formatted = notice ? FormattedText.plain(text) : FormattedText.ofMarkdown(text);
         List<FormattedText> parts = formatted.split(TelegramClient.MAX_TEXT);
