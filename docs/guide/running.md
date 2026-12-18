@@ -32,7 +32,7 @@ docker run -p 8080:8080 -e OPENAI_API_KEY=... -e FRONTEND_USER=admin -e FRONTEND
 docker compose up --build        # reads .env (only a provider key is needed); frontend on :3000, backend on :8080
 ```
 
-The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 21 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agent-server-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. Without `AGENT_API_KEY`, the backend generates the playground key in the `agent-server-playground-key` volume, which the frontend mounts read-only: the frontend never sees the backend's data nor the key of the Telegram tokens. With `--profile postgres`, a `postgres` service (pgvector image, `agent-server-pg` volume, no published port) starts too; set `AGENT_STORE=postgres` and `DATABASE_URL` to use it (see [Storage](configuration.md#storage)). `AGENT_PORT` and `FRONTEND_PORT` change the host ports.
+The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 25 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agent-server-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. Without `AGENT_API_KEY`, the backend generates the playground key in the `agent-server-playground-key` volume, which the frontend mounts read-only: the frontend never sees the backend's data nor the key of the Telegram tokens. With `--profile postgres`, a `postgres` service (pgvector image, `agent-server-pg` volume, no published port) starts too; set `AGENT_STORE=postgres` and `DATABASE_URL` to use it (see [Storage](configuration.md#storage)). `AGENT_PORT` and `FRONTEND_PORT` change the host ports.
 
 The frontend image (`frontend/Dockerfile`) builds the playground and serves it with nginx, which proxies `/api/` to `BACKEND_URL` (scheme, host and port, with no path and no trailing slash) with `AGENT_API_KEY` or, without it, the key in `AGENT_PLAYGROUND_KEY_FILE` (default `/run/playground-key/playground.key`, a volume shared with the backend). Without either, the container logs a warning and `/api` gets the backend's 401. With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, nginx asks for basic auth on every page and on `/api`.
 
@@ -60,7 +60,7 @@ docker run -d --name node-red-local --network agent-server-net -p 1880:1880 \
   -e ASSISTANTS_BASE_URL=http://backend:8080/v1 \
   -e ASSISTANTS_API_KEY=<one of AGENT_API_KEYS> \
   -e ASSISTANT_ID=asst_... \
-  nodered/node-red:5.0.9
+  nodered/node-red:5.0.10-24
 ```
 
 - **Base URL:** `http://backend:8080/v1` inside the network. `localhost` there is the Node-RED container itself; from the host it stays `http://localhost:8080/v1`.
