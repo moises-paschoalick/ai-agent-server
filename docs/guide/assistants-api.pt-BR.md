@@ -37,7 +37,7 @@ Nada mais muda: são as mesmas chamadas, o mesmo polling e o mesmo `submit_tool_
 
 ## Diferenças conhecidas em relação à OpenAI
 
-- Sem streaming nas runs do `/v1` (`stream: true` → 400) e sem run steps; o `/chat` síncrono tem streaming (veja [Streaming](sync-api.pt-BR.md#streaming)).
+- Sem streaming nas runs do `/v1` (`stream: true` → 400); o `/chat` síncrono tem streaming (veja [Streaming](sync-api.pt-BR.md#streaming)).
 - Só tools `function`; `code_interpreter` e `file_search` → 400 (`retrieval` é ignorado). `tool_resources` é sempre `{}`.
 - `tool_choice`, `max_prompt_tokens`, `max_completion_tokens`, `truncation_strategy` e `response_format` nas runs são aceitos, mas não têm efeito (voltam como `auto`/`null`).
 - As mensagens são só de texto; `attachments` e `annotations` são sempre vazios.

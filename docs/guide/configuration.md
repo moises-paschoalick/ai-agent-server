@@ -28,7 +28,7 @@ OPENAI_API_KEY=sk-...
 # optional, enable more providers:
 OPENROUTER_API_KEY=sk-or-...
 # optional, keys of your own programs (see Authentication)
-AGENT_API_KEYS=<any long random text>
+AGENT_API_KEYS=<at least 24 random characters>
 ```
 
 [`.env.example`](../../.env.example) lists every supported variable.

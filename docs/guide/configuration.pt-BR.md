@@ -28,7 +28,7 @@ OPENAI_API_KEY=sk-...
 # opcional, ativa mais provedores:
 OPENROUTER_API_KEY=sk-or-...
 # opcional, chaves dos seus próprios programas (veja Autenticação)
-AGENT_API_KEYS=<qualquer texto longo e aleatório>
+AGENT_API_KEYS=<pelo menos 24 caracteres aleatórios>
 ```
 
 O [`.env.example`](../../.env.example) lista todas as variáveis aceitas.

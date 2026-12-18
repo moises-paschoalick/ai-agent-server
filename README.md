@@ -52,7 +52,7 @@ cp .env.example .env     # set OPENAI_API_KEY
 docker compose up --build
 ```
 
-That is all: the server generates the playground's key itself. For your own programs to call the API, add a key to `AGENT_API_KEYS` (any long random text). The playground is open to anyone who reaches port 3000: before exposing it, set `FRONTEND_USER` and `FRONTEND_PASSWORD`.
+That is all: the server generates the playground's key itself. For your own programs to call the API, add a key to `AGENT_API_KEYS` (at least 24 random characters: `openssl rand -hex 24`). The playground is open to anyone who reaches port 3000: before exposing it, set `FRONTEND_USER` and `FRONTEND_PASSWORD`.
 
 | | |
 | --- | --- |
@@ -114,7 +114,7 @@ Add `"stream": true` to get the text as it is written. See the [sync API](docs/g
 1. Register the assistant: send its OpenAI export to `POST /v1/assistants`.
 2. In your client, change the address to `https://<your-host>/v1`, the key to one of `AGENT_API_KEYS` and the `assistant_id` to the new one.
 
-Runs work by polling, with `requires_action` and `submit_tool_outputs`. There is no streaming or run steps on `/v1`, and only `function` tools are accepted. See the [`/v1` API](docs/guide/assistants-api.md).
+Runs work by polling, with `requires_action` and `submit_tool_outputs`. `GET /v1/threads/{thread_id}/runs/{run_id}/steps` shows what a run did. There is no streaming on `/v1`, and only `function` tools are accepted. See the [`/v1` API](docs/guide/assistants-api.md).
 
 ## Providers
 
