@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Component
 public class DefaultApiKeyMockMvc implements MockMvcBuilderCustomizer {
 
-    public static final String TEST_API_KEY = "test-api-key";
+    public static final String TEST_API_KEY = "test-api-key-0123456789abcdef";
 
     @Override
     public void customize(ConfigurableMockMvcBuilder<?> builder) {

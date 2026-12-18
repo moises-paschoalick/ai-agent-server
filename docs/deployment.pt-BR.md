@@ -55,7 +55,7 @@ Todas as variáveis do backend que estão no [guia de configuração](guide/conf
 | --- | --- | --- |
 | `PORT` | `8080` | porta pública (nginx); plataformas como a Railway a definem |
 | `BACKEND_PORT` | `8081` | porta interna do backend; mude só se ela coincidir com `PORT` |
-| `AGENT_API_KEYS` | (vazio) | chaves dos **clientes externos** (SDK, n8n, Node-RED), separadas por vírgula; qualquer texto longo e aleatório. O playground não precisa de uma |
+| `AGENT_API_KEYS` | (vazio) | chaves dos **clientes externos** (SDK, n8n, Node-RED), separadas por vírgula; texto aleatório de pelo menos 24 caracteres (`openssl rand -hex 24`). O playground não precisa de uma |
 | `AGENT_API_KEY` | gerada a cada subida | chave que o proxy do playground usa; é acrescentada automaticamente às chaves aceitas e nunca sai do container |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | (vazio) | basic auth no playground. **Defina as duas antes de expor o container**: quem abre o playground pode ler, alterar e apagar todos os assistants |
 | `AGENT_DATA_DIR` | `/data` | onde `assistants.json`, `tools.json`, `channels.json` e a `secrets.key` gerada são salvos. Faça backup da pasta inteira: a chave vai junto dos tokens cifrados dos bots |

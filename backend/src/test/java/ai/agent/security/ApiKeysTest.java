@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ApiKeysTest {
 
@@ -15,13 +16,13 @@ class ApiKeysTest {
 
     @Test
     void acceptsAnyConfiguredKeyIgnoringSpacesAndEmptyEntries() {
-        ApiKeys keys = new ApiKeys(" chave-a , ,chave-b ");
+        ApiKeys keys = new ApiKeys(" chave-a-0123456789abcdefghij , ,chave-b-0123456789abcdefghij ");
 
         assertThat(keys.isEmpty()).isFalse();
-        assertThat(keys.matches("chave-a")).isTrue();
-        assertThat(keys.matches("chave-b")).isTrue();
+        assertThat(keys.matches("chave-a-0123456789abcdefghij")).isTrue();
+        assertThat(keys.matches("chave-b-0123456789abcdefghij")).isTrue();
         assertThat(keys.matches("chave-c")).isFalse();
-        assertThat(keys.matches("chave-a ")).isFalse();
+        assertThat(keys.matches("chave-a-0123456789abcdefghij ")).isFalse();
         assertThat(keys.matches(null)).isFalse();
     }
 
@@ -31,6 +32,21 @@ class ApiKeysTest {
         assertThat(keys.isEmpty()).isTrue();
         assertThat(keys.matches("qualquer")).isFalse();
         assertThat(new ApiKeys(null).isEmpty()).isTrue();
+    }
+
+    @Test
+    void refusesShortClientKeyWithoutShowingIt() {
+        assertThatThrownBy(() -> new ApiKeys("chave-a-0123456789abcdefghij,62ee1"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("AGENT_API_KEYS (key 2 of 2) has 5 characters")
+                .hasMessageNotContaining("62ee1");
+    }
+
+    @Test
+    void refusesShortPlaygroundKeyFromVariable() {
+        assertThatThrownBy(() -> new ApiKeys("", "short-key", "", dir.toString()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("AGENT_API_KEY has 9 characters");
     }
 
     @Test
@@ -44,10 +60,10 @@ class ApiKeysTest {
 
     @Test
     void playgroundKeyFromTheVariableIsAcceptedWithoutBeingInTheList() {
-        ApiKeys keys = new ApiKeys("chave-a", "chave-b", "", dir.toString());
+        ApiKeys keys = new ApiKeys("chave-a-0123456789abcdefghij", "chave-b-0123456789abcdefghij", "", dir.toString());
 
-        assertThat(keys.matches("chave-a")).isTrue();
-        assertThat(keys.matches("chave-b")).isTrue();
+        assertThat(keys.matches("chave-a-0123456789abcdefghij")).isTrue();
+        assertThat(keys.matches("chave-b-0123456789abcdefghij")).isTrue();
         assertThat(dir.resolve("playground.key")).doesNotExist();
     }
 
@@ -60,7 +76,7 @@ class ApiKeysTest {
         assertThat(generated).hasSizeGreaterThanOrEqualTo(32).doesNotContainAnyWhitespaces();
         assertThat(first.isEmpty()).isFalse();
         assertThat(first.matches(generated)).isTrue();
-        assertThat(first.matches("chave-a")).isFalse();
+        assertThat(first.matches("chave-a-0123456789abcdefghij")).isFalse();
 
         ApiKeys restarted = new ApiKeys("", "", "", dir.toString());
         assertThat(Files.readString(file)).isEqualTo(generated);
@@ -82,9 +98,9 @@ class ApiKeysTest {
         new ApiKeys("", "", "", dir.toString());
         String generated = Files.readString(dir.resolve("playground.key"));
 
-        ApiKeys keys = new ApiKeys("", "chave-b", "", dir.toString());
+        ApiKeys keys = new ApiKeys("", "chave-b-0123456789abcdefghij", "", dir.toString());
 
-        assertThat(keys.matches("chave-b")).isTrue();
+        assertThat(keys.matches("chave-b-0123456789abcdefghij")).isTrue();
         assertThat(keys.matches(generated)).isFalse();
     }
 
@@ -95,6 +111,6 @@ class ApiKeysTest {
         ApiKeys keys = new ApiKeys("", "", notADirectory.resolve("playground.key").toString(), dir.toString());
 
         assertThat(keys.isEmpty()).isTrue();
-        assertThat(new ApiKeys("chave-a", "", notADirectory.resolve("playground.key").toString(), dir.toString()).matches("chave-a")).isTrue();
+        assertThat(new ApiKeys("chave-a-0123456789abcdefghij", "", notADirectory.resolve("playground.key").toString(), dir.toString()).matches("chave-a-0123456789abcdefghij")).isTrue();
     }
 }

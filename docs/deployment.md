@@ -53,7 +53,7 @@ Every backend variable from the [configuration guide](guide/configuration.md#gen
 | --- | --- | --- |
 | `PORT` | `8080` | public port (nginx); platforms such as Railway set it |
 | `BACKEND_PORT` | `8081` | internal port of the backend; change it only if it clashes with `PORT` |
-| `AGENT_API_KEYS` | (empty) | keys for **external clients** (SDK, n8n, Node-RED), comma-separated; any long random text. The playground does not need one |
+| `AGENT_API_KEYS` | (empty) | keys for **external clients** (SDK, n8n, Node-RED), comma-separated; random text of at least 24 characters (`openssl rand -hex 24`). The playground does not need one |
 | `AGENT_API_KEY` | generated at each start | key the playground's proxy uses; it is added to the accepted keys automatically and never leaves the container |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | (empty) | basic auth on the playground. **Set both before exposing the container**: anyone who opens the playground can read, change and delete every assistant |
 | `AGENT_DATA_DIR` | `/data` | where `assistants.json`, `tools.json`, `channels.json` and the generated `secrets.key` are saved. Back up the whole directory: the key goes with the encrypted bot tokens |
