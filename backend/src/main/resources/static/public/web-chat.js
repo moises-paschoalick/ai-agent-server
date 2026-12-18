@@ -36,6 +36,8 @@
     unavailable: 'Este chat n\u00e3o est\u00e1 dispon\u00edvel no momento.',
     failed: 'N\u00e3o foi poss\u00edvel enviar. Tente novamente.',
     notFound: 'Chat n\u00e3o encontrado.',
+    forbidden: 'Este chat n\u00e3o est\u00e1 liberado para este site.',
+    rateLimited: 'Muitas mensagens em pouco tempo. Tente novamente em ',
     powered: 'Agent Server',
   };
 
@@ -72,6 +74,7 @@
         if (!res.ok) {
           var err = new Error((data && data.error && data.error.message) || ('HTTP ' + res.status));
           err.status = res.status;
+          err.retryAfter = parseInt(res.headers.get('Retry-After') || '', 10) || null;
           throw err;
         }
         return data;
@@ -352,9 +355,30 @@
         return;
       }
       pending = false;
-      error = e.status === 409 ? e.message : T.failed;
+      // Not sent: the text goes back to the box to try again
+      var last = messages[messages.length - 1];
+      if (last && last.role === 'user' && last.text === text) {
+        messages.pop();
+        input.value = text;
+        autosize();
+      }
+      error = describe(e);
       render();
     });
+  }
+
+  function describe(e) {
+    if (e.status === 429) return T.rateLimited + waitText(e.retryAfter) + '.';
+    if (e.status === 403) return T.forbidden;
+    if (e.status === 409) return e.message;
+    return T.failed;
+  }
+
+  function waitText(seconds) {
+    if (!seconds) return 'alguns minutos';
+    if (seconds < 90) return seconds + ' s';
+    if (seconds < 5400) return Math.ceil(seconds / 60) + ' min';
+    return Math.ceil(seconds / 3600) + ' h';
   }
 
   function load() {
@@ -372,7 +396,7 @@
         if (e.status === 401) { visitor = null; saveVisitor(null); }
       });
     }).catch(function (e) {
-      error = e.status === 404 ? T.notFound : T.failed;
+      error = e.status === 404 ? T.notFound : e.status === 403 ? T.forbidden : T.failed;
       title.textContent = titleOverride || 'Chat';
     }).then(render);
   }
