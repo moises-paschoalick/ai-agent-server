@@ -24,9 +24,9 @@ class InMemoryAuditLogTest extends AuditLogContract {
 
     @Test
     void hashTellsKeysApartWithoutRevealingThem() {
-        String hash = AuditContext.hash("test-api-key");
+        String hash = AuditContext.hash("test-api-key-0123456789abcdef");
 
         assertThat(hash).hasSize(12).matches("[0-9a-f]{12}").isNotEqualTo(AuditContext.hash("other-key"));
-        assertThat(hash).isEqualTo(AuditContext.hash("test-api-key"));
+        assertThat(hash).isEqualTo(AuditContext.hash("test-api-key-0123456789abcdef"));
     }
 }

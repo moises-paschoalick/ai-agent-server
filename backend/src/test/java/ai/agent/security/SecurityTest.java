@@ -24,10 +24,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "agent.api-keys=test-api-key, chave-b")
+@SpringBootTest(properties = "agent.api-keys=test-api-key-0123456789abcdef, chave-b-0123456789abcdefghij")
 class SecurityTest {
 
-    private static final String VALID = "Bearer test-api-key";
+    private static final String VALID = "Bearer test-api-key-0123456789abcdef";
 
     @Autowired
     private WebApplicationContext context;
@@ -54,7 +54,7 @@ class SecurityTest {
 
     @Test
     void anyConfiguredKeyIsAccepted() throws Exception {
-        mvc.perform(get("/tools").header(HttpHeaders.AUTHORIZATION, "Bearer chave-b")).andExpect(status().isOk());
+        mvc.perform(get("/tools").header(HttpHeaders.AUTHORIZATION, "Bearer chave-b-0123456789abcdefghij")).andExpect(status().isOk());
     }
 
     @Test
@@ -91,7 +91,7 @@ class SecurityTest {
     void otherSchemesAreRejected() throws Exception {
         mvc.perform(get("/tools").header(HttpHeaders.AUTHORIZATION, "Basic dXNlcjpwYXNz"))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(get("/tools").header(HttpHeaders.AUTHORIZATION, "test-api-key"))
+        mvc.perform(get("/tools").header(HttpHeaders.AUTHORIZATION, "test-api-key-0123456789abcdef"))
                 .andExpect(status().isUnauthorized());
     }
 

@@ -5,7 +5,7 @@ Dois levantamentos de dezembro de 2026:
 1. [**Ajustes da versão 1**](#1-ajustes-da-versão-1): a lista original, já dividida nas mudanças 01 a 07, e a 09, que saiu da conferência da 04.
 2. [**Revisão do repositório público**](#2-revisão-do-repositório-público): avaliação do `ai-agent-server` em 8/12/2026, feita como alguém que conhece o projeto pela primeira vez. Serve de base para as próximas specs.
 
-As [prioridades de segurança](#3-prioridades-de-segurança) juntam a revisão com o [`docs/security.md`](../security.md).
+As [prioridades de segurança](#3-prioridades-de-segurança) juntam a revisão com o [`docs/security.md`](../security.pt-BR.md).
 
 ---
 
@@ -174,7 +174,7 @@ Tudo foi conferido no código público atual. O repositório privado de origem n
 
 ## 3. Prioridades de segurança
 
-Ordem por risco e esforço, juntando a revisão (seção 2) com os riscos de [`docs/security.md`](../security.md#riscos-conhecidos). Nada desta lista está implementado.
+Ordem por risco e esforço, juntando a revisão (seção 2) com os riscos de [`docs/security.md`](../security.pt-BR.md#riscos-conhecidos). Nada desta lista está implementado.
 
 | Ordem | O quê | Origem | Por que agora | Esforço |
 | --- | --- | --- | --- | --- |
@@ -187,7 +187,7 @@ Ordem por risco e esforço, juntando a revisão (seção 2) com os riscos de [`d
 
 ### 1. Proteger o playground
 
-Uma mudança só, antes ou junto da 04. Detalhes em [`docs/security.md`](../security.md#p1-proteger-o-playground).
+Uma mudança só, antes ou junto da 04. Detalhes em [`docs/security.md`](../security.pt-BR.md#p1-proteger-o-playground).
 
 - **Local sem senha:** o Compose vem com `PLAYGROUND_OPEN=true`, e `docker compose up -d` basta para rodar. Quem roda localmente está testando o projeto.
 - **Alerta amarelo no topo do playground**, como o do Keycloak, sempre que não há uma senha definida pela pessoa, com link para a documentação de como definir uma.

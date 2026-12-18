@@ -1,0 +1,39 @@
+# Weekly pull requests for outdated dependencies; security fixes open as soon as an advisory is published.
+# Minor and patch updates come grouped in one pull request per ecosystem, majors one by one.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: gradle
+    directories: [/backend, /examples/java]
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # Base images: eclipse-temurin, node and nginx
+  - package-ecosystem: docker
+    directories: [/, /backend, /frontend]
+    schedule:
+      interval: weekly
+
+  # Images in the Compose files (postgres)
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

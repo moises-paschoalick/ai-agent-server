@@ -27,6 +27,8 @@ import java.util.List;
 public class ApiKeys {
 
     static final String PLAYGROUND_FILE = "playground.key";
+    /** Shortest key accepted: a short key can be guessed, since nothing limits the attempts. */
+    static final int MIN_LENGTH = 24;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final List<byte[]> keys;
@@ -45,11 +47,14 @@ public class ApiKeys {
     }
 
     private ApiKeys(String configured, String playground) {
-        List<byte[]> all = new ArrayList<>(Arrays.stream(configured == null ? new String[0] : configured.split(","))
+        List<String> clients = Arrays.stream(configured == null ? new String[0] : configured.split(","))
                 .map(String::strip)
                 .filter(k -> !k.isEmpty())
-                .map(k -> k.getBytes(StandardCharsets.UTF_8))
-                .toList());
+                .toList();
+        for (int i = 0; i < clients.size(); i++) {
+            requireLength(clients.get(i), "AGENT_API_KEYS (key " + (i + 1) + " of " + clients.size() + ")");
+        }
+        List<byte[]> all = new ArrayList<>(clients.stream().map(k -> k.getBytes(StandardCharsets.UTF_8)).toList());
         if (playground != null) {
             all.add(playground.getBytes(StandardCharsets.UTF_8));
         }
@@ -63,7 +68,7 @@ public class ApiKeys {
     /** AGENT_API_KEY, else the key file, created when missing; null when the file cannot be written. */
     private static String playground(String fromVariable, String keyFile, String dataDir) {
         if (fromVariable != null && !fromVariable.isBlank()) {
-            return fromVariable.strip();
+            return requireLength(fromVariable.strip(), "AGENT_API_KEY");
         }
         Path file = keyFile == null || keyFile.isBlank() ? Path.of(dataDir, PLAYGROUND_FILE) : Path.of(keyFile.strip());
         try {
@@ -73,6 +78,15 @@ public class ApiKeys {
                     + "backend and on the front", file, e.getCause().getMessage());
             return null;
         }
+    }
+
+    /** Stops the startup on a short key, without showing it. */
+    private static String requireLength(String key, String where) {
+        if (key.length() < MIN_LENGTH) {
+            throw new IllegalStateException(where + " has " + key.length() + " characters; each key needs at least "
+                    + MIN_LENGTH + ". Create one with: openssl rand -hex 24");
+        }
+        return key;
     }
 
     /** 256 random bits, URL-safe so it fits in a header and in nginx's configuration. */
