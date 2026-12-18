@@ -114,28 +114,15 @@ public class RunWorker {
         if (current.status() != RunStatus.IN_PROGRESS && current.status() != RunStatus.CANCELLING) {
             return;
         }
-        Run run = current.withUsage(current.usage().plus(outcome.usage()));
         long now = now();
-
-        Run next;
-        if (cancelRequested || current.status() == RunStatus.CANCELLING || outcome instanceof RunOutcome.CancelledOutcome) {
+        boolean cancelled = cancelRequested || current.status() == RunStatus.CANCELLING || outcome instanceof RunOutcome.CancelledOutcome;
+        if (cancelled) {
             conversations.closePendingToolCalls(threadId, CANCELLED_RESULT);
-            next = run.withStatus(RunStatus.CANCELLED).withCancelledAt(now).withRequiredToolCalls(List.of());
-        } else {
-            next = switch (outcome) {
-                case RunOutcome.MessageOutcome m -> run.withStatus(RunStatus.COMPLETED).withCompletedAt(now);
-                case RunOutcome.ToolCallsOutcome t -> run.withStatus(RunStatus.REQUIRES_ACTION)
-                        .withRequiredToolCalls(conversations.pendingToolCalls(threadId))
-                        .withExpiresAt(now + expiresAfter.toSeconds());
-                case RunOutcome.IncompleteOutcome i -> run.withStatus(RunStatus.INCOMPLETE)
-                        .withIncompleteReason(i.reason()).withCompletedAt(now);
-                case RunOutcome.FailedOutcome f -> run.withStatus(RunStatus.FAILED).withFailedAt(now)
-                        .withLastError(new Run.LastError(f.code(), f.message()));
-                case RunOutcome.CancelledOutcome c -> run.withStatus(RunStatus.CANCELLED).withCancelledAt(now);
-            };
         }
+        Run next = RunOutcomes.next(current, outcome, cancelled, now, now + expiresAfter.toSeconds(),
+                outcome instanceof RunOutcome.ToolCallsOutcome ? conversations.pendingToolCalls(threadId) : List.of());
         runs.save(next);
-        log.info("Run {} on {} with {}: {} in {} ms, {} tokens", runId, threadId, run.model(), next.status().json(),
+        log.info("Run {} on {} with {}: {} in {} ms, {} tokens", runId, threadId, next.model(), next.status().json(),
                 latencyMs, next.usage().totalTokens());
     }
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Pencil, Plus, Power, Send, Trash2 } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Pencil, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { AssistantSummary, Channel, ChannelMessage, ModelInfo } from '../types';
 import { ApiError, apiService } from '../services/api';
 import { LoadedMessages, refreshMessages } from '../services/flow';
@@ -7,6 +7,7 @@ import { useVisiblePolling } from '../hooks/useVisiblePolling';
 import ChannelEditor, { ChannelSection } from './ChannelEditor';
 import ChannelFlow from './ChannelFlow';
 import ChannelMessages from './ChannelMessages';
+import PlaygroundMessages from './PlaygroundMessages';
 import StatusBadge from './StatusBadge';
 import RunWorkspace from './RunWorkspace';
 import { flowState } from '../services/flows';
@@ -43,6 +44,8 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
   const [isBusy, setIsBusy] = useState(false);
   /** The run workspace of the selected channel is open in place of the channel. */
   const [runOpen, setRunOpen] = useState(false);
+  /** The Playground item is selected in place of a channel. */
+  const [playground, setPlayground] = useState(false);
   // A flow to open from the playground, until the channels are loaded; then the tab it starts on
   const [target, setTarget] = useState(openFlow);
   const [initialFlowId, setInitialFlowId] = useState<string | null>(null);
@@ -97,6 +100,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
 
   const select = (id: string) => {
     version.current++;
+    setPlayground(false);
     setSelectedId(id);
     setMessages(EMPTY);
     setMessageId(null);
@@ -216,13 +220,24 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
           </button>
         </div>
         {loadError && <p role="alert" className="p-4 text-xs text-red-400">{loadError}</p>}
+        <div className="px-2 pt-2">
+          <button
+            onClick={() => setPlayground(true)}
+            aria-current={playground}
+            className={`w-full text-left p-3 rounded-lg border transition ${playground ? 'bg-violet-500/15 border-violet-500/50' : 'border-violet-500/20 hover:bg-violet-500/5'}`}
+          >
+            <span className="flex items-center gap-2 text-sm font-medium text-violet-200"><MessageSquare className="w-4 h-4 text-violet-300" />Playground</span>
+            <span className="block text-xs text-gray-500 mt-1">The messages sent in the chat, with their runs and tools</span>
+          </button>
+          <div className="mt-2 border-t border-[#2d2d2d]" />
+        </div>
         <nav aria-label="Channels" className="flex-1 overflow-y-auto p-2 space-y-1">
           {channels?.map((c) => (
             <button
               key={c.id}
               onClick={() => select(c.id)}
-              aria-current={c.id === channel?.id}
-              className={`w-full text-left p-3 rounded-lg border transition ${c.id === channel?.id ? 'bg-emerald-500/10 border-emerald-500/40' : 'border-transparent hover:bg-[#212121]'}`}
+              aria-current={!playground && c.id === channel?.id}
+              className={`w-full text-left p-3 rounded-lg border transition ${!playground && c.id === channel?.id ? 'bg-emerald-500/10 border-emerald-500/40' : 'border-transparent hover:bg-[#212121]'}`}
             >
               <span className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium truncate">{c.name}</span>
@@ -237,7 +252,9 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
       </aside>
 
       <main className="flex-1 min-w-0 flex flex-col bg-[#0b0b0b]">
-        {channel ? (
+        {playground ? (
+          <PlaygroundMessages assistants={assistants} onOpenThread={onOpenThread} />
+        ) : channel ? (
           <>
             <header className="min-h-14 flex items-center gap-3 px-6 py-2 border-b border-[#2d2d2d] bg-[#111]">
               <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-sky-500/15"><Send className="w-4 h-4 text-sky-400" /></span>

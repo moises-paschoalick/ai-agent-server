@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -19,6 +20,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static ai.agent.support.StubChatModel.call;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -77,6 +80,30 @@ class FlowRunTest {
         List<String> texts = JsonPath.read(messages, "$.data[*].content[*].text.value");
         assertThat(texts).contains("Seu pedido foi enviado.");
         assertThat(model.requests().get(1).messages().toString()).contains("enviado").contains("A-1001");
+    }
+
+    @Test
+    void aPlaygroundMessageIsARunWithTheStepsOfTheFlow() throws Exception {
+        String assistant = JsonPath.read(api.body(api.postJson("/v1/assistants", """
+                {"model":"stub:stub-model","tools":[{"type":"function","function":{"name":"consultar_pedido","description":"copy",
+                 "parameters":{"type":"object","properties":{}}}}]}""").andExpect(status().isOk())), "$.id");
+        model.enqueueToolCalls(call("call_p", "consultar_pedido", "{\"id\":\"A1002\"}"));
+        model.enqueueText("O pedido A1002 foi enviado.");
+        String thread = JsonPath.read(api.body(mvc.perform(post("/threads"))), "$.conversation_id");
+
+        mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON).content("""
+                {"conversation_id":"%s","prompt":"busque o pedido A1002","assistant_id":"%s"}""".formatted(thread, assistant)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").value("O pedido A1002 foi enviado."));
+
+        String runs = api.body(mvc.perform(get("/v1/threads/{t}/runs", thread)).andExpect(status().isOk()));
+        assertThat(JsonPath.<List<String>>read(runs, "$.data[*].status")).containsExactly("completed");
+        assertThat(JsonPath.<String>read(runs, "$.data[0].metadata.source")).isEqualTo("playground");
+        assertThat(JsonPath.<String>read(runs, "$.data[0].assistant_id")).isEqualTo(assistant);
+        String run = JsonPath.read(runs, "$.data[0].id");
+        String steps = api.body(mvc.perform(get("/v1/threads/{t}/runs/{r}/steps", thread, run).param("order", "asc")).andExpect(status().isOk()));
+        assertThat(JsonPath.<List<String>>read(steps, "$.data[*].type")).containsExactly("tool_calls", "message_creation");
+        assertThat(JsonPath.<String>read(steps, "$.data[0].step_details.tool_calls[0].kind")).isEqualTo("flow");
+        assertThat(JsonPath.<String>read(steps, "$.data[0].step_details.tool_calls[0].function.output")).contains("enviado");
     }
 
     @Test

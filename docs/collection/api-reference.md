@@ -82,7 +82,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 
 1. **Health and diagnostics**: Health check → Random joke (LLM check) → Joke on a topic (LLM check)
 2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
-3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Get media → List thread ids → List thread summaries → Delete thread
+3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Get media → List thread ids → List thread summaries → List playground messages → Delete thread
 4. **Tools catalog**: List tools → Generate tool with AI → Create tool → Get tool → Update tool
 5. **Models (/v1)**: List models (v1)
 6. **Assistants (/v1)**: Create assistant → List assistants → Get assistant → Update assistant
@@ -218,6 +218,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Chat (sync API) | `GET` | `/threads` | List thread ids |
 | Chat (sync API) | `GET` | `/threads/summaries` | List thread summaries |
 | Chat (sync API) | `POST` | `/chat` | Send message |
+| Chat (sync API) | `GET` | `/playground/messages` | List playground messages |
 | Chat (sync API) | `POST` | `/chat` | Send message (streaming) |
 | Chat (sync API) | `POST` | `/tools/result` | Send tool result |
 | Chat (sync API) | `GET` | `/threads/{conversationId}/history` | Thread history |
@@ -509,7 +510,7 @@ curl -X GET "$BASE_URL/threads/summaries" \
 
 `POST /chat` · requires `Authorization: Bearer`
 
-Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).
+Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see `/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.
 
 **Request body** (`application/json`)
 
@@ -644,7 +645,84 @@ In Postman this request saves `{{tool_call_id}}`.
 }
 ```
 
-### 8.5 Send message (streaming)
+### 8.5 List playground messages
+
+`GET /playground/messages` · requires `Authorization: Bearer`
+
+The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `assistant_id` | string | One assistant; `none` for messages without one. |
+| `limit` | integer | 1 to 100, default 50. |
+| `before` | string | Cursor: the last run_id of the previous page. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/playground/messages?limit=50" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "first_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "last_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "has_more": false,
+  "data": [
+    {
+      "run_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+      "status": "completed",
+      "model": "openai:gpt-5.4-mini",
+      "created_at": 1794524506,
+      "completed_at": 1794524509,
+      "usage": {
+        "prompt_tokens": 410,
+        "completion_tokens": 38,
+        "total_tokens": 448
+      },
+      "last_error": null,
+      "incomplete_reason": null,
+      "input": {
+        "text": "Look up order A1002",
+        "input_truncated": null,
+        "images": 0,
+        "files": 0
+      },
+      "tools": {
+        "count": 1,
+        "failed": 0,
+        "names": [
+          "get_order"
+        ]
+      },
+      "answer": "Order A1002 was shipped yesterday."
+    }
+  ]
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "No playground run found with id 'run_x'.",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 8.6 Send message (streaming)
 
 `POST /chat` · requires `Authorization: Bearer`
 
@@ -696,7 +774,7 @@ event: message
 data: {"type":"message","content":"Hi, how are you?","metadata":{"latency_ms":1083,"ttft_ms":1004,"total_tokens":851,"model":"gpt-5.4-mini-2026-03-17"}}
 ```
 
-### 8.6 Send tool result
+### 8.7 Send tool result
 
 `POST /tools/result` · requires `Authorization: Bearer`
 
@@ -776,7 +854,7 @@ curl -X POST "$BASE_URL/tools/result" \
 }
 ```
 
-### 8.7 Thread history
+### 8.8 Thread history
 
 `GET /threads/{conversationId}/history` · requires `Authorization: Bearer`
 
@@ -831,7 +909,7 @@ In Postman this request saves `{{media_id}}`.
 }
 ```
 
-### 8.8 Get media
+### 8.9 Get media
 
 `GET /media/{mediaId}` · requires `Authorization: Bearer`
 
@@ -867,7 +945,7 @@ The file's bytes, with `Content-Type` `image/png` (or the type of the stored fil
 }
 ```
 
-### 8.9 Delete thread
+### 8.10 Delete thread
 
 `DELETE /threads/{conversationId}` · requires `Authorization: Bearer`
 

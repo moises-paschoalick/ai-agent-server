@@ -2,7 +2,7 @@
 // forwards it to the backend and adds the API key, which never reaches the browser.
 import { readSse } from './sse';
 import type {
-  AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, FlowConnection, FlowConnectionTest,
+  AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, FlowConnection, FlowConnectionTest,
   DbFilter, DbQueryResult, DbRows, DbStructure, DbTable, RunStep,
   FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
 } from '../types';
@@ -243,6 +243,14 @@ export const apiService = {
     }),
 
   /** Newest first. */
+  /** `assistantId`: one assistant, 'none' for messages without one, undefined for all. */
+  listPlaygroundMessages: (assistantId?: string, before?: string) => {
+    const query = new URLSearchParams({ limit: '50' });
+    if (assistantId) query.set('assistant_id', assistantId);
+    if (before) query.set('before', before);
+    return request<PlaygroundMessagePage>(`/playground/messages?${query}`);
+  },
+
   listChannelMessages: (id: string, after?: string) =>
     request<ChannelMessagePage>(
       `/channels/${encodeURIComponent(id)}/messages?limit=50${after ? `&after=${encodeURIComponent(after)}` : ''}`,

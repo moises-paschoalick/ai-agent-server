@@ -41,12 +41,13 @@ public class RunService {
     private final ModelRouter router;
     private final Clock clock;
     private final Duration expiresAfter;
+    private final PlaygroundRuns playgroundRuns;
 
     public record ToolOutput(String toolCallId, String output) {}
 
     public RunService(RunStore runs, ThreadLocks locks, RunGuard guard, RunWorker worker, ConversationStore conversations,
                       AssistantService assistants, ModelRouter router, Clock clock,
-                      @Value("${agent.runs.expires-after:600s}") Duration expiresAfter) {
+                      @Value("${agent.runs.expires-after:600s}") Duration expiresAfter, PlaygroundRuns playgroundRuns) {
         this.runs = runs;
         this.locks = locks;
         this.guard = guard;
@@ -56,6 +57,7 @@ public class RunService {
         this.router = router;
         this.clock = clock;
         this.expiresAfter = expiresAfter;
+        this.playgroundRuns = playgroundRuns;
     }
 
     /** Validates the request and returns the run it would create (not saved). Thread must exist. */
@@ -99,6 +101,7 @@ public class RunService {
         Run run = prepare(threadId, request);
         locks.withLock(threadId, () -> {
             guard.noActiveRunForNewRun(threadId);
+            playgroundRuns.closePaused(threadId);
             request.additionalMessages().forEach(m -> conversations.append(threadId, m));
             runs.save(run);
         });

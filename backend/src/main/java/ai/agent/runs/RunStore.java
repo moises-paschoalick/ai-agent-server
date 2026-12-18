@@ -30,5 +30,36 @@ public interface RunStore {
         return all().stream().filter(r -> wanted.contains(r.status())).toList();
     }
 
+    /**
+     * Runs whose {@code metadata.source} is {@code source}, newest first, at most {@code limit}: of one assistant, of
+     * none ({@code withoutAssistant}) or of any (both unset), older than the run {@code beforeRunId} when given.
+     */
+    default List<Run> bySource(String source, String assistantId, boolean withoutAssistant, String beforeRunId, int limit) {
+        return newestFirst(all().stream().sorted(java.util.Comparator.comparingLong(Run::createdAt)).toList(),
+                source, assistantId, withoutAssistant, beforeRunId, limit);
+    }
+
+    /** {@code oldestFirst} filtered as {@link #bySource} says. */
+    static List<Run> newestFirst(List<Run> oldestFirst, String source, String assistantId, boolean withoutAssistant,
+                                 String beforeRunId, int limit) {
+        List<Run> result = new java.util.ArrayList<>();
+        boolean started = beforeRunId == null;
+        for (int i = oldestFirst.size() - 1; i >= 0 && result.size() < limit; i--) {
+            Run run = oldestFirst.get(i);
+            if (!started) {
+                started = run.id().equals(beforeRunId);
+                continue;
+            }
+            if (!source.equals(run.metadata().get("source"))) {
+                continue;
+            }
+            if (withoutAssistant ? run.assistantId() != null : assistantId != null && !assistantId.equals(run.assistantId())) {
+                continue;
+            }
+            result.add(run);
+        }
+        return result;
+    }
+
     AtomicBoolean cancelFlag(String runId);
 }

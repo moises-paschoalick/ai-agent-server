@@ -18,6 +18,7 @@ Referência completa, com exemplos de pedidos e respostas (em inglês): [`docs/c
 | `DELETE` | `/threads/{id}` | apaga → `{"message":"Thread deleted"}` (404 se não existir) |
 | `POST` | `/chat` | `{"conversation_id","prompt","assistant_id"?,"images"?,"files"?}` ([arquivos](#arquivos-no-chat)) → `message` ou `tool_call` (veja abaixo); 404 se a conversa ou o assistant não existir; 429/502/504 em erros do LLM |
 | `POST` | `/tools/result` | `{"conversation_id","tool_name","tool_output","tool_call_id"?}` → o próximo `tool_call` ou a resposta retomada |
+| `GET` | `/playground/messages` | as runs do `/chat`, mais recentes primeiro: input, status, tools chamadas (e quantas falharam), começo da resposta; `assistant_id` (ou `none`), `limit` (padrão 50, até 100), `before` |
 | `GET` / `PUT` | `/system-prompt` | `{"system_prompt"}` usado pelo `/chat` sem `assistant_id` (na memória; `""` = nenhum) |
 | `GET` / `PUT` | `/model` | `{"model"}` usado pelo `/chat` sem `assistant_id` (na memória; `""` = `AGENT_LLM_DEFAULT`) |
 | `GET` | `/models` | modelos para escolher: o padrão, os apelidos e depois `AGENT_<PROVIDER>_MODELS` de cada provedor ativo (por exemplo, `["openai:gpt-5.4-mini","fast","openai:gpt-5.4"]`) |
@@ -121,6 +122,8 @@ EOF
 Regras de `/tools/result`: sem `tool_output` ou `tool_name` → 400; `tool_name` diferente da chamada pendente → 400; nenhuma chamada pendente, ou `tool_call_id` que não está pendente → 409. As rodadas de tools contam desde a última mensagem do usuário, inclusive nos turnos retomados.
 
 `/threads/{id}/history` lista só as mensagens do usuário e as respostas em texto; as chamadas de tools ficam internas.
+
+**Toda mensagem é uma run.** Cada `/chat` aceito é gravado como uma run da thread com `metadata.source` `playground` (e `metadata.user_message_id`, a mensagem que a começou): `completed`, `incomplete`, `failed` (a resposta de erro é a mesma de antes), `cancelled` (o cliente de um streaming saiu) ou `requires_action` (tool do cliente), com o uso das chamadas ao modelo. O `/tools/result` continua a mesma run. Leia como qualquer run: `GET /v1/threads/{id}/runs` e `/v1/threads/{id}/runs/{run_id}/steps` (as tools, com argumentos, resultado, tipo e tempo). Uma run do playground nunca bloqueia a thread e não expira: um `/chat` novo, ou uma mensagem ou run do `/v1`, encerra como `cancelled` a que espera uma tool do cliente. A tela de Channels as lista em **Playground** ([guia](telegram.pt-BR.md#playground)).
 
 Como na OpenAI, uma thread não pertence a nenhum assistant: ela só guarda a conversa. Um `/chat` com `assistant_id` funciona como uma run do `/v1`: aquela mensagem usa o modelo, as instruções, as tools, a `temperature` e o `top_p` do assistant, lidos a cada chamada, no lugar do prompt global, do modelo global e do catálogo `/tools`, e a resposta é registrada com aquele `assistant_id`. O `/tools/result` continua com o assistant do turno que pediu a tool (404 se ele foi apagado nesse meio-tempo). As tools `function` do assistant são tools do cliente, como em uma run. Assistants diferentes podem responder na mesma thread; o modelo sempre recebe o histórico inteiro.
 

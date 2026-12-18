@@ -22,7 +22,9 @@ How it works:
 - **Audio, images and PDF:** off until you turn them on (see below).
 - **No answer** (run failed, cancelled or expired): the contact gets the failure text of the channel, never the technical error, which is on the screen.
 - **Cancel** stops a message waiting or running. **Retry** repeats only what failed: the delivery, or the run (only for the last message of the contact).
+- **Run log:** clicking a message opens, in its row, what the run did: each model call (time, tokens) and the tools it asked for, with kind, time, arguments and result. A flow tool also shows the nodes it went through, with the input and output of each. While the run goes on, the log updates.
 - **Client tools:** the run waits in `requires_action` and the screen asks for the results, until `AGENT_RUN_EXPIRES`.
+- **Playground:** see [below](#playground).
 - **Restart:** with `AGENT_STORE=postgres`, waiting messages are answered afterwards. With `memory`, channels are kept (`channels.json`), but contacts and messages are lost with the threads. Telegram keeps messages not received for up to 24 hours.
 - **One server per bot:** two servers polling the same bot conflict, and the channel shows the error.
 
@@ -42,3 +44,8 @@ How it works:
 - **Failures:** a file that could not be read sends the failure text, and **Retry** reads it again. If only the voice fails, the contact already has the text, and the reason is on the screen.
 
 **Moving a bot from Node-RED:** try the channel with a separate bot first. Then turn off the flow that uses the real bot and activate the channel with its token. If the flow used a webhook, the screen asks before replacing it; if it used polling, turn the flow off first, or both compete for the messages. Contacts start new threads. To go back, deactivate the channel and turn the flow on again.
+
+## Playground
+
+The **Playground** item, in violet at the top of the channel list, shows what was sent in the chat, newest first, as a channel shows its messages: each message is a run with the same assistant and the same tools. Each row has the input in a violet box (with how many images and files came along), the assistant, the time, the status of the run, the model, the tools it called (failures in red, or "no tools") and the start of the answer or the error. Clicking a row opens the run log, with the arguments, result and time of each tool and, for a flow, its nodes. Filter by assistant at the top; the list updates while it is open. A run waiting for a client tool says so: send the result in the chat, not here. Use it to check that a message called the right tools and that they worked.
+
