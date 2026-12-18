@@ -1306,6 +1306,7 @@ paths:
                 temperature: 0.3
                 top_p: null
                 response_format: null
+                parallel_tool_calls: true
         '400':
           description: Invalid request
           content:
@@ -1413,6 +1414,7 @@ paths:
                   temperature: 0.3
                   top_p: null
                   response_format: null
+                  parallel_tool_calls: true
                 first_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
                 last_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
                 has_more: false
@@ -1474,6 +1476,7 @@ paths:
                 temperature: 0.3
                 top_p: null
                 response_format: null
+                parallel_tool_calls: true
         '404':
           description: Not found
           content:
@@ -1554,6 +1557,7 @@ paths:
                 temperature: 0.3
                 top_p: null
                 response_format: null
+                parallel_tool_calls: true
         '404':
           description: Not found
           content:
@@ -6183,6 +6187,11 @@ components:
           nullable: true
         response_format:
           description: Kept as sent and ignored.
+        parallel_tool_calls:
+          type: boolean
+          nullable: true
+          description: Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels
+            of this assistant. Not in the OpenAI assistant object.
     Assistant:
       type: object
       properties:
@@ -6224,6 +6233,10 @@ components:
           nullable: true
         response_format:
           nullable: true
+        parallel_tool_calls:
+          type: boolean
+          description: The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this
+            assistant. Not in the OpenAI assistant object.
     MessageInput:
       type: object
       properties:
@@ -6406,6 +6419,7 @@ components:
           description: auto | none | required | {type:function,function:{name}}
         parallel_tool_calls:
           type: boolean
+          description: 'Default: the assistant''s (on). Off asks for one tool per answer.'
         temperature:
           type: number
         top_p:
@@ -6566,6 +6580,7 @@ components:
         parallel_tool_calls:
           type: boolean
           nullable: true
+          description: 'Used: the run''s, else the assistant''s, else true. Off asks for one tool per answer.'
     SubmitToolOutputsRequest:
       type: object
       properties:

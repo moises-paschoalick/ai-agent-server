@@ -1736,6 +1736,7 @@ Creates an assistant. `model` is required; only `function` tools are kept. A `fu
 | `temperature` | number, nullable |  |  |
 | `top_p` | number, nullable |  |  |
 | `response_format` | any |  | Kept as sent and ignored. |
+| `parallel_tool_calls` | boolean, nullable |  | Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object. |
 
 **Example request**
 
@@ -1836,7 +1837,8 @@ In Postman this request saves `{{assistant_id}}`.
   },
   "temperature": 0.3,
   "top_p": null,
-  "response_format": null
+  "response_format": null,
+  "parallel_tool_calls": true
 }
 ```
 
@@ -1927,7 +1929,8 @@ curl -X GET "$BASE_URL/v1/assistants?limit=20&order=desc" \
       },
       "temperature": 0.3,
       "top_p": null,
-      "response_format": null
+      "response_format": null,
+      "parallel_tool_calls": true
     }
   ],
   "first_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
@@ -2004,7 +2007,8 @@ curl -X GET "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
   },
   "temperature": 0.3,
   "top_p": null,
-  "response_format": null
+  "response_format": null,
+  "parallel_tool_calls": true
 }
 ```
 
@@ -2052,6 +2056,7 @@ Changes only the fields sent (OpenAI uses POST for updates). A `function` named 
 | `temperature` | number, nullable |  |  |
 | `top_p` | number, nullable |  |  |
 | `response_format` | any |  | Kept as sent and ignored. |
+| `parallel_tool_calls` | boolean, nullable |  | Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object. |
 
 **Example request**
 
@@ -2113,7 +2118,8 @@ curl -X POST "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
   },
   "temperature": 0.3,
   "top_p": null,
-  "response_format": null
+  "response_format": null,
+  "parallel_tool_calls": true
 }
 ```
 
@@ -2692,7 +2698,7 @@ Starts a run on the thread. Answers right away with `status: queued`.
 | `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
 | `tools[].function.strict` | boolean, nullable |  |  |
 | `tool_choice` | any |  | auto \| none \| required \| {type:function,function:{name}} |
-| `parallel_tool_calls` | boolean |  |  |
+| `parallel_tool_calls` | boolean |  | Default: the assistant's (on). Off asks for one tool per answer. |
 | `temperature` | number |  |  |
 | `top_p` | number |  |  |
 | `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
@@ -2831,7 +2837,7 @@ Creates a thread (messages, metadata) and starts a run in one call. Nothing is c
 | `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
 | `tools[].function.strict` | boolean, nullable |  |  |
 | `tool_choice` | any |  | auto \| none \| required \| {type:function,function:{name}} |
-| `parallel_tool_calls` | boolean |  |  |
+| `parallel_tool_calls` | boolean |  | Default: the assistant's (on). Off asks for one tool per answer. |
 | `temperature` | number |  |  |
 | `top_p` | number |  |  |
 | `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |

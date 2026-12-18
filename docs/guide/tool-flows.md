@@ -32,9 +32,9 @@ The assistant answers "where is my order?" by calling the shop's API.
 3. **HTTP request:** method `GET`, connection `Shop API`, path `/orders/{{msg.payload.order_id}}`. Turn on **Error output**.
 4. **Switch:** property `msg.statusCode`, rules `between 200 299` and `else`.
 5. **Set** on the `else` output: `msg.payload` = `{"found": false, "message": "Order not found"}`. A second **Set** on the error output of the HTTP node: `msg.payload` = `{"found": false, "message": "Could not reach the shop: {{msg.error.message}}"}`.
-6. **Tool output** after the first rule of the Switch and after both Set nodes.
-7. **Save**, then **Test**: the form asks for `order_id`, the nodes are painted green or red, the path taken is highlighted, and clicking a node shows what came in and what went out. The **Debug** tab lists the `msg.payload` of each node.
-8. **Publish.** The flow is published and the function is added to the tools of the channel's assistant. From then on, a message on the channel such as "where is order A1002?" makes the model call `get_order`, and the answer comes with the data.
+6. **Tool (output)** after the first rule of the Switch and after both Set nodes.
+7. **Test** (it saves the draft; there is no separate Save, and the first save declares `get_order` in the channel's assistant, out of the runs until published): the form asks for `order_id`, the nodes are painted green or red, the path taken is highlighted, and clicking a node shows what came in and what went out. The **Debug** tab lists the `msg.payload` of each node.
+8. **Publish.** It saves and publishes the flow, and the assistant's copy of the function gets the trigger's description and arguments. From then on, a message on the channel such as "where is order A1002?" makes the model call `get_order`, and the answer comes with the data. With **Parallel tool calls** on in the assistant (the default), a message such as "test 500 and look up order A1002" can call two flows in one answer: they run one after the other and the model answers with both results. To check it without Telegram, send the message in the chat with that assistant and open **Channels** › **Playground**: the row shows whether `get_order` was called and how it went, and the run log shows its nodes.
 
 The same flow as JSON, for `POST /flows`:
 

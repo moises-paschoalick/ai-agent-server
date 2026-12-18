@@ -97,7 +97,7 @@ ASSISTANT = {
     "description": "Answers weather questions", "model": "openai:gpt-5.4-mini",
     "instructions": "Use get_weather when asked about the weather. Be brief.",
     "tools": [WEATHER_FN], "tool_resources": {}, "metadata": {"team": "docs"},
-    "temperature": 0.3, "top_p": None, "response_format": None,
+    "temperature": 0.3, "top_p": None, "response_format": None, "parallel_tool_calls": True,
 }
 THREAD = {"id": THREAD_ID, "object": "thread", "created_at": T0, "metadata": {"source": "docs"}, "tool_resources": {}}
 
@@ -352,12 +352,14 @@ SCHEMAS = {
         "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
         "metadata": METADATA, "temperature": {**NUM, "nullable": True}, "top_p": {**NUM, "nullable": True},
         "response_format": {"description": "Kept as sent and ignored."},
+        "parallel_tool_calls": {**BOOL, "nullable": True, "description": "Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object."},
     }),
     "Assistant": obj({
         "id": STR, "object": {"type": "string", "enum": ["assistant"]}, "created_at": INT, "name": NSTR,
         "description": NSTR, "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
         "tool_resources": {"type": "object"}, "metadata": METADATA, "temperature": {**NUM, "nullable": True},
         "top_p": {**NUM, "nullable": True}, "response_format": {"nullable": True},
+        "parallel_tool_calls": {**BOOL, "description": "The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object."},
     }),
     "MessageInput": obj({
         "role": {"type": "string", "enum": ["user", "assistant"]},
@@ -391,7 +393,7 @@ SCHEMAS = {
         "additional_messages": {"type": "array", "items": S("MessageInput")},
         "tools": {"type": "array", "items": S("AssistantTool"), "description": "Replaces the assistant's tools."},
         "tool_choice": {"description": "auto | none | required | {type:function,function:{name}}"},
-        "parallel_tool_calls": BOOL, "temperature": NUM, "top_p": NUM, "metadata": METADATA,
+        "parallel_tool_calls": {**BOOL, "description": "Default: the assistant's (on). Off asks for one tool per answer."}, "temperature": NUM, "top_p": NUM, "metadata": METADATA,
         "stream": {**BOOL, "description": "Not supported: true answers 400. Poll the run instead."},
     }, ["assistant_id"]),
     "CreateThreadAndRunRequest": {"allOf": [S("RunRequest"), obj({"thread": S("ThreadRequest")})]},
@@ -415,7 +417,8 @@ SCHEMAS = {
         "temperature": {**NUM, "nullable": True}, "top_p": {**NUM, "nullable": True},
         "max_prompt_tokens": {**INT, "nullable": True}, "max_completion_tokens": {**INT, "nullable": True},
         "truncation_strategy": obj({"type": STR, "last_messages": {**INT, "nullable": True}}),
-        "response_format": STR, "tool_choice": {}, "parallel_tool_calls": {**BOOL, "nullable": True},
+        "response_format": STR, "tool_choice": {},
+        "parallel_tool_calls": {**BOOL, "nullable": True, "description": "Used: the run's, else the assistant's, else true. Off asks for one tool per answer."},
     }),
     "SubmitToolOutputsRequest": obj({"tool_outputs": {"type": "array", "items": obj(
         {"tool_call_id": STR, "output": {**STR, "description": "The tool's result (objects are sent as JSON text)."}},

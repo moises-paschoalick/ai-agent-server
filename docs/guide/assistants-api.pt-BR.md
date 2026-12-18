@@ -16,7 +16,7 @@ Clientes da Assistants API da OpenAI podem apontar para este servidor mudando s�
 | `POST` | `/v1/threads/{id}/messages` | `{"role":"user"\|"assistant","content":"..." ou partes de texto,"metadata"?}` |
 | `GET` | `/v1/threads/{id}/messages` | lista as mensagens visíveis, da mais nova à mais antiga (`limit`, `order`, `after`, `before`, `run_id`) |
 | `GET` | `/v1/threads/{id}/messages/{msg_id}` | uma mensagem |
-| `POST` | `/v1/threads/{id}/runs` | inicia uma run: `assistant_id` e, opcionalmente, `model`, `instructions`, `additional_instructions`, `additional_messages`, `tools`, `temperature`, `top_p`, `metadata` (`stream:true` → 400) |
+| `POST` | `/v1/threads/{id}/runs` | inicia uma run: `assistant_id` e, opcionalmente, `model`, `instructions`, `additional_instructions`, `additional_messages`, `tools`, `parallel_tool_calls`, `temperature`, `top_p`, `metadata` (`stream:true` → 400) |
 | `POST` | `/v1/threads/runs` | cria uma thread (`thread.messages`, `thread.metadata`) e inicia uma run nela |
 | `GET` | `/v1/threads/{id}/runs` | lista as runs, da mais nova à mais antiga (`limit`, `order`, `after`, `before`) |
 | `GET` | `/v1/threads/{id}/runs/{run_id}` | uma run (consulte esta rota no polling) |
@@ -78,6 +78,8 @@ Uma run executa um assistant em uma thread, em segundo plano. `POST /runs` respo
 | `cancelled`, `expired` | cancelada, ou parada em `requires_action` por mais tempo que `AGENT_RUN_EXPIRES` (padrão `600s`); as chamadas pendentes recebem `Tool call cancelled.` / `Tool call expired.` | |
 
 A run usa os próprios `model`, `instructions`, `tools`, `temperature` e `top_p` quando informados; senão, os do assistant. `additional_instructions` são acrescentadas depois de uma linha em branco. Só as tools da run (ou do assistant) e as de sistema chegam ao modelo, nunca o catálogo global de `/tools`. `usage` soma todas as chamadas ao modelo da run e é preenchido quando ela termina. `tool_choice` é aceito e devolvido, mas não é aplicado.
+
+**Chamadas paralelas de tools.** Com `parallel_tool_calls` ligado, o modelo pode pedir várias tools numa resposta (por exemplo dois fluxos), o que economiza uma chamada ao modelo por tool; desligado, pede uma tool por resposta. A run usa o próprio `parallel_tool_calls`; senão, o do assistant; senão, `true`. O `parallel_tool_calls` do assistant (ligado por padrão; não existe no objeto de assistant da OpenAI, que o tem só na run) vale também para o `/chat` e para os canais. As tools pedidas juntas continuam rodando uma depois da outra no servidor, na ordem pedida; as tools do cliente vão todas para `requires_action`. Desligue para modelos que erram os argumentos ao pedir várias tools. O Gemini não tem esse controle.
 
 Uma thread tem no máximo uma run ativa: criar outra run ou acrescentar uma mensagem (`/v1` ou `/chat`, `/tools/result`) enquanto há uma ativa devolve 400 até a run terminar ou ser cancelada. Com `AGENT_STORE=memory`, as runs se perdem no restart (o cliente recebe 404); com `postgres`, sobrevivem a ele (veja [Armazenamento](configuration.pt-BR.md#armazenamento)).
 

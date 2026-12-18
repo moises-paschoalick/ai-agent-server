@@ -45,6 +45,8 @@ class FlowRunTest {
     private StubChatModel model;
     @Autowired
     private FlowService flows;
+    @Autowired
+    private ai.agent.support.StubProviderFactory providers;
 
     private RunsApi api;
 
@@ -61,6 +63,81 @@ class FlowRunTest {
                      "edges":[{"source":"trigger","target":"s"},{"source":"s","target":"out"}]}""", FlowViews.Request.class);
             flows.publish(flows.create(request).id());
         }
+        if (flows.published("tool_teste").isEmpty()) {
+            FlowViews.Request request = JsonMapper.builder().build().readValue("""
+                    {"trigger":{"name":"tool_teste","description":"Test a value","parameters":{"type":"object",
+                      "properties":{"valor":{"type":"number"}},"required":["valor"]}},
+                     "nodes":[{"id":"s","type":"set","config":{"operations":[{"op":"set","path":"msg.payload.ok","value":"teste ok"}]}},
+                              {"id":"out","type":"tool-output","config":{}}],
+                     "edges":[{"source":"trigger","target":"s"},{"source":"s","target":"out"}]}""", FlowViews.Request.class);
+            flows.publish(flows.create(request).id());
+        }
+    }
+
+    private String assistantWithBothFlows(String parallel) throws Exception {
+        return JsonPath.read(api.body(api.postJson("/v1/assistants", """
+                {"model":"stub:stub-model",%s"tools":[
+                  {"type":"function","function":{"name":"tool_teste","parameters":{"type":"object","properties":{}}}},
+                  {"type":"function","function":{"name":"consultar_pedido","parameters":{"type":"object","properties":{}}}}]}"""
+                .formatted(parallel == null ? "" : "\"parallel_tool_calls\":" + parallel + ",")).andExpect(status().isOk())), "$.id");
+    }
+
+    @Test
+    void twoFlowToolsInOneAnswerRunInOrderAndTheModelIsCalledOnceMore() throws Exception {
+        String assistant = assistantWithBothFlows(null);
+        model.enqueueToolCalls(call("call_a", "tool_teste", "{\"valor\":500}"), call("call_b", "consultar_pedido", "{\"id\":\"A1002\"}"));
+        model.enqueueText("O teste deu ok e o pedido A1002 foi enviado.");
+        String thread = api.thread();
+        String run = api.run(thread, assistant);
+        String completed = api.awaitStatus(thread, run, "completed");
+
+        assertThat(JsonPath.<Boolean>read(completed, "$.parallel_tool_calls")).isTrue();
+        assertThat(providers.lastOptions().oneToolAtATime()).isFalse();
+        assertThat(model.requests()).hasSize(2);
+        String steps = api.body(mvc.perform(get("/v1/threads/{t}/runs/{r}/steps", thread, run).param("order", "asc")).andExpect(status().isOk()));
+        assertThat(JsonPath.<List<String>>read(steps, "$.data[*].type")).containsExactly("tool_calls", "message_creation");
+        assertThat(JsonPath.<List<String>>read(steps, "$.data[0].step_details.tool_calls[*].function.name")).containsExactly("tool_teste", "consultar_pedido");
+        assertThat(JsonPath.<List<String>>read(steps, "$.data[0].step_details.tool_calls[*].kind")).containsExactly("flow", "flow");
+        String second = model.requests().get(1).messages().toString();
+        assertThat(second).contains("teste ok").contains("enviado");
+        assertThat(second.indexOf("teste ok")).isLessThan(second.indexOf("enviado"));
+    }
+
+    @Test
+    void aRunTakesTheSettingOfTheAssistantUnlessItSendsItsOwn() throws Exception {
+        String assistant = assistantWithBothFlows("false");
+        model.enqueueText("ok");
+        String thread = api.thread();
+        String run = api.run(thread, assistant);
+        assertThat(JsonPath.<Boolean>read(api.awaitStatus(thread, run, "completed"), "$.parallel_tool_calls")).isFalse();
+        assertThat(providers.lastOptions().oneToolAtATime()).isTrue();
+
+        model.enqueueText("ok");
+        String own = JsonPath.read(api.body(api.postJson("/v1/threads/" + thread + "/runs",
+                "{\"assistant_id\":\"" + assistant + "\",\"parallel_tool_calls\":true}").andExpect(status().isOk())), "$.id");
+        assertThat(JsonPath.<Boolean>read(api.awaitStatus(thread, own, "completed"), "$.parallel_tool_calls")).isTrue();
+        assertThat(providers.lastOptions().oneToolAtATime()).isFalse();
+    }
+
+    @Test
+    void thePlaygroundUsesTheSettingOfTheAssistant() throws Exception {
+        String parallel = assistantWithBothFlows(null);
+        model.enqueueToolCalls(call("call_c", "tool_teste", "{\"valor\":500}"), call("call_d", "consultar_pedido", "{\"id\":\"A1002\"}"));
+        model.enqueueText("Os dois deram certo.");
+        String thread = JsonPath.read(api.body(mvc.perform(post("/threads"))), "$.conversation_id");
+        mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON).content("""
+                {"conversation_id":"%s","prompt":"teste 500 e busque o pedido A1002","assistant_id":"%s"}""".formatted(thread, parallel)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").value("Os dois deram certo."));
+        assertThat(model.requests()).hasSize(2);
+        assertThat(providers.lastOptions().oneToolAtATime()).isFalse();
+        String runs = api.body(mvc.perform(get("/v1/threads/{t}/runs", thread)).andExpect(status().isOk()));
+        assertThat(JsonPath.<Boolean>read(runs, "$.data[0].parallel_tool_calls")).isTrue();
+
+        String single = assistantWithBothFlows("false");
+        model.enqueueText("ok");
+        mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON).content("""
+                {"conversation_id":"%s","prompt":"oi","assistant_id":"%s"}""".formatted(thread, single))).andExpect(status().isOk());
+        assertThat(providers.lastOptions().oneToolAtATime()).isTrue();
     }
 
     @Test

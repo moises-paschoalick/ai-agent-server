@@ -109,6 +109,8 @@ export interface AssistantDetail extends AssistantSummary {
   metadata: Record<string, string>;
   temperature: number | null;
   topP: number | null;
+  /** The model may ask for several tools in one answer (on unless turned off). */
+  parallelToolCalls: boolean;
   responseFormat: unknown;
   raw: unknown;
 }
@@ -121,6 +123,7 @@ export interface AssistantForm {
   instructions: string;
   temperature: string;
   topP: string;
+  parallelToolCalls: boolean;
   tools: string; // JSON: list in the OpenAI format
   metadata: string; // JSON object
 }

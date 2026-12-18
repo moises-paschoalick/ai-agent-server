@@ -53,17 +53,25 @@ class LlmGatewayTest {
     }
 
     @Test
-    void toolsReachTheRequestAndAskForOneToolAtATime() {
+    void toolsReachTheRequestAndParallelCallsAreLeftToTheProvider() {
         ToolSpecification tool = ToolSpecification.builder().name("get_weather").build();
         gateway.chat(null, List.of(UserMessage.from("oi")), List.of(tool), CallOptions.defaults());
 
         assertThat(factory.requests.getLast().toolSpecifications()).containsExactly(tool);
+        assertThat(factory.options.getLast().oneToolAtATime()).isFalse();
+    }
+
+    @Test
+    void oneToolAtATimeWhenTheExecutionAsks() {
+        ToolSpecification tool = ToolSpecification.builder().name("get_weather").build();
+        gateway.chat(null, List.of(UserMessage.from("oi")), List.of(tool), new CallOptions(null, null, null, true));
+
         assertThat(factory.options.getLast().oneToolAtATime()).isTrue();
     }
 
     @Test
     void withoutToolsNothingIsForced() {
-        call(null, CallOptions.defaults());
+        call(null, new CallOptions(null, null, null, true));
 
         assertThat(factory.requests.getLast().toolSpecifications()).isNullOrEmpty();
         assertThat(factory.options.getLast().oneToolAtATime()).isFalse();
