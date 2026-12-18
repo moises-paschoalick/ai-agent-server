@@ -1,0 +1,102 @@
+package ai.agent.runs;
+
+import ai.agent.common.Ids;
+import ai.agent.assistants.AssistantTool;
+import ai.agent.engine.AgentRunner;
+import ai.agent.engine.RunOutcome;
+import ai.agent.memory.ConversationStore;
+import ai.agent.memory.ToolCall;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.node.StringNode;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * The runs of the playground (POST /chat and /tools/result): one per message, with {@code metadata.source} playground,
+ * stored like a /v1 run so its steps can be read. They never block a thread and never expire: a new message, or a /v1
+ * message or run, closes one left waiting for client tools. Call these under the thread lock.
+ */
+@Component
+public class PlaygroundRuns {
+
+    public static final String SOURCE = "playground";
+    public static final String SOURCE_KEY = "source";
+    public static final String USER_MESSAGE_KEY = "user_message_id";
+
+    private final RunStore runs;
+    private final ConversationStore conversations;
+    private final Clock clock;
+
+    public PlaygroundRuns(RunStore runs, ConversationStore conversations, Clock clock) {
+        this.runs = runs;
+        this.conversations = conversations;
+        this.clock = clock;
+    }
+
+    public static boolean isPlayground(Run run) {
+        return SOURCE.equals(run.metadata().get(SOURCE_KEY));
+    }
+
+    /** A new run in progress for the message {@code userMessageId}. */
+    public Run start(String threadId, String assistantId, String model, String instructions, List<AssistantTool> tools,
+                     Double temperature, Double topP, boolean parallelToolCalls, String userMessageId) {
+        long now = now();
+        Run run = new Run(Ids.newId("run_"), threadId, assistantId, now, RunStatus.IN_PROGRESS, List.of(), null, null, now,
+                null, null, null, null, model, instructions, tools,
+                Map.of(SOURCE_KEY, SOURCE, USER_MESSAGE_KEY, userMessageId), null, temperature, topP,
+                StringNode.valueOf("auto"), parallelToolCalls);
+        runs.save(run);
+        return run;
+    }
+
+    /** The playground run of the thread waiting for client tool results. */
+    public Optional<Run> paused(String threadId) {
+        return runs.forThread(threadId).stream()
+                .filter(PlaygroundRuns::isPlayground)
+                .filter(r -> r.status() == RunStatus.REQUIRES_ACTION)
+                .reduce((first, second) -> second);
+    }
+
+    /** Ends a paused playground run as cancelled and closes its pending tool calls: something else goes on the thread. */
+    public void closePaused(String threadId) {
+        paused(threadId).ifPresent(run -> {
+            conversations.closePendingToolCalls(threadId, AgentRunner.NOT_EXECUTED);
+            runs.save(run.withStatus(RunStatus.CANCELLED).withCancelledAt(now()).withRequiredToolCalls(List.of()));
+        });
+    }
+
+    /** A result arrived but others are missing: the run keeps waiting for those. */
+    public Run stillWaiting(Run run, List<ToolCall> remaining) {
+        Run next = run.withRequiredToolCalls(remaining);
+        runs.save(next);
+        return next;
+    }
+
+    /** Every result arrived: the same run goes on. */
+    public Run resume(Run run) {
+        Run next = run.withStatus(RunStatus.IN_PROGRESS).withRequiredToolCalls(List.of());
+        runs.save(next);
+        return next;
+    }
+
+    /** Stores how the execution ended; requires_action carries the pending client calls and no expiry. */
+    public Run finish(Run run, RunOutcome outcome) {
+        Run current = runs.find(run.id()).orElse(run);
+        Run next = RunOutcomes.next(current, outcome, false, now(), null,
+                outcome instanceof RunOutcome.ToolCallsOutcome ? conversations.pendingToolCalls(run.threadId()) : List.of());
+        runs.save(next);
+        return next;
+    }
+
+    /** An exception that is not an outcome ended the execution. */
+    public void fail(Run run, String code, String message) {
+        finish(run, new RunOutcome.FailedOutcome(code, message, null));
+    }
+
+    private long now() {
+        return clock.instant().getEpochSecond();
+    }
+}

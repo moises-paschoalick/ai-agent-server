@@ -53,6 +53,11 @@ public class AuditingRunStore implements RunStore {
     }
 
     @Override
+    public List<Run> bySource(String source, String assistantId, boolean withoutAssistant, String beforeRunId, int limit) {
+        return delegate.bySource(source, assistantId, withoutAssistant, beforeRunId, limit);
+    }
+
+    @Override
     public AtomicBoolean cancelFlag(String runId) {
         return delegate.cancelFlag(runId);
     }

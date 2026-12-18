@@ -120,6 +120,11 @@ tags:
     `AGENT_SECRETS_KEY` (or `secrets.key`) and never returned: responses only say `secret_set`. A Postgres connection
     to the server's own database is refused. The HTTP node only calls public addresses, unless the host is in
     `AGENT_FLOWS_ALLOWED_HOSTS`.
+- name: Table viewer
+  description: 'Read-only view of the tables of a `postgres` flow connection: catalog, rows, count and one read statement.
+    Every query runs in a read-only transaction with the statement timeout, on a pool of its own; names come from the catalog,
+    filter values go as parameters, and the server''s own database is refused. Each read of data is audited as `db_query`,
+    without the rows, the filter values or the SQL. Off (404) with `AGENT_FLOWS_ENABLED=false`.'
 - name: Audit
   description: Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
 paths:
@@ -295,7 +300,7 @@ paths:
       operationId: chat
       summary: Send message
       description: |-
-        Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).
+        Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see `/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.
 
         With `"stream": true` the answer is `text/event-stream`: `delta` events with pieces of text, then exactly one `message`, `tool_call` or `error` event whose data is the same JSON as the non-streaming reply. Closing the connection cancels it.
       requestBody:
@@ -373,6 +378,100 @@ paths:
                 error:
                   message: No thread found with id 'thread_nope'.
                   code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /playground/messages:
+    get:
+      tags:
+      - Chat (sync API)
+      operationId: listPlaygroundMessages
+      summary: List playground messages
+      description: 'The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how
+        many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.'
+      parameters:
+      - name: assistant_id
+        in: query
+        required: false
+        description: One assistant; `none` for messages without one.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100, default 50.
+        schema:
+          type: integer
+        example: 50
+      - name: before
+        in: query
+        required: false
+        description: 'Cursor: the last run_id of the previous page.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlaygroundMessage'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                first_id: run_Po2cKgF1BotHLiThX1gkBi1w
+                last_id: run_Po2cKgF1BotHLiThX1gkBi1w
+                has_more: false
+                data:
+                - run_id: run_Po2cKgF1BotHLiThX1gkBi1w
+                  thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                  assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                  status: completed
+                  model: openai:gpt-5.4-mini
+                  created_at: 1794524506
+                  completed_at: 1794524509
+                  usage:
+                    prompt_tokens: 410
+                    completion_tokens: 38
+                    total_tokens: 448
+                  last_error: null
+                  incomplete_reason: null
+                  input:
+                    text: Look up order A1002
+                    input_truncated: null
+                    images: 0
+                    files: 0
+                  tools:
+                    count: 1
+                    failed: 0
+                    names:
+                    - get_order
+                  answer: Order A1002 was shipped yesterday.
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No playground run found with id 'run_x'.
+                  code: invalid_request
         '401':
           $ref: '#/components/responses/Unauthorized'
   /tools/result:
@@ -1036,6 +1135,72 @@ paths:
                   code: invalid_request
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /assistants/generate:
+    post:
+      tags:
+      - Tools catalog
+      operationId: generateAssistant
+      summary: Generate assistant with AI
+      description: 'Asks the model for the instructions and tools of a new assistant, from its name and what it will do. It
+        may reuse published flows and system tools, and create new tools with the rules of `POST /tools/generate`. Nothing
+        is saved: review the proposal and send it to `POST /v1/assistants`. An invalid reply gets one more attempt; a second
+        one answers `502`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateAssistantRequest'
+            example:
+              name: Store attendant
+              description: Answers customers about their orders by code
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantProposal'
+              example:
+                instructions: |-
+                  You are the store's virtual attendant...
+
+                  ## Orders
+                  - Use `consultar_pedido_loja`...
+                tools:
+                - type: function
+                  function:
+                    name: consultar_pedido_loja
+                    description: Looks up an order by code
+                    parameters:
+                      type: object
+                      properties:
+                        pedido_id:
+                          type: string
+                      required:
+                      - pedido_id
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: description is required
+                  code: invalid_request
+        '502':
+          description: Invalid replies
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: 'The model did not return a valid assistant: instructions must be a non-empty string'
+                  code: server_error
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /v1/models:
     get:
       tags:
@@ -1128,7 +1293,10 @@ paths:
       - Assistants (/v1)
       operationId: createAssistant
       summary: Create assistant
-      description: Creates an assistant. `model` is required; only `function` tools are kept.
+      description: 'Creates an assistant. `model` is required; only `function` tools are kept. A `function` named like a tool
+        flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow''s description and parameters
+        instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows
+        off, functions are stored as sent.'
       requestBody:
         required: true
         content:
@@ -1204,6 +1372,7 @@ paths:
                 temperature: 0.3
                 top_p: null
                 response_format: null
+                parallel_tool_calls: true
         '400':
           description: Invalid request
           content:
@@ -1311,6 +1480,7 @@ paths:
                   temperature: 0.3
                   top_p: null
                   response_format: null
+                  parallel_tool_calls: true
                 first_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
                 last_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
                 has_more: false
@@ -1372,6 +1542,7 @@ paths:
                 temperature: 0.3
                 top_p: null
                 response_format: null
+                parallel_tool_calls: true
         '404':
           description: Not found
           content:
@@ -1391,7 +1562,10 @@ paths:
       - Assistants (/v1)
       operationId: updateAssistant
       summary: Update assistant
-      description: Changes only the fields sent (OpenAI uses POST for updates).
+      description: 'Changes only the fields sent (OpenAI uses POST for updates). A `function` named like a tool flow declares
+        that flow: `{"name": "<tool>"}` is enough, and the server stores the flow''s description and parameters instead of
+        the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions
+        are stored as sent.'
       parameters:
       - name: assistantId
         in: path
@@ -1449,6 +1623,7 @@ paths:
                 temperature: 0.3
                 top_p: null
                 response_format: null
+                parallel_tool_calls: true
         '404':
           description: Not found
           content:
@@ -2465,6 +2640,131 @@ paths:
                   code: invalid_request
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /v1/threads/{threadId}/runs/{runId}/steps:
+    get:
+      tags:
+      - Runs (/v1)
+      operationId: listRunSteps
+      summary: List run steps
+      description: 'What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output)
+        and a `message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and
+        the kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log.'
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      - name: runId
+        in: path
+        required: true
+        description: Run id (run_...).
+        schema:
+          type: string
+        example: run_Po2cKgF1BotHLiThX1gkBi1w
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100, default 20.
+        schema:
+          type: integer
+        example: 20
+      - name: order
+        in: query
+        required: false
+        description: desc (default) or asc, by creation time.
+        schema:
+          type: string
+        example: desc
+      - name: after
+        in: query
+        required: false
+        description: 'Cursor: id to start after.'
+        schema:
+          type: string
+      - name: before
+        in: query
+        required: false
+        description: 'Cursor: id to end before.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RunStep'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: step_msg_2
+                  object: thread.run.step
+                  created_at: 1794524506
+                  run_id: run_1
+                  thread_id: thread_1
+                  assistant_id: asst_1
+                  type: tool_calls
+                  status: completed
+                  completed_at: 1794524506
+                  step_details:
+                    type: tool_calls
+                    tool_calls:
+                    - id: call_1
+                      type: function
+                      function:
+                        name: consultar_pedido
+                        arguments: '{"id":"A-1001"}'
+                        output: '{"status":"enviado"}'
+                      kind: flow
+                      duration_ms: 95
+                      flow_execution:
+                        flow_id: flow_1
+                        id: fexec_1
+                        status: success
+                        duration_ms: 95
+                  model: openai:gpt-4.1-mini
+                  usage:
+                    prompt_tokens: 410
+                    completion_tokens: 22
+                    total_tokens: 432
+                  latency_ms: 820
+                first_id: step_msg_2
+                last_id: step_msg_2
+                has_more: false
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No run found with id 'run_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /v1/threads/{threadId}/runs/{runId}/cancel:
     post:
       tags:
@@ -3436,6 +3736,7 @@ paths:
                 status: draft
                 published_version: null
                 tool_name: get_order
+                declared_name: get_order
                 draft_changed: true
                 trigger:
                   name: get_order
@@ -3536,6 +3837,7 @@ paths:
                   status: draft
                   published_version: null
                   tool_name: get_order
+                  declared_name: get_order
                   draft_changed: true
                   trigger:
                     name: get_order
@@ -3600,6 +3902,7 @@ paths:
                 status: draft
                 published_version: null
                 tool_name: get_order
+                declared_name: get_order
                 draft_changed: true
                 trigger:
                   name: get_order
@@ -3730,6 +4033,7 @@ paths:
                 status: draft
                 published_version: null
                 tool_name: get_order
+                declared_name: get_order
                 draft_changed: true
                 trigger:
                   name: get_order
@@ -3953,6 +4257,7 @@ paths:
                 status: published
                 published_version: 1
                 tool_name: get_order
+                declared_name: get_order
                 draft_changed: false
                 trigger:
                   name: get_order
@@ -4228,6 +4533,7 @@ paths:
                 status: draft
                 published_version: null
                 tool_name: get_order
+                declared_name: get_order
                 draft_changed: false
                 trigger:
                   name: get_order
@@ -4416,6 +4722,8 @@ paths:
                     database: shop
                     username: reader
                     ssl_mode: require
+                    provider: postgres
+                    transaction_pooler: false
                     secret_set: true
                   secret_set: true
                   created_at: 1794524506
@@ -4634,6 +4942,444 @@ paths:
                   code: not_found
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/schemas:
+    get:
+      tags:
+      - Table viewer
+      operationId: listDbSchemas
+      summary: List schemas
+      description: The schemas the connection's user can use, without `pg_catalog`, `information_schema` and the temporary
+        ones.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/{''type'': ''object'', ''properties'': {''name'': {''type'': ''string''}}}'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - name: public
+                - name: sales
+                first_id: null
+                last_id: null
+                has_more: false
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Only Postgres connections have tables; 'Shop API' is an http connection.
+                  code: invalid_request
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No flow connection found with id 'fconn_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/schemas/{schema}/tables:
+    get:
+      tags:
+      - Table viewer
+      operationId: listDbTables
+      summary: List tables
+      description: Tables, views and materialized views of the schema that the user can read.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      - name: schema
+        in: path
+        required: true
+        description: Schema name, as the catalog has it (e.g. public).
+        schema:
+          type: string
+        example: public
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/{''$ref'': ''#/components/schemas/DbTable''}'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - name: customers
+                  kind: table
+                  estimated_rows: 2
+                - name: open_orders
+                  kind: view
+                  estimated_rows: null
+                - name: orders
+                  kind: table
+                  estimated_rows: 1204
+                first_id: null
+                last_id: null
+                has_more: false
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No schema 'nope' visible to the connection's user.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/schemas/{schema}/tables/{table}:
+    get:
+      tags:
+      - Table viewer
+      operationId: getDbTable
+      summary: Get table structure
+      description: Columns in table order, foreign keys and indexes.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      - name: schema
+        in: path
+        required: true
+        description: Schema name, as the catalog has it (e.g. public).
+        schema:
+          type: string
+        example: public
+      - name: table
+        in: path
+        required: true
+        description: Table or view name, as the catalog has it (case matters).
+        schema:
+          type: string
+        example: orders
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbStructure'
+              example:
+                object: table
+                schema: public
+                name: orders
+                kind: table
+                estimated_rows: 1204
+                columns:
+                - name: id
+                  type: integer
+                  nullable: false
+                  default: null
+                  primary_key: true
+                - name: customer_id
+                  type: integer
+                  nullable: true
+                  default: null
+                  primary_key: false
+                - name: status
+                  type: text
+                  nullable: true
+                  default: '''new''::text'
+                  primary_key: false
+                foreign_keys:
+                - name: orders_customer_id_fkey
+                  columns:
+                  - customer_id
+                  ref_schema: public
+                  ref_table: customers
+                  ref_columns:
+                  - id
+                indexes:
+                - name: orders_pkey
+                  columns:
+                  - id
+                  unique: true
+                  primary: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No table or view 'nope' in schema 'public' visible to the connection's user.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows:
+    post:
+      tags:
+      - Table viewer
+      operationId: listDbRows
+      summary: List rows
+      description: A page of rows, ordered by `order_by` or the primary key, with simple filters. For the next page, add the
+        number of rows received to `offset`.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      - name: schema
+        in: path
+        required: true
+        description: Schema name, as the catalog has it (e.g. public).
+        schema:
+          type: string
+        example: public
+      - name: table
+        in: path
+        required: true
+        description: Table or view name, as the catalog has it (case matters).
+        schema:
+          type: string
+        example: orders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DbRowsRequest'
+            example:
+              limit: 50
+              offset: 0
+              order_by: id
+              direction: desc
+              filters:
+              - column: status
+                op: eq
+                value: paid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbRows'
+              example:
+                object: rows
+                columns:
+                - id
+                - customer_id
+                - status
+                rows:
+                - id: 1204
+                  customer_id: 2
+                  status: paid
+                - id: 1201
+                  customer_id: 1
+                  status: paid
+                limit: 50
+                offset: 0
+                has_more: false
+                truncated_cells: []
+                duration_ms: 4
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: limit must be between 1 and 200.
+                  code: invalid_request
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No column 'nope' in public.orders.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count:
+    post:
+      tags:
+      - Table viewer
+      operationId: countDbRows
+      summary: Count rows
+      description: 'The exact number of rows, with the same filters as the rows. Slow on a big table: it stops at the statement
+        timeout.'
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      - name: schema
+        in: path
+        required: true
+        description: Schema name, as the catalog has it (e.g. public).
+        schema:
+          type: string
+        example: public
+      - name: table
+        in: path
+        required: true
+        description: Table or view name, as the catalog has it (case matters).
+        schema:
+          type: string
+        example: orders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DbCountRequest'
+            example:
+              filters:
+              - column: status
+                op: eq
+                value: paid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbCount'
+              example:
+                object: count
+                count: 402
+                duration_ms: 12
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The query passed the statement timeout of 5000ms (AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT) and was
+                    cancelled
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /flow-connections/{connectionId}/query:
+    post:
+      tags:
+      - Table viewer
+      operationId: runDbQuery
+      summary: Run a read statement
+      description: One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW, cut at `AGENT_FLOWS_POSTGRES_MAX_ROWS`
+        rows. A second statement after `;` or a write is refused; whatever it sets in the session is discarded afterwards.
+      parameters:
+      - name: connectionId
+        in: path
+        required: true
+        description: Flow connection id (fconn_...).
+        schema:
+          type: string
+        example: fconn_YZl7nd1EhfFu5PUNZjqHM1al
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DbQueryRequest'
+            example:
+              sql: select o.id, c.name from orders o join customers c on c.id = o.customer_id order by o.id desc limit 10
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DbQueryResult'
+              example:
+                object: query_result
+                columns:
+                - id
+                - name
+                rows:
+                - id: 1204
+                  name: Ana
+                truncated: false
+                truncated_cells: []
+                duration_ms: 6
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Only one statement is accepted; remove what comes after the ';'.
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /audit/events:
     get:
       tags:
@@ -4664,7 +5410,7 @@ paths:
       - name: type
         in: query
         required: false
-        description: Filter by type, e.g. llm_call, tool_call, run_status.
+        description: Filter by type, e.g. llm_call, tool_call, run_status, db_query.
         schema:
           type: string
       - name: since
@@ -4710,6 +5456,31 @@ paths:
                 cost_usd: 0.0004318
                 input_cost_usd: 0.00038675
                 output_cost_usd: 4.5e-05
+              - id: 141
+                at: '2026-11-12T18:06:02.311Z'
+                type: db_query
+                thread_id: null
+                run_id: null
+                assistant_id: null
+                api_key_hash: 77a5efc608e0
+                model: null
+                latency_ms: 4
+                ttft_ms: null
+                prompt_tokens: null
+                completion_tokens: null
+                total_tokens: null
+                tool_name: null
+                outcome: success
+                error_code: null
+                detail:
+                  connection_id: fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                  kind: rows
+                  schema: public
+                  table: orders
+                  rows: 50
+                cost_usd: null
+                input_cost_usd: null
+                output_cost_usd: null
         '400':
           description: Invalid request
           content:
@@ -5079,6 +5850,81 @@ components:
                 type: string
           - type: 'null'
           description: The channel contact talking in the thread now; null when none.
+    PlaygroundMessage:
+      type: object
+      properties:
+        run_id:
+          type: string
+        thread_id:
+          type: string
+        assistant_id:
+          type: string
+          nullable: true
+        status:
+          type: string
+          description: Status of the run, as in `/v1` runs.
+        model:
+          type: string
+          nullable: true
+        created_at:
+          type: integer
+        completed_at:
+          type: integer
+          nullable: true
+          description: When it completed, failed or was cancelled.
+        usage:
+          type: object
+          properties:
+            prompt_tokens:
+              type: integer
+            completion_tokens:
+              type: integer
+            total_tokens:
+              type: integer
+        last_error:
+          anyOf:
+          - type: object
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+          - type: 'null'
+        incomplete_reason:
+          type: string
+          nullable: true
+        input:
+          anyOf:
+          - type: object
+            properties:
+              text:
+                type: string
+                description: Up to 2000 characters.
+              input_truncated:
+                type: boolean
+                nullable: true
+              images:
+                type: integer
+              files:
+                type: integer
+          - type: 'null'
+          description: The user message that started the run; null when the thread was deleted.
+        tools:
+          type: object
+          properties:
+            count:
+              type: integer
+            failed:
+              type: integer
+              description: Flows that ended in error, system tools that answered an error and tools never run.
+            names:
+              type: array
+              items:
+                type: string
+        answer:
+          type: string
+          nullable: true
+          description: Start of the answer (up to 300 characters).
     MessageText:
       type: object
       properties:
@@ -5349,6 +6195,33 @@ components:
           type: object
           additionalProperties: true
           description: 'JSON Schema of the arguments (type: object).'
+    GenerateAssistantRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Name of the new assistant, up to 256 characters.
+        description:
+          type: string
+          description: What the assistant will do, in plain language, up to 2,000 characters.
+        model:
+          type: string
+          description: Optional model for the generation; default the model recommended for the default provider.
+      required:
+      - name
+      - description
+    AssistantProposal:
+      type: object
+      properties:
+        instructions:
+          type: string
+          description: Instructions in the language of the description; new tools are in English.
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssistantTool'
+          description: Published flows (with their definition), system tools (by name only) and new client tools; possibly
+            empty.
     AssistantTool:
       type: object
       properties:
@@ -5407,6 +6280,11 @@ components:
           nullable: true
         response_format:
           description: Kept as sent and ignored.
+        parallel_tool_calls:
+          type: boolean
+          nullable: true
+          description: Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels
+            of this assistant. Not in the OpenAI assistant object.
     Assistant:
       type: object
       properties:
@@ -5448,6 +6326,10 @@ components:
           nullable: true
         response_format:
           nullable: true
+        parallel_tool_calls:
+          type: boolean
+          description: The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this
+            assistant. Not in the OpenAI assistant object.
     MessageInput:
       type: object
       properties:
@@ -5630,6 +6512,7 @@ components:
           description: auto | none | required | {type:function,function:{name}}
         parallel_tool_calls:
           type: boolean
+          description: 'Default: the assistant''s (on). Off asks for one tool per answer.'
         temperature:
           type: number
         top_p:
@@ -5790,6 +6673,7 @@ components:
         parallel_tool_calls:
           type: boolean
           nullable: true
+          description: 'Used: the run''s, else the assistant''s, else true. Off asks for one tool per answer.'
     SubmitToolOutputsRequest:
       type: object
       properties:
@@ -6393,6 +7277,10 @@ components:
           nullable: true
         tool_name:
           type: string
+        declared_name:
+          type: string
+          description: 'The name assistants declare for this flow: the published tool, the last published one when unpublished,
+            or the draft''s trigger when never published.'
         draft_changed:
           type: boolean
           description: The draft differs from the published version.
@@ -6532,6 +7420,16 @@ components:
               - disable
               - require
               - verify-full
+            provider:
+              type: string
+              enum:
+              - postgres
+              - supabase
+              description: Only for the screen (icon and hints); default postgres.
+            transaction_pooler:
+              type: boolean
+              description: 'Behind a pooler in transaction mode (Supabase on 6543, PgBouncer): the driver uses no server-side
+                prepared statements. Default false.'
       required:
       - name
       - type
@@ -6582,6 +7480,10 @@ components:
               type: string
             ssl_mode:
               type: string
+            provider:
+              type: string
+            transaction_pooler:
+              type: boolean
             secret_set:
               type: boolean
         secret_set:
@@ -6589,6 +7491,321 @@ components:
         created_at:
           type: integer
         updated_at:
+          type: integer
+    DbFilter:
+      type: object
+      properties:
+        column:
+          type: string
+          description: A column of the table, as the catalog names it.
+        op:
+          type: string
+          enum:
+          - eq
+          - neq
+          - lt
+          - lte
+          - gt
+          - gte
+          - contains
+          - is_null
+          - not_null
+          description: 'contains: part of the value as text, case ignored, % and _ taken literally.'
+        value:
+          description: Sent as a parameter, typed by the column. Not used by is_null and not_null.
+      required:
+      - column
+      - op
+    DbTable:
+      type: object
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - table
+          - view
+          - materialized_view
+          - foreign_table
+        estimated_rows:
+          type: integer
+          nullable: true
+          description: From the planner statistics; null for a view or a table never analyzed.
+    DbStructure:
+      type: object
+      properties:
+        object:
+          type: string
+        schema:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        estimated_rows:
+          type: integer
+          nullable: true
+        columns:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              type:
+                type: string
+              nullable:
+                type: boolean
+              default:
+                type: string
+                nullable: true
+              primary_key:
+                type: boolean
+        foreign_keys:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              columns:
+                type: array
+                items:
+                  type: string
+              ref_schema:
+                type: string
+              ref_table:
+                type: string
+              ref_columns:
+                type: array
+                items:
+                  type: string
+        indexes:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              columns:
+                type: array
+                items:
+                  type: string
+              unique:
+                type: boolean
+              primary:
+                type: boolean
+    DbRowsRequest:
+      type: object
+      properties:
+        limit:
+          type: integer
+          description: 1 to 200, default 50.
+        offset:
+          type: integer
+          description: Default 0.
+        order_by:
+          type: string
+          description: 'A column; default: the primary key.'
+        direction:
+          type: string
+          enum:
+          - asc
+          - desc
+        filters:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbFilter'
+          description: Combined with AND.
+    DbCell:
+      type: object
+      properties:
+        row:
+          type: integer
+        column:
+          type: string
+    DbRows:
+      type: object
+      properties:
+        object:
+          type: string
+        columns:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            type: object
+          description: One object per row, by column name. Numbers, booleans, JSON and arrays keep their JSON type; dates,
+            UUIDs and bytea (base64) come as text.
+        limit:
+          type: integer
+        offset:
+          type: integer
+        has_more:
+          type: boolean
+        truncated_cells:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbCell'
+          description: Cells cut at 10 000 characters.
+        duration_ms:
+          type: integer
+    DbCountRequest:
+      type: object
+      properties:
+        filters:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbFilter'
+    DbCount:
+      type: object
+      properties:
+        object:
+          type: string
+        count:
+          type: integer
+        duration_ms:
+          type: integer
+    DbQueryRequest:
+      type: object
+      properties:
+        sql:
+          type: string
+          description: One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW.
+        params:
+          type: object
+          additionalProperties:
+            type: string
+          description: 'Values for the :name parameters of the SQL, sent as parameters as a Postgres node does. Without it
+            the SQL goes as it is, so ? and : are plain text. A :name without a value answers 400.'
+      required:
+      - sql
+    RunStepToolCall:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum:
+          - function
+        function:
+          type: object
+          properties:
+            name:
+              type: string
+            arguments:
+              type: string
+            output:
+              type: string
+              description: Absent while a client tool has no result. Cut at 16 000 characters.
+            output_truncated:
+              type: boolean
+        kind:
+          type: string
+          enum:
+          - flow
+          - client
+          - system
+          - internal
+          - unknown
+          description: 'Server field: who ran the tool.'
+        duration_ms:
+          type: integer
+          description: Server field.
+        flow_execution:
+          type: object
+          properties:
+            flow_id:
+              type: string
+            id:
+              type: string
+            status:
+              type: string
+            duration_ms:
+              type: integer
+          description: 'Server field, for a flow tool: GET /flows/{flow_id}/executions/{id} has the node steps.'
+    RunStep:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+          - thread.run.step
+        created_at:
+          type: integer
+        run_id:
+          type: string
+        thread_id:
+          type: string
+        assistant_id:
+          type: string
+        type:
+          type: string
+          enum:
+          - tool_calls
+          - message_creation
+        status:
+          type: string
+          description: in_progress while a tool has no result, else completed.
+        completed_at:
+          type: integer
+        step_details:
+          type: object
+          properties:
+            type:
+              type: string
+            tool_calls:
+              type: array
+              items:
+                $ref: '#/components/schemas/RunStepToolCall'
+            message_creation:
+              type: object
+              properties:
+                message_id:
+                  type: string
+        model:
+          type: string
+          description: 'Server field: the model call that made the step.'
+        usage:
+          type: object
+          properties:
+            prompt_tokens:
+              type: integer
+            completion_tokens:
+              type: integer
+            total_tokens:
+              type: integer
+        latency_ms:
+          type: integer
+          description: Server field.
+    DbQueryResult:
+      type: object
+      properties:
+        object:
+          type: string
+        columns:
+          type: array
+          items:
+            type: string
+          description: 'A repeated name gets a suffix: id_2.'
+        rows:
+          type: array
+          items:
+            type: object
+        truncated:
+          type: boolean
+          description: Cut at AGENT_FLOWS_POSTGRES_MAX_ROWS rows or AGENT_FLOWS_MAX_MSG_BYTES.
+        truncated_cells:
+          type: array
+          items:
+            $ref: '#/components/schemas/DbCell'
+        duration_ms:
           type: integer
     FlowConnectionTest:
       type: object

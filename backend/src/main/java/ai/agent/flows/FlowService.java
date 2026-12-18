@@ -6,6 +6,7 @@ import ai.agent.common.Ids;
 import ai.agent.errors.ConflictException;
 import ai.agent.errors.NotFoundException;
 import ai.agent.errors.ValidationException;
+import ai.agent.tools.FlowToolListener;
 import ai.agent.tools.ToolRepository;
 import ai.agent.tools.SystemToolExecutor;
 import ai.agent.tools.internal.InternalToolExecutor;
@@ -32,10 +33,18 @@ public class FlowService {
     private final InternalToolExecutor internalTools;
     private final AuditLog audit;
     private final Clock clock;
+    private final FlowToolListener listener;
 
     public FlowService(FlowStore store, FlowExecutionStore executions, FlowGraphValidator validator, FlowExecutor executor,
                        ToolRepository tools, SystemToolExecutor systemTools, InternalToolExecutor internalTools, AuditLog audit,
                        Clock clock) {
+        this(store, executions, validator, executor, tools, systemTools, internalTools, audit, clock, FlowToolListener.none());
+    }
+
+    public FlowService(FlowStore store, FlowExecutionStore executions, FlowGraphValidator validator, FlowExecutor executor,
+                       ToolRepository tools, SystemToolExecutor systemTools, InternalToolExecutor internalTools, AuditLog audit,
+                       Clock clock, FlowToolListener listener) {
+        this.listener = listener;
         this.store = store;
         this.executions = executions;
         this.validator = validator;
@@ -60,34 +69,59 @@ public class FlowService {
         return store.list().stream().filter(f -> toolName.equals(f.publishedToolName())).findFirst();
     }
 
+    /**
+     * The flow an assistant declares with this name: the published one with it, or else the unpublished flow whose
+     * {@link Flow#toolName()} it is, the most recently updated first.
+     */
+    public Optional<Flow> declaredBy(String name) {
+        if (name == null) {
+            return Optional.empty();
+        }
+        return published(name).or(() -> store.list().stream()
+                .filter(f -> f.publishedToolName() == null && name.equals(f.toolName()))
+                .max(java.util.Comparator.comparingLong(Flow::updatedAt)));
+    }
+
     public List<Flow> published() {
         return store.list().stream().filter(f -> f.publishedToolName() != null).toList();
     }
 
     public synchronized Flow create(FlowViews.Request request) {
         FlowGraph draft = draft(request);
+        refuseNameOfAnotherFlow(draft, null);
         long now = clock.instant().getEpochSecond();
         Flow flow = new Flow(Ids.newId("flow_"), name(request, draft), draft, List.of(), null, null, now, now);
         store.save(flow);
         record("flow_created", flow.id(), Map.of());
+        toolChanged(null, flow);
         return flow;
     }
 
     public synchronized Flow update(String id, FlowViews.Request request) {
         Flow current = get(id);
         FlowGraph draft = draft(request);
+        refuseNameOfAnotherFlow(draft, id);
         Flow flow = new Flow(id, name(request, draft), draft, current.versions(), current.publishedVersion(), current.lastTestArguments(),
                 current.createdAt(), clock.instant().getEpochSecond());
         store.save(flow);
         record("flow_updated", id, Map.of());
+        // A flow ever published keeps the trigger of a version; the draft's counts only before the first publication
+        if (current.versions().isEmpty()) {
+            toolChanged(current.toolName(), flow);
+        }
         return flow;
     }
 
     public synchronized void delete(String id) {
-        get(id);
+        Flow current = get(id);
         executions.deleteFlow(id);
         store.delete(id);
         record("flow_deleted", id, Map.of());
+        String name = current.toolName();
+        if (name != null) {
+            // Another flow with the same tool name keeps the declarations, with its definition
+            declaredBy(name).ifPresentOrElse(other -> toolChanged(name, other), () -> listener.toolRemoved(name));
+        }
     }
 
     public synchronized Flow publish(String id) {
@@ -102,6 +136,7 @@ public class FlowService {
         Flow flow = new Flow(id, current.name(), current.draft(), versions, version, current.lastTestArguments(), current.createdAt(), now);
         store.save(flow);
         record("flow_published", id, Map.of("version", version));
+        toolChanged(current.toolName(), flow);
         return flow;
     }
 
@@ -112,6 +147,21 @@ public class FlowService {
         store.save(flow);
         record("flow_unpublished", id, Map.of());
         return flow;
+    }
+
+    /**
+     * Tells the listener, only when this flow is the one assistants get for the name (design D3): a draft named like a
+     * published flow changes nothing, and a name still taken by another flow is not renamed away from it.
+     */
+    private void toolChanged(String previousName, Flow flow) {
+        FlowGraph.Trigger trigger = flow.toolTrigger();
+        if (trigger == null || trigger.name() == null || trigger.name().isBlank()
+                || !declaredBy(trigger.name()).map(Flow::id).filter(flow.id()::equals).isPresent()) {
+            return;
+        }
+        String previous = previousName != null && !previousName.equals(trigger.name())
+                && declaredBy(previousName).filter(f -> !f.id().equals(flow.id())).isEmpty() ? previousName : trigger.name();
+        listener.toolChanged(previous, FlowToolExecutor.definition(trigger));
     }
 
     /** Runs the draft, outside any thread or run; the arguments stay saved for the next test. */
@@ -145,6 +195,26 @@ public class FlowService {
         get(flowId);
         return executions.find(flowId, executionId)
                 .orElseThrow(() -> new NotFoundException("No execution found with id '" + executionId + "' in flow '" + flowId + "'."));
+    }
+
+    /**
+     * 409 when another flow, published or not, has this tool name: in its draft, in its published version or in the
+     * name assistants declare it by. Assistants find a flow by its name, so two flows with one name would be mixed up.
+     */
+    private void refuseNameOfAnotherFlow(FlowGraph draft, String flowId) {
+        String name = draft.trigger() == null ? null : draft.trigger().name();
+        if (name == null || name.isBlank()) {
+            return;
+        }
+        store.list().stream()
+                .filter(f -> !f.id().equals(flowId))
+                .filter(f -> name.equals(f.draft().trigger() == null ? null : f.draft().trigger().name())
+                        || name.equals(f.publishedToolName()) || name.equals(f.toolName()))
+                .findFirst()
+                .ifPresent(f -> {
+                    throw new ConflictException("The flow '" + (f.name() == null ? f.id() : f.name()) + "' (" + f.id()
+                            + ") already uses the tool name '" + name + "'; choose another name.");
+                });
     }
 
     /** 409 when a dynamic, system or internal tool, or another published flow, already has this name. */

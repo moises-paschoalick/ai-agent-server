@@ -65,6 +65,24 @@ public class PostgresRunStore implements RunStore {
     }
 
     @Override
+    public List<Run> bySource(String source, String assistantId, boolean withoutAssistant, String beforeRunId, int limit) {
+        // body is json: the domain record as written, so camelCase keys
+        String sql = "SELECT body FROM runs WHERE body::jsonb -> 'metadata' ->> 'source' = :source"
+                + (withoutAssistant ? " AND body::jsonb ->> 'assistantId' IS NULL"
+                        : assistantId != null ? " AND body::jsonb ->> 'assistantId' = :assistant" : "")
+                + (beforeRunId != null ? " AND seq < (SELECT seq FROM runs WHERE id = :before)" : "")
+                + " ORDER BY seq DESC LIMIT :limit";
+        var query = jdbc.sql(sql).param("source", source).param("limit", limit);
+        if (!withoutAssistant && assistantId != null) {
+            query = query.param("assistant", assistantId);
+        }
+        if (beforeRunId != null) {
+            query = query.param("before", beforeRunId);
+        }
+        return query.query((rs, n) -> Json.read(rs.getString(1), Run.class)).list();
+    }
+
+    @Override
     public AtomicBoolean cancelFlag(String runId) {
         return cancelFlags.computeIfAbsent(runId, id -> new AtomicBoolean());
     }

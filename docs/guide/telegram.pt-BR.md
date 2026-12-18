@@ -22,7 +22,9 @@ Como funciona:
 - **Áudio, imagens e PDF:** desligados até você ligar (veja abaixo).
 - **Sem resposta** (run com falha, cancelada ou expirada): o contato recebe o texto de falha do canal, nunca o erro técnico, que fica na tela.
 - **Cancel** interrompe uma mensagem em espera ou em execução. **Retry** repete só o que falhou: a entrega ou a run (só na última mensagem do contato).
+- **Log da run:** clicar numa mensagem abre, na linha dela, o que a run fez: cada chamada ao modelo (tempo, tokens) e as tools que ela pediu, com tipo, tempo, argumentos e resultado. Uma tool de fluxo mostra também os nós por onde passou, com a entrada e a saída de cada um. Enquanto a run anda, o log se atualiza.
 - **Tools do cliente:** a run espera em `requires_action`, e a tela pede os resultados, até `AGENT_RUN_EXPIRES`.
+- **Playground:** veja [abaixo](#playground).
 - **Restart:** com `AGENT_STORE=postgres`, as mensagens em espera são respondidas depois. Com `memory`, os canais são mantidos (`channels.json`), mas contatos e mensagens se perdem junto com as threads. O Telegram guarda as mensagens não recebidas por até 24 horas.
 - **Um servidor por bot:** dois servidores consultando o mesmo bot entram em conflito, e o canal mostra o erro.
 
@@ -42,3 +44,8 @@ Como funciona:
 - **Falhas:** um arquivo que não pôde ser lido envia o texto de falha, e **Retry** o lê de novo. Se só a voz falhar, o contato já tem o texto, e o motivo aparece na tela.
 
 **Como migrar um bot do Node-RED:** teste o canal primeiro com um bot separado. Depois, desligue o flow que usa o bot real e ative o canal com o token dele. Se o flow usava webhook, a tela pergunta antes de substituí-lo; se usava polling, desligue o flow primeiro, ou os dois disputam as mensagens. Os contatos começam threads novas. Para voltar, desative o canal e ligue o flow de novo.
+
+## Playground
+
+O item **Playground**, em violeta no topo da lista de canais, mostra o que foi enviado no chat, mais recente primeiro, como um canal mostra as mensagens dele: cada mensagem é uma run com o mesmo assistant e as mesmas tools. Cada linha tem o input numa caixa violeta (com quantas imagens e arquivos vieram junto), o assistant, a hora, o status da run, o modelo, as tools chamadas (falhas em vermelho, ou "no tools") e o começo da resposta ou o erro. Clicar numa linha abre o log da run, com argumentos, resultado e tempo de cada tool e, num fluxo, os nós dele. Filtre por assistant no topo; a lista se atualiza enquanto está aberta. Uma run esperando uma tool do cliente avisa: envie o resultado no chat, não aqui. Serve para conferir se uma mensagem chamou as tools certas e se elas funcionaram.
+

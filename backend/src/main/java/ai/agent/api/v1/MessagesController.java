@@ -8,6 +8,7 @@ import ai.agent.errors.NotFoundException;
 import ai.agent.media.MediaResolver;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.StoredMessage;
+import ai.agent.runs.PlaygroundRuns;
 import ai.agent.runs.RunGuard;
 import ai.agent.runs.ThreadLocks;
 import org.springframework.web.bind.annotation.*;
@@ -24,12 +25,15 @@ public class MessagesController {
     private final ThreadLocks locks;
     private final RunGuard guard;
     private final MediaResolver media;
+    private final PlaygroundRuns playgroundRuns;
 
-    public MessagesController(ConversationStore conversations, ThreadLocks locks, RunGuard guard, MediaResolver media) {
+    public MessagesController(ConversationStore conversations, ThreadLocks locks, RunGuard guard, MediaResolver media,
+                              PlaygroundRuns playgroundRuns) {
         this.conversations = conversations;
         this.locks = locks;
         this.guard = guard;
         this.media = media;
+        this.playgroundRuns = playgroundRuns;
     }
 
     @PostMapping
@@ -38,6 +42,7 @@ public class MessagesController {
         StoredMessage message = MessageInput.parse(body).toStored(threadId);
         locks.withLock(threadId, () -> {
             guard.noActiveRunForMessage(threadId);
+            playgroundRuns.closePaused(threadId);
             conversations.append(threadId, message);
         });
         return MessageView.of(message, media);

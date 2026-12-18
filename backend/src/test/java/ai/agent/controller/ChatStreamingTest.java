@@ -44,6 +44,8 @@ class ChatStreamingTest {
     @Autowired
     private ConversationStore conversations;
     @Autowired
+    private ai.agent.runs.RunStore runs;
+    @Autowired
     private ChatController controller;
 
     private String threadId;
@@ -220,6 +222,8 @@ class ChatStreamingTest {
         assertThat(conversations.messages(threadId)).extracting(StoredMessage::content).containsExactly("oi");
         model.enqueueText("de novo");
         assertThat(JsonPath.<String>read(chat("oi de novo", false).getResponse().getContentAsString(), "$.content")).isEqualTo("de novo");
+        // The run of the message whose client left is cancelled; the next one completes
+        assertThat(runs.forThread(threadId)).extracting(r -> r.status().json()).containsExactly("cancelled", "completed");
     }
 
     /** A response whose client disconnects after {@code writes} events. */

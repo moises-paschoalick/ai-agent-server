@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import AssistantEditor from './AssistantEditor';
+import AssistantOnboarding from './AssistantOnboarding';
 import { AssistantSummary, ModelInfo } from '../types';
 import { ApiError, apiService } from '../services/api';
 
@@ -14,6 +15,8 @@ interface AssistantPickerProps {
   onSelect: (id: string | null) => void;
   onReload: (keep?: string | null) => void;
   onSaved: (assistant: any) => void;
+  /** Opens the System prompt of the selected assistant. */
+  onEditInstructions: () => void;
 }
 
 const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
@@ -34,6 +37,7 @@ const AssistantPicker: React.FC<AssistantPickerProps> = ({
   onSelect,
   onReload,
   onSaved,
+  onEditInstructions,
 }) => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ open: boolean; assistant: any | null }>({ open: false, assistant: null });
@@ -106,14 +110,27 @@ const AssistantPicker: React.FC<AssistantPickerProps> = ({
       {selected && <p className="text-[10px] text-gray-600 font-mono mt-1 truncate">{selected.id}</p>}
       {shownError && <p className="text-[11px] text-red-400 mt-1">{shownError}</p>}
 
+      <AssistantOnboarding
+        isOpen={editor.open && !editor.assistant}
+        models={models}
+        onClose={() => setEditor({ open: false, assistant: null })}
+        onCreated={(saved) => {
+          setEditor({ open: false, assistant: null });
+          onSaved(saved);
+        }}
+      />
       <AssistantEditor
-        isOpen={editor.open}
+        isOpen={editor.open && !!editor.assistant}
         assistant={editor.assistant}
         models={models}
         onClose={() => setEditor({ open: false, assistant: null })}
         onSaved={(saved) => {
           setEditor({ open: false, assistant: null });
           onSaved(saved);
+        }}
+        onEditInstructions={() => {
+          setEditor({ open: false, assistant: null });
+          onEditInstructions();
         }}
       />
     </div>

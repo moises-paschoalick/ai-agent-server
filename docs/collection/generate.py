@@ -97,7 +97,7 @@ ASSISTANT = {
     "description": "Answers weather questions", "model": "openai:gpt-5.4-mini",
     "instructions": "Use get_weather when asked about the weather. Be brief.",
     "tools": [WEATHER_FN], "tool_resources": {}, "metadata": {"team": "docs"},
-    "temperature": 0.3, "top_p": None, "response_format": None,
+    "temperature": 0.3, "top_p": None, "response_format": None, "parallel_tool_calls": True,
 }
 THREAD = {"id": THREAD_ID, "object": "thread", "created_at": T0, "metadata": {"source": "docs"}, "tool_resources": {}}
 
@@ -175,6 +175,13 @@ AUDIT_EVENT = {"id": 136, "at": "2026-11-12T18:04:44.145Z", "type": "llm_call", 
                "prompt_tokens": 1547, "completion_tokens": 30, "total_tokens": 1577, "tool_name": None,
                "outcome": "message", "error_code": None, "detail": {},
                "cost_usd": 0.0004318, "input_cost_usd": 0.00038675, "output_cost_usd": 0.000045}
+DB_QUERY_EVENT = {"id": 141, "at": "2026-11-12T18:06:02.311Z", "type": "db_query", "thread_id": None, "run_id": None,
+                  "assistant_id": None, "api_key_hash": "77a5efc608e0", "model": None, "latency_ms": 4, "ttft_ms": None,
+                  "prompt_tokens": None, "completion_tokens": None, "total_tokens": None, "tool_name": None,
+                  "outcome": "success", "error_code": None,
+                  "detail": {"connection_id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s", "kind": "rows", "schema": "public",
+                             "table": "orders", "rows": 50},
+                  "cost_usd": None, "input_cost_usd": None, "output_cost_usd": None}
 
 # 1x1 PNG, the smallest valid image for the examples
 MEDIA_ID = "med_4fGh7KlPq2RtVwXy9ZaBc3De"
@@ -257,6 +264,19 @@ SCHEMAS = {
                           "message_count": INT, "last_activity_at": INT,
                           "contact": {"anyOf": [obj({"channel_id": STR, "id": STR, "name": STR}), {"type": "null"}],
                                       "description": "The channel contact talking in the thread now; null when none."}}),
+    "PlaygroundMessage": obj({
+        "run_id": STR, "thread_id": STR, "assistant_id": NSTR,
+        "status": {**STR, "description": "Status of the run, as in `/v1` runs."},
+        "model": NSTR, "created_at": INT, "completed_at": {"type": "integer", "nullable": True, "description": "When it completed, failed or was cancelled."},
+        "usage": obj({"prompt_tokens": INT, "completion_tokens": INT, "total_tokens": INT}),
+        "last_error": {"anyOf": [obj({"code": STR, "message": STR}), {"type": "null"}]},
+        "incomplete_reason": NSTR,
+        "input": {"anyOf": [obj({"text": {**STR, "description": "Up to 2000 characters."},
+                                 "input_truncated": {"type": "boolean", "nullable": True}, "images": INT, "files": INT}),
+                            {"type": "null"}], "description": "The user message that started the run; null when the thread was deleted."},
+        "tools": obj({"count": INT, "failed": {**INT, "description": "Flows that ended in error, system tools that answered an error and tools never run."},
+                      "names": {"type": "array", "items": STR}}),
+        "answer": {**NSTR, "description": "Start of the answer (up to 300 characters)."}}),
     "MessageText": obj({"message": STR}),
     "ModelValue": obj({"model": STR}, ["model"]),
     "Model": obj({
@@ -324,6 +344,14 @@ SCHEMAS = {
     "GenerateToolRequest": obj({"description": {**STR, "description": "What the tool should do, in plain language."},
                                 "model": {**STR, "description": "Optional model for the generation."}}, ["description"]),
     "GeneratedTool": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA}),
+    "GenerateAssistantRequest": obj({"name": {**STR, "description": "Name of the new assistant, up to 256 characters."},
+                                     "description": {**STR, "description": "What the assistant will do, in plain language, up to 2,000 characters."},
+                                     "model": {**STR, "description": "Optional model for the generation; default the model recommended for the default provider."}},
+                                    ["name", "description"]),
+    "AssistantProposal": obj({"instructions": {**STR, "description": "Instructions in the language of the description; new tools are in English."},
+                              "tools": {"type": "array", "items": S("AssistantTool"),
+                                        "description": "Published flows (with their definition), system tools (by name only) and new "
+                                                       "client tools; possibly empty."}}),
     "AssistantTool": obj({"type": {"type": "string", "enum": ["function"]},
                           "function": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA,
                                            "strict": {**BOOL, "nullable": True}}, ["name"])}, ["type", "function"]),
@@ -332,12 +360,14 @@ SCHEMAS = {
         "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
         "metadata": METADATA, "temperature": {**NUM, "nullable": True}, "top_p": {**NUM, "nullable": True},
         "response_format": {"description": "Kept as sent and ignored."},
+        "parallel_tool_calls": {**BOOL, "nullable": True, "description": "Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object."},
     }),
     "Assistant": obj({
         "id": STR, "object": {"type": "string", "enum": ["assistant"]}, "created_at": INT, "name": NSTR,
         "description": NSTR, "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
         "tool_resources": {"type": "object"}, "metadata": METADATA, "temperature": {**NUM, "nullable": True},
         "top_p": {**NUM, "nullable": True}, "response_format": {"nullable": True},
+        "parallel_tool_calls": {**BOOL, "description": "The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object."},
     }),
     "MessageInput": obj({
         "role": {"type": "string", "enum": ["user", "assistant"]},
@@ -371,7 +401,7 @@ SCHEMAS = {
         "additional_messages": {"type": "array", "items": S("MessageInput")},
         "tools": {"type": "array", "items": S("AssistantTool"), "description": "Replaces the assistant's tools."},
         "tool_choice": {"description": "auto | none | required | {type:function,function:{name}}"},
-        "parallel_tool_calls": BOOL, "temperature": NUM, "top_p": NUM, "metadata": METADATA,
+        "parallel_tool_calls": {**BOOL, "description": "Default: the assistant's (on). Off asks for one tool per answer."}, "temperature": NUM, "top_p": NUM, "metadata": METADATA,
         "stream": {**BOOL, "description": "Not supported: true answers 400. Poll the run instead."},
     }, ["assistant_id"]),
     "CreateThreadAndRunRequest": {"allOf": [S("RunRequest"), obj({"thread": S("ThreadRequest")})]},
@@ -395,7 +425,8 @@ SCHEMAS = {
         "temperature": {**NUM, "nullable": True}, "top_p": {**NUM, "nullable": True},
         "max_prompt_tokens": {**INT, "nullable": True}, "max_completion_tokens": {**INT, "nullable": True},
         "truncation_strategy": obj({"type": STR, "last_messages": {**INT, "nullable": True}}),
-        "response_format": STR, "tool_choice": {}, "parallel_tool_calls": {**BOOL, "nullable": True},
+        "response_format": STR, "tool_choice": {},
+        "parallel_tool_calls": {**BOOL, "nullable": True, "description": "Used: the run's, else the assistant's, else true. Off asks for one tool per answer."},
     }),
     "SubmitToolOutputsRequest": obj({"tool_outputs": {"type": "array", "items": obj(
         {"tool_call_id": STR, "output": {**STR, "description": "The tool's result (objects are sent as JSON text)."}},
@@ -531,7 +562,7 @@ FLOW_BODY = {"name": "Order lookup", "trigger": FLOW_TRIGGER,
                        {"source": "set_1", "source_port": "0", "target": "output_1"}]}
 _pos = lambda nodes: [{**n, "error_port": False, "position": {"x": 300.0 * (i + 1), "y": 0.0}} for i, n in enumerate(nodes)]
 FLOW = {"id": FLOW_ID, "object": "flow", "name": "Order lookup", "status": "draft", "published_version": None, "tool_name": "get_order",
-        "draft_changed": True, "trigger": {**FLOW_TRIGGER, "position": {"x": 0.0, "y": 0.0}}, "nodes": _pos(FLOW_BODY["nodes"]),
+        "declared_name": "get_order", "draft_changed": True, "trigger": {**FLOW_TRIGGER, "position": {"x": 0.0, "y": 0.0}}, "nodes": _pos(FLOW_BODY["nodes"]),
         "edges": FLOW_BODY["edges"], "versions": [], "last_test_arguments": None, "created_at": T0, "updated_at": T0}
 FLOW_PUBLISHED = {**FLOW, "status": "published", "published_version": 1, "draft_changed": False,
                   "versions": [{"version": 1, "published_at": T0 + 60}], "updated_at": T0 + 60}
@@ -550,7 +581,8 @@ FCONN_HTTP = {"id": FCONN_ID, "object": "flow_connection", "name": "Shop API", "
               "http": {"base_url": "https://api.example.com", "auth": {"type": "bearer", "secret_set": True}, "headers": {"Accept": "application/json"}},
               "secret_set": True, "created_at": T0, "updated_at": T0}
 FCONN_PG = {"id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s", "object": "flow_connection", "name": "Shop database", "type": "postgres",
-            "postgres": {"host": "db.example.com", "port": 5432, "database": "shop", "username": "reader", "ssl_mode": "require", "secret_set": True},
+            "postgres": {"host": "db.example.com", "port": 5432, "database": "shop", "username": "reader", "ssl_mode": "require",
+                         "provider": "postgres", "transaction_pooler": False, "secret_set": True},
             "secret_set": True, "created_at": T0, "updated_at": T0}
 _node = obj({"id": STR, "type": {"type": "string", "enum": ["http-request", "postgres", "switch", "set", "tool-output"]},
              "config": {"type": "object", "additionalProperties": True,
@@ -575,12 +607,18 @@ _conn_fields = {
                  "headers": {"type": "object", "additionalProperties": {"type": "string"}}}),
     "postgres": obj({"host": STR, "port": INT, "database": STR, "username": STR,
                      "password": {**STR, "description": "Write only; missing or empty keeps the current one."},
-                     "ssl_mode": {"type": "string", "enum": ["disable", "require", "verify-full"]}})}
+                     "ssl_mode": {"type": "string", "enum": ["disable", "require", "verify-full"]},
+                     "provider": {"type": "string", "enum": ["postgres", "supabase"],
+                                  "description": "Only for the screen (icon and hints); default postgres."},
+                     "transaction_pooler": {**BOOL, "description": "Behind a pooler in transaction mode (Supabase on 6543, PgBouncer): "
+                                                                   "the driver uses no server-side prepared statements. Default false."}})}
 SCHEMAS.update({
     "FlowRequest": obj(_flow_fields, ["trigger", "nodes", "edges"]),
     "Flow": obj({"id": STR, "object": STR, **_flow_fields,
                  "status": {"type": "string", "enum": ["draft", "published"]},
                  "published_version": {"type": "integer", "nullable": True}, "tool_name": STR,
+                 "declared_name": {**STR, "description": "The name assistants declare for this flow: the published tool, the last "
+                                   "published one when unpublished, or the draft's trigger when never published."},
                  "draft_changed": {**BOOL, "description": "The draft differs from the published version."},
                  "versions": {"type": "array", "items": obj({"version": INT, "published_at": INT})},
                  "last_test_arguments": {"type": "object", "nullable": True},
@@ -599,8 +637,63 @@ SCHEMAS.update({
     "FlowConnection": obj({"id": STR, "object": STR, "name": STR, "type": {"type": "string", "enum": ["http", "postgres"]},
                            "http": obj({"base_url": STR, "auth": obj({"type": STR, "username": STR, "header_name": STR, "secret_set": BOOL}),
                                         "headers": {"type": "object", "additionalProperties": {"type": "string"}}}),
-                           "postgres": obj({"host": STR, "port": INT, "database": STR, "username": STR, "ssl_mode": STR, "secret_set": BOOL}),
+                           "postgres": obj({"host": STR, "port": INT, "database": STR, "username": STR, "ssl_mode": STR,
+                                            "provider": STR, "transaction_pooler": BOOL, "secret_set": BOOL}),
                            "secret_set": BOOL, "created_at": INT, "updated_at": INT}),
+    "DbFilter": obj({"column": {**STR, "description": "A column of the table, as the catalog names it."},
+                     "op": {"type": "string", "enum": ["eq", "neq", "lt", "lte", "gt", "gte", "contains", "is_null", "not_null"],
+                            "description": "contains: part of the value as text, case ignored, % and _ taken literally."},
+                     "value": {"description": "Sent as a parameter, typed by the column. Not used by is_null and not_null."}},
+                    ["column", "op"]),
+    "DbTable": obj({"name": STR, "kind": {"type": "string", "enum": ["table", "view", "materialized_view", "foreign_table"]},
+                    "estimated_rows": {**INT, "nullable": True, "description": "From the planner statistics; null for a view "
+                                                                                  "or a table never analyzed."}}),
+    "DbStructure": obj({"object": STR, "schema": STR, "name": STR, "kind": STR, "estimated_rows": {**INT, "nullable": True},
+                        "columns": {"type": "array", "items": obj({"name": STR, "type": STR, "nullable": BOOL, "default": NSTR,
+                                                                   "primary_key": BOOL})},
+                        "foreign_keys": {"type": "array", "items": obj({"name": STR, "columns": {"type": "array", "items": STR},
+                                                                        "ref_schema": STR, "ref_table": STR,
+                                                                        "ref_columns": {"type": "array", "items": STR}})},
+                        "indexes": {"type": "array", "items": obj({"name": STR, "columns": {"type": "array", "items": STR},
+                                                                   "unique": BOOL, "primary": BOOL})}}),
+    "DbRowsRequest": obj({"limit": {**INT, "description": "1 to 200, default 50."}, "offset": {**INT, "description": "Default 0."},
+                          "order_by": {**STR, "description": "A column; default: the primary key."},
+                          "direction": {"type": "string", "enum": ["asc", "desc"]},
+                          "filters": {"type": "array", "items": S("DbFilter"), "description": "Combined with AND."}}),
+    "DbCell": obj({"row": INT, "column": STR}),
+    "DbRows": obj({"object": STR, "columns": {"type": "array", "items": STR},
+                   "rows": {"type": "array", "items": {"type": "object"}, "description": "One object per row, by column name. "
+                            "Numbers, booleans, JSON and arrays keep their JSON type; dates, UUIDs and bytea (base64) come as text."},
+                   "limit": INT, "offset": INT, "has_more": BOOL,
+                   "truncated_cells": {"type": "array", "items": S("DbCell"), "description": "Cells cut at 10 000 characters."},
+                   "duration_ms": INT}),
+    "DbCountRequest": obj({"filters": {"type": "array", "items": S("DbFilter")}}),
+    "DbCount": obj({"object": STR, "count": INT, "duration_ms": INT}),
+    "DbQueryRequest": obj({"sql": {**STR, "description": "One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW."},
+                           "params": {"type": "object", "additionalProperties": STR,
+                                      "description": "Values for the :name parameters of the SQL, sent as parameters as a Postgres node does. "
+                                                     "Without it the SQL goes as it is, so ? and : are plain text. A :name without a value answers 400."}},
+                          ["sql"]),
+    "RunStepToolCall": obj({"id": STR, "type": {**STR, "enum": ["function"]},
+                            "function": obj({"name": STR, "arguments": STR,
+                                             "output": {**STR, "description": "Absent while a client tool has no result. Cut at 16 000 characters."},
+                                             "output_truncated": BOOL}),
+                            "kind": {**STR, "enum": ["flow", "client", "system", "internal", "unknown"], "description": "Server field: who ran the tool."},
+                            "duration_ms": {**INT, "description": "Server field."},
+                            "flow_execution": obj({"flow_id": STR, "id": STR, "status": STR, "duration_ms": INT},
+                                                  desc="Server field, for a flow tool: GET /flows/{flow_id}/executions/{id} has the node steps.")}),
+    "RunStep": obj({"id": STR, "object": {**STR, "enum": ["thread.run.step"]}, "created_at": INT, "run_id": STR, "thread_id": STR,
+                    "assistant_id": STR, "type": {**STR, "enum": ["tool_calls", "message_creation"]},
+                    "status": {**STR, "description": "in_progress while a tool has no result, else completed."}, "completed_at": INT,
+                    "step_details": obj({"type": STR, "tool_calls": {"type": "array", "items": S("RunStepToolCall")},
+                                         "message_creation": obj({"message_id": STR})}),
+                    "model": {**STR, "description": "Server field: the model call that made the step."},
+                    "usage": obj({"prompt_tokens": INT, "completion_tokens": INT, "total_tokens": INT}),
+                    "latency_ms": {**INT, "description": "Server field."}}),
+    "DbQueryResult": obj({"object": STR, "columns": {"type": "array", "items": STR, "description": "A repeated name gets a suffix: id_2."},
+                          "rows": {"type": "array", "items": {"type": "object"}},
+                          "truncated": {**BOOL, "description": "Cut at AGENT_FLOWS_POSTGRES_MAX_ROWS rows or AGENT_FLOWS_MAX_MSG_BYTES."},
+                          "truncated_cells": {"type": "array", "items": S("DbCell")}, "duration_ms": INT}),
     "FlowConnectionTest": obj({"ok": BOOL, "status": {**INT, "description": "HTTP status, for an http connection."},
                                "duration_ms": INT, "error": {**STR, "description": "Why it failed, without secrets."}}),
 })
@@ -622,6 +715,8 @@ PATH_VARS = {
     "flowId": ("flow_id", "Flow id (flow_...)."),
     "executionId": ("execution_id", "Flow execution id (fexec_...)."),
     "connectionId": ("flow_connection_id", "Flow connection id (fconn_...)."),
+    "schema": ("db_schema", "Schema name, as the catalog has it (e.g. public)."),
+    "table": ("db_table", "Table or view name, as the catalog has it (case matters)."),
     "mediaId": ("media_id", "Media id (med_...), the last segment of a `/media/{id}` path of the history."),
 }
 PAGINATION = [
@@ -640,6 +735,15 @@ def ok(schema, example, status="200", desc="OK", content_type="application/json"
 
 def e400(example, v1=False):
     return {"status": "400", "desc": "Invalid request", "schema": S("V1Error" if v1 else "Error"), "example": example}
+
+
+def plain_list(items):
+    """The lists of the table viewer: no ids, so no cursors."""
+    return {"object": "list", "data": items, "first_id": None, "last_id": None, "has_more": False}
+
+
+def e404x(example):
+    return {"status": "404", "desc": "Not found", "schema": S("Error"), "example": example}
 
 
 def e404(what, v1=False):
@@ -697,7 +801,9 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
         dict(id="chat", name="Send message", method="POST", path="/chat",
              desc="Sends the user's message and answers with the model's reply, or with a client tool call. "
                   "With `assistant_id`, the assistant's model, instructions and tools answer; without it, "
-                  "the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).",
+                  "the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). "
+                  "Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see "
+                  "`/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.",
              body={"conversation_id": "{{conversation_id}}", "prompt": "What is 17 * 23?"},
              postman_body={"conversation_id": "{{conversation_id}}", "prompt": "How is the weather in Campinas?"},
              body_schema=S("ChatRequest"),
@@ -719,6 +825,21 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
                               {"type": "message", "content": "The total is $382.50.",
                                "metadata": {"latency_ms": 1320, "ttft_ms": 1180, "total_tokens": 240, "model": "gpt-5.4-mini-2026-03-17"}})],
              save_tool_call=True),
+        dict(id="listPlaygroundMessages", name="List playground messages", method="GET", path="/playground/messages",
+             desc="The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called "
+                  "(how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.",
+             query=[("assistant_id", "string", "One assistant; `none` for messages without one.", None),
+                    ("limit", "integer", "1 to 100, default 50.", "50"),
+                    ("before", "string", "Cursor: the last run_id of the previous page.", None)],
+             responses=[ok(list_of("PlaygroundMessage"), {"object": "list", "first_id": RUN_ID, "last_id": RUN_ID, "has_more": False, "data": [{
+                 "run_id": RUN_ID, "thread_id": THREAD_ID, "assistant_id": ASST_ID, "status": "completed",
+                 "model": "openai:gpt-5.4-mini", "created_at": T0, "completed_at": T0 + 3,
+                 "usage": {"prompt_tokens": 410, "completion_tokens": 38, "total_tokens": 448},
+                 "last_error": None, "incomplete_reason": None,
+                 "input": {"text": "Look up order A1002", "input_truncated": None, "images": 0, "files": 0},
+                 "tools": {"count": 1, "failed": 0, "names": ["get_order"]},
+                 "answer": "Order A1002 was shipped yesterday."}]}),
+                        e400(err("No playground run found with id 'run_x'.", "invalid_request"))]),
         dict(id="chatStream", name="Send message (streaming)", method="POST", path="/chat",
              desc="Same as above with `\"stream\": true`: the answer is `text/event-stream`. Each `delta` event "
                   "carries a piece of text; the stream ends with exactly one `message`, `tool_call` or `error` "
@@ -820,6 +941,21 @@ changed. `parameters` is a JSON Schema of type `object`.
              body_schema=S("GenerateToolRequest"),
              responses=[ok(S("GeneratedTool"), {k: TOOL_DOCS[k] for k in ("name", "description", "parameters")}),
                         e400(err("description is required", "invalid_request"))]),
+        dict(id="generateAssistant", name="Generate assistant with AI", method="POST", path="/assistants/generate",
+             desc="Asks the model for the instructions and tools of a new assistant, from its name and what it will do. It may "
+                  "reuse published flows and system tools, and create new tools with the rules of `POST /tools/generate`. "
+                  "Nothing is saved: review the proposal and send it to `POST /v1/assistants`. An invalid reply gets one more "
+                  "attempt; a second one answers `502`.",
+             body={"name": "Store attendant", "description": "Answers customers about their orders by code"},
+             body_schema=S("GenerateAssistantRequest"),
+             responses=[ok(S("AssistantProposal"), {
+                            "instructions": "You are the store's virtual attendant...\n\n## Orders\n- Use `consultar_pedido_loja`...",
+                            "tools": [{"type": "function", "function": {"name": "consultar_pedido_loja",
+                                       "description": "Looks up an order by code", "parameters": {"type": "object",
+                                       "properties": {"pedido_id": {"type": "string"}}, "required": ["pedido_id"]}}}]}),
+                        e400(err("description is required", "invalid_request")),
+                        {"status": "502", "desc": "Invalid replies", "schema": S("Error"),
+                         "example": err("The model did not return a valid assistant: instructions must be a non-empty string", "server_error")}]),
         dict(id="updateTool", name="Update tool", method="PUT", path="/tools/{name}", var_defaults={"tool_name": "get_loyalty_points"},
              desc="Replaces description, parameters and strict of a dynamic tool. System tools and flow tools cannot be changed "
                   "here (flow tools through `/flows`).",
@@ -858,7 +994,8 @@ changed. `parameters` is a JSON Schema of type `object`.
     ]),
     ("Assistants (/v1)", "Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.", [
         dict(id="createAssistant", name="Create assistant", method="POST", path="/v1/assistants",
-             desc="Creates an assistant. `model` is required; only `function` tools are kept.",
+             desc="Creates an assistant. `model` is required; only `function` tools are kept."
+                  " A `function` named like a tool flow declares that flow: `{\"name\": \"<tool>\"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.",
              body={k: ASSISTANT[k] for k in ("name", "description", "model", "instructions", "tools", "metadata", "temperature")},
              body_schema=S("AssistantRequest"), save={"assistant_id": "id"},
              responses=[ok(S("Assistant"), ASSISTANT), e400(err("model is required", "invalid_request", True, "model"), True)]),
@@ -868,7 +1005,8 @@ changed. `parameters` is a JSON Schema of type `object`.
         dict(id="getAssistant", name="Get assistant", method="GET", path="/v1/assistants/{assistantId}",
              desc="One assistant.", responses=[ok(S("Assistant"), ASSISTANT), e404("assistant", True)]),
         dict(id="updateAssistant", name="Update assistant", method="POST", path="/v1/assistants/{assistantId}",
-             desc="Changes only the fields sent (OpenAI uses POST for updates).",
+             desc="Changes only the fields sent (OpenAI uses POST for updates)."
+                  " A `function` named like a tool flow declares that flow: `{\"name\": \"<tool>\"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.",
              body={"instructions": "Use get_weather when asked about the weather. Answer in Portuguese."},
              body_schema=S("AssistantRequest"),
              responses=[ok(S("Assistant"), {**ASSISTANT, "instructions": "Use get_weather when asked about the weather. Answer in Portuguese."}),
@@ -944,6 +1082,17 @@ supported in `/v1`.""", [
              body_schema=S("SubmitToolOutputsRequest"),
              responses=[ok(S("Run"), {**RUN_QUEUED, "started_at": T0}),
                         e400(err('Runs in status "completed" do not accept tool outputs.', "invalid_request", True), True)]),
+        dict(id="listRunSteps", name="List run steps", method="GET", path="/v1/threads/{threadId}/runs/{runId}/steps", query=PAGINATION,
+             desc="What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output) and a "
+                  "`message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and the "
+                  "kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log.",
+             responses=[ok(list_of("RunStep"), v1_list([{"id": "step_msg_2", "object": "thread.run.step", "created_at": T0, "run_id": "run_1",
+                 "thread_id": "thread_1", "assistant_id": "asst_1", "type": "tool_calls", "status": "completed", "completed_at": T0,
+                 "step_details": {"type": "tool_calls", "tool_calls": [{"id": "call_1", "type": "function",
+                     "function": {"name": "consultar_pedido", "arguments": "{\"id\":\"A-1001\"}", "output": "{\"status\":\"enviado\"}"},
+                     "kind": "flow", "duration_ms": 95, "flow_execution": {"flow_id": "flow_1", "id": "fexec_1", "status": "success", "duration_ms": 95}}]},
+                 "model": "openai:gpt-4.1-mini", "usage": {"prompt_tokens": 410, "completion_tokens": 22, "total_tokens": 432}, "latency_ms": 820}])),
+                        e404("run", True)]),
         dict(id="cancelRun", name="Cancel run", method="POST", path="/v1/threads/{threadId}/runs/{runId}/cancel",
              desc="Cancels a run that has not finished.",
              responses=[ok(S("Run"), RUN_CANCELLED),
@@ -1096,16 +1245,72 @@ to the server's own database is refused. The HTTP node only calls public address
              responses=[ok(S("Deleted"), {"id": FCONN_ID, "object": "flow_connection", "deleted": True}), E404_FCONN,
                         e409(err("The connection is used by the flow(s) Order lookup; change them before deleting it.", "conflict"))]),
     ]),
+    ("Table viewer", "Read-only view of the tables of a `postgres` flow connection: catalog, rows, count and one read "
+                     "statement. Every query runs in a read-only transaction with the statement timeout, on a pool of its own; "
+                     "names come from the catalog, filter values go as parameters, and the server's own database is refused. "
+                     "Each read of data is audited as `db_query`, without the rows, the filter values or the SQL. Off (404) "
+                     "with `AGENT_FLOWS_ENABLED=false`.", [
+        dict(id="listDbSchemas", name="List schemas", method="GET", path="/flow-connections/{connectionId}/schemas",
+             desc="The schemas the connection's user can use, without `pg_catalog`, `information_schema` and the temporary ones.",
+             responses=[ok(list_of(obj({"name": STR})), plain_list([{"name": "public"}, {"name": "sales"}])),
+                        e400(err("Only Postgres connections have tables; 'Shop API' is an http connection.", "invalid_request")),
+                        E404_FCONN]),
+        dict(id="listDbTables", name="List tables", method="GET", path="/flow-connections/{connectionId}/schemas/{schema}/tables",
+             desc="Tables, views and materialized views of the schema that the user can read.",
+             responses=[ok(list_of(S("DbTable")), plain_list([{"name": "customers", "kind": "table", "estimated_rows": 2},
+                                                           {"name": "open_orders", "kind": "view", "estimated_rows": None},
+                                                           {"name": "orders", "kind": "table", "estimated_rows": 1204}])),
+                        e404x(err("No schema 'nope' visible to the connection's user.", "not_found"))]),
+        dict(id="getDbTable", name="Get table structure", method="GET",
+             path="/flow-connections/{connectionId}/schemas/{schema}/tables/{table}",
+             desc="Columns in table order, foreign keys and indexes.",
+             responses=[ok(S("DbStructure"), {"object": "table", "schema": "public", "name": "orders", "kind": "table", "estimated_rows": 1204,
+                                              "columns": [{"name": "id", "type": "integer", "nullable": False, "default": None, "primary_key": True},
+                                                          {"name": "customer_id", "type": "integer", "nullable": True, "default": None, "primary_key": False},
+                                                          {"name": "status", "type": "text", "nullable": True, "default": "'new'::text", "primary_key": False}],
+                                              "foreign_keys": [{"name": "orders_customer_id_fkey", "columns": ["customer_id"],
+                                                                "ref_schema": "public", "ref_table": "customers", "ref_columns": ["id"]}],
+                                              "indexes": [{"name": "orders_pkey", "columns": ["id"], "unique": True, "primary": True}]}),
+                        e404x(err("No table or view 'nope' in schema 'public' visible to the connection's user.", "not_found"))]),
+        dict(id="listDbRows", name="List rows", method="POST",
+             path="/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows",
+             desc="A page of rows, ordered by `order_by` or the primary key, with simple filters. For the next page, add "
+                  "the number of rows received to `offset`.",
+             body={"limit": 50, "offset": 0, "order_by": "id", "direction": "desc", "filters": [{"column": "status", "op": "eq", "value": "paid"}]},
+             body_schema=S("DbRowsRequest"),
+             responses=[ok(S("DbRows"), {"object": "rows", "columns": ["id", "customer_id", "status"],
+                                         "rows": [{"id": 1204, "customer_id": 2, "status": "paid"}, {"id": 1201, "customer_id": 1, "status": "paid"}],
+                                         "limit": 50, "offset": 0, "has_more": False, "truncated_cells": [], "duration_ms": 4}),
+                        e400(err("limit must be between 1 and 200.", "invalid_request")),
+                        e404x(err("No column 'nope' in public.orders.", "not_found"))]),
+        dict(id="countDbRows", name="Count rows", method="POST",
+             path="/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count",
+             desc="The exact number of rows, with the same filters as the rows. Slow on a big table: it stops at the statement timeout.",
+             body={"filters": [{"column": "status", "op": "eq", "value": "paid"}]}, body_schema=S("DbCountRequest"),
+             responses=[ok(S("DbCount"), {"object": "count", "count": 402, "duration_ms": 12}),
+                        e400(err("The query passed the statement timeout of 5000ms (AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT) and was cancelled",
+                                 "invalid_request"))]),
+        dict(id="runDbQuery", name="Run a read statement", method="POST", path="/flow-connections/{connectionId}/query",
+             desc="One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW, cut at "
+                  "`AGENT_FLOWS_POSTGRES_MAX_ROWS` rows. A second statement after `;` or a write is refused; whatever it sets "
+                  "in the session is discarded afterwards.",
+             body={"sql": "select o.id, c.name from orders o join customers c on c.id = o.customer_id order by o.id desc limit 10"},
+             body_schema=S("DbQueryRequest"),
+             responses=[ok(S("DbQueryResult"), {"object": "query_result", "columns": ["id", "name"],
+                                                "rows": [{"id": 1204, "name": "Ana"}], "truncated": False, "truncated_cells": [],
+                                                "duration_ms": 6}),
+                        e400(err("Only one statement is accepted; remove what comes after the ';'.", "invalid_request"))]),
+    ]),
     ("Audit", "Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.", [
         dict(id="auditEvents", name="List audit events", method="GET", path="/audit/events",
              desc="Audit events with optional filters. Events never carry message text, tool arguments or "
                   "results, instructions or keys.",
              query=[("thread_id", "string", "Filter by thread.", None), ("run_id", "string", "Filter by run.", None),
                     ("assistant_id", "string", "Filter by assistant.", None),
-                    ("type", "string", "Filter by type, e.g. llm_call, tool_call, run_status.", None),
+                    ("type", "string", "Filter by type, e.g. llm_call, tool_call, run_status, db_query.", None),
                     ("since", "string", "ISO-8601 instant, e.g. 2026-11-01T12:00:00Z.", None),
                     ("limit", "integer", "1 to 500, default 50.", "50")],
-             responses=[ok({"type": "array", "items": S("AuditEvent")}, [AUDIT_EVENT]),
+             responses=[ok({"type": "array", "items": S("AuditEvent")}, [AUDIT_EVENT, DB_QUERY_EVENT]),
                         e400(err("since must be an ISO-8601 instant, like 2026-11-01T12:00:00Z", "invalid_request"))]),
         dict(id="usageCosts", name="Usage costs", method="GET", path="/usage/costs",
              desc="What the model calls cost (FinOps for AI): totals of a period and the same sums by model, thread "
@@ -1218,7 +1423,8 @@ def example_id(var, ep):
         "conversation_id": THREAD_ID, "thread_id": THREAD_ID, "run_id": RUN_ID, "message_id": MSG_ID,
         "assistant_id": ASST_ID, "tool_name": "get_weather", "media_id": MEDIA_ID, "channel_id": CHANNEL["id"],
         "channel_message_id": CHANNEL_MSG["id"], "contact_id": CHANNEL_CONTACT["id"],
-        "flow_id": FLOW_ID, "execution_id": FEXEC_ID, "flow_connection_id": FCONN_ID}[var]
+        "flow_id": FLOW_ID, "execution_id": FEXEC_ID, "flow_connection_id": FCONN_ID, "db_schema": "public",
+        "db_table": "orders"}[var]
 
 
 def openapi_value(v):
@@ -1342,13 +1548,13 @@ POSTMAN_ORDER = [
     ("Health and diagnostics", ["health", "jokeGet", "jokePost"]),
     ("Settings", ["listModels", "listAudioModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
     ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "getMedia",
-                         "listSyncThreads", "listThreadSummaries", "deleteSyncThread"]),
-    ("Tools catalog", ["listTools", "generateTool", "createTool", "getTool", "updateTool"]),
+                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "deleteSyncThread"]),
+    ("Tools catalog", ["listTools", "generateTool", "generateAssistant", "createTool", "getTool", "updateTool"]),
     ("Models (/v1)", ["listModelsV1"]),
     ("Assistants (/v1)", ["createAssistant", "listAssistants", "getAssistant", "updateAssistant"]),
     ("Threads (/v1)", ["createThread", "getThread", "updateThread"]),
     ("Messages (/v1)", ["createMessage", "listMessages", "getMessage"]),
-    ("Runs (/v1)", ["createRun", "getRun", "submitToolOutputs", "listRuns", "createThreadAndRun", "cancelRun"]),
+    ("Runs (/v1)", ["createRun", "getRun", "submitToolOutputs", "listRuns", "listRunSteps", "createThreadAndRun", "cancelRun"]),
     ("Tool flows", ["createFlow", "listFlows", "getFlow", "updateFlow", "testFlow", "publishFlow", "listFlowExecutions",
                     "getFlowExecution", "unpublishFlow", "deleteFlow"]),
     ("Audit", ["auditEvents", "usageCosts"]),
@@ -1359,6 +1565,8 @@ POSTMAN_ORDER = [
     # Needs a real API or database to test against
     ("Flow connections", ["createFlowConnection", "listFlowConnections", "getFlowConnection", "updateFlowConnection",
                           "testFlowConnection", "deleteFlowConnection"]),
+    # Needs a Postgres connection with tables
+    ("Table viewer", ["listDbSchemas", "listDbTables", "getDbTable", "listDbRows", "countDbRows", "runDbQuery"]),
 ]
 CLEANUP_DESC = "Deletes what the requests above created: the last `/v1` thread, the assistant and the dynamic tool."
 
@@ -1375,7 +1583,7 @@ def build_postman():
     variables = [("baseUrl", PROD_URL), ("nodeRedUrl", NODE_RED_URL), ("conversation_id", ""), ("thread_id", ""),
                  ("assistant_id", ""), ("run_id", ""), ("message_id", ""), ("tool_call_id", ""), ("tool_name", "get_weather"), ("run_status", ""),
                  ("media_id", ""), ("bot_token", ""), ("channel_id", ""), ("channel_message_id", ""), ("contact_id", ""),
-                 ("flow_id", ""), ("execution_id", ""), ("flow_connection_id", "")]
+                 ("flow_id", ""), ("execution_id", ""), ("flow_connection_id", ""), ("db_schema", "public"), ("db_table", "orders")]
     quick = """
 
 ## Quick start in Postman

@@ -42,6 +42,24 @@ public abstract class RunStoreContract {
     }
 
     @Test
+    void findsTheRunsOfASourceNewestFirstByAssistantAndPage() {
+        Map<String, String> playground = Map.of("source", "playground");
+        store.save(run("run_p1", threadA, RunStatus.COMPLETED).withMetadata(playground));
+        store.save(run("run_v1", threadA, RunStatus.COMPLETED));
+        store.save(run("run_p2", threadB, RunStatus.FAILED).withMetadata(playground).withAssistantId("asst_2"));
+        store.save(run("run_p3", threadA, RunStatus.COMPLETED).withMetadata(playground).withAssistantId(null));
+        store.save(run("run_p1", threadA, RunStatus.COMPLETED).withMetadata(playground).withModel("updated"));
+
+        RunStore reopened = reopen();
+        assertThat(reopened.bySource("playground", null, false, null, 10)).extracting(Run::id).containsExactly("run_p3", "run_p2", "run_p1");
+        assertThat(reopened.bySource("playground", "asst_1", false, null, 10)).extracting(Run::id).containsExactly("run_p1");
+        assertThat(reopened.bySource("playground", null, true, null, 10)).extracting(Run::id).containsExactly("run_p3");
+        assertThat(reopened.bySource("playground", null, false, null, 2)).extracting(Run::id).containsExactly("run_p3", "run_p2");
+        assertThat(reopened.bySource("playground", null, false, "run_p2", 10)).extracting(Run::id).containsExactly("run_p1");
+        assertThat(reopened.bySource("other", null, false, null, 10)).isEmpty();
+    }
+
+    @Test
     void indexesByThreadInCreationOrderAndFindsTheActiveRun() {
         store.save(run("run_1", threadA, RunStatus.COMPLETED));
         store.save(run("run_2", threadA, RunStatus.REQUIRES_ACTION));

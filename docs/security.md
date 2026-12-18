@@ -48,7 +48,7 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 - [ ] With PostgreSQL, change the default `agent` password and keep the database on a private network. Outside it, use `?sslmode=require`.
 - [ ] With Telegram channels, set `AGENT_SECRETS_KEY` (the content of `secrets.key`) and keep it outside the data directory and its backups. Without it, the generated key sits next to the data.
 - [ ] On channels, set the required group if the bot is not meant for the public.
-- [ ] If you do not use [tool flows](guide/tool-flows.md), set `AGENT_FLOWS_ENABLED=false`. If you do, limit the server's network to what the flows must call, keep only the necessary internal hosts in `AGENT_FLOWS_ALLOWED_HOSTS`, and use a user that can only `SELECT` in the Postgres connections.
+- [ ] If you do not use [tool flows](guide/tool-flows.md), set `AGENT_FLOWS_ENABLED=false`. If you do, limit the server's network to what the flows must call, keep only the necessary internal hosts in `AGENT_FLOWS_ALLOWED_HOSTS`, and use, in the Postgres connections, a user that can only `SELECT` from the tables the flows need: the run's Databases tab shows anyone with a key everything that user can read.
 - [ ] Set a spending limit on the model provider's account.
 - [ ] Rate-limit requests at the proxy if the API is public.
 
@@ -146,7 +146,14 @@ A [tool flow](guide/tool-flows.md) is a tool the server runs, with nodes that ca
 - **Environment variables:** `{{env.NAME}}` only reads the variables listed in `AGENT_FLOWS_ENV`. A flow that names another one is refused on save, so `DATABASE_URL` and the keys cannot be read.
 - **Limits:** 30 s per execution, 200 nodes, `msg` up to 1 MB and 20 executions at the same time. Loops stop at the node limit.
 - **Repetition:** the same tool call never runs twice. A channel **Retry** or a new run is another call, so a flow that creates something may create it again; use idempotency keys in the API it calls.
-- **Export:** the exported file carries connections only by id, name and type, without host, user or secret.
+- **Export:** for each connection used, the exported file carries what recreates it (host, port, database, user, SSL; or base URL, authentication type, user or header name, and headers), never the password, token or authentication header value. Host and user are not secrets, but they show the infrastructure: treat the file as internal. On import, a missing connection is created only with the secret typed at that moment. Plain headers go into the file: a secret belongs in **Authentication**, not in a header.
+- **Table viewer** (Databases tab of the run workspace, routes `/flow-connections/{id}/schemas` and `/query`):
+  - Read-only in three layers: the editor accepts **one** `SELECT`, `WITH`, `TABLE`, `VALUES`, `EXPLAIN` or `SHOW` statement (the driver splits the text at `;`, so a `COMMIT` in the middle would end the transaction; a second statement is therefore refused before it reaches the database), everything runs in a `READ ONLY` transaction, and the viewer pool's session has `default_transaction_read_only = on`.
+  - In the grid, schema, table and column names come from the catalog and are quoted; filter values go as parameters. An unknown name answers 404.
+  - **A pool separate** from the nodes' pool, with one connection per database connection. After each SQL from the editor, `DISCARD ALL` runs, so a `SET search_path` or `SET ROLE` there does not reach the next query or the flows.
+  - Same limits as the node: `statement_timeout`, 1,000 rows, cells cut at 10,000 characters and the response limited to `AGENT_FLOWS_MAX_MSG_BYTES`.
+  - The connection rules also apply: the server's database is refused and there is no address blocking for Postgres. **Whoever has an API key reads what the connection's user reads**, so use a role that only reads what the flows need.
+  - Each read is a `db_query` event with the connection, the table, the number of rows and the duration, **without the SQL, the filter values or the data**.
 - **Audit:** each call is a `tool_call` with `outcome: "flow"`, and creating, changing and deleting flows and connections is recorded, without arguments or results.
 
 ### Telegram

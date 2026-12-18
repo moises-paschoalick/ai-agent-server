@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   argumentsOf, canConnect, debugEntries, exportFileName, exportFlow, importFlow, citedNode, danglingEdges, declaredNames, flowState, flowsOf, newDraft, newNodeId, outputCount, publishedCount,
-  looseText, looseValue, schemaOf, stepStates, testArguments, toCanvas, toDraft, travelledEdges, withFunction, withoutFunction, withoutRule,
+  looseText, looseValue, schemaOf, stepStates, testArguments, toCanvas, toDraft, travelledEdges, withFunction, withoutFunction, withoutRule, flowToolStates,
 } from './flows';
 import type { FlowConnection, FlowDraft, FlowStep, FlowView } from '../types';
 import type { EditorNode, FlowNode } from './flows';
@@ -32,7 +32,7 @@ const step = (node_id: string, port: string | null, error: string | null = null)
   ({ node_id, node_type: 'x', port, input: { in: node_id }, output: { out: node_id }, duration_ms: 1, error });
 
 const view = (over: Partial<FlowView>): FlowView => ({
-  ...draft, id: 'flw_1', status: 'published', published_version: 1, tool_name: 'consultar_pedido', draft_changed: false, versions: [],
+  ...draft, id: 'flw_1', status: 'published', published_version: 1, tool_name: 'consultar_pedido', declared_name: 'consultar_pedido', draft_changed: false, versions: [],
   last_test_arguments: null, created_at: 1, updated_at: 1, ...over,
 });
 
@@ -132,19 +132,32 @@ describe('flows', () => {
   it('lists the flows of an assistant with their state', () => {
     const tools = [{ type: 'function', function: { name: 'consultar_pedido' } }, { type: 'code_interpreter' }];
     expect(declaredNames(tools)).toEqual(['consultar_pedido']);
-    const flows = [view({}), view({ id: 'flw_2', tool_name: null, status: 'draft', trigger: { ...draft.trigger, name: 'outra' } }),
-      view({ id: 'flw_3', draft_changed: true, tool_name: 'abrir_chamado', trigger: { ...draft.trigger, name: 'abrir_chamado' } })];
+    const flows = [view({}), view({ id: 'flw_2', tool_name: null, declared_name: 'outra', status: 'draft', trigger: { ...draft.trigger, name: 'outra' } }),
+      view({ id: 'flw_3', draft_changed: true, tool_name: 'abrir_chamado', declared_name: 'abrir_chamado', trigger: { ...draft.trigger, name: 'abrir_chamado' } })];
     expect(flowsOf(flows, ['consultar_pedido', 'abrir_chamado']).map((f) => f.id)).toEqual(['flw_1', 'flw_3']);
     expect(publishedCount(flows, ['consultar_pedido', 'abrir_chamado'])).toBe(2);
     expect(publishedCount(flows, [])).toBe(0);
     expect(flows.map(flowState)).toEqual(['published', 'not published', 'draft changes']);
   });
 
+  it('names the flows an assistant can declare, a published flow winning over a draft', () => {
+    const states = flowToolStates([
+      view({}),
+      view({ id: 'flw_2', tool_name: null, status: 'draft', declared_name: 'consultar_pedido', trigger: { ...draft.trigger, name: 'consultar_pedido' } }),
+      view({ id: 'flw_3', tool_name: null, status: 'draft', declared_name: 'antigo', trigger: { ...draft.trigger, name: 'renomeado' } }),
+      view({ id: 'flw_4', tool_name: null, status: 'draft', declared_name: null, trigger: { ...draft.trigger, name: 'rascunho' } }),
+    ]);
+    expect(states).toEqual({ consultar_pedido: { state: 'published', flowId: 'flw_1' }, antigo: { state: 'not published', flowId: 'flw_3' },
+      rascunho: { state: 'not published', flowId: 'flw_4' } });
+  });
+
   it('declares the function in the assistant once, and removes it', () => {
     const tools = [{ type: 'function', function: { name: 'get_weather' } }];
-    const added = withFunction(tools, draft.trigger)!;
-    expect(added[1]).toEqual({ type: 'function', function: { name: 'consultar_pedido', description: 'Looks up an order', parameters: draft.trigger.parameters } });
-    expect(withFunction(added, draft.trigger)).toBeNull();
+    const added = withFunction(tools, draft.trigger.name)!;
+    // Only the name: the server writes the flow's description and arguments
+    expect(added[1]).toEqual({ type: 'function', function: { name: 'consultar_pedido' } });
+    expect(withFunction(added, 'consultar_pedido')).toBeNull();
+    expect(withFunction(tools, '')).toBeNull();
     expect(withoutFunction(added, 'consultar_pedido')).toEqual(tools);
   });
 
@@ -195,7 +208,7 @@ describe('flows', () => {
     const file = exportFlow(withConn, [conn('fconn_a', 'Orders API', 'http'), conn('fconn_b', 'Shop', 'postgres'), conn('fconn_c', 'Other', 'http')],
       new Date('2026-12-14T00:00:00Z'));
     expect(file).toMatchObject({ format: 'agent-server.flow', version: 1, exported_at: '2026-12-14T00:00:00.000Z' });
-    expect(file.connections).toEqual([{ id: 'fconn_a', name: 'Orders API', type: 'http' }, { id: 'fconn_b', name: 'Shop', type: 'postgres' }]);
+    expect(file.connections.map((c) => [c.id, c.name, c.type])).toEqual([['fconn_a', 'Orders API', 'http'], ['fconn_b', 'Shop', 'postgres']]);
     expect(JSON.stringify(file)).not.toContain('secret');
     expect(exportFileName(withConn)).toBe('consultar_pedido.flow.json');
 
@@ -203,11 +216,43 @@ describe('flows', () => {
     const { draft: back, missing } = importFlow(JSON.parse(JSON.stringify(file)), [conn('fconn_x', 'orders api', 'http'), conn('fconn_y', 'Shop', 'http')]);
     expect(back.nodes[0].config).toEqual({ connection: 'fconn_x', path: '/orders/{{msg.payload.id}}' });
     expect(back.nodes[1].config.connection).toBe('fconn_b');
-    expect(missing).toEqual(['Postgres connection "Shop" (node pg_1)']);
+    expect(missing).toEqual([{ ref: 'fconn_b', name: 'Shop', type: 'postgres', exported: file.connections[1], nodes: ['pg_1'] }]);
+
+    // Chosen for the import: the missing one becomes the local connection picked or created
+    const chosen = importFlow(file, [conn('fconn_x', 'orders api', 'http'), conn('fconn_z', 'Produção', 'postgres')], { fconn_b: 'fconn_z' });
+    expect(chosen.missing).toEqual([]);
+    expect(chosen.draft.nodes[1].config.connection).toBe('fconn_z');
     expect({ ...back, nodes: [] }).toEqual({ ...withConn, nodes: [] });
 
     // The same server keeps the ids
     expect(importFlow(file, [conn('fconn_a', 'Orders API', 'http'), conn('fconn_b', 'Shop', 'postgres')]).draft).toEqual(withConn);
+  });
+
+  it('exports what recreates a connection, never its secret', () => {
+    const pg = { id: 'fconn_pg', name: 'Loja', type: 'postgres', secret_set: true, http: null,
+      postgres: { host: 'db.shop.test', port: 6543, database: 'loja', username: 'leitor', ssl_mode: 'require', provider: 'supabase', transaction_pooler: true, secret_set: true },
+    } as unknown as FlowConnection;
+    const api = { id: 'fconn_api', name: 'Orders', type: 'http', secret_set: true, postgres: null,
+      http: { base_url: 'https://api.shop.test', auth: { type: 'header', username: null, header_name: 'X-Api-Key', secret_set: true }, headers: { Accept: 'application/json' } },
+    } as unknown as FlowConnection;
+    const used: FlowDraft = { ...draft, nodes: [
+      { id: 'pg_1', type: 'postgres', config: { connection: 'fconn_pg', sql: 'select 1' } },
+      { id: 'http_1', type: 'http-request', config: { connection: 'fconn_api', path: '/x' } },
+    ] };
+    const file = exportFlow(used, [pg, api]);
+    expect(file.connections).toEqual([
+      { id: 'fconn_pg', name: 'Loja', type: 'postgres',
+        postgres: { host: 'db.shop.test', port: 6543, database: 'loja', username: 'leitor', ssl_mode: 'require', provider: 'supabase', transaction_pooler: true } },
+      { id: 'fconn_api', name: 'Orders', type: 'http',
+        http: { base_url: 'https://api.shop.test', auth: { type: 'header', username: null, header_name: 'X-Api-Key' }, headers: { Accept: 'application/json' } } },
+    ]);
+    expect(JSON.stringify(file)).not.toMatch(/secret|password/);
+
+    // A file of before names only id, name and type; two nodes on the same connection make one entry
+    const old = { format: 'agent-server.flow', version: 1, flow: { ...used, nodes: [used.nodes[0], { ...used.nodes[0], id: 'pg_2' }] },
+      connections: [{ id: 'fconn_pg', name: 'Loja', type: 'postgres' }] };
+    expect(importFlow(old, []).missing).toEqual([{ ref: 'fconn_pg', name: 'Loja', type: 'postgres',
+      exported: { id: 'fconn_pg', name: 'Loja', type: 'postgres' }, nodes: ['pg_1', 'pg_2'] }]);
   });
 
   it('imports the body of POST /flows, and refuses what is not a flow', () => {

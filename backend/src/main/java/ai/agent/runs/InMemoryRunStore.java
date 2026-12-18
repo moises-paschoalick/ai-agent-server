@@ -15,6 +15,8 @@ public class InMemoryRunStore implements RunStore {
     private final Map<String, Run> runs = new ConcurrentHashMap<>();
     private final Map<String, List<String>> byThread = new ConcurrentHashMap<>();
     private final Map<String, AtomicBoolean> cancelFlags = new ConcurrentHashMap<>();
+    /** Ids in creation order. */
+    private final List<String> order = new ArrayList<>();
 
     @Override
     public void save(Run run) {
@@ -24,6 +26,9 @@ public class InMemoryRunStore implements RunStore {
                 ids.add(run.id());
             }
             cancelFlags.put(run.id(), new AtomicBoolean());
+            synchronized (order) {
+                order.add(run.id());
+            }
         }
     }
 
@@ -43,6 +48,15 @@ public class InMemoryRunStore implements RunStore {
     @Override
     public List<Run> all() {
         return List.copyOf(runs.values());
+    }
+
+    @Override
+    public List<Run> bySource(String source, String assistantId, boolean withoutAssistant, String beforeRunId, int limit) {
+        List<Run> oldestFirst;
+        synchronized (order) {
+            oldestFirst = order.stream().map(runs::get).toList();
+        }
+        return RunStore.newestFirst(oldestFirst, source, assistantId, withoutAssistant, beforeRunId, limit);
     }
 
     @Override
