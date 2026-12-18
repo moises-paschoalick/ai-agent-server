@@ -42,7 +42,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 020 | [Áudio e imagem nos canais](020-midia-nos-canais.md) | `channel-media` | 019 | 5 d | ✅ arquivada em 2026-12-06 (teste com bot real pendente) |
 | 021 | [Áudio e PDF no chat](021-arquivos-no-chat.md) | `chat-files` | 020 | 7 d | ✅ arquivada em 2026-12-06 (teste com bot real pendente) |
 | 022 | [Thread do contato no canal](022-thread-do-contato.md) | `contact-thread` | 021 | 2,5 d | ✅ arquivada em 2026-12-07 (falta o teste com bot real) |
-| 023 | [Flows de tools](023-tool-calling-edit-flow.md) | `tool-flows` (a criar) | 022 | a estimar | 💡 ideia, sem proposta |
+| 023 | [Flows de tools](023-tool-calling-edit-flow.md) | `tool-flows` | 022 | — | ✅ arquivada em 2026-12-15 (smoke HTTP pelo bot pendente; Function e contexto do fluxo ficam para depois) |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 

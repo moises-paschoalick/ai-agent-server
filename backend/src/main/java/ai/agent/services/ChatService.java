@@ -145,7 +145,7 @@ public class ChatService {
         AssistantToolPolicy.ExecutionTools executionTools = toolPolicy.resolve(assistant.tools());
         return new RunConfig(assistant.instructions(), assistant.model(), executionTools.clientTools(),
                 new CallOptions(assistant.temperature(), assistant.topP(), null, false), executionTools.systemTools(),
-                executionTools.internalTools());
+                executionTools.internalTools(), executionTools.flowTools());
     }
 
     private ChatReply toolResultLocked(ToolResultRequest request, Stream stream) {

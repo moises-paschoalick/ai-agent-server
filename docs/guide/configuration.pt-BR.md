@@ -83,8 +83,12 @@ agent.llm.aliases.fast.temperature=0.2
 | `DATABASE_URL` | (vazio) | PostgreSQL para `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (como a Railway fornece) ou `jdbc:postgresql://...`; a senha nunca vai para o log |
 | `AGENT_AUDIT_RETENTION` | `90d` | eventos de auditoria mais antigos que isso são apagados uma vez por dia |
 | `AGENT_DATA_DIR` | `./data` | pasta de `tools.json`, `assistants.json` e `channels.json` e das chaves geradas `playground.key` e `secrets.key` (todos ignorados pelo git); com `postgres`, os arquivos JSON só são lidos na primeira importação. Um backup da pasta leva as chaves junto dos tokens cifrados |
-| `AGENT_SECRETS_KEY` | (vazio) | cifra os tokens dos bots do Telegram: 32 bytes em base64. Vazia = uma chave gerada com o primeiro [canal](telegram.pt-BR.md) em `secrets.key`, no diretório de dados |
+| `AGENT_SECRETS_KEY` | (vazio) | cifra os tokens dos bots do Telegram e os segredos das [conexões dos fluxos](tool-flows.pt-BR.md): 32 bytes em base64. Vazia = uma chave gerada com o primeiro [canal](telegram.pt-BR.md) em `secrets.key`, no diretório de dados |
 | `AGENT_CHANNELS_RETENTION` | `30d` | mensagens de canal encerradas há mais tempo que isso são apagadas uma vez por dia; as threads ficam |
+| `AGENT_FLOWS_ENABLED` | `true` | [fluxos de tools](tool-flows.pt-BR.md); `false` = `/flows` e `/flow-connections` respondem 404 e nenhum fluxo é oferecido ao modelo |
+| `AGENT_FLOWS_ALLOWED_HOSTS` | (vazio) | hosts que o nó HTTP de um fluxo pode chamar mesmo em endereços privados ou de loopback, separados por vírgula (nomes ou IPs exatos) |
+| `AGENT_FLOWS_ENV` | (vazio) | variáveis de ambiente que os fluxos podem ler como `{{env.NOME}}`, separadas por vírgula |
+| `AGENT_FLOWS_EXECUTION_RETENTION` | `30d` | execuções de fluxo mais antigas que isso são apagadas uma vez por dia; os outros limites em [Fluxos de tools](tool-flows.pt-BR.md#limites) |
 | `AGENT_CHANNELS_MAX_AUDIO` | `10m` | áudios mais longos enviados a um canal são recusados sem chamar o modelo |
 | `AGENT_TIMEZONE` | `America/Sao_Paulo` | fuso horário das tools de sistema de data e hora |
 | `AGENT_SYSTEM_TOOLS_MODE` | `all` | tools de sistema nas execuções com assistant: `all` = todas; `declared` = só as que o assistant declara (veja [Tools de sistema](sync-api.pt-BR.md#tools-de-sistema)) |

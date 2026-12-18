@@ -8,6 +8,8 @@ import ChannelEditor, { ChannelSection } from './ChannelEditor';
 import ChannelFlow from './ChannelFlow';
 import ChannelMessages from './ChannelMessages';
 import StatusBadge from './StatusBadge';
+import FlowEditor from './flows/FlowEditor';
+import { useAssistantFlows } from '../hooks/useAssistantFlows';
 
 interface ChannelsViewProps {
   assistants: AssistantSummary[];
@@ -36,11 +38,18 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
   const [messageId, setMessageId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ section: ChannelSection; channel: Channel | null } | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  /** The flow open in the editor: an id, or 'new'. */
+  const [openFlow, setOpenFlow] = useState<string | null>(null);
   // An answer that was requested before the last change or selection is old news
   const version = useRef(0);
 
   const channel = channels?.find((c) => c.id === selectedId) ?? channels?.[0] ?? null;
   const message = messages.items.find((m) => m.id === messageId) ?? null;
+  const flows = useAssistantFlows(channel?.assistant_id ?? null);
+  const assistantName = (c: Channel) => {
+    const a = assistants.find((x) => x.id === c.assistant_id);
+    return a ? a.name ?? '(unnamed)' : null;
+  };
 
   const refresh = async () => {
     const started = version.current;
@@ -147,6 +156,24 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
     await refresh();
   };
 
+  if (openFlow && channel) {
+    return (
+      <FlowEditor
+        key={openFlow}
+        flowId={openFlow === 'new' ? null : openFlow}
+        channel={channel}
+        assistantName={assistantName(channel)}
+        onBack={() => {
+          setOpenFlow(null);
+          flows.reload();
+          setEditor({ section: 'run', channel });
+        }}
+        onChanged={flows.reload}
+        onOpenThread={onOpenThread}
+      />
+    );
+  }
+
   return (
     <div className="flex-1 flex min-w-0 text-gray-200">
       <aside className="w-72 shrink-0 flex flex-col bg-[#171717] border-r border-[#2d2d2d]">
@@ -209,8 +236,9 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
               <ChannelFlow
                 key={channel.id}
                 channel={channel}
-                assistantName={assistants.find((a) => a.id === channel.assistant_id) ? assistants.find((a) => a.id === channel.assistant_id)!.name ?? '(unnamed)' : null}
+                assistantName={assistantName(channel)}
                 message={message}
+                flowCount={flows.enabled ? flows.count : null}
                 onConfigure={(section) => setEditor({ section, channel })}
               />
             </section>
@@ -250,9 +278,15 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
         models={models}
         onClose={() => setEditor(null)}
         onOpenThread={onOpenThread}
+        flows={flows}
+        onOpenFlow={(id) => {
+          setEditor(null);
+          setOpenFlow(id ?? 'new');
+        }}
         onSaved={(saved) => {
           setEditor(null);
           replaceChannel(saved);
+          flows.reload();
           if (saved.id !== channel?.id) select(saved.id);
         }}
       />

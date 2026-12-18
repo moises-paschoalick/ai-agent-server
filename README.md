@@ -84,6 +84,8 @@ No public address or webhook is needed. Each contact has their own thread, and y
 
 More in [Telegram channels](docs/guide/telegram.md).
 
+**Tool flows:** in **2. Run**, a flow turns a tool into nodes the server runs itself (HTTP request, Postgres, Switch, Set), so the model gets API and database data with no `requires_action`. See [Tool flows](docs/guide/tool-flows.md).
+
 ## API
 
 Every route but `/health` takes `Authorization: Bearer <one of AGENT_API_KEYS>`.
@@ -183,6 +185,7 @@ Railway, PostgreSQL and scaling: [Deployment](docs/deployment.md).
 | [Configuration](docs/guide/configuration.md) | variables, providers, models, storage, audit trail, authentication |
 | [Running and deploying](docs/guide/running.md) | local run, playground, Docker, Node-RED network, Railway |
 | [Telegram channels](docs/guide/telegram.md) | setup, threads, audio, images and PDF, moving a bot from Node-RED |
+| [Tool flows](docs/guide/tool-flows.md) | tools the server runs: HTTP and Postgres nodes, connections, publishing, executions, limits, coming from Node-RED |
 | [Sync API](docs/guide/sync-api.md) | `/chat`, streaming, files, tools, errors |
 | [`/v1` API](docs/guide/assistants-api.md) | routes, migration, runs, differences from OpenAI |
 | [API reference](docs/collection/) | OpenAPI file and Postman collection |

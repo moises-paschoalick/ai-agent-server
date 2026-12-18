@@ -66,12 +66,14 @@ interface ChannelFlowProps {
   assistantName: string | null;
   /** Message whose path is shown. */
   message: ChannelMessage | null;
+  /** Published flows the assistant declares; null hides the line. */
+  flowCount: number | null;
   onConfigure: (step: Step) => void;
 }
 
 /** The three steps of a channel. The structure is fixed: only panning and zooming. */
-const ChannelFlow: React.FC<ChannelFlowProps> = ({ channel, assistantName, message, onConfigure }) => {
-  const { nodes, edges } = useMemo(() => toFlow(channel, assistantName, message), [channel, assistantName, message]);
+const ChannelFlow: React.FC<ChannelFlowProps> = ({ channel, assistantName, message, flowCount, onConfigure }) => {
+  const { nodes, edges } = useMemo(() => toFlow(channel, assistantName, message, flowCount), [channel, assistantName, message, flowCount]);
   return (
     <ConfigureContext.Provider value={onConfigure}>
       <ReactFlow

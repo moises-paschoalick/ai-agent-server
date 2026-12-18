@@ -35,7 +35,8 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 - **Whoever opens the playground has full access**, because its proxy adds the key. Without `FRONTEND_USER` and `FRONTEND_PASSWORD`, reaching the port is enough.
 - There are no users or access levels: any key can do everything.
 - Telegram bots answer anyone, unless the channel requires a group.
-- Bot tokens are encrypted. Conversations, prompts and files are not.
+- Bot tokens and the secrets of flow connections are encrypted. Conversations, prompts and files are not.
+- **Tool flows call APIs and databases from the server**, and any key can create flows. The HTTP node blocks internal addresses; set `AGENT_FLOWS_ENABLED=false` if you do not use flows.
 - The server has no HTTPS and no rate limiting of its own. Both are left to the proxy or the platform.
 
 ## Before exposing the server
@@ -47,6 +48,7 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 - [ ] With PostgreSQL, change the default `agent` password and keep the database on a private network. Outside it, use `?sslmode=require`.
 - [ ] With Telegram channels, set `AGENT_SECRETS_KEY` (the content of `secrets.key`) and keep it outside the data directory and its backups. Without it, the generated key sits next to the data.
 - [ ] On channels, set the required group if the bot is not meant for the public.
+- [ ] If you do not use [tool flows](guide/tool-flows.md), set `AGENT_FLOWS_ENABLED=false`. If you do, limit the server's network to what the flows must call, keep only the necessary internal hosts in `AGENT_FLOWS_ALLOWED_HOSTS`, and use a user that can only `SELECT` in the Postgres connections.
 - [ ] Set a spending limit on the model provider's account.
 - [ ] Rate-limit requests at the proxy if the API is public.
 
@@ -58,13 +60,13 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 | `AGENT_API_KEYS` | external clients (SDK, n8n, Node-RED) | backend and clients | full API access: change the key and restart |
 | `AGENT_API_KEY` or `playground.key` | the playground's proxy | backend and proxy, never the browser | full API access: change the key (or delete `playground.key`) and restart both |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | opening the playground | proxy and people | full access through the playground: change it and restart |
-| `AGENT_SECRETS_KEY` or `secrets.key` | encrypting the bot tokens | backend | only useful together with the data: see below |
+| `AGENT_SECRETS_KEY` or `secrets.key` | encrypting the bot tokens and the secrets of flow connections | backend | only useful together with the data: see below |
 | `DATABASE_URL` | PostgreSQL | backend | read and write access to everything: change the database password |
 
 - **Playground key:** without `AGENT_API_KEY`, the backend generates it once in `playground.key`, in the data directory (in Compose, on a volume the frontend mounts read-only). **In the single image**, it is generated at every start. Frontend and backend in separate services, with no shared disk, need the same `AGENT_API_KEY` on both.
 - **Secrets key:** without `AGENT_SECRETS_KEY`, it is generated in `secrets.key` with the first channel. Generated files have `600` permissions, are ignored by Git, and their value never goes to the log.
 - **Rotating a client key without downtime:** add the new one to `AGENT_API_KEYS`, restart, update the client, remove the old one and restart again.
-- **Changing `AGENT_SECRETS_KEY`:** there is no rotation. With another key, each bot's token has to be typed again.
+- **Changing `AGENT_SECRETS_KEY`:** there is no rotation. With another key, each bot's token and each flow connection's secret have to be typed again.
 - **Leaked bot token:** create another one in @BotFather, disable the channel, save the new token and enable it.
 - **Never commit keys.** `.env` is ignored by Git and does not go into the images.
 
@@ -119,7 +121,33 @@ Files come from anyone, including through Telegram.
 
 - **System tools** only do math and handle dates and time zones. They do not touch files, the network or commands.
 - **Client tools** are run by the client. The server only forwards the model's request.
+- **Tool flows** are run by the server: see below.
 - **Cost limits:** 10 tool rounds per message (`AGENT_MAX_TOOL_ROUNDS`) and 2 generated images per message (`AGENT_IMAGE_MAX_PER_MESSAGE`). Image generation is off by default.
+
+### Tool flows
+
+A [tool flow](guide/tool-flows.md) is a tool the server runs, with nodes that call APIs (HTTP request) and PostgreSQL databases. It is the first part of the server where **the destination of a network call comes from whoever uses the API**, so it has protections of its own.
+
+- **Who creates them:** any API key (see [R7](#r7-every-key-is-an-admin)). A flow reaches whatever the server reaches on the network.
+- **Turning them off:** with `AGENT_FLOWS_ENABLED=false`, `/flows` and `/flow-connections` answer 404, and no flow is offered to the model or run.
+- **Blocked addresses (SSRF) in the HTTP node:**
+  - The host is resolved and refused if any address is loopback, private network (`10/8`, `172.16/12`, `192.168/16`, `fc00::/7`), link-local (including `169.254.169.254`, the cloud metadata, and `fe80::/10`), `100.64/10`, multicast, any-local, or an IPv4 mapped to IPv6 of one of these.
+  - The connection is opened **to the same address that was checked**, so changing the DNS between the check and the call (DNS rebinding) does not work. A URL with a literal IP goes through the same check.
+  - Only `http` and `https`. Redirects are followed only on `GET` and `HEAD`, up to 5, and each destination is checked again. The system proxy is not used.
+  - Exceptions only through `AGENT_FLOWS_ALLOWED_HOSTS`, with exact names or IPs, no wildcards or ranges.
+  - The response is read up to 1 MB (`AGENT_FLOWS_HTTP_MAX_BYTES`), with a 10 s timeout.
+- **Postgres node:**
+  - The SQL is fixed in the node, and values from `msg` only go in as parameters (`:name`). SQL containing `{{` is refused on save, so the model does not write SQL.
+  - **Read-only by default**, in a `READ ONLY` transaction. Every command has a `statement_timeout` (5 s) and returns at most 1,000 rows.
+  - **The server's own database is protected:** a connection with the same host, port and database as `DATABASE_URL` is refused on save and on run. Another database on the same PostgreSQL server is accepted, so give Agent Server a database user with no access to the other databases.
+  - **There is no address blocking for Postgres**, on purpose: the main case is a database on the client's private network. The host comes only from the connection, never from an expression.
+- **Connection secrets** (token, Basic password, header value, database password): encrypted like the bot tokens, bound to the connection id. The API and the screen only show `secret_set`. The secret is decrypted only at call time and never goes into `msg`.
+- **Execution details:** each step stores its input and output, cut at 64 KB, with the connection secrets replaced by `***` before saving. Executions are deleted after 30 days (`AGENT_FLOWS_EXECUTION_RETENTION`) and together with the thread. **They may contain personal data** returned by the APIs and databases.
+- **Environment variables:** `{{env.NAME}}` only reads the variables listed in `AGENT_FLOWS_ENV`. A flow that names another one is refused on save, so `DATABASE_URL` and the keys cannot be read.
+- **Limits:** 30 s per execution, 200 nodes, `msg` up to 1 MB and 20 executions at the same time. Loops stop at the node limit.
+- **Repetition:** the same tool call never runs twice. A channel **Retry** or a new run is another call, so a flow that creates something may create it again; use idempotency keys in the API it calls.
+- **Export:** the exported file carries connections only by id, name and type, without host, user or secret.
+- **Audit:** each call is a `tool_call` with `outcome: "flow"`, and creating, changing and deleting flows and connections is recorded, without arguments or results.
 
 ### Telegram
 
@@ -151,10 +179,12 @@ Files come from anyone, including through Telegram.
 | --- | --- | --- | --- |
 | Assistants and tools | files in the data directory | database | no |
 | Bot tokens | `channels.json` | database | **yes** |
+| Flows and flow connections | `flows.json` and `flow-connections.json` | database | only the connection secrets |
+| Flow executions | last 500, in memory | database, for 30 days (`AGENT_FLOWS_EXECUTION_RETENTION`) | no; secrets replaced by `***` |
 | Conversations, runs and files | memory, until restart | database | no |
 | Audit and costs | last 1,000 events, in memory | database, for 90 days (`AGENT_AUDIT_RETENTION`) | no |
 
-- **Model providers:** messages, instructions, tool results and files that need a model are sent to the chosen provider. Its retention rules apply.
+- **Model providers:** messages, instructions, tool results and files that need a model are sent to the chosen provider. Its retention rules apply. **A flow's result also goes to the provider:** return in the Tool output only the fields the answer needs.
 - **Retention:** channel messages are deleted after 30 days (`AGENT_CHANNELS_RETENTION`), but **threads stay until someone deletes them**.
 - **Channel files:** are kept only with **Keep the files received** on.
 - **Backups:** contain prompts and, with PostgreSQL, conversations. Protect them like the original data.
@@ -230,11 +260,11 @@ Each risk says what it is, when it happens and what to do until it is fixed. The
 
 ### R7. Every key is an admin
 
-**What it is:** there are no access levels. A key handed to a client, like an n8n automation, can also read the audit and the costs (`GET /usage/costs`), change the global prompt, delete assistants and change channels and tools.
+**What it is:** there are no access levels. A key handed to a client, like an n8n automation, can also read the audit and the costs (`GET /usage/costs`), change the global prompt, delete assistants and change channels and tools. **It can also create tool flows**, which call APIs and databases from the server: internal addresses are blocked over HTTP, but a Postgres database the server can reach may be queried with a password that person knows.
 
 **When it matters:** when you hand a key to another person, system or company. If only you use the server, the risk is small.
 
-**What to do today:** a separate install for each client that must not see the others' data.
+**What to do today:** a separate install for each client that must not see the others' data, and `AGENT_FLOWS_ENABLED=false` when a key goes to a third party and flows are not used.
 
 ### R8. Prompt injection
 
@@ -242,7 +272,7 @@ Each risk says what it is, when it happens and what to do until it is fixed. The
 
 **Why there is no complete fix:** it is a limitation of language models, not of this server.
 
-**What to do:** do not put secrets in the assistant's instructions; validate arguments and permissions in whoever runs each tool, never trusting the model alone; keep the required group on channels.
+**What to do:** do not put secrets in the assistant's instructions; validate arguments and permissions in whoever runs each tool, never trusting the model alone; keep the required group on channels. In flows, the model only chooses the arguments, so **never use an argument to decide whose data it is** (like a tax ID or account id in a query): one contact could ask for another's data. Keep the Postgres nodes read-only and the databases with restricted users.
 
 ### R9. Small configuration gaps
 
@@ -393,6 +423,7 @@ Without a password, anyone on the same network who reaches the port can use the 
 | File limits | `media/FileInput`, `media/MediaReader`, `media/PdfReader`, `media/PdfInflationLimit`, `memory/ImageInputs` |
 | Audit and costs | `backend/src/main/java/ai/agent/audit/`, `backend/src/main/java/ai/agent/costs/` |
 | Telegram access | `channels/GroupAccess`, `channels/ChannelService` |
+| Tool flows | `flows/AddressGuard`, `flows/GuardedDnsResolver`, `flows/HttpRequestNode` (SSRF); `flows/PostgresNode`, `flows/ServerDatabase` (database); `flows/ExecutionSecrets` (masking); `flows/FlowConnectionService` (secrets) |
 | Proxy and basic auth | `frontend/nginx.conf.template`, `frontend/docker/15-basic-auth.sh`, `frontend/vite.config.ts`, `docker/single/` |
 | Requirements | `openspec/specs/api-auth/spec.md`, `openspec/specs/audit-log/spec.md` |
 

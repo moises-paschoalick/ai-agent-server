@@ -22,8 +22,10 @@ Everything about the API collections of this project in one file: what each file
 - [14. Messages (/v1)](#14-messages-v1)
 - [15. Runs (/v1)](#15-runs-v1)
 - [16. Channels](#16-channels)
-- [17. Audit](#17-audit)
-- [18. Node-RED E2E flows (local)](#18-node-red-e2e-flows-local)
+- [17. Tool flows](#17-tool-flows)
+- [18. Flow connections](#18-flow-connections)
+- [19. Audit](#19-audit)
+- [20. Node-RED E2E flows (local)](#20-node-red-e2e-flows-local)
 
 ## 1. Files
 
@@ -86,10 +88,12 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 7. **Threads (/v1)**: Create thread → Get thread → Update thread
 8. **Messages (/v1)**: Add message → List messages → Get message
 9. **Runs (/v1)**: Create run → Get run (poll) → Submit tool outputs → List runs → Create thread and run → Cancel run
-10. **Audit**: List audit events → Usage costs
-11. **Cleanup**: Delete thread → Delete assistant → Delete tool
-12. **Channels**: Create channel → List channels → Get channel → Update channel → Activate channel → List channel contacts → Choose contact thread → List channel messages → Cancel channel message → Try channel message again → Deactivate channel → Delete channel
-13. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
+10. **Tool flows**: Create flow → List flows → Get flow → Update flow → Test flow → Publish flow → List flow executions → Get flow execution → Unpublish flow → Delete flow
+11. **Audit**: List audit events → Usage costs
+12. **Cleanup**: Delete thread → Delete assistant → Delete tool
+13. **Channels**: Create channel → List channels → Get channel → Update channel → Activate channel → List channel contacts → Choose contact thread → List channel messages → Cancel channel message → Try channel message again → Deactivate channel → Delete channel
+14. **Flow connections**: Create flow connection → List flow connections → Get flow connection → Update flow connection → Test flow connection → Delete flow connection
+15. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
 
 ### 2.4 Typical flows by hand
 
@@ -260,6 +264,22 @@ models each active provider publishes, discovered from its own API and cached fo
 | Channels | `POST` | `/channels/{channelId}/messages/{channelMessageId}/retry` | Try channel message again |
 | Channels | `POST` | `/channels/{channelId}/deactivate` | Deactivate channel |
 | Channels | `DELETE` | `/channels/{channelId}` | Delete channel |
+| Tool flows | `POST` | `/flows` | Create flow |
+| Tool flows | `GET` | `/flows` | List flows |
+| Tool flows | `GET` | `/flows/{flowId}` | Get flow |
+| Tool flows | `PUT` | `/flows/{flowId}` | Update flow |
+| Tool flows | `POST` | `/flows/{flowId}/test` | Test flow |
+| Tool flows | `POST` | `/flows/{flowId}/publish` | Publish flow |
+| Tool flows | `GET` | `/flows/{flowId}/executions` | List flow executions |
+| Tool flows | `GET` | `/flows/{flowId}/executions/{executionId}` | Get flow execution |
+| Tool flows | `POST` | `/flows/{flowId}/unpublish` | Unpublish flow |
+| Tool flows | `DELETE` | `/flows/{flowId}` | Delete flow |
+| Flow connections | `POST` | `/flow-connections` | Create flow connection |
+| Flow connections | `GET` | `/flow-connections` | List flow connections |
+| Flow connections | `GET` | `/flow-connections/{connectionId}` | Get flow connection |
+| Flow connections | `PUT` | `/flow-connections/{connectionId}` | Update flow connection |
+| Flow connections | `POST` | `/flow-connections/{connectionId}/test` | Test flow connection |
+| Flow connections | `DELETE` | `/flow-connections/{connectionId}` | Delete flow connection |
 | Audit | `GET` | `/audit/events` | List audit events |
 | Audit | `GET` | `/usage/costs` | Usage costs |
 | Node-RED E2E flows (local) | `POST` | `/e2e/orders` | E2E orders flow |
@@ -1345,7 +1365,7 @@ curl -X POST "$BASE_URL/tools/generate" \
 
 `PUT /tools/{name}` · requires `Authorization: Bearer`
 
-Replaces description, parameters and strict of a dynamic tool. System tools cannot be changed.
+Replaces description, parameters and strict of a dynamic tool. System tools and flow tools cannot be changed here (flow tools through `/flows`).
 
 **Path parameters**
 
@@ -1437,7 +1457,7 @@ curl -X PUT "$BASE_URL/tools/get_loyalty_points" \
 
 `DELETE /tools/{name}` · requires `Authorization: Bearer`
 
-Deletes a dynamic tool. System tools cannot be deleted.
+Deletes a dynamic tool. System tools and flow tools cannot be deleted here (unpublish the flow instead).
 
 **Path parameters**
 
@@ -4236,11 +4256,1600 @@ curl -X DELETE "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
 }
 ```
 
-## 17. Audit
+## 17. Tool flows
+
+A tool flow is a tool the server runs itself: when the model calls it, the server runs its nodes (HTTP request,
+Postgres, Switch, Set, Tool output) and gives the result back to the model in the same run, with no
+`requires_action`. Saving changes the draft; publishing freezes it as a new version, puts the tool in the catalog
+(`kind: "flow"`) and runs it for every assistant that declares a `function` with its name. Turned off with
+`AGENT_FLOWS_ENABLED=false`: every route then answers 404. Guide: `docs/guide/tool-flows.md`.
+
+### 17.1 Create flow
+
+`POST /flows` · requires `Authorization: Bearer`
+
+Creates a draft. The whole graph is checked: node configs, wires to existing outputs, connections that exist, `{{env.X}}` only for variables in `AGENT_FLOWS_ENV`, and no `{{` in SQL. A draft does not reserve the tool name.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string |  |  |
+| `trigger` | object | yes |  |
+| `trigger.name` | string | yes | The tool name the model calls: 1 to 64 letters, digits, '_' or '-'. |
+| `trigger.description` | string |  |  |
+| `trigger.parameters` | object |  | JSON Schema of the arguments (type: object). |
+| `trigger.position` | object |  |  |
+| `nodes` | array of object | yes |  |
+| `nodes[].id` | string | yes |  |
+| `nodes[].type` | string | yes | One of: `http-request`, `postgres`, `switch`, `set`, `tool-output`. |
+| `nodes[].config` | object |  | Per type. http-request: method, connection or url, path, headers, body, timeout_seconds. postgres: connection, sql (with :name), params (name → expression), read_only (default true). switch: property, mode (first or all), rules [{op, value, value2}]. set: operations [{op: set\|delete, path, value}]. tool-output: path (default msg.payload). |
+| `nodes[].error_port` | boolean |  | Adds the error output: a failure goes out through it with msg.error. |
+| `nodes[].position` | object |  | {x, y} on the editor canvas; the engine ignores it. |
+| `edges` | array of object | yes |  |
+| `edges[].source` | string | yes | Node id, or trigger. |
+| `edges[].source_port` | string | yes | "0", "1"… (one per output; a Switch has one per rule) or "error". |
+| `edges[].target` | string | yes |  |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flows" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Order lookup",
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ]
+}'
+```
+
+In Postman this request saves `{{flow_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "name": "Order lookup",
+  "status": "draft",
+  "published_version": null,
+  "tool_name": "get_order",
+  "draft_changed": true,
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      },
+      "error_port": false,
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      },
+      "error_port": false,
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ],
+  "versions": [],
+  "last_test_arguments": null,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Node 'http_1' (http-request): needs url, or a connection and path",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 17.2 List flows
+
+`GET /flows` · requires `Authorization: Bearer`
+
+Every flow, without nodes and edges.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flows" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+      "object": "flow",
+      "name": "Order lookup",
+      "status": "draft",
+      "published_version": null,
+      "tool_name": "get_order",
+      "draft_changed": true,
+      "trigger": {
+        "name": "get_order",
+        "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "description": "Order code, like A1001"
+            }
+          },
+          "required": [
+            "order_id"
+          ]
+        },
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        }
+      },
+      "versions": [],
+      "last_test_arguments": null,
+      "created_at": 1794524506,
+      "updated_at": 1794524506
+    }
+  ],
+  "first_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "last_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 17.3 Get flow
+
+`GET /flows/{flowId}` · requires `Authorization: Bearer`
+
+One flow with its draft graph.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "name": "Order lookup",
+  "status": "draft",
+  "published_version": null,
+  "tool_name": "get_order",
+  "draft_changed": true,
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      },
+      "error_port": false,
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      },
+      "error_port": false,
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ],
+  "versions": [],
+  "last_test_arguments": null,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 17.4 Update flow
+
+`PUT /flows/{flowId}` · requires `Authorization: Bearer`
+
+Replaces the draft. The published version keeps running until the next publish.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string |  |  |
+| `trigger` | object | yes |  |
+| `trigger.name` | string | yes | The tool name the model calls: 1 to 64 letters, digits, '_' or '-'. |
+| `trigger.description` | string |  |  |
+| `trigger.parameters` | object |  | JSON Schema of the arguments (type: object). |
+| `trigger.position` | object |  |  |
+| `nodes` | array of object | yes |  |
+| `nodes[].id` | string | yes |  |
+| `nodes[].type` | string | yes | One of: `http-request`, `postgres`, `switch`, `set`, `tool-output`. |
+| `nodes[].config` | object |  | Per type. http-request: method, connection or url, path, headers, body, timeout_seconds. postgres: connection, sql (with :name), params (name → expression), read_only (default true). switch: property, mode (first or all), rules [{op, value, value2}]. set: operations [{op: set\|delete, path, value}]. tool-output: path (default msg.payload). |
+| `nodes[].error_port` | boolean |  | Adds the error output: a failure goes out through it with msg.error. |
+| `nodes[].position` | object |  | {x, y} on the editor canvas; the engine ignores it. |
+| `edges` | array of object | yes |  |
+| `edges[].source` | string | yes | Node id, or trigger. |
+| `edges[].source_port` | string | yes | "0", "1"… (one per output; a Switch has one per rule) or "error". |
+| `edges[].target` | string | yes |  |
+
+**Example request**
+
+```bash
+curl -X PUT "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Order lookup",
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ]
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "name": "Order lookup",
+  "status": "draft",
+  "published_version": null,
+  "tool_name": "get_order",
+  "draft_changed": true,
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      },
+      "error_port": false,
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      },
+      "error_port": false,
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ],
+  "versions": [],
+  "last_test_arguments": null,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Edge 'switch_1':3 -> 'set_1': node 'switch_1' (switch) has no output 3 (outputs 0 to 1)",
+    "code": "invalid_request"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 17.5 Test flow
+
+`POST /flows/{flowId}/test` · requires `Authorization: Bearer`
+
+Runs the draft with these arguments and returns the execution with every step. Kept as the last test arguments, and listed in the executions as `draft`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `arguments` | object |  | The tool arguments, checked against the trigger's schema. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/test" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "arguments": {
+    "order_id": "A1001"
+  }
+}'
+```
+
+In Postman this request saves `{{execution_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
+  "object": "flow_execution",
+  "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "flow_version": "draft",
+  "status": "success",
+  "started_at": 1794524536,
+  "duration_ms": 3,
+  "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}",
+  "steps": [
+    {
+      "node_id": "trigger",
+      "node_type": "tool",
+      "port": "0",
+      "input": null,
+      "output": {
+        "payload": {
+          "order_id": "A1001"
+        }
+      },
+      "duration_ms": 0
+    },
+    {
+      "node_id": "set_1",
+      "node_type": "set",
+      "port": "0",
+      "input": {
+        "payload": {
+          "order_id": "A1001"
+        }
+      },
+      "output": {
+        "payload": {
+          "order_id": "A1001",
+          "status": "shipped"
+        }
+      },
+      "duration_ms": 1
+    },
+    {
+      "node_id": "output_1",
+      "node_type": "tool-output",
+      "port": null,
+      "input": {
+        "payload": {
+          "order_id": "A1001",
+          "status": "shipped"
+        }
+      },
+      "output": {
+        "order_id": "A1001",
+        "status": "shipped"
+      },
+      "duration_ms": 0
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 17.6 Publish flow
+
+`POST /flows/{flowId}/publish` · requires `Authorization: Bearer`
+
+Freezes the draft as the next version. Needs a Tool output reachable from the trigger and a tool name no other tool or published flow uses.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/publish" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "name": "Order lookup",
+  "status": "published",
+  "published_version": 1,
+  "tool_name": "get_order",
+  "draft_changed": false,
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      },
+      "error_port": false,
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      },
+      "error_port": false,
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "published_at": 1794524566
+    }
+  ],
+  "last_test_arguments": null,
+  "created_at": 1794524506,
+  "updated_at": 1794524566
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "The flow has no path from the trigger to a Tool output node, so it would never return a result.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "A tool named 'get_order' already exists in the catalog; rename the trigger.",
+    "code": "conflict"
+  }
+}
+```
+
+### 17.7 List flow executions
+
+`GET /flows/{flowId}/executions` · requires `Authorization: Bearer`
+
+Executions of the flow, newest first, without steps: tests of the draft and calls from conversations (with `thread_id`, `run_id` and `tool_call_id`). Kept for `AGENT_FLOWS_EXECUTION_RETENTION` and deleted with their thread.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `status` | string | error = only errors and limits. |
+| `limit` | integer | 1 to 200, default 50. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/executions?limit=50" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "fexec_9pQw2LmZx4KcTn7RbVs1YhGd",
+      "object": "flow_execution",
+      "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+      "flow_version": 1,
+      "status": "success",
+      "started_at": 1794524626,
+      "duration_ms": 3,
+      "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}",
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "run_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+      "tool_call_id": "call_SUpexq2oXWtvquUeqz0JkquK"
+    },
+    {
+      "id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
+      "object": "flow_execution",
+      "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+      "flow_version": "draft",
+      "status": "success",
+      "started_at": 1794524536,
+      "duration_ms": 3,
+      "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}"
+    }
+  ],
+  "first_id": "fexec_9pQw2LmZx4KcTn7RbVs1YhGd",
+  "last_id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 17.8 Get flow execution
+
+`GET /flows/{flowId}/executions/{executionId}` · requires `Authorization: Bearer`
+
+One execution with its steps: the input and output of each node, cut at 64 KB, with connection secrets as `***`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+| `executionId` | `{{execution_id}}` | Flow execution id (fexec_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/executions/fexec_rj1ZDSUVnTlOlVjBcqMOYn6i" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
+  "object": "flow_execution",
+  "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "flow_version": "draft",
+  "status": "success",
+  "started_at": 1794524536,
+  "duration_ms": 3,
+  "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}",
+  "steps": [
+    {
+      "node_id": "trigger",
+      "node_type": "tool",
+      "port": "0",
+      "input": null,
+      "output": {
+        "payload": {
+          "order_id": "A1001"
+        }
+      },
+      "duration_ms": 0
+    },
+    {
+      "node_id": "set_1",
+      "node_type": "set",
+      "port": "0",
+      "input": {
+        "payload": {
+          "order_id": "A1001"
+        }
+      },
+      "output": {
+        "payload": {
+          "order_id": "A1001",
+          "status": "shipped"
+        }
+      },
+      "duration_ms": 1
+    },
+    {
+      "node_id": "output_1",
+      "node_type": "tool-output",
+      "port": null,
+      "input": {
+        "payload": {
+          "order_id": "A1001",
+          "status": "shipped"
+        }
+      },
+      "output": {
+        "order_id": "A1001",
+        "status": "shipped"
+      },
+      "duration_ms": 0
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No execution found with id 'fexec_nope' in flow 'flow_jzcFQaX7O9GctsgYIevCnAOW'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 17.9 Unpublish flow
+
+`POST /flows/{flowId}/unpublish` · requires `Authorization: Bearer`
+
+Takes the flow out of the catalog. Its versions are kept, and a function declared with its name goes back to being a client tool.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/unpublish" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "name": "Order lookup",
+  "status": "draft",
+  "published_version": null,
+  "tool_name": "get_order",
+  "draft_changed": false,
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      },
+      "error_port": false,
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      },
+      "error_port": false,
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "published_at": 1794524566
+    }
+  ],
+  "last_test_arguments": null,
+  "created_at": 1794524506,
+  "updated_at": 1794524566
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 17.10 Delete flow
+
+`DELETE /flows/{flowId}` · requires `Authorization: Bearer`
+
+Deletes the flow, published or not, with its executions. A function declared with its name goes back to being a client tool.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+## 18. Flow connections
+
+The APIs and PostgreSQL databases that flows call. The secret (token, password or header value) is encrypted with
+`AGENT_SECRETS_KEY` (or `secrets.key`) and never returned: responses only say `secret_set`. A Postgres connection
+to the server's own database is refused. The HTTP node only calls public addresses, unless the host is in
+`AGENT_FLOWS_ALLOWED_HOSTS`.
+
+### 18.1 Create flow connection
+
+`POST /flow-connections` · requires `Authorization: Bearer`
+
+Creates an `http` or `postgres` connection. Names are unique.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Unique. |
+| `type` | string | yes | One of: `http`, `postgres`. |
+| `http` | object |  |  |
+| `http.base_url` | string |  |  |
+| `http.auth` | object |  |  |
+| `http.auth.type` | string |  | One of: `none`, `bearer`, `basic`, `header`. |
+| `http.auth.username` | string |  | basic only. |
+| `http.auth.header_name` | string |  | header only. |
+| `http.auth.secret` | string |  | Token, password or header value. Write only; missing or empty keeps the current one. |
+| `http.headers` | object |  |  |
+| `postgres` | object |  |  |
+| `postgres.host` | string |  |  |
+| `postgres.port` | integer |  |  |
+| `postgres.database` | string |  |  |
+| `postgres.username` | string |  |  |
+| `postgres.password` | string |  | Write only; missing or empty keeps the current one. |
+| `postgres.ssl_mode` | string |  | One of: `disable`, `require`, `verify-full`. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flow-connections" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Shop API",
+  "type": "http",
+  "http": {
+    "base_url": "https://api.example.com",
+    "auth": {
+      "type": "bearer",
+      "secret": "<token>"
+    },
+    "headers": {
+      "Accept": "application/json"
+    }
+  }
+}'
+```
+
+In Postman this request saves `{{flow_connection_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+  "object": "flow_connection",
+  "name": "Shop API",
+  "type": "http",
+  "http": {
+    "base_url": "https://api.example.com",
+    "auth": {
+      "type": "bearer",
+      "secret_set": true
+    },
+    "headers": {
+      "Accept": "application/json"
+    }
+  },
+  "secret_set": true,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "The connection points to the Agent Server's own database (DATABASE_URL); flows cannot use it. Point it to another database.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "A flow connection named 'Shop API' already exists.",
+    "code": "conflict"
+  }
+}
+```
+
+### 18.2 List flow connections
+
+`GET /flow-connections` · requires `Authorization: Bearer`
+
+Every connection, without secrets.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flow-connections" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+      "object": "flow_connection",
+      "name": "Shop API",
+      "type": "http",
+      "http": {
+        "base_url": "https://api.example.com",
+        "auth": {
+          "type": "bearer",
+          "secret_set": true
+        },
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "secret_set": true,
+      "created_at": 1794524506,
+      "updated_at": 1794524506
+    },
+    {
+      "id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+      "object": "flow_connection",
+      "name": "Shop database",
+      "type": "postgres",
+      "postgres": {
+        "host": "db.example.com",
+        "port": 5432,
+        "database": "shop",
+        "username": "reader",
+        "ssl_mode": "require",
+        "secret_set": true
+      },
+      "secret_set": true,
+      "created_at": 1794524506,
+      "updated_at": 1794524506
+    }
+  ],
+  "first_id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+  "last_id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+  "has_more": false
+}
+```
+
+### 18.3 Get flow connection
+
+`GET /flow-connections/{connectionId}` · requires `Authorization: Bearer`
+
+One connection, without its secret.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+  "object": "flow_connection",
+  "name": "Shop API",
+  "type": "http",
+  "http": {
+    "base_url": "https://api.example.com",
+    "auth": {
+      "type": "bearer",
+      "secret_set": true
+    },
+    "headers": {
+      "Accept": "application/json"
+    }
+  },
+  "secret_set": true,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow connection found with id 'fconn_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 18.4 Update flow connection
+
+`PUT /flow-connections/{connectionId}` · requires `Authorization: Bearer`
+
+Replaces the connection. Without `secret` (or `password`), the current one is kept. Flows using it see the change on their next execution.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Unique. |
+| `type` | string | yes | One of: `http`, `postgres`. |
+| `http` | object |  |  |
+| `http.base_url` | string |  |  |
+| `http.auth` | object |  |  |
+| `http.auth.type` | string |  | One of: `none`, `bearer`, `basic`, `header`. |
+| `http.auth.username` | string |  | basic only. |
+| `http.auth.header_name` | string |  | header only. |
+| `http.auth.secret` | string |  | Token, password or header value. Write only; missing or empty keeps the current one. |
+| `http.headers` | object |  |  |
+| `postgres` | object |  |  |
+| `postgres.host` | string |  |  |
+| `postgres.port` | integer |  |  |
+| `postgres.database` | string |  |  |
+| `postgres.username` | string |  |  |
+| `postgres.password` | string |  | Write only; missing or empty keeps the current one. |
+| `postgres.ssl_mode` | string |  | One of: `disable`, `require`, `verify-full`. |
+
+**Example request**
+
+```bash
+curl -X PUT "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Shop API",
+  "type": "http",
+  "http": {
+    "base_url": "https://api.example.com/v2",
+    "auth": {
+      "type": "bearer"
+    },
+    "headers": {}
+  }
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+  "object": "flow_connection",
+  "name": "Shop API",
+  "type": "http",
+  "http": {
+    "base_url": "https://api.example.com/v2",
+    "auth": {
+      "type": "bearer",
+      "secret_set": true
+    },
+    "headers": {}
+  },
+  "secret_set": true,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow connection found with id 'fconn_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 18.5 Test flow connection
+
+`POST /flow-connections/{connectionId}/test` · requires `Authorization: Bearer`
+
+HTTP: a `GET` on `path`, with the same address checks as the node. Postgres: `select 1`. Returns the status and the time, never the body or the secret.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | string |  | HTTP only: path after the base URL. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/test" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "path": "/health"
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "ok": true,
+  "status": 200,
+  "duration_ms": 174
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow connection found with id 'fconn_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 18.6 Delete flow connection
+
+`DELETE /flow-connections/{connectionId}` · requires `Authorization: Bearer`
+
+Deletes a connection no flow uses, in the draft or in any version.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+  "object": "flow_connection",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow connection found with id 'fconn_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "The connection is used by the flow(s) Order lookup; change them before deleting it.",
+    "code": "conflict"
+  }
+}
+```
+
+## 19. Audit
 
 Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
 
-### 17.1 List audit events
+### 19.1 List audit events
 
 `GET /audit/events` · requires `Authorization: Bearer`
 
@@ -4306,7 +5915,7 @@ curl -X GET "$BASE_URL/audit/events?limit=50" \
 }
 ```
 
-### 17.2 Usage costs
+### 19.2 Usage costs
 
 `GET /usage/costs` · requires `Authorization: Bearer`
 
@@ -4397,13 +6006,13 @@ curl -X GET "$BASE_URL/usage/costs" \
 }
 ```
 
-## 18. Node-RED E2E flows (local)
+## 20. Node-RED E2E flows (local)
 
 Flows of the end-to-end suite, reachable while the E2E stack runs
 (`docker compose -f docker-compose.e2e.yml up`, see `e2e/README.md`). Each flow drives the Agent Server
 with a mock model and answers PASS/FAIL details. They use `{{nodeRedUrl}}` and need no API key.
 
-### 18.1 E2E orders flow
+### 20.1 E2E orders flow
 
 `POST /e2e/orders` · no API key
 
@@ -4415,7 +6024,7 @@ Orders support: client tool cycle with `get_order_status`.
 curl -X POST "$NODE_RED_URL/e2e/orders"
 ```
 
-### 18.2 E2E weather flow
+### 20.2 E2E weather flow
 
 `POST /e2e/weather` · no API key
 
@@ -4427,7 +6036,7 @@ Weather assistant: `/v1` run with `requires_action` and `submit_tool_outputs`.
 curl -X POST "$NODE_RED_URL/e2e/weather"
 ```
 
-### 18.3 E2E retry flow
+### 20.3 E2E retry flow
 
 `POST /e2e/retry` · no API key
 

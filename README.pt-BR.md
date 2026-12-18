@@ -84,6 +84,8 @@ Não é preciso endereço público nem webhook. Cada contato tem a própria thre
 
 Mais em [Canais do Telegram](docs/guide/telegram.pt-BR.md).
 
+**Fluxos de tools:** em **2. Run**, um fluxo transforma uma tool em nós que o próprio servidor executa (HTTP request, Postgres, Switch, Set), e o modelo recebe dados de APIs e bancos sem `requires_action`. Veja [Fluxos de tools](docs/guide/tool-flows.pt-BR.md).
+
 ## API
 
 Todas as rotas, menos `/health`, exigem `Authorization: Bearer <uma das AGENT_API_KEYS>`.
@@ -183,6 +185,7 @@ Railway, PostgreSQL e escala: [Deploy](docs/deployment.pt-BR.md).
 | [Configuração](docs/guide/configuration.pt-BR.md) | variáveis, provedores, modelos, armazenamento, auditoria, autenticação |
 | [Execução e deploy](docs/guide/running.pt-BR.md) | execução local, playground, Docker, rede com o Node-RED, Railway |
 | [Canais do Telegram](docs/guide/telegram.pt-BR.md) | configuração, threads, áudio, imagens e PDF, migração de um bot do Node-RED |
+| [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) | tools que o servidor executa: nós HTTP e Postgres, conexões, publicação, execuções, limites, vindo do Node-RED |
 | [API síncrona](docs/guide/sync-api.pt-BR.md) | `/chat`, streaming, arquivos, tools, erros |
 | [API `/v1`](docs/guide/assistants-api.pt-BR.md) | rotas, migração, runs, diferenças em relação à OpenAI |
 | [Referência da API](docs/collection/) | arquivo OpenAPI e coleção do Postman (em inglês) |

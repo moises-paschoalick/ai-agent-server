@@ -136,4 +136,12 @@ describe('audio model suggestions', () => {
     expect(FALLBACK_AUDIO_MODELS.transcription[0]).toMatchObject({ id: TRANSCRIPTION_MODELS[0], recommended: true });
     expect(FALLBACK_AUDIO_MODELS.speech.filter((m) => m.recommended)).toHaveLength(1);
   });
+
+  it('shows the published flows of the assistant on the Run node, only when the server has flows', () => {
+    const run = (count: number | null) => toFlow(channel, 'Bot', null, count).nodes[1].data.lines;
+    expect(run(null)).toEqual(['Bot', 'One thread per contact']);
+    expect(run(0)).toContain('No flows');
+    expect(run(1)).toContain('1 flow');
+    expect(run(2)).toContain('2 flows');
+  });
 });
