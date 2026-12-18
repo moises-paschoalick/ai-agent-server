@@ -38,11 +38,11 @@ public class AssistantGenerator {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     /**
-     * The existing tools are often described in another language than the request (flows in Portuguese, a request in English):
-     * without saying it plainly, models follow the tools. Repeated next to the request, which models weigh the most.
+     * The proposal is always in English. The request and the existing tools may be in another language (flows in Portuguese,
+     * for example): without saying it plainly, models follow them. Repeated next to the request, which models weigh the most.
      */
-    static final String LANGUAGE_RULE = "Write the instructions and the descriptions of new tools in the language of the "
-            + "\"What it will do\" text above, even when the name or the existing tools are in another language.";
+    static final String LANGUAGE_RULE = "Write the instructions and the descriptions of new tools in English, even when the "
+            + "name, the \"What it will do\" text or the existing tools are in another language.";
 
     private final LlmGateway gateway;
     private final ChatSettings settings;
@@ -184,8 +184,8 @@ public class AssistantGenerator {
                 You design AI assistants. The user gives the name of an assistant and what it will do; answer with only one JSON \
                 object, no text around it:
                 {"instructions": "...", "tools": [{"use": "existing_tool"}, {"name": "...", "description": "...", "parameters": {...}}]}
-                Instructions (the system prompt of the assistant), in the language of the "What it will do" text (not of the \
-                name nor of the existing tools, which may be in another language), in Markdown \
+                Instructions (the system prompt of the assistant), in English (even when the name, the "What it will do" \
+                text or the existing tools are in another language), in Markdown \
                 sections: who the assistant is and its tone; what it does and what it does not do; when to call each tool, by its \
                 name, and what to ask first when an argument is missing; how to answer with the result; what to say when a tool \
                 fails, without showing technical errors; when the user asks several things in one message, call every tool \
@@ -196,7 +196,7 @@ public class AssistantGenerator {
                 A new tool:
                 - name: snake_case, verb + object (for example get_order_status), 1 to 64 letters, digits, '_' or '-'; never \
                 the name of an existing tool nor one of these reserved names: %s.
-                - description: when the assistant should call it and what it returns, in the language of the instructions.
+                - description: when the assistant should call it and what it returns, in English.
                 - parameters: a JSON Schema with "type": "object" and "properties"; every property has "type" and \
                 "description"; "required" lists only what the tool cannot guess.
                 Do not repeat a tool.

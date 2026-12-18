@@ -97,7 +97,7 @@ class AssistantGeneratorControllerTest {
         assertThat(prompt).contains("consultar_pedido_loja (flow)").contains("calculate (system)");
         assertThat(((UserMessage) model.lastRequest().messages().getLast()).singleText())
                 .contains("Atendente").contains("responde clientes sobre pedidos pelo código").endsWith(AssistantGenerator.LANGUAGE_RULE);
-        assertThat(prompt).contains("not of the name nor of the existing tools");
+        assertThat(prompt).contains("in English (even when the name");
     }
 
     @Test

@@ -348,7 +348,7 @@ SCHEMAS = {
                                      "description": {**STR, "description": "What the assistant will do, in plain language, up to 2,000 characters."},
                                      "model": {**STR, "description": "Optional model for the generation; default the chat's global model."}},
                                     ["name", "description"]),
-    "AssistantProposal": obj({"instructions": {**STR, "description": "Instructions in the language of the description."},
+    "AssistantProposal": obj({"instructions": {**STR, "description": "Instructions in English."},
                               "tools": {"type": "array", "items": S("AssistantTool"),
                                         "description": "Published flows (with their definition), system tools (by name only) and new "
                                                        "client tools; possibly empty."}}),

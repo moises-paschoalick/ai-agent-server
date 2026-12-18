@@ -6215,7 +6215,7 @@ components:
       properties:
         instructions:
           type: string
-          description: Instructions in the language of the description.
+          description: Instructions in English.
         tools:
           type: array
           items:
