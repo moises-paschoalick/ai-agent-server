@@ -14,7 +14,7 @@ O sistema SHALL responder a `POST /assistants/generate` com `name` e `descriptio
 - **THEN** a resposta é 200 com instructions em texto e ao menos uma tool, e a lista de assistants não muda
 
 ### Requirement: Instructions da proposta
-As instructions geradas e as descrições das tools novas SHALL estar em inglês, mesmo quando o nome, a descrição ou as tools existentes estão em outro idioma. As instructions SHALL dizer o que o assistant faz e o que não faz, quando chamar cada tool da proposta pelo nome e como responder quando uma tool falha.
+As instructions geradas SHALL estar no idioma da descrição, mesmo quando o nome ou as tools existentes estão em outro idioma. Nome, descrição e parâmetros das tools novas SHALL estar em inglês. As instructions SHALL dizer o que o assistant faz e o que não faz, quando chamar cada tool da proposta pelo nome e como responder quando uma tool falha.
 
 #### Scenario: Descrição em inglês com fluxos em português
 - **WHEN** a descrição está em inglês e os fluxos publicados têm descrições em português
@@ -22,7 +22,7 @@ As instructions geradas e as descrições das tools novas SHALL estar em inglês
 
 #### Scenario: Descrição em português
 - **WHEN** a descrição está em português
-- **THEN** as instructions estão em inglês e citam as tools da proposta pelo nome
+- **THEN** as instructions estão em português e citam as tools da proposta pelo nome, e as tools novas estão em inglês
 
 ### Requirement: Tools da proposta
 As tools SHALL seguir as regras de `POST /tools/generate` (nome válido e schema de parâmetros válido). A proposta MAY usar um fluxo publicado ou uma tool de sistema que existam, pelo nome e com a definição deles; uma tool nova não SHALL usar o nome de uma tool de sistema, interna ou de fluxo publicado. Uma proposta sem tools é válida.

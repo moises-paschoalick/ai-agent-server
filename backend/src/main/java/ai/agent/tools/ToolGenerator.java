@@ -176,12 +176,12 @@ public class ToolGenerator {
                 answer with only one JSON object, no text around it:
                 {"name": "...", "description": "...", "parameters": {...}}
                 Rules:
-                - name: snake_case, verb + object (for example get_order_status), 1 to 64 letters, digits, '_' or '-'.
+                - name: in English, snake_case, verb + object (for example get_order_status), 1 to 64 letters, digits, '_' or '-'.
                 - Reserved names, never use them: %s.
-                - description: when the assistant should call the tool and what it returns, in the same language \
-                as the user's request.
-                - parameters: a JSON Schema with "type": "object" and "properties"; every property has "type" and \
-                "description"; use "enum" for closed sets of values; "required" lists only what the tool cannot guess.
+                - description: when the assistant should call the tool and what it returns, in English even when \
+                the request is in another language: models choose and fill tools better with it.
+                - parameters: a JSON Schema with "type": "object" and "properties"; every property has a name in English, "type" and \
+                "description" in English; use "enum" for closed sets of values; "required" lists only what the tool cannot guess.
                 - Do not invent parameters the request does not need.
                 """.formatted(reserved);
     }

@@ -41,11 +41,13 @@ public class AssistantGenerator {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     /**
-     * The proposal is always in English. The request and the existing tools may be in another language (flows in Portuguese,
-     * for example): without saying it plainly, models follow them. Repeated next to the request, which models weigh the most.
+     * Instructions in the language of who creates the assistant, who reviews and edits them; new tools in English. The existing
+     * tools may be in another language (flows in Portuguese, a request in English): without saying it plainly, models follow
+     * them. Repeated next to the request, which models weigh the most.
      */
-    static final String LANGUAGE_RULE = "Write the instructions and the descriptions of new tools in English, even when the "
-            + "name, the \"What it will do\" text or the existing tools are in another language.";
+    static final String LANGUAGE_RULE = "Write the instructions in the language of the \"What it will do\" text above, even "
+            + "when the name or the existing tools are in another language. Write new tools (names, descriptions and parameters) in "
+            + "English, whatever the language of the instructions.";
 
     /** A snake_case name: one word alone (calculate) could be plain text. */
     private static final String TOOL_NAME = "([a-z][a-z0-9]*(?:_[a-z0-9]+)+)";
@@ -53,7 +55,8 @@ public class AssistantGenerator {
     private static final Pattern TOOL_LABEL =
             Pattern.compile("(?m)^\\s*(?:[-*]|#+|\\d+\\.)\\s*[`*]*" + TOOL_NAME + "[`*]*\\s*(?:[:(]|$)");
     private static final Pattern TOOL_CALL =
-            Pattern.compile("\\b(?i:call|calling|use|using)\\s+(?:the\\s+)?(?:tool\\s+)?[`*]*" + TOOL_NAME + "\\b");
+            Pattern.compile("\\b(?i:call|calling|use|using|chame|chamar|usar|utilize|utilizar|llame|llamar|utilice)\\s+"
+                    + "(?:(?:the|a|la)\\s+)?(?:tool\\s+|ferramenta\\s+|herramienta\\s+)?[`*]*" + TOOL_NAME + "\\b");
 
     private final LlmGateway gateway;
     private final ChatSettings settings;
@@ -167,7 +170,8 @@ public class AssistantGenerator {
     }
 
     /**
-     * Names the instructions present as tools ("- `find_order`: call it when...", "call find_order") and that are not in the
+     * Names the instructions present as tools ("- `find_order`: call it when...", "call find_order", also in
+     * Portuguese and Spanish) and that are not in the
      * proposal: the assistant would be told to use a tool it does not have. Arguments and their fixed values are not tools.
      */
     private Set<String> undeclared(String instructions, Set<String> declared, List<Map<String, Object>> proposed) {
@@ -238,8 +242,8 @@ public class AssistantGenerator {
                 You design AI assistants. The user gives the name of an assistant and what it will do; answer with only one JSON \
                 object, no text around it:
                 {"instructions": "...", "tools": [{"use": "existing_tool"}, {"name": "...", "description": "...", "parameters": {...}}]}
-                Instructions (the system prompt of the assistant), in English (even when the name, the "What it will do" \
-                text or the existing tools are in another language), in Markdown \
+                Instructions (the system prompt of the assistant), in the language of the "What it will do" text (not of the \
+                name nor of the existing tools, which may be in another language), section titles included, in Markdown \
                 sections: who the assistant is and its tone; what it does and what it does not do; when to call each tool, by its \
                 name, and what to ask first when an argument is missing; how to answer with the result; what to say when a tool \
                 fails, without showing technical errors; when the user asks several things in one message, call every tool \
@@ -248,11 +252,11 @@ public class AssistantGenerator {
                 {"use": "<its name>"}. Existing tools:
                 %s
                 A new tool:
-                - name: snake_case, verb + object (for example get_order_status), 1 to 64 letters, digits, '_' or '-'; never \
+                - name: in English, snake_case, verb + object (for example get_order_status), 1 to 64 letters, digits, '_' or '-'; never \
                 the name of an existing tool nor one of these reserved names: %s.
                 - description: when the assistant should call it and what it returns, in English.
-                - parameters: a JSON Schema with "type": "object" and "properties"; every property has "type" and \
-                "description"; "required" lists only what the tool cannot guess.
+                - parameters: a JSON Schema with "type": "object" and "properties"; every property has a name in English, "type" and \
+                "description" in English; "required" lists only what the tool cannot guess.
                 Do not repeat a tool. Every tool the instructions name must be in "tools", and the other way around.
                 """.formatted(available.isEmpty() ? "(none)" : available, tools.reservedNames());
     }
