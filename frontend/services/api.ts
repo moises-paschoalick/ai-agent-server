@@ -150,18 +150,18 @@ export const apiService = {
 
   getTools: () => request<any[]>('/tools'),
 
-  /** Tool suggested by the model from a description ({name, description, parameters}); nothing is saved. */
-  generateTool: (description: string, model?: string | null) =>
+  /** Tool suggested from a description ({name, description, parameters}) by the model the server recommends; nothing is saved. */
+  generateTool: (description: string) =>
     request<{ name: string; description: string; parameters: any }>('/tools/generate', {
       method: 'POST',
-      body: { description, ...(model ? { model } : {}) },
+      body: { description },
     }),
 
-  /** Instructions and tools proposed by the model for a new assistant; nothing is saved. */
-  generateAssistant: (name: string, description: string, model?: string | null) =>
+  /** Instructions and tools proposed for a new assistant by the model the server recommends; nothing is saved. */
+  generateAssistant: (name: string, description: string) =>
     request<AssistantProposal>('/assistants/generate', {
       method: 'POST',
-      body: { name, description, ...(model ? { model } : {}) },
+      body: { name, description },
     }),
 
   registerTool: (toolDef: any) => request<any>('/tools', { method: 'POST', body: toolDef }),

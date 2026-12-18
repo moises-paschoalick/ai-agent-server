@@ -422,9 +422,8 @@ const Sidebar: React.FC<SidebarProps> = ({
               </p>
             )}
             {!editingToolId && !isReadOnly && (
-              // The model of the selected assistant, or the global one; the result stays editable below
+              // The result stays editable below
               <ToolGenerator
-                model={model}
                 onGenerated={(tool) =>
                   setToolForm({
                     name: tool.name,

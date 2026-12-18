@@ -105,6 +105,10 @@ public class ProviderRegistry {
     }
 
     private ModelRef parseDefault(String value) {
+        if (value.isBlank()) {
+            throw new IllegalStateException("No LLM provider is configured: set the key of one of them (OPENAI_API_KEY, ANTHROPIC_API_KEY, "
+                    + "GEMINI_API_KEY, OPENROUTER_API_KEY or XAI_API_KEY), or AGENT_LLM_DEFAULT as 'provider:model'");
+        }
         ModelRef ref = split(value);
         if (ref == null) {
             throw new IllegalStateException("agent.llm.default must be 'provider:model' with a declared provider, got '" + value + "'");

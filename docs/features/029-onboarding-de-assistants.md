@@ -10,7 +10,7 @@ Criar um assistant começava por um formulário vazio, e as instructions apareci
 
 - **Create assistant:** nome, "What it will do" e modelo. **Generate** pede a proposta ao modelo; a pessoa revisa (instructions só leitura, tools podendo sair) e **Create** salva. **Start blank** cria só com o nome.
 - **Backend:** `POST /assistants/generate` devolve instructions e tools sem gravar nada. A proposta pode reusar fluxos publicados e tools de sistema e criar tools novas, com as regras de `POST /tools/generate`.
-- **Idioma:** as instructions saem no idioma da descrição, mesmo quando os fluxos estão em outro idioma.
+- **Idioma:** as instructions saem no idioma da descrição, para quem cria poder revisar e editar, mesmo quando os fluxos estão em outro idioma. As tools novas (nome, descrição e parâmetros) saem em inglês.
 - **Editor do assistant:** sem o campo de instructions; o atalho **Edit instructions** abre o System prompt.
 - **Aviso:** salvar o System prompt de um assistant com uma conversa aberta sugere começar uma conversa nova.
 

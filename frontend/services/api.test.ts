@@ -167,16 +167,14 @@ describe('apiService', () => {
     ]);
   });
 
-  it('asks the backend to generate a tool, with the model only when there is one', async () => {
+  it('asks the backend to generate a tool, leaving the model to it', async () => {
     const fetchMock = answer(200, { name: 'get_order_status', description: 'Status', parameters: { type: 'object' } });
     vi.stubGlobal('fetch', fetchMock);
 
-    const tool = await apiService.generateTool('status do pedido', 'openai:gpt-4.1-mini');
-    await apiService.generateTool('status do pedido', null);
+    const tool = await apiService.generateTool('status do pedido');
 
     expect(tool.name).toBe('get_order_status');
     expect(fetchMock.mock.calls.map(([url, init]: any[]) => [url, init.method, JSON.parse(init.body)])).toEqual([
-      ['/api/tools/generate', 'POST', { description: 'status do pedido', model: 'openai:gpt-4.1-mini' }],
       ['/api/tools/generate', 'POST', { description: 'status do pedido' }],
     ]);
   });

@@ -6206,7 +6206,7 @@ components:
           description: What the assistant will do, in plain language, up to 2,000 characters.
         model:
           type: string
-          description: Optional model for the generation; default the chat's global model.
+          description: Optional model for the generation; default the model recommended for the default provider.
       required:
       - name
       - description
@@ -6215,7 +6215,7 @@ components:
       properties:
         instructions:
           type: string
-          description: Instructions in English.
+          description: Instructions in the language of the description; new tools are in English.
         tools:
           type: array
           items:

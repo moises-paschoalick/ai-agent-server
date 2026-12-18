@@ -294,7 +294,6 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
           {showGenerator && (
             <div className="mb-3 space-y-2">
               <ToolGenerator
-                model={form.model}
                 onGenerated={(tool) => {
                   setGeneratedTool(JSON.stringify(toAssistantTool(tool.name, tool.description ?? '', tool.parameters ?? {}), null, 2));
                   setGeneratorError(null);

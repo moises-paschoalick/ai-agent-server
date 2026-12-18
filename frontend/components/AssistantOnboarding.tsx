@@ -31,7 +31,8 @@ const ORIGIN: Record<ToolOrigin, { label: string; icon: React.ReactNode; classNa
 const errorText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
 /**
- * Creates an assistant in two steps: the name, what it will do and the model; then the instructions and tools the model proposes,
+ * Creates an assistant in two steps: the name, what it will do and the model that answers; then the instructions and tools
+ * proposed by the model the server recommends for that,
  * reviewed before anything is saved. Instructions are read-only here: after creating, they are edited in the System prompt.
  */
 const AssistantOnboarding: React.FC<AssistantOnboardingProps> = ({ isOpen, models, onClose, onCreated }) => {
@@ -69,7 +70,7 @@ const AssistantOnboarding: React.FC<AssistantOnboardingProps> = ({ isOpen, model
     setBusy('generate');
     setError(null);
     try {
-      setProposal(await apiService.generateAssistant(form.name.trim(), form.description.trim(), form.model));
+      setProposal(await apiService.generateAssistant(form.name.trim(), form.description.trim()));
     } catch (err) {
       setError({ message: errorText(err, 'The model could not propose an assistant.') });
     } finally {
@@ -159,7 +160,7 @@ const AssistantOnboarding: React.FC<AssistantOnboardingProps> = ({ isOpen, model
           <div>
             <Label>Model</Label>
             <ModelSelect models={models} value={form.model} onChange={set('model')} className={inputClass} hasTools />
-            <p className="text-[11px] text-gray-500 mt-1">Writes the proposal and answers the chats. Each Generate is a paid call to it.</p>
+            <p className="text-[11px] text-gray-500 mt-1">Answers the chats. The instructions and tools are written by the model recommended for your provider; each Generate is a paid call to it.</p>
           </div>
 
           <div>

@@ -97,7 +97,7 @@ class AssistantGeneratorControllerTest {
         assertThat(prompt).contains("consultar_pedido_loja (flow)").contains("calculate (system)");
         assertThat(((UserMessage) model.lastRequest().messages().getLast()).singleText())
                 .contains("Atendente").contains("responde clientes sobre pedidos pelo código").endsWith(AssistantGenerator.LANGUAGE_RULE);
-        assertThat(prompt).contains("in English (even when the name");
+        assertThat(prompt).contains("not of the name nor of the existing tools").contains("name: in English");
     }
 
     @Test
@@ -116,6 +116,39 @@ class AssistantGeneratorControllerTest {
 
         assertThat(model.calls()).isEqualTo(2);
         assertThat(((UserMessage) model.lastRequest().messages().getLast()).singleText()).contains("Invalid:").contains("nao_existe");
+    }
+
+    @Test
+    void aToolNamedInTheInstructionsAndNotDeclaredGetsASecondAttempt() throws Exception {
+        model.enqueueText("{\"instructions\":\"# Tools\\n- `find_patient`: call it first.\\n- Then call get_weather.\"}");
+        model.enqueueText("{\"instructions\":\"- `get_weather`: call it with `city`.\",\"tools\":[" + NEW_TOOL + "]}");
+
+        generate(REQUEST).andExpect(status().isOk()).andExpect(jsonPath("$.tools[0].function.name").value("get_weather"));
+
+        assertThat(model.calls()).isEqualTo(2);
+        assertThat(((UserMessage) model.lastRequest().messages().getLast()).singleText()).contains("find_patient, get_weather");
+    }
+
+    @Test
+    void undeclaredToolsAreFoundInPortugueseInstructionsToo() throws Exception {
+        model.enqueueText("{\"instructions\":\"Para achar o paciente, chame a ferramenta `find_patient`. Depois use get_weather.\"}");
+        model.enqueueText("{\"instructions\":\"Converse.\"}");
+
+        generate(REQUEST).andExpect(status().isOk());
+
+        assertThat(((UserMessage) model.lastRequest().messages().getLast()).singleText()).contains("find_patient, get_weather");
+    }
+
+    @Test
+    void argumentsAndFixedValuesInTheInstructionsAreNotTools() throws Exception {
+        String tool = "{\"name\":\"open_ticket\",\"description\":\"x\",\"parameters\":{\"type\":\"object\",\"properties\":"
+                + "{\"order_code\":{\"type\":\"string\",\"description\":\"x\"}}}}";
+        model.enqueueText("{\"instructions\":\"- `order_code`: ask for it.\\nCount days with date_calc, use `business_days`.\",\"tools\":["
+                + "{\"use\":\"date_calc\"}," + tool + "]}");
+
+        generate(REQUEST).andExpect(status().isOk());
+
+        assertThat(model.calls()).isEqualTo(1);
     }
 
     @Test
