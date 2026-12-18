@@ -59,8 +59,30 @@ Sem API key. As rotas de mensagem usam o header `X-Visitor-Token`.
 
 Cada visitante é um contato do canal, com a sua thread, e as mensagens aparecem no painel como as do Telegram (cancelar e tentar de novo funcionam).
 
+## Segurança e limites
+
+Qualquer pessoa pode escrever num canal Web ativo, e cada mensagem usa o modelo. Em **Access and limits**, no canal:
+
+- **Allowed sites**: um por linha, só esquema e host (`https://loja.com.br`, `https://*.loja.com.br` para subdomínios). Outros sites recebem 403. A página `/public/channels/{id}/chat` do próprio servidor sempre funciona.
+- **Browsers only**: recusa `curl`, bibliotecas HTTP, automação headless e crawlers pelo User-Agent.
+- **Limites**: mensagens por IP por minuto, por visitante por hora e do chat por dia. Vazio usa o padrão do servidor.
+
+Acima de um limite, a resposta é 429 com `Retry-After`, e o widget mostra quanto esperar. Padrões, pelo ambiente:
+
+| Variável | Padrão |
+|---|---|
+| `AGENT_WEB_CHAT_MESSAGES_PER_MINUTE_PER_IP` | 10 |
+| `AGENT_WEB_CHAT_MESSAGES_PER_HOUR_PER_VISITOR` | 30 |
+| `AGENT_WEB_CHAT_MESSAGES_PER_DAY_PER_CHANNEL` | 1000 |
+| `AGENT_WEB_CHAT_VISITORS_PER_HOUR_PER_IP` | 20 |
+| `AGENT_WEB_CHAT_TOKEN_TTL` | 30d |
+| `AGENT_WEB_CHAT_PROXY_HOPS` | 1 |
+
+`AGENT_WEB_CHAT_PROXY_HOPS` diz quantos proxies acrescentam ao `X-Forwarded-For` antes do backend: 1 com o nginx da imagem (docker-compose, imagem única) e 2 quando há outro proxy na frente, como na Railway. Baixo demais, todos os visitantes parecem o mesmo IP; alto demais, o visitante escolhe o próprio IP.
+
+`Origin` e `User-Agent` barram outros sites e scripts preguiçosos, mas um script fora do navegador manda os headers que quiser. Quem protege o orçamento é o rate limit, principalmente o teto diário do chat. Os contadores ficam em memória: com várias instâncias, cada uma conta a sua parte.
+
 ## Limites
 
-- Qualquer pessoa com o link pode escrever, e cada mensagem usa o modelo. Cada visitante tem uma mensagem em andamento por vez, com até 4000 caracteres, e o canal precisa estar ativo.
-- Ainda não há lista de origens permitidas nem rate limit por IP.
+- Ainda não há CAPTCHA nem teto por custo em dinheiro.
 - Só texto: o visitante não envia arquivos.
