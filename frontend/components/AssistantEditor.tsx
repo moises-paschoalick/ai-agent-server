@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, Copy, Lock, Plus, Save, Sparkles, Unlink, Workflow } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, Copy, Lock, Plus, Save, ScrollText, Sparkles, Unlink, Workflow } from 'lucide-react';
 import { FlowToolInfo, declaredNames, flowToolStates, withoutFunction } from '../services/flows';
 import Modal from './Modal';
 import JsonEditor from './JsonEditor';
@@ -29,6 +29,8 @@ interface AssistantEditorProps {
   models: ModelInfo[];
   onClose: () => void;
   onSaved: (assistant: any) => void;
+  /** Closes the editor and opens the System prompt of the assistant, the only place where its instructions are edited. */
+  onEditInstructions: () => void;
 }
 
 const inputClass =
@@ -39,7 +41,7 @@ const Label: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 /** Create or edit a /v1 assistant. Backend errors stay in the modal, with what was typed. */
-const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, models, onClose, onSaved }) => {
+const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, models, onClose, onSaved, onEditInstructions }) => {
   const [form, setForm] = useState<AssistantForm>(() => toAssistantForm(assistant, models[0]?.id ?? ''));
   const [initialForm, setInitialForm] = useState(() => JSON.stringify(form));
   const [error, setError] = useState<{ field?: keyof AssistantForm; message: string } | null>(null);
@@ -187,15 +189,15 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
           <input className={inputClass} value={form.description} onChange={(e) => set('description')(e.target.value)} />
         </div>
 
-        <div>
-          <Label>Instructions</Label>
-          <textarea
-            rows={8}
-            className={`${inputClass} resize-y font-mono text-xs`}
-            value={form.instructions}
-            onChange={(e) => set('instructions')(e.target.value)}
-            placeholder="System prompt of the assistant..."
-          />
+        <div className="flex items-center gap-3 rounded-md border border-[#2d2d2d] bg-[#1a1a1a] px-3 py-2.5">
+          <ScrollText className="w-4 h-4 text-gray-500 shrink-0" />
+          <p className="flex-1 text-xs text-gray-400">
+            Instructions are edited in the sidebar's <span className="text-gray-200">System Instructions</span>. Saving this editor keeps them as they are.
+          </p>
+          <button type="button" onClick={onEditInstructions}
+                  className="shrink-0 px-2.5 py-1 text-xs rounded border border-[#2d2d2d] text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50">
+            Edit instructions
+          </button>
         </div>
 
         {refusesSampling(models.find((m) => m.id === form.model)) && (

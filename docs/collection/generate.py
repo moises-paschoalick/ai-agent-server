@@ -344,6 +344,14 @@ SCHEMAS = {
     "GenerateToolRequest": obj({"description": {**STR, "description": "What the tool should do, in plain language."},
                                 "model": {**STR, "description": "Optional model for the generation."}}, ["description"]),
     "GeneratedTool": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA}),
+    "GenerateAssistantRequest": obj({"name": {**STR, "description": "Name of the new assistant, up to 256 characters."},
+                                     "description": {**STR, "description": "What the assistant will do, in plain language, up to 2,000 characters."},
+                                     "model": {**STR, "description": "Optional model for the generation; default the chat's global model."}},
+                                    ["name", "description"]),
+    "AssistantProposal": obj({"instructions": {**STR, "description": "Instructions in English."},
+                              "tools": {"type": "array", "items": S("AssistantTool"),
+                                        "description": "Published flows (with their definition), system tools (by name only) and new "
+                                                       "client tools; possibly empty."}}),
     "AssistantTool": obj({"type": {"type": "string", "enum": ["function"]},
                           "function": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA,
                                            "strict": {**BOOL, "nullable": True}}, ["name"])}, ["type", "function"]),
@@ -933,6 +941,21 @@ changed. `parameters` is a JSON Schema of type `object`.
              body_schema=S("GenerateToolRequest"),
              responses=[ok(S("GeneratedTool"), {k: TOOL_DOCS[k] for k in ("name", "description", "parameters")}),
                         e400(err("description is required", "invalid_request"))]),
+        dict(id="generateAssistant", name="Generate assistant with AI", method="POST", path="/assistants/generate",
+             desc="Asks the model for the instructions and tools of a new assistant, from its name and what it will do. It may "
+                  "reuse published flows and system tools, and create new tools with the rules of `POST /tools/generate`. "
+                  "Nothing is saved: review the proposal and send it to `POST /v1/assistants`. An invalid reply gets one more "
+                  "attempt; a second one answers `502`.",
+             body={"name": "Store attendant", "description": "Answers customers about their orders by code"},
+             body_schema=S("GenerateAssistantRequest"),
+             responses=[ok(S("AssistantProposal"), {
+                            "instructions": "You are the store's virtual attendant...\n\n## Orders\n- Use `consultar_pedido_loja`...",
+                            "tools": [{"type": "function", "function": {"name": "consultar_pedido_loja",
+                                       "description": "Looks up an order by code", "parameters": {"type": "object",
+                                       "properties": {"pedido_id": {"type": "string"}}, "required": ["pedido_id"]}}}]}),
+                        e400(err("description is required", "invalid_request")),
+                        {"status": "502", "desc": "Invalid replies", "schema": S("Error"),
+                         "example": err("The model did not return a valid assistant: instructions must be a non-empty string", "server_error")}]),
         dict(id="updateTool", name="Update tool", method="PUT", path="/tools/{name}", var_defaults={"tool_name": "get_loyalty_points"},
              desc="Replaces description, parameters and strict of a dynamic tool. System tools and flow tools cannot be changed "
                   "here (flow tools through `/flows`).",
@@ -1526,7 +1549,7 @@ POSTMAN_ORDER = [
     ("Settings", ["listModels", "listAudioModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
     ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "getMedia",
                          "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "deleteSyncThread"]),
-    ("Tools catalog", ["listTools", "generateTool", "createTool", "getTool", "updateTool"]),
+    ("Tools catalog", ["listTools", "generateTool", "generateAssistant", "createTool", "getTool", "updateTool"]),
     ("Models (/v1)", ["listModelsV1"]),
     ("Assistants (/v1)", ["createAssistant", "listAssistants", "getAssistant", "updateAssistant"]),
     ("Threads (/v1)", ["createThread", "getThread", "updateThread"]),

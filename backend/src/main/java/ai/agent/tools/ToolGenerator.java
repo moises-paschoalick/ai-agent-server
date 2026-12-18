@@ -112,6 +112,14 @@ public class ToolGenerator {
         if (object == null) {
             throw new InvalidTool("the reply is not a JSON object");
         }
+        return checkNewTool(object);
+    }
+
+    /**
+     * A new tool proposed by the model ({name, description, parameters}), checked with the catalog rules: a valid name that is
+     * not a system, internal or published flow tool, and a valid JSON Schema. InvalidTool with the reason otherwise.
+     */
+    ToolDefinition checkNewTool(Map<String, Object> object) {
         String name = object.get("name") instanceof String s ? s : null;
         try {
             SchemaValidator.validateName(name);
@@ -157,8 +165,7 @@ public class ToolGenerator {
     }
 
     private String systemPrompt() {
-        String reserved = String.join(", ", java.util.stream.Stream.concat(
-                systemTools.definitions().stream().map(ToolDefinition::name), InternalToolExecutor.RESERVED.stream().sorted()).toList());
+        String reserved = reservedNames();
         return """
                 You design function tools for an AI assistant. The user describes what a tool should do; \
                 answer with only one JSON object, no text around it:
@@ -172,6 +179,12 @@ public class ToolGenerator {
                 "description"; use "enum" for closed sets of values; "required" lists only what the tool cannot guess.
                 - Do not invent parameters the request does not need.
                 """.formatted(reserved);
+    }
+
+    /** The reserved names the model must not use for a new tool, for the prompts. */
+    String reservedNames() {
+        return String.join(", ", java.util.stream.Stream.concat(
+                systemTools.definitions().stream().map(ToolDefinition::name), InternalToolExecutor.RESERVED.stream().sorted()).toList());
     }
 
     static final class InvalidTool extends RuntimeException {

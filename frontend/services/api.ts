@@ -2,7 +2,7 @@
 // forwards it to the backend and adds the API key, which never reaches the browser.
 import { readSse } from './sse';
 import type {
-  AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, FlowConnection, FlowConnectionTest,
+  AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, FlowConnection, FlowConnectionTest,
   DbFilter, DbQueryResult, DbRows, DbStructure, DbTable, RunStep,
   FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
 } from '../types';
@@ -155,6 +155,13 @@ export const apiService = {
     request<{ name: string; description: string; parameters: any }>('/tools/generate', {
       method: 'POST',
       body: { description, ...(model ? { model } : {}) },
+    }),
+
+  /** Instructions and tools proposed by the model for a new assistant; nothing is saved. */
+  generateAssistant: (name: string, description: string, model?: string | null) =>
+    request<AssistantProposal>('/assistants/generate', {
+      method: 'POST',
+      body: { name, description, ...(model ? { model } : {}) },
     }),
 
   registerTool: (toolDef: any) => request<any>('/tools', { method: 'POST', body: toolDef }),

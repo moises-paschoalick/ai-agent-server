@@ -3,6 +3,7 @@ import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRe
 import Sidebar from './components/Sidebar';
 import ChatContainer from './components/ChatContainer';
 import Toast from './components/Toast';
+import NewChatNotice from './components/NewChatNotice';
 import HistoryView from './components/HistoryView';
 import AssistantPicker from './components/AssistantPicker';
 import ThreadMenu from './components/ThreadMenu';
@@ -57,6 +58,10 @@ const App: React.FC = () => {
   const [view, setView] = useState<'chat' | 'channels' | 'costs'>('chat');
   const [threadCost, setThreadCost] = useState<CostTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The assistant whose instructions were just saved, while a conversation is open: suggests a new chat. */
+  const [newChatFor, setNewChatFor] = useState<string | null>(null);
+  /** Bumped to open the System prompt of the selected assistant from its editor. */
+  const [openInstructions, setOpenInstructions] = useState(0);
   const [isDebugMode, setIsDebugMode] = useState(false);
   // Stream answers as they are generated (remembered in this browser; on by default)
   const [streamResponses, setStreamResponses] = useState<boolean>(() => {
@@ -204,8 +209,14 @@ const App: React.FC = () => {
   };
 
   const handleUpdateAssistant = async (patch: Record<string, unknown>) => {
+    const before = assistants.assistant;
     try {
       await assistants.update(patch);
+      // New instructions while a conversation is open: the model also follows that conversation, so suggest a new chat
+      if ('instructions' in patch && before && (before.instructions ?? '').trim() !== String(patch.instructions ?? '').trim()
+          && messages.length > 0) {
+        setNewChatFor(before.name ?? before.id);
+      }
     } catch (err) {
       setError(errorMessage(err, 'Failed to save the assistant.'));
     }
@@ -610,6 +621,10 @@ const App: React.FC = () => {
             onSelect={handleSelectAssistant}
             onReload={assistants.reload}
             onSaved={assistants.saved}
+            onEditInstructions={() => {
+              setIsSidebarOpen(true);
+              setOpenInstructions((n) => n + 1);
+            }}
           />
         }
         assistant={assistants.assistant}
@@ -620,6 +635,7 @@ const App: React.FC = () => {
           setView('channels');
         }}
         onUpdateAssistant={handleUpdateAssistant}
+        openInstructions={openInstructions}
         onRegisterTool={handleRegisterTool}
         onUpdateTool={handleUpdateTool}
         onDeleteTool={handleDeleteTool}
@@ -711,6 +727,10 @@ const App: React.FC = () => {
 
       {/* Error Toasts */}
       {error && <Toast message={error} onClose={() => setError(null)} />}
+      {newChatFor && view === 'chat' && (
+        <NewChatNotice assistantName={newChatFor} onClose={() => setNewChatFor(null)}
+                       onNewChat={() => { setNewChatFor(null); handleNewThread(); }} />
+      )}
     </div>
   );
 };

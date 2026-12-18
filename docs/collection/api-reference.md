@@ -83,7 +83,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 1. **Health and diagnostics**: Health check → Random joke (LLM check) → Joke on a topic (LLM check)
 2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
 3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Get media → List thread ids → List thread summaries → List playground messages → Delete thread
-4. **Tools catalog**: List tools → Generate tool with AI → Create tool → Get tool → Update tool
+4. **Tools catalog**: List tools → Generate tool with AI → Generate assistant with AI → Create tool → Get tool → Update tool
 5. **Models (/v1)**: List models (v1)
 6. **Assistants (/v1)**: Create assistant → List assistants → Get assistant → Update assistant
 7. **Threads (/v1)**: Create thread → Get thread → Update thread
@@ -234,6 +234,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Tools catalog | `GET` | `/tools/{name}` | Get tool |
 | Tools catalog | `POST` | `/tools` | Create tool |
 | Tools catalog | `POST` | `/tools/generate` | Generate tool with AI |
+| Tools catalog | `POST` | `/assistants/generate` | Generate assistant with AI |
 | Tools catalog | `PUT` | `/tools/{name}` | Update tool |
 | Tools catalog | `DELETE` | `/tools/{name}` | Delete tool |
 | Models (/v1) | `GET` | `/v1/models` | List models (v1) |
@@ -1448,7 +1449,85 @@ curl -X POST "$BASE_URL/tools/generate" \
 }
 ```
 
-### 10.5 Update tool
+### 10.5 Generate assistant with AI
+
+`POST /assistants/generate` · requires `Authorization: Bearer`
+
+Asks the model for the instructions and tools of a new assistant, from its name and what it will do. It may reuse published flows and system tools, and create new tools with the rules of `POST /tools/generate`. Nothing is saved: review the proposal and send it to `POST /v1/assistants`. An invalid reply gets one more attempt; a second one answers `502`.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Name of the new assistant, up to 256 characters. |
+| `description` | string | yes | What the assistant will do, in plain language, up to 2,000 characters. |
+| `model` | string |  | Optional model for the generation; default the chat's global model. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/assistants/generate" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Store attendant",
+  "description": "Answers customers about their orders by code"
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "instructions": "You are the store's virtual attendant...\n\n## Orders\n- Use `consultar_pedido_loja`...",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "consultar_pedido_loja",
+        "description": "Looks up an order by code",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "pedido_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "pedido_id"
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "description is required",
+    "code": "invalid_request"
+  }
+}
+```
+
+`502` Invalid replies
+
+```json
+{
+  "error": {
+    "message": "The model did not return a valid assistant: instructions must be a non-empty string",
+    "code": "server_error"
+  }
+}
+```
+
+### 10.6 Update tool
 
 `PUT /tools/{name}` · requires `Authorization: Bearer`
 
@@ -1540,7 +1619,7 @@ curl -X PUT "$BASE_URL/tools/get_loyalty_points" \
 }
 ```
 
-### 10.6 Delete tool
+### 10.7 Delete tool
 
 `DELETE /tools/{name}` · requires `Authorization: Bearer`
 
