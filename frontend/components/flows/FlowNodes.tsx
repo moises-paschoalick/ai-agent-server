@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect } from 'react';
 import { Handle, NodeProps, Position, useUpdateNodeInternals } from '@xyflow/react';
-import { Bug, Database, FileOutput, Globe, ListTree, PencilLine, Wrench } from 'lucide-react';
+import { Bug, Database, Globe, ListTree, LogIn, LogOut, PencilLine, Wrench } from 'lucide-react';
 import type { Tone } from '../../services/flow';
 import { ERROR_PORT, FlowNode, StepState, TriggerNode, labelOf, outputCount } from '../../services/flows';
 
@@ -42,7 +42,13 @@ const ICONS: Record<string, React.FC<{ className?: string }>> = {
   postgres: Database,
   switch: ListTree,
   set: PencilLine,
-  'tool-output': FileOutput,
+  'tool-output': LogOut,
+};
+
+/** The ends of a flow stand apart: the Tool (input) where the model's call comes in, the Tool (output) that answers it. */
+const ACCENTS: Record<string, { icon: string; badge: string; edge: string }> = {
+  input: { icon: 'bg-sky-500/15 text-sky-300', badge: 'text-sky-300 border-sky-500/40', edge: 'border-l-4 border-l-sky-500/70' },
+  output: { icon: 'bg-violet-500/15 text-violet-300', badge: 'text-violet-300 border-violet-500/40', edge: 'border-l-4 border-l-violet-500/70' },
 };
 
 const BORDERS: Record<Tone, string> = {
@@ -63,11 +69,14 @@ const shell = (tone: Tone, dim: boolean, invalid: boolean, selected: boolean) =>
   `w-56 bg-[#1a1a1a] border ${BORDERS[tone]} rounded-xl shadow-lg shadow-black/40 transition ${dim ? 'opacity-40' : ''} ${
     invalid ? 'ring-2 ring-red-500' : selected ? 'ring-2 ring-emerald-500/70' : ''}`;
 
-const Title: React.FC<{ id: string; icon: React.FC<{ className?: string }>; title: string; subtitle: string }> = ({ id, icon: Icon, title, subtitle }) => (
+const Title: React.FC<{ id: string; icon: React.FC<{ className?: string }>; title: string; subtitle: string; end?: 'input' | 'output' }> = ({ id, icon: Icon, title, subtitle, end }) => (
   <div className="flex items-center gap-2 px-3 pt-2.5">
-    <span className="grid place-items-center w-7 h-7 shrink-0 rounded-lg bg-emerald-500/15"><Icon className="w-4 h-4 text-emerald-400" /></span>
+    <span className={`grid place-items-center w-7 h-7 shrink-0 rounded-lg ${end ? ACCENTS[end].icon : 'bg-emerald-500/15 text-emerald-400'}`}><Icon className="w-4 h-4" /></span>
     <span className="min-w-0">
-      <span className="block text-sm font-semibold text-white truncate">{title}</span>
+      <span className="flex items-center gap-1.5 text-sm font-semibold text-white truncate">
+        {title}
+        {end && <span className={`px-1 rounded border text-[9px] font-bold uppercase tracking-wider ${ACCENTS[end].badge}`}>{end === 'input' ? 'in' : 'out'}</span>}
+      </span>
       <span className="block text-[11px] text-gray-500 font-mono truncate">{subtitle}</span>
     </span>
     <DebugButton id={id} />
@@ -78,8 +87,8 @@ export const TriggerNodeView: React.FC<NodeProps<TriggerNode>> = ({ id, data, se
   const { tone, dim, invalid } = useTone(id);
   const args = Object.keys(data.trigger.parameters?.properties ?? {});
   return (
-    <div className={shell(tone, dim, invalid, selected)}>
-      <Title id={id} icon={Wrench} title="Tool" subtitle={data.trigger.name || '(no name)'} />
+    <div className={`${shell(tone, dim, invalid, selected)} ${ACCENTS.input.edge}`}>
+      <Title id={id} icon={LogIn} title="Tool (input)" subtitle={data.trigger.name || '(no name)'} end="input" />
       <p className="px-3 pt-1.5 pb-2.5 text-xs text-gray-400 truncate">{args.length ? `Arguments: ${args.join(', ')}` : 'No arguments'}</p>
       <Handle type="source" position={Position.Right} id="0" />
     </div>
@@ -123,9 +132,9 @@ export const FlowNodeView: React.FC<NodeProps<FlowNode>> = ({ id, data, selected
   const state = states?.[id];
   const ports = data.nodeType === 'switch' ? rules.map(ruleLabel) : Array.from({ length: outputs }, () => '');
   return (
-    <div className={shell(tone, dim, invalid, selected)}>
+    <div className={`${shell(tone, dim, invalid, selected)} ${data.nodeType === 'tool-output' ? ACCENTS.output.edge : ''}`}>
       <Handle type="target" position={Position.Left} />
-      <Title id={id} icon={ICONS[data.nodeType] ?? Wrench} title={labelOf(data.nodeType)} subtitle={id} />
+      <Title id={id} icon={ICONS[data.nodeType] ?? Wrench} title={labelOf(data.nodeType)} subtitle={id} end={data.nodeType === 'tool-output' ? 'output' : undefined} />
       <p className="px-3 pt-1.5 text-xs text-gray-400 truncate font-mono" title={summary(data)}>{summary(data)}</p>
       {state && (
         <p className={`px-3 pt-1 text-[11px] truncate ${state.tone === 'error' ? 'text-red-300' : 'text-emerald-300'}`} title={state.error ?? undefined}>

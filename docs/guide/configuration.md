@@ -28,7 +28,7 @@ OPENAI_API_KEY=sk-...
 # optional, enable more providers:
 OPENROUTER_API_KEY=sk-or-...
 # optional, keys of your own programs (see Authentication)
-AGENT_API_KEYS=<any long random text>
+AGENT_API_KEYS=<at least 24 random characters>
 ```
 
 [`.env.example`](../../.env.example) lists every supported variable.
@@ -71,11 +71,25 @@ agent.llm.aliases.fast.model=openrouter:meta-llama/llama-3.3-70b-instruct:free
 agent.llm.aliases.fast.temperature=0.2
 ```
 
+### Recommended models
+
+The key of one provider is enough: the server picks the models.
+
+| Provider | Writes assistants and tools | Default chat model |
+| --- | --- | --- |
+| OpenAI | `gpt-6.2-sol` | `gpt-5.4-mini` |
+| Anthropic | `claude-sonnet-5-5` | `claude-haiku-5-5` |
+| Gemini | `gemini-4-hydrogen` | `gemini-3.8-flash` |
+| OpenRouter | `anthropic/claude-sonnet-5.5` | `anthropic/claude-haiku-5.5` |
+| xAI | `grok-4.7` | `grok-4.7` |
+
+With several keys, the first in this order is the default provider. `AGENT_LLM_DEFAULT` changes the default model, and the generation uses the recommended model of its provider. With another `AGENT_LLM_BASE_URL` (Ollama, a proxy), the generation uses the global model of `/model`. `POST /assistants/generate` and `POST /tools/generate` also take a `model`.
+
 ### General settings
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `AGENT_LLM_DEFAULT` | `openai:${AGENT_LLM_MODEL:gpt-5.4-mini}` | default model (`provider:model`) |
+| `AGENT_LLM_DEFAULT` | the [recommended](#recommended-models) chat model of the first provider with a key | default model (`provider:model`) |
 | `AGENT_LLM_TEMPERATURE` | `0.3` | default temperature (call > alias > this) |
 | `AGENT_LLM_TIMEOUT` | `60s` | timeout per LLM call (overridable per provider) |
 | `AGENT_LLM_MAX_RETRIES` | `2` | client retries (overridable per provider) |

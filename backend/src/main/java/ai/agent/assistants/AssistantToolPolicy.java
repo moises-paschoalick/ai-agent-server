@@ -72,6 +72,8 @@ public class AssistantToolPolicy {
         List<AssistantTool> client = tools.stream()
                 .filter(t -> !systemTools.isSystem(t.function().name()) && !internalTools.isReserved(t.function().name()))
                 .filter(t -> !flowTools.isFlow(t.function().name()))
+                // A flow not published (a new draft, or unpublished) is left out: as a client tool the run would wait for nobody
+                .filter(t -> !flowTools.isDraftFlow(t.function().name()))
                 .toList();
         List<String> declaredFlows = tools.stream().map(t -> t.function().name())
                 .filter(n -> !systemTools.isSystem(n) && !internalTools.isReserved(n))

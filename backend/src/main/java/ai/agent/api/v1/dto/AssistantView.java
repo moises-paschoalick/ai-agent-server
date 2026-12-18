@@ -24,10 +24,12 @@ public record AssistantView(
         Map<String, String> metadata,
         Double temperature,
         Double topP,
-        JsonNode responseFormat) {
+        JsonNode responseFormat,
+        // Not in the OpenAI assistant object (only in its runs): the default of this assistant's runs, chat and channels
+        boolean parallelToolCalls) {
 
     public static AssistantView of(Assistant a) {
         return new AssistantView(a.id(), "assistant", a.createdAt(), a.name(), a.description(), a.model(),
-                a.instructions(), a.tools(), Map.of(), a.metadata(), a.temperature(), a.topP(), a.responseFormat());
+                a.instructions(), a.tools(), Map.of(), a.metadata(), a.temperature(), a.topP(), a.responseFormat(), a.parallel());
     }
 }

@@ -9,16 +9,14 @@ export interface GeneratedTool {
 }
 
 interface ToolGeneratorProps {
-  /** Model of the call; empty uses the global model of the chat. */
-  model?: string | null;
   onGenerated: (tool: GeneratedTool) => void;
 }
 
 /**
- * "What should the tool do?" plus Generate: the model suggests name, description and parameters
+ * "What should the tool do?" plus Generate: the model the server recommends suggests name, description and parameters
  * (POST /tools/generate), nothing is saved. Errors stay here, with what was typed.
  */
-const ToolGenerator: React.FC<ToolGeneratorProps> = ({ model, onGenerated }) => {
+const ToolGenerator: React.FC<ToolGeneratorProps> = ({ onGenerated }) => {
   const [description, setDescription] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +25,7 @@ const ToolGenerator: React.FC<ToolGeneratorProps> = ({ model, onGenerated }) => 
     setIsGenerating(true);
     setError(null);
     try {
-      onGenerated(await apiService.generateTool(description.trim(), model));
+      onGenerated(await apiService.generateTool(description.trim()));
     } catch (e: any) {
       setError(e?.message ?? 'Could not generate the tool.');
     } finally {
@@ -47,7 +45,7 @@ const ToolGenerator: React.FC<ToolGeneratorProps> = ({ model, onGenerated }) => 
         className="w-full bg-[#212121] border border-[#2d2d2d] rounded-md px-3 py-2 focus:ring-1 focus:ring-emerald-500 outline-none text-sm resize-none"
       />
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] text-gray-500 truncate">Model: {model || 'global'}</span>
+        <span className="text-[11px] text-gray-500 truncate">Written by the model recommended for your provider</span>
         <button
           type="button"
           onClick={generate}

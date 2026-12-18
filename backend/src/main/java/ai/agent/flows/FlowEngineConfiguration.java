@@ -2,6 +2,7 @@ package ai.agent.flows;
 
 import ai.agent.audit.AuditLog;
 import ai.agent.security.SecretCipher;
+import ai.agent.tools.FlowToolListener;
 import ai.agent.tools.SystemToolExecutor;
 import ai.agent.tools.ToolRepository;
 import ai.agent.tools.internal.InternalToolExecutor;
@@ -55,6 +56,11 @@ public class FlowEngineConfiguration {
     }
 
     @Bean
+    TableViewerService tableViewerService(FlowConnectionService connections, PostgresPools pools, FlowSettings settings, AuditLog audit) {
+        return new TableViewerService(connections, pools, settings, audit);
+    }
+
+    @Bean
     PostgresNode postgresNode(FlowConnectionService connections, PostgresPools pools, FlowSettings settings) {
         return new PostgresNode(connections, pools, settings);
     }
@@ -77,8 +83,9 @@ public class FlowEngineConfiguration {
     @Bean
     FlowService flowService(FlowStore store, FlowExecutionStore executions, FlowGraphValidator validator, FlowExecutor executor,
                             ToolRepository tools, SystemToolExecutor systemTools, InternalToolExecutor internalTools, AuditLog audit,
-                            Clock clock) {
-        return new FlowService(store, executions, validator, executor, tools, systemTools, internalTools, audit, clock);
+                            Clock clock, List<FlowToolListener> listeners) {
+        FlowToolListener listener = listeners.isEmpty() ? FlowToolListener.none() : listeners.getFirst();
+        return new FlowService(store, executions, validator, executor, tools, systemTools, internalTools, audit, clock, listener);
     }
 
     @Bean

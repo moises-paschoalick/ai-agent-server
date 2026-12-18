@@ -13,14 +13,18 @@ import java.util.regex.Pattern;
 /**
  * Whether a model takes {@code temperature} and {@code top_p}. Anthropic's models after the 4.6
  * generation (Opus 4.7 and later, Sonnet 5, Haiku 5.5, Fable, Mythos) refuse them with a 400
- * ("temperature is deprecated for this model"), so they are not sent to those models. Every other
- * provider takes them.
+ * ("temperature is deprecated for this model"), so they are not sent to those models. OpenAI's
+ * GPT-6 refuses them too while it reasons, which is its default, and Gemini 4 ignores them (to become a 400). Other models
+ * take them.
  */
 @Component
 public class SamplingSupport {
 
     /** claude-opus-4-6, claude-sonnet-4-20250514, claude-haiku-4-5-20251001, claude-haiku-5-5. */
     private static final Pattern VERSIONED = Pattern.compile("claude-(?:opus|sonnet|haiku)-(\\d+)(?:-(\\d{1,2}))?(?:-\\d{8})?");
+
+    /** gpt-6-luna, gpt-6.2-sol, openai/gpt-6.2-sol (OpenRouter), gemini-4-hydrogen. */
+    private static final Pattern REASONING = Pattern.compile("(?:openai/)?gpt-6\\b|(?:google/)?gemini-4\\b");
 
     private final Function<String, ResolvedModel> resolver;
     private final Function<String, String> typeOfProvider;
@@ -51,10 +55,16 @@ public class SamplingSupport {
     }
 
     public static boolean accepts(String providerType, String modelName) {
-        if (!AnthropicProviderFactory.TYPE.equals(providerType) || modelName == null) {
+        if (modelName == null) {
             return true;
         }
         String name = modelName.strip().toLowerCase(Locale.ROOT);
+        if (REASONING.matcher(name).lookingAt()) {
+            return false;
+        }
+        if (!AnthropicProviderFactory.TYPE.equals(providerType)) {
+            return true;
+        }
         if (!name.startsWith("claude-") || name.startsWith("claude-3") || name.startsWith("claude-2")
                 || name.startsWith("claude-instant")) {
             return true;

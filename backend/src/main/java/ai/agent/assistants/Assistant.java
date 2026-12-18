@@ -19,7 +19,20 @@ public record Assistant(
         Map<String, String> metadata,
         Double temperature,
         Double topP,
-        JsonNode responseFormat) {
+        JsonNode responseFormat,
+        Boolean parallelToolCalls) {
+
+    /** Without {@code parallel_tool_calls}: on, the default. */
+    public Assistant(String id, long createdAt, String name, String description, String model, String instructions,
+                     List<AssistantTool> tools, Map<String, String> metadata, Double temperature, Double topP,
+                     JsonNode responseFormat) {
+        this(id, createdAt, name, description, model, instructions, tools, metadata, temperature, topP, responseFormat, null);
+    }
+
+    /** The model may ask for several tools in one answer; null (not set, or an assistant saved before) is on. */
+    public boolean parallel() {
+        return !Boolean.FALSE.equals(parallelToolCalls);
+    }
 
     public Assistant {
         tools = tools == null ? List.of() : List.copyOf(tools);

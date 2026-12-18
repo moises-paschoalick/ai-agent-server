@@ -90,7 +90,7 @@ class PostgresNodeTest {
 
     private FlowConnectionViews.Request request(String name, String database, String password) {
         return new FlowConnectionViews.Request(name, "postgres", null, new FlowConnectionViews.PostgresRequest(container.getHost(),
-                container.getMappedPort(5432), database, container.getUsername(), password, "disable"));
+                container.getMappedPort(5432), database, container.getUsername(), password, "disable", null, null));
     }
 
     private FlowRun run(String config) {
@@ -199,6 +199,48 @@ class PostgresNodeTest {
         store.save(saved);
         FlowRun r = run("{\"connection\":\"fconn_server\",\"sql\":\"select 1\"}");
         assertThat(json(r.result()).get("message").asString()).contains("own database");
+    }
+
+    @Test
+    void behindATransactionPoolerNoStatementIsPreparedOnTheServer() {
+        connections.update(shop.id(), new FlowConnectionViews.Request(null, null, null,
+                new FlowConnectionViews.PostgresRequest(null, null, null, null, null, null, null, true)));
+        for (int i = 0; i < 10; i++) {
+            FlowRun r = run(config("select status from pedidos where id = :id", "{\"id\":\"{{msg.payload.id}}\"}", null));
+            assertThat(json(r.result()).get("payload").get(0).get("status").asString()).isEqualTo("enviado");
+        }
+        // A pooler in transaction mode would send a named statement to another backend; with none, nothing breaks there
+        FlowRun prepared = run(config("select count(*)::int as n from pg_prepared_statements", null, null));
+        assertThat(json(prepared.result()).get("payload").get(0).get("n").asInt()).isZero();
+    }
+
+    @Test
+    void theJdbcUrlTurnsOffServerPreparedStatementsOnlyBehindAPooler() {
+        FlowConnection.Postgres direct = new FlowConnection.Postgres("db.shop.test", 5432, "shop", "reader", FlowConnection.SslMode.REQUIRE);
+        FlowConnection.Postgres pooled = new FlowConnection.Postgres("aws-0-sa-east-1.pooler.supabase.com", 6543, "postgres",
+                "postgres.abcd", FlowConnection.SslMode.REQUIRE, FlowConnection.Provider.SUPABASE, true);
+
+        assertThat(PostgresPools.jdbcUrl(direct)).doesNotContain("prepareThreshold");
+        assertThat(PostgresPools.jdbcUrl(pooled)).startsWith("jdbc:postgresql://aws-0-sa-east-1.pooler.supabase.com:6543/postgres?")
+                .contains("sslmode=require").endsWith("&prepareThreshold=0");
+    }
+
+    @Test
+    void theViewerHasItsOwnPoolAndEditingClosesBoth() throws SQLException {
+        run(config("select 1 as one", null, null));
+        var viewer = pools.viewerPool(shop, container.getPassword());
+
+        assertThat(viewer).isNotSameAs(pools.pool(shop, container.getPassword()));
+        assertThat(viewer.getMaximumPoolSize()).isEqualTo(1);
+        try (Connection c = viewer.getConnection(); Statement s = c.createStatement(); var rs = s.executeQuery("select 1")) {
+            assertThat(rs.next()).isTrue();
+        }
+        assertThat(pools.viewerPool(shop, container.getPassword())).isSameAs(viewer);
+
+        connections.update(shop.id(), new FlowConnectionViews.Request("shop", null, null, null));
+        assertThat(pools.cached(shop.id())).isFalse();
+        assertThat(pools.viewerCached(shop.id())).isFalse();
+        assertThat(viewer.isClosed()).isTrue();
     }
 
     @Test
