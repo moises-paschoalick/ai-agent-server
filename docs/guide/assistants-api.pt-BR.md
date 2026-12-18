@@ -22,6 +22,7 @@ Clientes da Assistants API da OpenAI podem apontar para este servidor mudando s�
 | `GET` | `/v1/threads/{id}/runs/{run_id}` | uma run (consulte esta rota no polling) |
 | `POST` | `/v1/threads/{id}/runs/{run_id}/submit_tool_outputs` | `{"tool_outputs":[{"tool_call_id","output"}]}` para todas as chamadas pendentes |
 | `POST` | `/v1/threads/{id}/runs/{run_id}/cancel` | cancela uma run ativa |
+| `GET` | `/v1/threads/{id}/runs/{run_id}/steps` | o que a run fez: as tools chamadas com argumentos e resultados, e a resposta (run steps da OpenAI, mais modelo, tokens, latência e a execução de fluxo de cada tool) |
 
 ## Como migrar um cliente da OpenAI
 

@@ -3,7 +3,7 @@
 import { readSse } from './sse';
 import type {
   AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, FlowConnection, FlowConnectionTest,
-  DbFilter, DbQueryResult, DbRows, DbStructure, DbTable,
+  DbFilter, DbQueryResult, DbRows, DbStructure, DbTable, RunStep,
   FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
 } from '../types';
 
@@ -284,6 +284,10 @@ export const apiService = {
   /** Newest first, without the steps. */
   listFlowExecutions: async (id: string, onlyErrors = false) =>
     (await request<{ data: FlowExecution[] }>(`/flows/${encodeURIComponent(id)}/executions?limit=50${onlyErrors ? '&status=error' : ''}`)).data ?? [],
+
+  /** What a run did, oldest first: the model calls and the tools, with arguments and results. */
+  listRunSteps: async (threadId: string, runId: string) =>
+    (await request<{ data: RunStep[] }>(`/v1/threads/${encodeURIComponent(threadId)}/runs/${encodeURIComponent(runId)}/steps?order=asc&limit=100`)).data ?? [],
 
   getFlowExecution: (id: string, executionId: string) =>
     request<FlowExecution>(`/flows/${encodeURIComponent(id)}/executions/${encodeURIComponent(executionId)}`),

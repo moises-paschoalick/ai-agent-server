@@ -22,6 +22,7 @@ Clients of the OpenAI Assistants API can point to this server by changing only t
 | `GET` | `/v1/threads/{id}/runs/{run_id}` | one run (poll this) |
 | `POST` | `/v1/threads/{id}/runs/{run_id}/submit_tool_outputs` | `{"tool_outputs":[{"tool_call_id","output"}]}` for every pending call |
 | `POST` | `/v1/threads/{id}/runs/{run_id}/cancel` | cancel an active run |
+| `GET` | `/v1/threads/{id}/runs/{run_id}/steps` | what the run did: tool calls with arguments and outputs, and the answer (OpenAI run steps, plus model, tokens, latency and the flow execution of each tool) |
 
 ## Migrating a client from OpenAI
 

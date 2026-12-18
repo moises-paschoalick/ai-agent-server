@@ -78,4 +78,34 @@ class FlowRunTest {
         assertThat(texts).contains("Seu pedido foi enviado.");
         assertThat(model.requests().get(1).messages().toString()).contains("enviado").contains("A-1001");
     }
+
+    @Test
+    void theStepsOfTheRunShowTheFlowToolAndTheAnswer() throws Exception {
+        String assistant = JsonPath.read(api.body(api.postJson("/v1/assistants", """
+                {"model":"stub:stub-model","tools":[{"type":"function","function":{"name":"consultar_pedido","description":"copy",
+                 "parameters":{"type":"object","properties":{}}}}]}""").andExpect(status().isOk())), "$.id");
+        model.enqueueToolCalls(call("call_7", "consultar_pedido", "{\"id\":\"A-2002\"}"));
+        model.enqueueText("Enviado.");
+        String thread = api.thread();
+        String run = api.run(thread, assistant);
+        api.awaitStatus(thread, run, "completed");
+
+        String steps = api.body(mvc.perform(get("/v1/threads/{t}/runs/{r}/steps", thread, run).param("order", "asc")).andExpect(status().isOk()));
+        assertThat(JsonPath.<List<String>>read(steps, "$.data[*].type")).containsExactly("tool_calls", "message_creation");
+        assertThat(JsonPath.<String>read(steps, "$.data[0].object")).isEqualTo("thread.run.step");
+        assertThat(JsonPath.<String>read(steps, "$.data[0].step_details.tool_calls[0].function.name")).isEqualTo("consultar_pedido");
+        assertThat(JsonPath.<String>read(steps, "$.data[0].step_details.tool_calls[0].function.arguments")).contains("A-2002");
+        assertThat(JsonPath.<String>read(steps, "$.data[0].step_details.tool_calls[0].function.output")).contains("enviado");
+        assertThat(JsonPath.<String>read(steps, "$.data[0].step_details.tool_calls[0].kind")).isEqualTo("flow");
+        String execution = JsonPath.read(steps, "$.data[0].step_details.tool_calls[0].flow_execution.id");
+        String flowId = JsonPath.read(steps, "$.data[0].step_details.tool_calls[0].flow_execution.flow_id");
+        mvc.perform(get("/flows/{f}/executions/{e}", flowId, execution)).andExpect(status().isOk());
+        assertThat(JsonPath.<String>read(steps, "$.data[0].model")).isEqualTo("stub:stub-model");
+
+        // Default order is newest first, as in the OpenAI API
+        String newest = api.body(mvc.perform(get("/v1/threads/{t}/runs/{r}/steps", thread, run)).andExpect(status().isOk()));
+        assertThat(JsonPath.<String>read(newest, "$.data[0].type")).isEqualTo("message_creation");
+
+        mvc.perform(get("/v1/threads/{t}/runs/{r}/steps", thread, "run_nope")).andExpect(status().isNotFound());
+    }
 }
