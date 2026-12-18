@@ -36,7 +36,7 @@ public abstract class ChannelStoreContract {
 
     static Channel channel(String id, long botId) {
         return new Channel(id, 1, "Canal", botId, "bot" + botId, "cifrado", "asst_1", "-100", "recusa", "falha", false, true,
-                new MediaSettings("openai:a", "x:b", MediaSettings.AudioReply.ON_AUDIO, "openai:c", "nova", true, true));
+                new MediaSettings("openai:a", "x:b", MediaSettings.AudioReply.ON_AUDIO, "openai:c", "nova", true, true), null, null);
     }
 
     private ChannelMessage receive(String id, long updateId, String contact) {
@@ -54,6 +54,22 @@ public abstract class ChannelStoreContract {
         String file = media().save(threadId, MediaKind.AUDIO, "audio/ogg", new byte[] {1}).id();
         store.update(id, m -> m.withThreadId(threadId).withMediaId(file));
         return file;
+    }
+
+    @Test
+    void webChannelsHaveNoBotAndDoNotConflict() {
+        Channel web = new Channel("chn_w1", 1, "Web", 0, null, null, "asst_1", null, "recusa", "falha", false, false,
+                MediaSettings.NONE, ChannelType.WEB, new WebSettings("Oi", List.of("Prazo", "Trocas"), true));
+        store.saveChannel(web);
+        store.saveChannel(web.withId("chn_w2"));
+        assertThat(store.receive(ChannelMessage.received("chm_w1", web, 77, "vis_1", "Visitor", "oi", null, 100))).isTrue();
+
+        Channel read = store.channel("chn_w1").orElseThrow();
+        assertThat(read.isWeb()).isTrue();
+        assertThat(read.web().starterPrompts()).containsExactly("Prazo", "Trocas");
+        assertThat(read.web().quickReplies()).isTrue();
+        assertThat(store.channel("chn_w2")).isPresent();
+        assertThat(store.channel(channel.id()).orElseThrow().type()).isEqualTo(ChannelType.TELEGRAM);
     }
 
     @Test
