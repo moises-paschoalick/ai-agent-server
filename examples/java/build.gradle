@@ -16,7 +16,7 @@ repositories {
 
 dependencies {
 	// SDK oficial da OpenAI: o código escrito para a Assistants API fala com o Agent Server trocando só a base URL e a chave
-	implementation 'com.openai:openai-java:4.80.0'
+	implementation 'com.openai:openai-java:5.4.0'
 }
 
 application {
