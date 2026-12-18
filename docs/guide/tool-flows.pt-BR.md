@@ -17,7 +17,7 @@ Os fluxos são montados na tela do canal: abra **Channels**, clique em **2. Run*
 | **Postgres** | Executa um SQL com parâmetros nomeados (`:id`) numa conexão. Somente leitura por padrão | `msg.payload` = lista de linhas, `msg.rowCount`, `msg.truncated` |
 | **Switch** | Compara uma propriedade com regras em ordem, uma saída por regra: `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `between`, `in`, `contains`, `regex`, `isEmpty`, `isNotEmpty`, `isType` e `else` (a última). A primeira que casar ou todas | o mesmo `msg`, na saída da regra |
 | **Set** | Atribui campos do `msg` (valor fixo ou expressão) e remove campos | o `msg` alterado |
-| **Tool output** | Encerra o fluxo. O valor do seu caminho (padrão `msg.payload`) é o que o modelo recebe | — |
+| **Tool (output)** | Encerra o fluxo. O valor do seu caminho (padrão `msg.payload`) é o que o modelo recebe | — |
 
 **Expressões:** campos de texto aceitam `{{msg.payload.id}}`, `{{msg.payload.itens[0].nome}}` e `{{env.NOME}}` (só as variáveis listadas em `AGENT_FLOWS_ENV`). Um campo que é só a expressão mantém o tipo: um número continua número. Dentro de um texto maior, vira texto. Um caminho que não existe fica vazio.
 
@@ -28,7 +28,7 @@ Os fluxos são montados na tela do canal: abra **Channels**, clique em **2. Run*
 O assistente responde "cadê meu pedido?" chamando a API da loja.
 
 1. **Conexão.** Em **2. Run**, clique em **Add flow**, adicione um nó **HTTP request** e, em **Connection**, clique em **+**. Nome `API da loja`, base URL `https://api.exemplo.com`, autenticação **Bearer** com o token. **Test** chama um caminho com `GET` e mostra o status. O token fica cifrado no servidor e nunca mais aparece, nem no fluxo, nem nas execuções.
-2. **Gatilho.** Clique em **Tool**: nome `consultar_pedido`, descrição "Consulta um pedido pelo código e devolve status, total e data. Use quando o cliente perguntar sobre um pedido.", um argumento `pedido_id`, tipo `string`, obrigatório.
+2. **Gatilho.** Clique em **Tool (input)**: nome `consultar_pedido`, descrição "Consulta um pedido pelo código e devolve status, total e data. Use quando o cliente perguntar sobre um pedido.", um argumento `pedido_id`, tipo `string`, obrigatório.
 3. **HTTP request:** método `GET`, conexão `API da loja`, caminho `/pedidos/{{msg.payload.pedido_id}}`. Ligue **Error output**.
 4. **Switch:** propriedade `msg.statusCode`, regras `between 200 299` e `else`.
 5. **Set** na saída `else`: `msg.payload` = `{"encontrado": false, "mensagem": "Pedido não encontrado"}`. Um segundo **Set** na porta de erro do HTTP: `msg.payload` = `{"encontrado": false, "mensagem": "Não consegui falar com a loja: {{msg.error.message}}"}`.
@@ -69,7 +69,7 @@ O mesmo fluxo em JSON, para o `POST /flows`:
 }
 ```
 
-Depois, `POST /flows/{id}/publish`, e declare uma `function` com o mesmo nome no assistant (a tela faz isso por você).
+Depois, `POST /flows/{id}/publish`, e declare a function no assistant só pelo nome, `{"type":"function","function":{"name":"consultar_pedido"}}` (a tela faz isso por você): o servidor completa a descrição e os argumentos do fluxo.
 
 ### Variação: a mesma consulta no Postgres
 
@@ -135,7 +135,9 @@ O usuário no pooler fica `agent_reader.<ref>`. O Row Level Security vale para e
 
 ## Exportar e importar
 
-**Export** baixa `<tool>.flow.json` com o fluxo como está na tela e as conexões que ele usa como referência (id, nome e tipo: sem host, usuário nem segredo). **Import**, ao lado de **Add flow**, cria um rascunho novo a partir desse arquivo (ou de um corpo do `POST /flows`), ligando cada nó à conexão local de mesmo nome e tipo. Se uma conexão não existir aqui, a importação é recusada e lista as que precisam ser criadas antes.
+**Export**, no menu do canto superior direito do espaço de trabalho da run, baixa o fluxo da aba aberta como `<tool>.flow.json` com o fluxo como está na tela e, para cada conexão que ele usa, o que a recria: Postgres com host, porta, banco, usuário, SSL, provedor e pooler; HTTP com URL base, tipo de autenticação, usuário ou nome do header, e headers. Senhas, tokens e o valor do header de autenticação nunca vão no arquivo. **Import**, no mesmo menu, cria um rascunho novo a partir desse arquivo (ou de um corpo do `POST /flows`), ligando cada nó à conexão local de mesmo nome e tipo. Quando uma conexão não existe aqui, abre antes o passo **Connections to set up**: para cada uma, escolha uma conexão existente do mesmo tipo, ou **Create** com o formulário preenchido pelo arquivo, digitando só o segredo. O fluxo é criado quando todas estão resolvidas; arquivos exportados antes só nomeiam a conexão, e o formulário abre com o nome e o tipo.
+
+**Delete**, no mesmo menu, apaga do servidor o fluxo da aba aberta depois de uma confirmação, publicado ou não, e a tool sai dos assistants que a declaravam. Serve para rascunhos que você não quer mais: um rascunho declarado continua aparecendo como aba até ser apagado.
 
 ## Limites
 

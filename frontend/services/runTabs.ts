@@ -43,3 +43,20 @@ export function afterClosing(tabs: FlowTab[], key: string): string {
   if (!rest.length) return SETTINGS_TAB;
   return rest[Math.max(0, index - 1)].key;
 }
+
+/** Tool names a flow cannot take: those of every other flow (its draft, its published tool, the name assistants declare). */
+export function namesOfOtherFlows(all: FlowView[], flowId: string | null): string[] {
+  return [...new Set(all.filter((f) => f.id !== flowId)
+    .flatMap((f) => [f.trigger.name, f.tool_name, f.declared_name])
+    .filter((n): n is string => !!n))];
+}
+
+/** The name, or the first `<name>_2`, `<name>_3`… that no other flow uses (an imported flow named like one here). */
+export function freeName(name: string, taken: string[]): string {
+  if (!taken.includes(name)) return name;
+  const base = name.slice(0, 60);
+  for (let i = 2; ; i++) {
+    const candidate = `${base}_${i}`;
+    if (!taken.includes(candidate)) return candidate;
+  }
+}

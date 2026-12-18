@@ -1133,7 +1133,10 @@ paths:
       - Assistants (/v1)
       operationId: createAssistant
       summary: Create assistant
-      description: Creates an assistant. `model` is required; only `function` tools are kept.
+      description: 'Creates an assistant. `model` is required; only `function` tools are kept. A `function` named like a tool
+        flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow''s description and parameters
+        instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows
+        off, functions are stored as sent.'
       requestBody:
         required: true
         content:
@@ -1396,7 +1399,10 @@ paths:
       - Assistants (/v1)
       operationId: updateAssistant
       summary: Update assistant
-      description: Changes only the fields sent (OpenAI uses POST for updates).
+      description: 'Changes only the fields sent (OpenAI uses POST for updates). A `function` named like a tool flow declares
+        that flow: `{"name": "<tool>"}` is enough, and the server stores the flow''s description and parameters instead of
+        the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions
+        are stored as sent.'
       parameters:
       - name: assistantId
         in: path
@@ -3566,6 +3572,7 @@ paths:
                 status: draft
                 published_version: null
                 tool_name: get_order
+                declared_name: get_order
                 draft_changed: true
                 trigger:
                   name: get_order
@@ -3666,6 +3673,7 @@ paths:
                   status: draft
                   published_version: null
                   tool_name: get_order
+                  declared_name: get_order
                   draft_changed: true
                   trigger:
                     name: get_order
@@ -3730,6 +3738,7 @@ paths:
                 status: draft
                 published_version: null
                 tool_name: get_order
+                declared_name: get_order
                 draft_changed: true
                 trigger:
                   name: get_order
@@ -3860,6 +3869,7 @@ paths:
                 status: draft
                 published_version: null
                 tool_name: get_order
+                declared_name: get_order
                 draft_changed: true
                 trigger:
                   name: get_order
@@ -4083,6 +4093,7 @@ paths:
                 status: published
                 published_version: 1
                 tool_name: get_order
+                declared_name: get_order
                 draft_changed: false
                 trigger:
                   name: get_order
@@ -4358,6 +4369,7 @@ paths:
                 status: draft
                 published_version: null
                 tool_name: get_order
+                declared_name: get_order
                 draft_changed: false
                 trigger:
                   name: get_order
@@ -6988,6 +7000,10 @@ components:
           nullable: true
         tool_name:
           type: string
+        declared_name:
+          type: string
+          description: 'The name assistants declare for this flow: the published tool, the last published one when unpublished,
+            or the draft''s trigger when never published.'
         draft_changed:
           type: boolean
           description: The draft differs from the published version.

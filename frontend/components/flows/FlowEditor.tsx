@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Background, Connection, Controls, Edge, ReactFlow, ReactFlowProvider, addEdge, useEdgesState, useNodesState, useReactFlow,
 } from '@xyflow/react';
-import { Database, FileOutput, FlaskConical, Globe, ListTree, PencilLine, Save, Unlink, Upload, X } from 'lucide-react';
+import { Database, FlaskConical, Globe, ListTree, LogOut, PencilLine, Upload, X } from 'lucide-react';
 import { ApiError, apiService } from '../../services/api';
 import type { Channel, FlowConnection, FlowExecution, FlowNodeType, FlowTrigger, FlowView } from '../../types';
 import {
   EditorNode, ERROR_PORT, FlowNode, NODE_TYPES, exportFileName, exportFlow, TRIGGER_ID, TriggerNode, canConnect, citedNode, declaredNames, defaultConfig, flowState,
-  newDraft, newNodeId, stepStates, toCanvas, toDraft, toEdge, travelledEdges, withFunction, withoutFunction, withoutRule,
+  newDraft, newNodeId, stepStates, toCanvas, toDraft, toEdge, travelledEdges, withFunction, withoutRule,
 } from '../../services/flows';
 import { CanvasOverlay, OverlayContext, nodeTypes } from './FlowNodes';
 import NodePanel from './NodePanel';
@@ -16,12 +16,15 @@ import ExecutionList from './ExecutionList';
 import DebugPanel from './DebugPanel';
 import { button, primary, textOf } from './ui';
 
+/** Publish with changes the runs do not use yet. */
+const publishPending = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold rounded-md border border-red-400 bg-red-600 text-white shadow-[0_0_0_3px_rgba(239,68,68,0.25)] hover:bg-red-500 transition disabled:opacity-50';
+
 const PALETTE_ICONS: Record<FlowNodeType, React.FC<{ className?: string }>> = {
   'http-request': Globe,
   postgres: Database,
   switch: ListTree,
   set: PencilLine,
-  'tool-output': FileOutput,
+  'tool-output': LogOut,
 };
 
 const DRAG_TYPE = 'application/x-flow-node';
@@ -61,6 +64,8 @@ interface FlowEditorProps {
   active?: boolean;
   /** The name, the id once saved and whether there are unsaved changes, for the tab and the exit check. */
   onStatus?: (status: { name: string; flowId: string | null; dirty: boolean }) => void;
+  /** Tool names of the other flows: a flow cannot take one (assistants find flows by name). */
+  takenNames?: string[];
   /** Gives the run workspace the export of this tab, for its menu. */
   registerExport?: (exportFile: () => void) => void;
 }
@@ -71,7 +76,7 @@ interface Shown {
   source: 'test' | 'list';
 }
 
-const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onChanged, onOpenThread, onViewTables, active = true, onStatus, registerExport }) => {
+const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onChanged, onOpenThread, onViewTables, active = true, onStatus, registerExport, takenNames = [] }) => {
   const [flow, setFlow] = useState<FlowView | null>(null);
   const [loading, setLoading] = useState(flowId !== null);
   const [nodes, setNodes, onNodesChange] = useNodesState<EditorNode>([]);
@@ -234,16 +239,37 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onC
     }
   };
 
-  /** Writes the draft (creating the flow the first time); null when the backend refused it. */
+  /**
+   * Declares the flow's tool in the assistant of the channel, by name, when not declared yet; the server keeps the
+   * definition equal to the flow's. True when it was added now.
+   */
+  const declare = async (name: string): Promise<boolean> => {
+    try {
+      const assistant = await apiService.getAssistant(channel.assistant_id);
+      const tools = withFunction(assistant?.tools ?? [], name);
+      if (tools) await apiService.updateAssistant(channel.assistant_id, { tools });
+      await readDeclared();
+      return !!tools;
+    } catch (err) {
+      setError(`Saved, but the assistant was not changed: ${textOf(err, 'failed to declare the tool')}. Add the function ${name} to its tools.`);
+      return false;
+    }
+  };
+
+  /** Writes the draft (creating the flow the first time, and declaring it); null when the backend refused it. */
   const save = async (): Promise<FlowView | null> => {
     setError(null);
     setNotice(null);
     setInvalidId(null);
     try {
       const draft = toDraft(flow?.name ?? null, nodes, edges);
+      const created = !flow;
       const view = flow ? await apiService.updateFlow(flow.id, draft) : await apiService.createFlow(draft);
       setFlow(view);
       setSaved(JSON.stringify(draft));
+      if (created && (await declare(view.trigger.name))) {
+        setNotice(`Saved, and ${assistantName ?? 'the assistant'} now declares ${view.trigger.name}. It is used after you publish.`);
+      }
       onChanged();
       return view;
     } catch (err) {
@@ -261,9 +287,6 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onC
     }
   };
 
-  const onSave = () => run('save', async () => {
-    if (await save()) setNotice('Draft saved. The assistant still uses the published version until you publish.');
-  });
 
   const runTest = (args: Record<string, any>) => run('test', async () => {
     const view = await save();
@@ -297,33 +320,10 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onC
       return;
     }
     setFlow(published);
+    // The server already updated the declarations; a flow opened from the list may not be declared here yet
+    const added = await declare(published.tool_name ?? published.trigger.name);
     onChanged();
-    try {
-      const assistant = await apiService.getAssistant(channel.assistant_id);
-      const tools = withFunction(assistant?.tools ?? [], published.trigger);
-      if (tools) await apiService.updateAssistant(channel.assistant_id, { tools });
-      await readDeclared();
-      onChanged();
-      setNotice(`Version ${published.published_version} published${tools ? `, and ${assistantName ?? 'the assistant'} now declares ${published.tool_name}` : ''}.`);
-    } catch (err) {
-      setError(`Published, but the assistant was not changed: ${textOf(err, 'failed to declare the tool')}. Add the function ${published.tool_name} to its tools.`);
-    }
-  });
-
-  const removeFromAssistant = () => run('remove', async () => {
-    const name = flow?.tool_name ?? triggerOf()?.name;
-    if (!name) return;
-    if (!window.confirm(`Remove ${name} from the tools of ${assistantName ?? 'the assistant'}? The flow stays as it is, and other assistants can still use it.`)) return;
-    setError(null);
-    try {
-      const assistant = await apiService.getAssistant(channel.assistant_id);
-      await apiService.updateAssistant(channel.assistant_id, { tools: withoutFunction(assistant?.tools ?? [], name) });
-      await readDeclared();
-      onChanged();
-      setNotice(`${name} was removed from the assistant.`);
-    } catch (err) {
-      setError(textOf(err, 'Failed to change the assistant.'));
-    }
+    setNotice(`Version ${published.published_version} published${added ? `, and ${assistantName ?? 'the assistant'} now declares ${published.tool_name}` : ''}.`);
   });
 
   /** Downloads the draft on the screen, saved or not, as <tool>.flow.json. */
@@ -373,6 +373,9 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onC
   const isDeclared = !!declared && !!toolName && declared.includes(toolName);
 
   const state = flow ? flowState(flow) : 'not published';
+  // Saved or not, something the runs do not use yet: Publish stands out in red
+  const unpublished = dirty || state !== 'published';
+  const nameTaken = !!trigger?.name && takenNames.includes(trigger.name);
   useEffect(() => {
     registerExport?.(exportFile);
   });
@@ -390,16 +393,16 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onC
             {dirty ? ' · not saved' : ''}
           </p>
         </div>
-        <button className={button} onClick={onSave} disabled={!!busy || !dirty}><Save className="w-4 h-4" />{busy === 'save' ? 'Saving…' : 'Save'}</button>
-        <button className={button} onClick={() => setTesting(true)} disabled={!!busy}>
+        <button className={button} onClick={() => setTesting(true)} disabled={!!busy || nameTaken} title="Saves the draft and runs it with arguments you type">
           <FlaskConical className="w-4 h-4" />Test
         </button>
-        {isDeclared && (
-          <button className={button} onClick={removeFromAssistant} disabled={!!busy} title="The flow stays published for other assistants">
-            <Unlink className="w-4 h-4" />Remove from assistant
-          </button>
-        )}
-        <button className={primary} onClick={publish} disabled={!!busy || (!dirty && state === 'published' && isDeclared)}>
+        <button
+          className={unpublished ? publishPending : primary}
+          onClick={publish}
+          disabled={!!busy || nameTaken || (!unpublished && isDeclared)}
+          title={nameTaken ? 'Another flow uses this tool name: rename the Tool (input)'
+            : unpublished ? 'Saves and publishes the changes the assistant does not use yet' : 'Published: nothing new to publish'}
+        >
           <Upload className="w-4 h-4" />{busy === 'publish' ? 'Publishing…' : 'Publish'}
         </button>
       </header>
@@ -407,6 +410,11 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onC
         Publishing makes the tool run for every use of {assistantName ?? 'the assistant'}: this channel, other channels, the chat and the /v1 API.
         The flow calls APIs and databases with the values the model chooses.
       </p>
+      {nameTaken && (
+        <p role="alert" className="px-4 py-2 text-sm text-red-300 bg-red-500/10 border-b border-[#2d2d2d]">
+          Another flow already uses the tool name <span className="font-mono">{trigger?.name}</span>. Rename the Tool (input) to test or publish.
+        </p>
+      )}
       {(error || notice) && (
         <div role={error ? 'alert' : 'status'} className={`flex items-start gap-2 px-4 py-2 text-sm border-b border-[#2d2d2d] ${error ? 'text-red-300 bg-red-500/5' : 'text-emerald-300 bg-emerald-500/5'}`}>
           <span className="flex-1 whitespace-pre-wrap">{error ?? notice}</span>
@@ -431,7 +439,7 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onC
                 title={`${t.hint}. Drag it to the canvas, or click to add it in the middle.`}
                 className="w-full flex items-start gap-2 p-2 rounded-md border border-[#2d2d2d] bg-[#1a1a1a] text-left hover:border-emerald-500/50 cursor-grab active:cursor-grabbing"
               >
-                <Icon className="w-4 h-4 mt-0.5 text-emerald-400 shrink-0" />
+                <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${t.type === 'tool-output' ? 'text-violet-300' : 'text-emerald-400'}`} />
                 <span className="min-w-0">
                   <span className="block text-sm text-gray-200">{t.label}</span>
                   <span className="block text-[11px] text-gray-500">{t.hint}</span>
@@ -515,6 +523,7 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onC
                 onRemoveRule={removeRule}
                 onDelete={deleteNode}
                 onViewTables={viewTables}
+                nameTaken={nameTaken}
               />
             ) : (
               <p className="text-sm text-gray-500">Select a node to edit it. The Tool node is the function the model calls.</p>

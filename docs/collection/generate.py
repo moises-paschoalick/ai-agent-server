@@ -538,7 +538,7 @@ FLOW_BODY = {"name": "Order lookup", "trigger": FLOW_TRIGGER,
                        {"source": "set_1", "source_port": "0", "target": "output_1"}]}
 _pos = lambda nodes: [{**n, "error_port": False, "position": {"x": 300.0 * (i + 1), "y": 0.0}} for i, n in enumerate(nodes)]
 FLOW = {"id": FLOW_ID, "object": "flow", "name": "Order lookup", "status": "draft", "published_version": None, "tool_name": "get_order",
-        "draft_changed": True, "trigger": {**FLOW_TRIGGER, "position": {"x": 0.0, "y": 0.0}}, "nodes": _pos(FLOW_BODY["nodes"]),
+        "declared_name": "get_order", "draft_changed": True, "trigger": {**FLOW_TRIGGER, "position": {"x": 0.0, "y": 0.0}}, "nodes": _pos(FLOW_BODY["nodes"]),
         "edges": FLOW_BODY["edges"], "versions": [], "last_test_arguments": None, "created_at": T0, "updated_at": T0}
 FLOW_PUBLISHED = {**FLOW, "status": "published", "published_version": 1, "draft_changed": False,
                   "versions": [{"version": 1, "published_at": T0 + 60}], "updated_at": T0 + 60}
@@ -593,6 +593,8 @@ SCHEMAS.update({
     "Flow": obj({"id": STR, "object": STR, **_flow_fields,
                  "status": {"type": "string", "enum": ["draft", "published"]},
                  "published_version": {"type": "integer", "nullable": True}, "tool_name": STR,
+                 "declared_name": {**STR, "description": "The name assistants declare for this flow: the published tool, the last "
+                                   "published one when unpublished, or the draft's trigger when never published."},
                  "draft_changed": {**BOOL, "description": "The draft differs from the published version."},
                  "versions": {"type": "array", "items": obj({"version": INT, "published_at": INT})},
                  "last_test_arguments": {"type": "object", "nullable": True},
@@ -936,7 +938,8 @@ changed. `parameters` is a JSON Schema of type `object`.
     ]),
     ("Assistants (/v1)", "Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.", [
         dict(id="createAssistant", name="Create assistant", method="POST", path="/v1/assistants",
-             desc="Creates an assistant. `model` is required; only `function` tools are kept.",
+             desc="Creates an assistant. `model` is required; only `function` tools are kept."
+                  " A `function` named like a tool flow declares that flow: `{\"name\": \"<tool>\"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.",
              body={k: ASSISTANT[k] for k in ("name", "description", "model", "instructions", "tools", "metadata", "temperature")},
              body_schema=S("AssistantRequest"), save={"assistant_id": "id"},
              responses=[ok(S("Assistant"), ASSISTANT), e400(err("model is required", "invalid_request", True, "model"), True)]),
@@ -946,7 +949,8 @@ changed. `parameters` is a JSON Schema of type `object`.
         dict(id="getAssistant", name="Get assistant", method="GET", path="/v1/assistants/{assistantId}",
              desc="One assistant.", responses=[ok(S("Assistant"), ASSISTANT), e404("assistant", True)]),
         dict(id="updateAssistant", name="Update assistant", method="POST", path="/v1/assistants/{assistantId}",
-             desc="Changes only the fields sent (OpenAI uses POST for updates).",
+             desc="Changes only the fields sent (OpenAI uses POST for updates)."
+                  " A `function` named like a tool flow declares that flow: `{\"name\": \"<tool>\"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.",
              body={"instructions": "Use get_weather when asked about the weather. Answer in Portuguese."},
              body_schema=S("AssistantRequest"),
              responses=[ok(S("Assistant"), {**ASSISTANT, "instructions": "Use get_weather when asked about the weather. Answer in Portuguese."}),

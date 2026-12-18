@@ -39,7 +39,7 @@ const Entry: React.FC<{ entry: DebugEntry; onSelect: (id: string) => void }> = (
         <span className="text-[11px] text-gray-500 font-mono w-5 text-right">{entry.index}</span>
         <button type="button" onClick={() => onSelect(entry.nodeId)} className="min-w-0 text-left hover:underline" title="Select the node">
           <span className="text-sm text-gray-200 font-mono">{entry.nodeId}</span>
-          <span className="ml-1.5 text-[11px] text-gray-500">{entry.nodeType === 'tool' ? 'Tool' : labelOf(entry.nodeType)}</span>
+          <span className="ml-1.5 text-[11px] text-gray-500">{entry.nodeType === 'tool' ? 'Tool (input)' : labelOf(entry.nodeType)}</span>
         </button>
         <span className="ml-auto text-[11px] text-gray-500 whitespace-nowrap">
           {entry.port && entry.port !== '0' ? `output ${entry.port} · ` : ''}{entry.durationMs} ms

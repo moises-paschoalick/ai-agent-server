@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, ClipboardPaste, Info, KeyRound, Pencil, Plus, XCircle } from 'lucide-react';
 import Modal from '../Modal';
 import { apiService } from '../../services/api';
+import type { MissingConnection } from '../../services/flows';
 import type { FlowAuthType, FlowConnection, FlowConnectionTest, FlowPgProvider, FlowSslMode } from '../../types';
 import {
   SUPABASE_HOST_TEMPLATE, SUPABASE_SESSION_PORT, SUPABASE_TRANSACTION_PORT, SUPABASE_USER_TEMPLATE, parseConnectionString,
@@ -10,7 +11,7 @@ import { Field, KeyValueEditor, button, input, inputBase, mono, primary, textOf 
 
 type Kind = 'http' | 'postgres';
 
-interface Form {
+export interface Form {
   name: string;
   baseUrl: string;
   auth: FlowAuthType;
@@ -28,7 +29,7 @@ interface Form {
   secret: string;
 }
 
-const toForm = (c: FlowConnection | null): Form => ({
+export const toForm = (c: FlowConnection | null): Form => ({
   name: c?.name ?? '',
   baseUrl: c?.http?.base_url ?? 'https://',
   auth: c?.http?.auth.type ?? 'none',
@@ -44,6 +45,23 @@ const toForm = (c: FlowConnection | null): Form => ({
   transactionPooler: c?.postgres?.transaction_pooler ?? false,
   secret: '',
 });
+
+/** The form of a connection that an imported file names: what the file has, never a secret (design D8). */
+export function fromExported(m: MissingConnection): Partial<Form> {
+  const e = m.exported;
+  const fields: Partial<Form> = { name: m.name };
+  if (e?.postgres) {
+    const p = e.postgres;
+    Object.assign(fields, { host: p.host, port: String(p.port), database: p.database, pgUser: p.username, sslMode: p.ssl_mode,
+      provider: p.provider, transactionPooler: p.transaction_pooler });
+  }
+  if (e?.http) {
+    const h = e.http;
+    Object.assign(fields, { baseUrl: h.base_url, auth: h.auth.type, username: h.auth.username ?? '', headerName: h.auth.header_name ?? '',
+      headers: { ...h.headers } });
+  }
+  return fields;
+}
 
 /** The Supabase button: the session pooler, which works over IPv4; region and project ref are left to fill in. */
 export function supabasePreset(f: Form): Partial<Form> {
@@ -115,8 +133,12 @@ export const ConnectionForm: React.FC<{
   connection: FlowConnection | null;
   onClose: () => void;
   onSaved: (c: FlowConnection) => void;
-}> = ({ kind, connection, onClose, onSaved }) => {
-  const [form, setForm] = useState<Form>(() => toForm(connection));
+  /** Fields filled before, such as from an imported file (a new connection only). */
+  initial?: Partial<Form>;
+  /** A line on top of the form. */
+  note?: string;
+}> = ({ kind, connection, onClose, onSaved, initial, note }) => {
+  const [form, setForm] = useState<Form>(() => ({ ...toForm(connection), ...initial }));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pasted, setPasted] = useState('');
@@ -158,6 +180,7 @@ export const ConnectionForm: React.FC<{
           type="password"
           autoComplete="new-password"
           value={form.secret}
+          autoFocus={!!initial}
           placeholder={secretSet ? '••••••••' : ''}
           onChange={(e) => set({ secret: e.target.value })}
         />
@@ -180,8 +203,9 @@ export const ConnectionForm: React.FC<{
       }
     >
       <form id="connection-form" onSubmit={save} className="space-y-3">
+        {note && <p className="text-xs text-sky-200 bg-sky-500/10 border border-sky-500/20 rounded px-3 py-2">{note}</p>}
         <Field label="Name">
-          <input className={input} value={form.name} onChange={(e) => set({ name: e.target.value })} maxLength={100} required autoFocus />
+          <input className={input} value={form.name} onChange={(e) => set({ name: e.target.value })} maxLength={100} required autoFocus={!initial} />
         </Field>
         {kind === 'http' ? (
           <>

@@ -305,6 +305,8 @@ export interface FlowView extends FlowDraft {
   status: 'draft' | 'published';
   published_version: number | null;
   tool_name: string | null;
+  /** The name assistants declare for this flow: the published one, the last published, or the draft's. */
+  declared_name: string | null;
   /** The draft differs from the published version. */
   draft_changed: boolean;
   versions: { version: number; published_at: number }[];

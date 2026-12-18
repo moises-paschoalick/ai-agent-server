@@ -20,6 +20,8 @@ interface ChannelsViewProps {
   onBack: () => void;
   onOpenThread: (threadId: string) => void;
   onError: (message: string) => void;
+  /** Opened from the playground to edit a flow: the run of a channel of this assistant, on that flow's tab. */
+  openFlow?: { assistantId: string; flowId: string } | null;
 }
 
 const REFRESH_MS = 3000;
@@ -31,7 +33,7 @@ const primary = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-mediu
 const textOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
 /** Telegram channels: the list, and for the selected one its flow and the messages received. */
-const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloadAssistants, onBack, onOpenThread, onError }) => {
+const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloadAssistants, onBack, onOpenThread, onError, openFlow = null }) => {
   const [channels, setChannels] = useState<Channel[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -41,6 +43,9 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
   const [isBusy, setIsBusy] = useState(false);
   /** The run workspace of the selected channel is open in place of the channel. */
   const [runOpen, setRunOpen] = useState(false);
+  // A flow to open from the playground, until the channels are loaded; then the tab it starts on
+  const [target, setTarget] = useState(openFlow);
+  const [initialFlowId, setInitialFlowId] = useState<string | null>(null);
   // An answer that was requested before the last change or selection is old news
   const version = useRef(0);
 
@@ -71,6 +76,19 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
     }
   };
   useVisiblePolling(refresh, REFRESH_MS, selectedId);
+
+  useEffect(() => {
+    if (!target || !channels) return;
+    setTarget(null);
+    const found = channels.find((c) => c.assistant_id === target.assistantId);
+    if (!found) {
+      onError('No channel uses this assistant yet: flows are edited in the 2. Run of a channel. Create a channel with it first.');
+      return;
+    }
+    if (found.id !== channel?.id) select(found.id);
+    setInitialFlowId(target.flowId);
+    setRunOpen(true);
+  }, [target, channels]);
 
   // When the screen opens and whenever a form with the list of assistants opens
   useEffect(() => {
@@ -169,8 +187,10 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
         channel={channel}
         assistants={assistants}
         flows={flows}
+        initialFlowId={initialFlowId}
         onBack={() => {
           setRunOpen(false);
+          setInitialFlowId(null);
           flows.reload();
         }}
         onChannelSaved={replaceChannel}

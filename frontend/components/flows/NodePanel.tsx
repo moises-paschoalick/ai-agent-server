@@ -87,11 +87,12 @@ export const ToolArguments: React.FC<{ value: Record<string, any>; onChange: (sc
   );
 };
 
-const TriggerPanel: React.FC<{ trigger: FlowTrigger; onChange: (t: FlowTrigger) => void }> = ({ trigger, onChange }) => (
+const TriggerPanel: React.FC<{ trigger: FlowTrigger; onChange: (t: FlowTrigger) => void; nameTaken?: boolean }> = ({ trigger, onChange, nameTaken }) => (
   <div className="space-y-3">
     <Field label="Tool name" hint="The name of the function the model calls. Letters, digits, _ and -.">
-      <input className={mono} value={trigger.name} maxLength={64}
+      <input className={`${mono} ${nameTaken ? 'border-red-500 focus:ring-red-500' : ''}`} value={trigger.name} maxLength={64} aria-invalid={nameTaken}
              onChange={(e) => onChange({ ...trigger, name: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} />
+      {nameTaken && <p role="alert" className="mt-1 text-xs text-red-400">Another flow already uses this name. Each tool needs its own name.</p>}
     </Field>
     <Field label="Description" hint="When the model should call it, and what it returns.">
       <textarea className={input} rows={3} value={trigger.description} onChange={(e) => onChange({ ...trigger, description: e.target.value })} />
@@ -296,7 +297,7 @@ const SetPanel: React.FC<ConfigProps> = ({ config, set }) => {
 };
 
 const OutputPanel: React.FC<ConfigProps> = ({ config, set }) => (
-  <Field label="Result" hint="The value the model receives as the result of the tool, written as JSON. The first Tool output reached ends the flow.">
+  <Field label="Result" hint="The value the model receives as the result of the tool, written as JSON. The first Tool (output) reached ends the flow.">
     <input className={mono} value={config.path ?? 'msg.payload'} onChange={(e) => set({ path: e.target.value })} />
   </Field>
 );
@@ -314,9 +315,11 @@ export interface NodePanelProps {
   onRemoveRule: (id: string, index: number) => void;
   onDelete: (id: string) => void;
   onViewTables?: (connectionId: string) => void;
+  /** The tool name is used by another flow. */
+  nameTaken?: boolean;
 }
 
-const NodePanel: React.FC<NodePanelProps> = ({ node, state, connections, onConnectionSaved, onTrigger, onConfig, onErrorPort, onRemoveRule, onDelete, onViewTables }) => {
+const NodePanel: React.FC<NodePanelProps> = ({ node, state, connections, onConnectionSaved, onTrigger, onConfig, onErrorPort, onRemoveRule, onDelete, onViewTables, nameTaken }) => {
   const header = (title: string, subtitle: string, deletable: boolean) => (
     <div className="flex items-center gap-2 mb-3">
       <div className="flex-1 min-w-0">
@@ -343,8 +346,8 @@ const NodePanel: React.FC<NodePanelProps> = ({ node, state, connections, onConne
   if (node.type === 'trigger') {
     return (
       <div>
-        {header('Tool', 'Starts the flow when the model calls the tool', false)}
-        <TriggerPanel trigger={node.data.trigger} onChange={onTrigger} />
+        {header('Tool (input)', 'Starts the flow when the model calls the tool: its name, description and arguments', false)}
+        <TriggerPanel trigger={node.data.trigger} onChange={onTrigger} nameTaken={nameTaken} />
         {run}
       </div>
     );

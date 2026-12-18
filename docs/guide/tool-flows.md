@@ -17,7 +17,7 @@ Flows are built on the channel screen: open **Channels**, click **2. Run** in th
 | **Postgres** | Runs a SQL query with named parameters (`:id`) on a connection. Read only by default | `msg.payload` = list of rows, `msg.rowCount`, `msg.truncated` |
 | **Switch** | Compares a property with rules in order, one output per rule: `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `between`, `in`, `contains`, `regex`, `isEmpty`, `isNotEmpty`, `isType` and `else` (last). First match or all | the same `msg`, on the output of the rule |
 | **Set** | Sets fields of `msg` (a fixed value or an expression) and removes fields | the changed `msg` |
-| **Tool output** | Ends the flow. The value of its path (default `msg.payload`) is what the model receives | — |
+| **Tool (output)** | Ends the flow. The value of its path (default `msg.payload`) is what the model receives | — |
 
 **Expressions:** text fields accept `{{msg.payload.id}}`, `{{msg.payload.items[0].name}}` and `{{env.NAME}}` (only the variables listed in `AGENT_FLOWS_ENV`). A field that is only the expression keeps the type: a number stays a number. Inside a longer text it becomes text. A missing path is empty.
 
@@ -28,7 +28,7 @@ Flows are built on the channel screen: open **Channels**, click **2. Run** in th
 The assistant answers "where is my order?" by calling the shop's API.
 
 1. **Connection.** In **2. Run**, click **Add flow**, add an **HTTP request** node and, in **Connection**, click **+**. Name it `Shop API`, base URL `https://api.example.com`, authentication **Bearer** with the token. **Test** calls a path with `GET` and shows the status. The token is encrypted on the server and never shows up again, not in the flow, not in the executions.
-2. **Trigger.** Click **Tool**: name `get_order`, description "Looks up an order by its code and returns status, total and date. Use it when the customer asks about an order.", one argument `order_id`, type `string`, required.
+2. **Trigger.** Click **Tool (input)**: name `get_order`, description "Looks up an order by its code and returns status, total and date. Use it when the customer asks about an order.", one argument `order_id`, type `string`, required.
 3. **HTTP request:** method `GET`, connection `Shop API`, path `/orders/{{msg.payload.order_id}}`. Turn on **Error output**.
 4. **Switch:** property `msg.statusCode`, rules `between 200 299` and `else`.
 5. **Set** on the `else` output: `msg.payload` = `{"found": false, "message": "Order not found"}`. A second **Set** on the error output of the HTTP node: `msg.payload` = `{"found": false, "message": "Could not reach the shop: {{msg.error.message}}"}`.
@@ -69,7 +69,7 @@ The same flow as JSON, for `POST /flows`:
 }
 ```
 
-Then `POST /flows/{id}/publish`, and declare a `function` with the same name in the assistant (the screen does this for you).
+Then `POST /flows/{id}/publish`, and declare the function in the assistant by name only, `{"type":"function","function":{"name":"get_order"}}` (the screen does this for you): the server fills in the flow's description and arguments.
 
 ### Variation: the same lookup in Postgres
 
@@ -135,7 +135,9 @@ The user in the pooler is then `agent_reader.<ref>`. Row Level Security applies 
 
 ## Export and import
 
-**Export** downloads `<tool>.flow.json` with the flow as it is on the screen and the connections it uses as references (id, name and type: no host, user or secret). **Import**, next to **Add flow**, creates a new draft from that file (or from a `POST /flows` body), linking each node to the local connection with the same name and type. If a connection does not exist here, the import is refused and lists the ones to create first.
+**Export**, in the menu at the top right of the run workspace, downloads the flow of the open tab as `<tool>.flow.json` with the flow as it is on the screen and, for each connection it uses, what recreates it: Postgres with host, port, database, user, SSL, provider and pooler; HTTP with base URL, authentication type, user or header name, and headers. Passwords, tokens and the value of the auth header never go in the file. **Import**, in the same menu, creates a new draft from that file (or from a `POST /flows` body), linking each node to the local connection with the same name and type. When a connection does not exist here, **Connections to set up** opens first: for each one, pick an existing connection of the same type, or **Create** it with the form filled from the file and type only the secret. The flow is created once all are set; files exported before name only the connection, so the form opens with the name and type.
+
+**Delete**, in the same menu, removes the flow of the open tab from the server after a confirmation, published or not, and its tool leaves the assistants that declared it. Use it for drafts you no longer want: a declared draft keeps showing as a tab until it is deleted.
 
 ## Limits
 

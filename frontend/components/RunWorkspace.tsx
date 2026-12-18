@@ -3,14 +3,15 @@ import { ArrowLeft, Bot, ChevronLeft, ChevronRight, Database, Download, FileUp, 
 import type { AssistantSummary, Channel, FlowConnection } from '../types';
 import { apiService } from '../services/api';
 import { channelBody, toChannelForm } from '../services/flow';
-import { flowState, importFlow } from '../services/flows';
+import { MissingConnection, flowState, importFlow } from '../services/flows';
 import {
-  DATABASES_TAB, FlowTab, SETTINGS_TAB, TabStatus, afterClosing, flowsWithoutTab, tabFlowId, withDeclaredFlows } from '../services/runTabs';
+  DATABASES_TAB, FlowTab, SETTINGS_TAB, TabStatus, afterClosing, flowsWithoutTab, tabFlowId, withDeclaredFlows, freeName, namesOfOtherFlows } from '../services/runTabs';
 import { AssistantFlows } from '../hooks/useAssistantFlows';
 import { useContactThreads } from '../hooks/useContactThreads';
 import ContactThreads from './ContactThreads';
 import DatabasesView from './DatabasesView';
 import FlowEditor from './flows/FlowEditor';
+import ImportConnections from './flows/ImportConnections';
 import { Field, button, input, primary, textOf } from './flows/ui';
 
 interface RunWorkspaceProps {
@@ -21,6 +22,8 @@ interface RunWorkspaceProps {
   onChannelSaved: (channel: Channel) => void;
   onOpenThread: (threadId: string) => void;
   onError: (message: string) => void;
+  /** The flow whose tab is open first (from the playground's Edit). */
+  initialFlowId?: string | null;
 }
 
 const STATE_STYLES = {
@@ -84,16 +87,23 @@ const tabClass = (active: boolean) =>
  * The Run step of a channel as one workspace: the assistant and the threads, each flow of the assistant as a tab,
  * and the databases those flows query. Open tabs stay mounted, so switching never loses unsaved changes.
  */
-const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows, onBack, onChannelSaved, onOpenThread, onError }) => {
-  const [tabs, setTabs] = useState<FlowTab[]>(() => withDeclaredFlows([], flows.mine, new Set(), {}));
-  const [active, setActive] = useState<string>(() => (flows.enabled && flows.mine[0] ? flows.mine[0].id : SETTINGS_TAB));
+const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows, onBack, onChannelSaved, onOpenThread, onError, initialFlowId = null }) => {
+  const [tabs, setTabs] = useState<FlowTab[]>(() => {
+    const declared = withDeclaredFlows([], flows.mine, new Set(), {});
+    return initialFlowId && !declared.some((t) => t.flowId === initialFlowId) ? [...declared, { key: initialFlowId, flowId: initialFlowId }] : declared;
+  });
+  const [active, setActive] = useState<string>(() =>
+    initialFlowId ?? (flows.enabled && flows.mine[0] ? flows.mine[0].id : SETTINGS_TAB));
   /** Tabs shown at least once: mounted from then on, hidden when another is shown. */
   const [visited, setVisited] = useState<Set<string>>(() => new Set([active]));
   const [statuses, setStatuses] = useState<Record<string, TabStatus>>({});
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const [focus, setFocus] = useState<{ connectionId: string; at: number } | null>(null);
   const [importing, setImporting] = useState(false);
+  // An imported file waiting for its connections to be set up
+  const [pending, setPending] = useState<{ fileName: string; data: unknown; missing: MissingConnection[]; connections: FlowConnection[]; error: string | null } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   // The export of each open flow tab, for the menu
   const exporters = useRef<Record<string, () => void>>({});
@@ -178,7 +188,22 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
     flows.reload();
   };
 
-  /** A .flow.json becomes a new draft, opened in a tab; the connections it names must exist here. */
+  /** Creates the draft of the file and opens it; the nodes use the connections chosen in the setup step. */
+  const createImported = async (data: unknown, connections: FlowConnection[], chosen: Record<string, string>) => {
+    const { draft, missing } = importFlow(data, connections, chosen);
+    if (missing.length) throw new Error(`No connection set for ${missing.map((m) => m.name).join(', ')}.`);
+    // Two flows cannot share a tool name: a file named like a flow here comes in as <name>_2
+    const name = freeName(draft.trigger.name, namesOfOtherFlows(await apiService.listFlows(), null));
+    if (name !== draft.trigger.name) {
+      setImportNotice(`A flow named ${draft.trigger.name} already exists, so the imported one is ${name}. Rename it in its Tool (input) if you like.`);
+      draft.trigger = { ...draft.trigger, name };
+    }
+    const created = await apiService.createFlow(draft);
+    flows.reload();
+    openFlow(created.id);
+  };
+
+  /** A .flow.json becomes a new draft, opened in a tab; connections it names that do not exist are set up first. */
   const importFile = async (chosen: File | undefined) => {
     if (!chosen) return;
     setImportError(null);
@@ -190,18 +215,31 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
       } catch {
         throw new Error(`${chosen.name} is not valid JSON.`);
       }
-      const { draft, missing } = importFlow(data, await apiService.listFlowConnections());
+      const connections = await apiService.listFlowConnections();
+      const { missing } = importFlow(data, connections);
       if (missing.length) {
-        throw new Error(`Create ${missing.length === 1 ? 'this connection' : 'these connections'} first, with the same name, then import again: ${missing.join('; ')}.`);
+        setPending({ fileName: chosen.name, data, missing, connections, error: null });
+        return;
       }
-      const created = await apiService.createFlow(draft);
-      flows.reload();
-      openFlow(created.id);
+      await createImported(data, connections, {});
     } catch (err) {
       setImportError(textOf(err, 'Failed to import the flow.'));
     } finally {
       setImporting(false);
       if (file.current) file.current.value = '';
+    }
+  };
+
+  const finishImport = async (chosen: Record<string, string>) => {
+    if (!pending) return;
+    setImporting(true);
+    try {
+      await createImported(pending.data, pending.connections, chosen);
+      setPending(null);
+    } catch (err) {
+      setPending((p) => (p ? { ...p, error: textOf(err, 'Failed to import the flow.') } : p));
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -318,6 +356,24 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
           </>
         )}
       </nav>
+      {pending && (
+        <ImportConnections
+          fileName={pending.fileName}
+          missing={pending.missing}
+          connections={pending.connections}
+          busy={importing}
+          error={pending.error}
+          onImport={finishImport}
+          onCreated={(c) => setPending((p) => (p ? { ...p, connections: [...p.connections, c] } : p))}
+          onCancel={() => setPending(null)}
+        />
+      )}
+      {importNotice && (
+        <div role="status" className="flex items-start gap-2 px-4 py-2 text-sm text-amber-200 bg-amber-500/5 border-b border-[#2d2d2d]">
+          <span className="flex-1">{importNotice}</span>
+          <button onClick={() => setImportNotice(null)} aria-label="Close message" className="text-gray-500 hover:text-white"><X className="w-4 h-4" /></button>
+        </div>
+      )}
       {importError && (
         <div role="alert" className="flex items-start gap-2 px-4 py-2 text-sm text-red-300 bg-red-500/5 border-b border-[#2d2d2d]">
           <span className="flex-1">{importError}</span>
@@ -349,6 +405,7 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
               onViewTables={viewTables}
               onStatus={(status) => setStatuses((prev) => ({ ...prev, [tab.key]: status }))}
               registerExport={(fn) => { exporters.current[tab.key] = fn; }}
+              takenNames={namesOfOtherFlows(flows.all, tabFlowId(tab, statuses))}
             />
           </div>
         ))}

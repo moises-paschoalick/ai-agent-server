@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowView } from '../types';
-import { SETTINGS_TAB, afterClosing, flowsWithoutTab, withDeclaredFlows } from './runTabs';
+import { SETTINGS_TAB, afterClosing, flowsWithoutTab, freeName, namesOfOtherFlows, withDeclaredFlows } from './runTabs';
 
 const flow = (id: string) => ({ id }) as FlowView;
 
@@ -31,5 +31,21 @@ describe('run workspace tabs', () => {
     expect(afterClosing(tabs, 'b')).toBe('a');
     expect(afterClosing(tabs, 'a')).toBe('b');
     expect(afterClosing([{ key: 'a', flowId: 'a' }], 'a')).toBe(SETTINGS_TAB);
+  });
+});
+
+describe('tool names of the flows', () => {
+  const flow = (id: string, trigger: string, tool: string | null, declared: string | null) =>
+    ({ id, trigger: { name: trigger }, tool_name: tool, declared_name: declared } as unknown as FlowView);
+
+  it('lists the names the other flows use', () => {
+    const all = [flow('f1', 'novo_nome', 'consultar_pedido', 'consultar_pedido'), flow('f2', 'rascunho', null, 'rascunho')];
+    expect(namesOfOtherFlows(all, 'f2')).toEqual(['novo_nome', 'consultar_pedido']);
+    expect(namesOfOtherFlows(all, null).sort()).toEqual(['consultar_pedido', 'novo_nome', 'rascunho']);
+  });
+
+  it('finds a free name for an imported flow', () => {
+    expect(freeName('consultar_pedido', ['outro'])).toBe('consultar_pedido');
+    expect(freeName('consultar_pedido', ['consultar_pedido', 'consultar_pedido_2'])).toBe('consultar_pedido_3');
   });
 });

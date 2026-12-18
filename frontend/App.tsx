@@ -1,5 +1,5 @@
 
-import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatContainer from './components/ChatContainer';
 import Toast from './components/Toast';
@@ -12,6 +12,8 @@ import { ApiError, apiService, StreamError } from './services/api';
 import { applyDelta, failStream, finishStream, modelOptions, replyImages, toThreads, toTools, mergeHistory, toMessages } from './services/mappers';
 import { Attachment, ReadingModels, attachmentsBody, loadReadingModels, saveReadingModels, sentFiles, storedMessage } from './services/files';
 import { useVisiblePolling } from './hooks/useVisiblePolling';
+import { useAssistantFlows } from './hooks/useAssistantFlows';
+import { flowToolStates } from './services/flows';
 
 // Loaded only when opened: it brings the flow library
 const ChannelsView = lazy(() => import('./components/ChannelsView'));
@@ -98,6 +100,24 @@ const App: React.FC = () => {
 
   // /v1 assistants: the selected one scopes the sidebar fields and new threads
   const assistants = useAssistants();
+  // Functions of the assistant that declare a flow: read only in the sidebar (the flow decides its tool)
+  const assistantFlows = useAssistantFlows(assistants.selectedId);
+  const flowTools = useMemo(() => (assistantFlows.enabled ? flowToolStates(assistantFlows.all) : {}), [assistantFlows.enabled, assistantFlows.all]);
+  // Back from the channels, where flows are created and published: the assistant's tools may have changed
+  const reloadFlows = assistantFlows.reload;
+  const refreshAssistant = assistants.refreshSelected;
+  const [returned, setReturned] = useState(false);
+  // A flow to open in the channels screen, from the Edit of a flow tool in the sidebar
+  const [flowTarget, setFlowTarget] = useState<{ assistantId: string; flowId: string } | null>(null);
+  useEffect(() => {
+    if (view !== 'chat') {
+      setReturned(true);
+      return;
+    }
+    if (!returned) return;
+    reloadFlows();
+    refreshAssistant();
+  }, [view, reloadFlows, refreshAssistant]);
 
   // Left panel, remembered per browser
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
@@ -593,6 +613,12 @@ const App: React.FC = () => {
           />
         }
         assistant={assistants.assistant}
+        flowTools={flowTools}
+        onEditFlow={(flowId) => {
+          if (!assistants.selectedId) return;
+          setFlowTarget({ assistantId: assistants.selectedId, flowId });
+          setView('channels');
+        }}
         onUpdateAssistant={handleUpdateAssistant}
         onRegisterTool={handleRegisterTool}
         onUpdateTool={handleUpdateTool}
@@ -637,7 +663,10 @@ const App: React.FC = () => {
             />
           }
           onOpenSidebar={isSidebarOpen ? undefined : () => setIsSidebarOpen(true)}
-          onOpenChannels={() => setView('channels')}
+          onOpenChannels={() => {
+            setFlowTarget(null);
+            setView('channels');
+          }}
           onOpenCosts={() => setView('costs')}
           threadCost={threadCost}
         />
@@ -657,6 +686,7 @@ const App: React.FC = () => {
       {view === 'channels' && (
         <Suspense fallback={<p className="m-auto text-sm text-gray-500">Loading...</p>}>
           <ChannelsView
+            openFlow={flowTarget}
             assistants={assistants.assistants}
             models={availableModels}
             onReloadAssistants={assistants.reload}

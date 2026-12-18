@@ -170,12 +170,29 @@ class FlowToolsEngineTest {
     }
 
     @Test
-    void unpublishedFlowIsAClientToolAgain() {
+    void unpublishedFlowIsLeftOutOfTheRun() {
         Flow temp = publish("pedido_temporario", "[{\"id\":\"out\",\"type\":\"tool-output\",\"config\":{}}]", "[{\"source\":\"trigger\",\"target\":\"out\"}]");
         assertThat(policy.resolve(List.of(declared("pedido_temporario"))).clientTools()).isEmpty();
         flows.unpublish(temp.id());
-        assertThat(policy.resolve(List.of(declared("pedido_temporario"))).clientTools()).extracting(ToolSpecification::name)
-                .containsExactly("pedido_temporario");
+        AssistantToolPolicy.ExecutionTools tools = policy.resolve(List.of(declared("pedido_temporario")));
+        assertThat(tools.clientTools()).isEmpty();
+        assertThat(tools.flowTools().allows("pedido_temporario")).isFalse();
+    }
+
+    @Test
+    void aDeclaredDraftIsNotOfferedAndTheRunEndsWithoutRequiresAction() {
+        FlowViews.Request request = JSON.readValue("{" + TRIGGER.formatted("pedido_rascunho")
+                + ",\"nodes\":[{\"id\":\"out\",\"type\":\"tool-output\",\"config\":{}}],\"edges\":[{\"source\":\"trigger\",\"target\":\"out\"}]}",
+                FlowViews.Request.class);
+        if (flows.declaredBy("pedido_rascunho").isEmpty()) {
+            flows.create(request);
+        }
+        model.enqueueText("Ainda não consigo consultar.");
+
+        RunOutcome outcome = runner.run(threadId, config("pedido_rascunho"), RunContext.sync());
+
+        assertThat(model.requests().getFirst().toolSpecifications()).extracting(ToolSpecification::name).doesNotContain("pedido_rascunho");
+        assertThat(outcome).isInstanceOf(RunOutcome.MessageOutcome.class);
     }
 
     @Test
