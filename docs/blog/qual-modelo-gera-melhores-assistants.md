@@ -23,7 +23,7 @@ Faltava decidir qual modelo faz esse trabalho. Testamos 9 deles em 3 assistants 
 
 Todos os modelos receberam o mesmo system prompt que o servidor usava no dia do teste, antes da correção descrita adiante. Ele pede um único objeto JSON, com as instructions em inglês e a lista de tools. As descrições dos assistants estavam em português.
 
-Depois do teste, mudamos essa regra: as instructions agora saem no idioma da descrição, para quem cria o assistant poder revisar e editar o texto. As tools novas continuam em inglês. Não repetimos a comparação com a regra nova.
+Depois do teste, mudamos essa regra: as instructions agora saem no idioma da descrição, para quem cria o assistant poder revisar e editar o texto. As tools novas continuam em inglês. Não repetimos a comparação com a regra nova. Em outro teste, medimos [se o idioma do system prompt muda o resultado](idioma-do-system-prompt.md).
 
 | Caso | O que pedimos | O que ele testa |
 | --- | --- | --- |
