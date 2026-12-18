@@ -230,4 +230,35 @@ class WebChannelTest {
         ask(id, token, "Oi").andExpect(status().isConflict());
         ask(id, token, " ").andExpect(status().isConflict()); // inactive is checked first
     }
+
+    @Test
+    void allowedSitesAndBrowsersOnly() throws Exception {
+        String id = activeWebChannel(",\"allowed_origins\":[\"https://loja.example/\"],\"block_bots\":true");
+        String chrome = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+
+        mvc.perform(get("/channels/{id}", id)).andExpect(jsonPath("$.allowed_origins[0]").value("https://loja.example"));
+        mvc.perform(get("/public/channels/{id}", id).header("Origin", "https://loja.example").header("User-Agent", chrome))
+                .andExpect(status().isOk());
+        mvc.perform(get("/public/channels/{id}", id).header("Origin", "https://outro.example").header("User-Agent", chrome))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/public/channels/{id}/visitors", id).header("Origin", "https://loja.example").header("User-Agent", "curl/8.5.0"))
+                .andExpect(status().isForbidden());
+        postJson("/channels", "{\"type\":\"web\",\"name\":\"x\",\"assistant_id\":\"" + assistantId + "\",\"allowed_origins\":[\"loja.example\"]}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.param").value("allowed_origins"));
+    }
+
+    @Test
+    void rateLimitAnswers429WithRetryAfter() throws Exception {
+        String id = activeWebChannel(",\"messages_per_hour_per_visitor\":1");
+        String token = visitor(id);
+        model.enqueueText("Às 18h.");
+        String first = read(ask(id, token, "Que horas fecha?").andExpect(status().isOk()), "$.id");
+        awaitStatus(id, token, first, "answered");
+
+        ask(id, token, "E amanhã?")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.error.code").value("rate_limit_exceeded"));
+        postJson("/channels/{id}", "{\"messages_per_hour_per_visitor\":0}", id).andExpect(status().isBadRequest());
+    }
 }

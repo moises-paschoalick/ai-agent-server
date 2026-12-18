@@ -59,7 +59,7 @@ public abstract class ChannelStoreContract {
     @Test
     void webChannelsHaveNoBotAndDoNotConflict() {
         Channel web = new Channel("chn_w1", 1, "Web", 0, null, null, "asst_1", null, "recusa", "falha", false, false,
-                MediaSettings.NONE, ChannelType.WEB, new WebSettings("Oi", List.of("Prazo", "Trocas"), true));
+                MediaSettings.NONE, ChannelType.WEB, new WebSettings("Oi", List.of("Prazo", "Trocas"), true, List.of("https://loja.example"), true, 5, null, 100));
         store.saveChannel(web);
         store.saveChannel(web.withId("chn_w2"));
         assertThat(store.receive(ChannelMessage.received("chm_w1", web, 77, "vis_1", "Visitor", "oi", null, 100))).isTrue();
@@ -68,6 +68,9 @@ public abstract class ChannelStoreContract {
         assertThat(read.isWeb()).isTrue();
         assertThat(read.web().starterPrompts()).containsExactly("Prazo", "Trocas");
         assertThat(read.web().quickReplies()).isTrue();
+        assertThat(read.web().allowedOrigins()).containsExactly("https://loja.example");
+        assertThat(read.web().messagesPerMinutePerIp()).isEqualTo(5);
+        assertThat(read.web().messagesPerHourPerVisitor()).isNull();
         assertThat(store.channel("chn_w2")).isPresent();
         assertThat(store.channel(channel.id()).orElseThrow().type()).isEqualTo(ChannelType.TELEGRAM);
     }
