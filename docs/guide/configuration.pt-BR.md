@@ -71,11 +71,25 @@ agent.llm.aliases.fast.model=openrouter:meta-llama/llama-3.3-70b-instruct:free
 agent.llm.aliases.fast.temperature=0.2
 ```
 
+### Modelos recomendados
+
+A chave de um provedor basta: o servidor escolhe os modelos.
+
+| Provedor | Escreve assistants e tools | Modelo padrão do chat |
+| --- | --- | --- |
+| OpenAI | `gpt-6.2-sol` | `gpt-5.4-mini` |
+| Anthropic | `claude-sonnet-5-5` | `claude-haiku-5-5` |
+| Gemini | `gemini-4-hydrogen` | `gemini-3.8-flash` |
+| OpenRouter | `anthropic/claude-sonnet-5.5` | `anthropic/claude-haiku-5.5` |
+| xAI | `grok-4.7` | `grok-4.7` |
+
+Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEFAULT` muda o modelo padrão, e a geração usa o modelo recomendado do provedor dele. Com outra `AGENT_LLM_BASE_URL` (Ollama, um proxy), a geração usa o modelo global de `/model`. `POST /assistants/generate` e `POST /tools/generate` também aceitam `model`.
+
 ### Configurações gerais
 
 | Variável | Padrão | Para que serve |
 | --- | --- | --- |
-| `AGENT_LLM_DEFAULT` | `openai:${AGENT_LLM_MODEL:gpt-5.4-mini}` | modelo padrão (`provedor:modelo`) |
+| `AGENT_LLM_DEFAULT` | o modelo de chat [recomendado](#modelos-recomendados) do primeiro provedor com chave | modelo padrão (`provedor:modelo`) |
 | `AGENT_LLM_TEMPERATURE` | `0.3` | temperatura padrão (chamada > apelido > esta) |
 | `AGENT_LLM_TIMEOUT` | `60s` | tempo limite por chamada ao LLM (pode mudar por provedor) |
 | `AGENT_LLM_MAX_RETRIES` | `2` | novas tentativas do cliente (pode mudar por provedor) |

@@ -7,7 +7,7 @@ Propor as instructions e as tools de um assistant a partir do nome e de uma desc
 ## ADDED Requirements
 
 ### Requirement: Gerar proposta de assistant
-O sistema SHALL responder a `POST /assistants/generate` com `name` e `description` (obrigatórios) e `model` opcional com 200 e `{instructions, tools}`: instructions em texto e tools no formato OpenAI (`{"type":"function","function":{name, description, parameters}}`). Nada é gravado nem cria conversa. `model` ausente usa o modelo global do chat.
+O sistema SHALL responder a `POST /assistants/generate` com `name` e `description` (obrigatórios) e `model` opcional com 200 e `{instructions, tools}`: instructions em texto e tools no formato OpenAI (`{"type":"function","function":{name, description, parameters}}`). Nada é gravado nem cria conversa. `model` ausente usa o modelo de geração recomendado para o provedor padrão ou, sem recomendação, o modelo global do chat.
 
 #### Scenario: Proposta gerada
 - **WHEN** o cliente envia `{"name":"Atendente","description":"responde clientes sobre pedidos pelo código"}`

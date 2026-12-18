@@ -7,6 +7,7 @@ import ai.agent.errors.ValidationException;
 import ai.agent.llm.CallOptions;
 import ai.agent.llm.LlmGateway;
 import ai.agent.llm.ModelRouter;
+import ai.agent.llm.RecommendedModels;
 import ai.agent.services.ChatSettings;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -46,15 +47,17 @@ public class AssistantGenerator {
 
     private final LlmGateway gateway;
     private final ChatSettings settings;
+    private final RecommendedModels recommended;
     private final ModelRouter router;
     private final SystemToolExecutor systemTools;
     private final FlowCatalog flows;
     private final ToolGenerator tools;
 
-    public AssistantGenerator(LlmGateway gateway, ChatSettings settings, ModelRouter router, SystemToolExecutor systemTools,
-                              FlowCatalog flows, ToolGenerator tools) {
+    public AssistantGenerator(LlmGateway gateway, ChatSettings settings, RecommendedModels recommended, ModelRouter router,
+                              SystemToolExecutor systemTools, FlowCatalog flows, ToolGenerator tools) {
         this.gateway = gateway;
         this.settings = settings;
+        this.recommended = recommended;
         this.router = router;
         this.systemTools = systemTools;
         this.flows = flows;
@@ -69,7 +72,8 @@ public class AssistantGenerator {
     public Proposal generate(Request request) {
         String name = text(request.name(), "name", MAX_NAME_LENGTH);
         String description = text(request.description(), "description", MAX_DESCRIPTION_LENGTH);
-        String model = request.model() == null || request.model().isBlank() ? settings.model() : request.model().strip();
+        String model = request.model() == null || request.model().isBlank() ? recommended.generation().orElseGet(settings::model)
+                : request.model().strip();
         router.resolve(model);
 
         List<ChatMessage> messages = new ArrayList<>();

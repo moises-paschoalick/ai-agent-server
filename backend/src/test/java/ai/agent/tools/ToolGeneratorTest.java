@@ -13,7 +13,7 @@ class ToolGeneratorTest {
             + "\"parameters\":{\"type\":\"object\",\"properties\":{\"order_id\":{\"type\":\"string\"}},\"required\":[\"order_id\"]}}";
 
     private final ToolGenerator generator =
-            new ToolGenerator(null, null, null, new SystemToolExecutor(Clock.systemUTC(), "UTC"));
+            new ToolGenerator(null, null, null, null, new SystemToolExecutor(Clock.systemUTC(), "UTC"));
 
     @Test
     void readsAPlainJsonObject() {

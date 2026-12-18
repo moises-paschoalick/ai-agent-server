@@ -154,7 +154,7 @@ O catálogo é salvo em `data/tools.json` (gravação atômica). Na primeira sub
 
 #### Gerar uma tool com o modelo
 
-`POST /tools/generate` transforma uma descrição comum em uma definição de tool, usando `model` ou, se ele estiver vazio, o modelo global de `/model`. Nada é salvo: o cliente revisa o resultado e o cria com `POST /tools` ou o coloca em um assistant.
+`POST /tools/generate` transforma uma descrição comum em uma definição de tool, usando `model` ou, se ele estiver vazio, o [modelo recomendado](configuration.pt-BR.md#modelos-recomendados) do provedor padrão. Nada é salvo: o cliente revisa o resultado e o cria com `POST /tools` ou o coloca em um assistant.
 
 ```bash
 curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools/generate -H "Content-Type: application/json" \

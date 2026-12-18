@@ -1461,7 +1461,7 @@ Asks the model for the instructions and tools of a new assistant, from its name 
 | --- | --- | --- | --- |
 | `name` | string | yes | Name of the new assistant, up to 256 characters. |
 | `description` | string | yes | What the assistant will do, in plain language, up to 2,000 characters. |
-| `model` | string |  | Optional model for the generation; default the chat's global model. |
+| `model` | string |  | Optional model for the generation; default the model recommended for the default provider. |
 
 **Example request**
 

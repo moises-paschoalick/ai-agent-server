@@ -154,7 +154,7 @@ The catalog is saved in `data/tools.json` (atomic writes). On the first start it
 
 #### Generating a tool with the model
 
-`POST /tools/generate` turns a plain description into a tool definition, using `model` or, when empty, the global model of `/model`. Nothing is saved: the client reviews the result and creates it with `POST /tools` or puts it in an assistant.
+`POST /tools/generate` turns a plain description into a tool definition, using `model` or, when empty, the [recommended model](configuration.md#recommended-models) of the default provider. Nothing is saved: the client reviews the result and creates it with `POST /tools` or puts it in an assistant.
 
 ```bash
 curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools/generate -H "Content-Type: application/json" \

@@ -346,7 +346,7 @@ SCHEMAS = {
     "GeneratedTool": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA}),
     "GenerateAssistantRequest": obj({"name": {**STR, "description": "Name of the new assistant, up to 256 characters."},
                                      "description": {**STR, "description": "What the assistant will do, in plain language, up to 2,000 characters."},
-                                     "model": {**STR, "description": "Optional model for the generation; default the chat's global model."}},
+                                     "model": {**STR, "description": "Optional model for the generation; default the model recommended for the default provider."}},
                                     ["name", "description"]),
     "AssistantProposal": obj({"instructions": {**STR, "description": "Instructions in English."},
                               "tools": {"type": "array", "items": S("AssistantTool"),

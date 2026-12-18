@@ -8,6 +8,7 @@ import ai.agent.errors.ValidationException;
 import ai.agent.llm.CallOptions;
 import ai.agent.llm.LlmGateway;
 import ai.agent.llm.ModelRouter;
+import ai.agent.llm.RecommendedModels;
 import ai.agent.services.ChatSettings;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -40,23 +41,26 @@ public class ToolGenerator {
 
     private final LlmGateway gateway;
     private final ChatSettings settings;
+    private final RecommendedModels recommended;
     private final ModelRouter router;
     private final SystemToolExecutor systemTools;
     private final FlowCatalog flows;
 
     @Autowired
-    public ToolGenerator(LlmGateway gateway, ChatSettings settings, ModelRouter router, SystemToolExecutor systemTools,
-                         FlowCatalog flows) {
+    public ToolGenerator(LlmGateway gateway, ChatSettings settings, RecommendedModels recommended, ModelRouter router,
+                         SystemToolExecutor systemTools, FlowCatalog flows) {
         this.gateway = gateway;
         this.settings = settings;
+        this.recommended = recommended;
         this.router = router;
         this.systemTools = systemTools;
         this.flows = flows;
     }
 
     /** Without flows (tests). */
-    public ToolGenerator(LlmGateway gateway, ChatSettings settings, ModelRouter router, SystemToolExecutor systemTools) {
-        this(gateway, settings, router, systemTools, FlowCatalog.none());
+    public ToolGenerator(LlmGateway gateway, ChatSettings settings, RecommendedModels recommended, ModelRouter router,
+                         SystemToolExecutor systemTools) {
+        this(gateway, settings, recommended, router, systemTools, FlowCatalog.none());
     }
 
     public record Request(String description, String model) {}
@@ -69,7 +73,8 @@ public class ToolGenerator {
         if (description.length() > MAX_DESCRIPTION_LENGTH) {
             throw new ValidationException("description must have at most " + MAX_DESCRIPTION_LENGTH + " characters", "description");
         }
-        String model = request.model() == null || request.model().isBlank() ? settings.model() : request.model().strip();
+        String model = request.model() == null || request.model().isBlank() ? recommended.generation().orElseGet(settings::model)
+                : request.model().strip();
         router.resolve(model);
 
         List<ChatMessage> messages = new ArrayList<>();
