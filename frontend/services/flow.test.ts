@@ -19,7 +19,8 @@ import type { Channel, ChannelMessage } from '../types';
 const channel: Channel = {
   id: 'chn_1', type: 'telegram', name: 'Atendimento', bot: { id: 1, username: 'teste_bot' }, bot_token_hint: '123456…WXYZ', assistant_id: 'asst_1', required_group_id: null,
   refusal_text: 'recusa', failure_text: 'falha', typing: true, transcription_model: null, image_model: null, read_pdf: false, keep_files: false, audio_reply: 'never',
-  speech_model: null, speech_voice: null, welcome_text: null, starter_prompts: [], quick_replies: false, active: true, connection: { status: 'connected', error: null },
+  speech_model: null, speech_voice: null, welcome_text: null, starter_prompts: [], quick_replies: false,
+  allowed_origins: [], block_bots: false, messages_per_minute_per_ip: null, messages_per_hour_per_visitor: null, messages_per_day: null, active: true, connection: { status: 'connected', error: null },
 };
 
 const message = (id: string, inbound: string, run: string | null, output: string, runError: string | null = null): ChannelMessage => ({
@@ -154,6 +155,10 @@ describe('audio model suggestions', () => {
     expect(form.starterPrompts).toBe('Prazo\nTrocas');
     expect(channelBody({ ...form, starterPrompts: ' Prazo \n\n Trocas\n' })).toEqual({
       type: 'web', name: 'Atendimento', assistant_id: 'asst_1', failure_text: 'falha', welcome_text: 'Oi', starter_prompts: ['Prazo', 'Trocas'], quick_replies: true,
+      allowed_origins: [], block_bots: false, messages_per_minute_per_ip: null, messages_per_hour_per_visitor: null, messages_per_day: null,
+    });
+    expect(channelBody({ ...form, allowedOrigins: 'https://loja.com.br\n\n', blockBots: true, perMinutePerIp: ' 5 ', perDay: '' })).toMatchObject({
+      allowed_origins: ['https://loja.com.br'], block_bots: true, messages_per_minute_per_ip: 5, messages_per_day: null,
     });
     expect(starterPrompts('a\n \nb')).toEqual(['a', 'b']);
     expect(toFlow(web, 'Bot', null).nodes[0].data.lines[0]).toBe('Web chat (widget or page)');

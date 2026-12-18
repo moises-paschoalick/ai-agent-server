@@ -130,7 +130,18 @@ export function refreshMessages(current: LoadedMessages, first: ChannelMessagePa
 /** Body of the channel form: an empty token is not sent, so the current one is kept. */
 /** Up to 6 starter prompts, one per line; empty lines are dropped. */
 export function starterPrompts(text: string): string[] {
+  return lines(text);
+}
+
+/** Non-empty lines, trimmed. */
+export function lines(text: string): string[] {
   return text.split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
+/** Empty: the server's default (null). The server refuses anything but a whole number from 1. */
+export function limitValue(text: string): number | null {
+  const trimmed = text.trim();
+  return trimmed === '' ? null : Number(trimmed);
 }
 
 export function channelBody(form: ChannelForm): Record<string, unknown> {
@@ -143,6 +154,11 @@ export function channelBody(form: ChannelForm): Record<string, unknown> {
       welcome_text: form.welcomeText.trim() || null,
       starter_prompts: starterPrompts(form.starterPrompts),
       quick_replies: form.quickReplies,
+      allowed_origins: lines(form.allowedOrigins),
+      block_bots: form.blockBots,
+      messages_per_minute_per_ip: limitValue(form.perMinutePerIp),
+      messages_per_hour_per_visitor: limitValue(form.perHourPerVisitor),
+      messages_per_day: limitValue(form.perDay),
     };
   }
   return {
@@ -184,6 +200,13 @@ export interface ChannelForm {
   /** One per line. */
   starterPrompts: string;
   quickReplies: boolean;
+  /** One per line. */
+  allowedOrigins: string;
+  blockBots: boolean;
+  /** Empty: the server's default. */
+  perMinutePerIp: string;
+  perHourPerVisitor: string;
+  perDay: string;
 }
 
 /** Suggestions only: GET /v1/models does not list audio models, and any name can be typed. */
@@ -225,6 +248,11 @@ export function toChannelForm(channel: Channel | null, assistantId: string | nul
     welcomeText: channel?.welcome_text ?? '',
     starterPrompts: (channel?.starter_prompts ?? []).join('\n'),
     quickReplies: channel?.quick_replies ?? true,
+    allowedOrigins: (channel?.allowed_origins ?? []).join('\n'),
+    blockBots: channel?.block_bots ?? false,
+    perMinutePerIp: channel?.messages_per_minute_per_ip?.toString() ?? '',
+    perHourPerVisitor: channel?.messages_per_hour_per_visitor?.toString() ?? '',
+    perDay: channel?.messages_per_day?.toString() ?? '',
   };
 }
 

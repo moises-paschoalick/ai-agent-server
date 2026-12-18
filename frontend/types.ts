@@ -191,6 +191,14 @@ export interface Channel {
   starter_prompts: string[];
   /** Web chat: the assistant may end an answer with a menu of options. */
   quick_replies: boolean;
+  /** Web chat: sites that may use the chat, such as https://site.com or https://*.site.com; empty = any. */
+  allowed_origins: string[];
+  /** Web chat: refuses requests that do not come from a browser (curl, scripts, crawlers). */
+  block_bots: boolean;
+  /** Web chat limits; null uses the server's default (AGENT_WEB_CHAT_*). */
+  messages_per_minute_per_ip: number | null;
+  messages_per_hour_per_visitor: number | null;
+  messages_per_day: number | null;
   active: boolean;
   connection: StepState;
 }

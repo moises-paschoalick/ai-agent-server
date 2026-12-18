@@ -333,10 +333,38 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
               checked={form.quickReplies}
               onChange={(quickReplies) => set({ quickReplies })}
             />
+            <div className="pt-2 border-t border-[#2d2d2d] space-y-4">
+              <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Access and limits</span>
+              <Field
+                label="Allowed sites"
+                hint="One per line, scheme and host only: https://loja.com.br or https://*.loja.com.br. Empty: any site. The chat page of this server always works."
+              >
+                <textarea className={`${input} font-mono`} rows={2} value={form.allowedOrigins} onChange={(e) => set({ allowedOrigins: e.target.value })}
+                  placeholder="https://loja.com.br" spellCheck={false} />
+              </Field>
+              <Toggle
+                label="Browsers only"
+                hint="Refuses requests from curl, scripts and crawlers, by the User-Agent. Stops casual abuse; a determined script can fake it."
+                checked={form.blockBots}
+                onChange={(blockBots) => set({ blockBots })}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Field label="Per IP / minute">
+                  <input className={input} type="number" min={1} step={1} value={form.perMinutePerIp} onChange={(e) => set({ perMinutePerIp: e.target.value })} placeholder="Default" />
+                </Field>
+                <Field label="Per visitor / hour">
+                  <input className={input} type="number" min={1} step={1} value={form.perHourPerVisitor} onChange={(e) => set({ perHourPerVisitor: e.target.value })} placeholder="Default" />
+                </Field>
+                <Field label="Chat / day">
+                  <input className={input} type="number" min={1} step={1} value={form.perDay} onChange={(e) => set({ perDay: e.target.value })} placeholder="Default" />
+                </Field>
+              </div>
+              <p className="text-xs text-gray-500">Empty uses the server's defaults (AGENT_WEB_CHAT_*). Over a limit, the visitor is told when to try again.</p>
+            </div>
             {channel ? <EmbedBox channel={channel} /> : (
               <p className="text-xs text-gray-500">After saving, the snippet to embed the chat in your site and the link of its page appear here.</p>
             )}
-            <p className="text-xs text-amber-400">Anyone with the link or on your site can write, and every message uses the model. Each visitor has one message at a time.</p>
+            <p className="text-xs text-amber-400">Every message uses the model: keep the limits low and the chat to your sites.</p>
           </>
         )}
         {shows('message') && form.type === 'telegram' && (
