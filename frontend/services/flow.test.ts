@@ -4,6 +4,9 @@ import {
   TRANSCRIPTION_MODELS,
   audioOptions,
   channelBody,
+  embedSnippet,
+  starterPrompts,
+  webChatUrl,
   mediaLabel,
   refreshMessages,
   stepsOf,
@@ -14,9 +17,9 @@ import {
 import type { Channel, ChannelMessage } from '../types';
 
 const channel: Channel = {
-  id: 'chn_1', name: 'Atendimento', bot: { id: 1, username: 'teste_bot' }, bot_token_hint: '123456…WXYZ', assistant_id: 'asst_1', required_group_id: null,
+  id: 'chn_1', type: 'telegram', name: 'Atendimento', bot: { id: 1, username: 'teste_bot' }, bot_token_hint: '123456…WXYZ', assistant_id: 'asst_1', required_group_id: null,
   refusal_text: 'recusa', failure_text: 'falha', typing: true, transcription_model: null, image_model: null, read_pdf: false, keep_files: false, audio_reply: 'never',
-  speech_model: null, speech_voice: null, active: true, connection: { status: 'connected', error: null },
+  speech_model: null, speech_voice: null, welcome_text: null, starter_prompts: [], quick_replies: false, active: true, connection: { status: 'connected', error: null },
 };
 
 const message = (id: string, inbound: string, run: string | null, output: string, runError: string | null = null): ChannelMessage => ({
@@ -143,5 +146,21 @@ describe('audio model suggestions', () => {
     expect(run(0)).toContain('No flows');
     expect(run(1)).toContain('1 flow');
     expect(run(2)).toContain('2 flows');
+  });
+
+  it('web channel: body only with the chat settings, prompts one per line', () => {
+    const web: Channel = { ...channel, type: 'web', bot: null, bot_token_hint: null, welcome_text: 'Oi', starter_prompts: ['Prazo', 'Trocas'], quick_replies: true };
+    const form = toChannelForm(web, null);
+    expect(form.starterPrompts).toBe('Prazo\nTrocas');
+    expect(channelBody({ ...form, starterPrompts: ' Prazo \n\n Trocas\n' })).toEqual({
+      type: 'web', name: 'Atendimento', assistant_id: 'asst_1', failure_text: 'falha', welcome_text: 'Oi', starter_prompts: ['Prazo', 'Trocas'], quick_replies: true,
+    });
+    expect(starterPrompts('a\n \nb')).toEqual(['a', 'b']);
+    expect(toFlow(web, 'Bot', null).nodes[0].data.lines[0]).toBe('Web chat (widget or page)');
+  });
+
+  it('web chat links', () => {
+    expect(webChatUrl({ id: 'chn_1' }, 'https://x.app')).toBe('https://x.app/public/channels/chn_1/chat');
+    expect(embedSnippet({ id: 'chn_1' }, 'https://x.app')).toBe('<script src="https://x.app/public/web-chat.js" data-channel="chn_1" async></script>');
   });
 });

@@ -1,6 +1,6 @@
 import type { Edge, Node } from '@xyflow/react';
 import { formatDuration } from './files';
-import type { AudioModel, AudioModels, AudioReply, Channel, ChannelMessage, ChannelMessagePage } from '../types';
+import type { AudioModel, AudioModels, AudioReply, Channel, ChannelMessage, ChannelMessagePage, ChannelType } from '../types';
 
 export type Step = 'message' | 'run' | 'output';
 export type Tone = 'ok' | 'active' | 'error' | 'idle';
@@ -87,8 +87,13 @@ export function toFlow(channel: Channel, assistantName: string | null, message: 
   const reachedOutput = reachedRun && steps?.output.status !== 'pending';
   return {
     nodes: [
-      node('message', 0, '1. Message', [
-        `@${channel.bot.username}`,
+      node('message', 0, '1. Message', channel.type === 'web' ? [
+        'Web chat (widget or page)',
+        'Anyone with the link can write',
+        channel.starter_prompts.length ? `${channel.starter_prompts.length} starter prompt${channel.starter_prompts.length === 1 ? '' : 's'}` : 'No starter prompts',
+        'One message at a time per visitor',
+      ] : [
+        `@${channel.bot?.username ?? ''}`,
         channel.required_group_id ? `Only members of ${channel.required_group_id}` : 'Anyone can write',
         readsLine(channel),
         ...(channel.keep_files ? ['Keeps the files received'] : []),
@@ -99,7 +104,9 @@ export function toFlow(channel: Channel, assistantName: string | null, message: 
         'One thread per contact',
         ...(flowCount === null ? [] : [flowsLine(flowCount)]),
       ]),
-      node('output', 2, '3. Output', [ANSWERS[channel.audio_reply], `Without one: "${channel.failure_text}"`]),
+      node('output', 2, '3. Output', channel.type === 'web'
+        ? [channel.quick_replies ? 'Text, with a menu of options when useful' : 'Text (markdown)', `Without one: "${channel.failure_text}"`]
+        : [ANSWERS[channel.audio_reply], `Without one: "${channel.failure_text}"`]),
     ],
     edges: [
       edge('message', 'run', reachedRun, reachedRun && toneOf(steps!.run.status) === 'active'),
@@ -121,7 +128,23 @@ export function refreshMessages(current: LoadedMessages, first: ChannelMessagePa
 }
 
 /** Body of the channel form: an empty token is not sent, so the current one is kept. */
+/** Up to 6 starter prompts, one per line; empty lines are dropped. */
+export function starterPrompts(text: string): string[] {
+  return text.split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
 export function channelBody(form: ChannelForm): Record<string, unknown> {
+  if (form.type === 'web') {
+    return {
+      type: 'web',
+      name: form.name.trim(),
+      assistant_id: form.assistantId,
+      failure_text: form.failureText,
+      welcome_text: form.welcomeText.trim() || null,
+      starter_prompts: starterPrompts(form.starterPrompts),
+      quick_replies: form.quickReplies,
+    };
+  }
   return {
     name: form.name.trim(),
     assistant_id: form.assistantId,
@@ -140,6 +163,7 @@ export function channelBody(form: ChannelForm): Record<string, unknown> {
 }
 
 export interface ChannelForm {
+  type: ChannelType;
   name: string;
   token: string;
   assistantId: string;
@@ -155,6 +179,11 @@ export interface ChannelForm {
   audioReply: AudioReply;
   speechModel: string;
   speechVoice: string;
+  /** Web chat only. */
+  welcomeText: string;
+  /** One per line. */
+  starterPrompts: string;
+  quickReplies: boolean;
 }
 
 /** Suggestions only: GET /v1/models does not list audio models, and any name can be typed. */
@@ -178,6 +207,7 @@ export const SPEECH_VOICES = ['alloy', 'ash', 'coral', 'echo', 'fable', 'nova', 
 
 export function toChannelForm(channel: Channel | null, assistantId: string | null): ChannelForm {
   return {
+    type: channel?.type ?? 'telegram',
     name: channel?.name ?? '',
     token: '',
     assistantId: channel?.assistant_id ?? assistantId ?? '',
@@ -192,5 +222,23 @@ export function toChannelForm(channel: Channel | null, assistantId: string | nul
     audioReply: channel?.audio_reply ?? 'never',
     speechModel: channel?.speech_model ?? SPEECH_MODELS[0],
     speechVoice: channel?.speech_voice ?? SPEECH_VOICES[0],
+    welcomeText: channel?.welcome_text ?? '',
+    starterPrompts: (channel?.starter_prompts ?? []).join('\n'),
+    quickReplies: channel?.quick_replies ?? true,
   };
+}
+
+/** Public page of a web channel's chat, on the origin that serves this playground (nginx sends /public to the backend). */
+export function webChatUrl(channel: Pick<Channel, 'id'>, origin: string): string {
+  return `${origin}/public/channels/${encodeURIComponent(channel.id)}/chat`;
+}
+
+/** What a site pastes before </body> to get the floating chat. */
+export function embedSnippet(channel: Pick<Channel, 'id'>, origin: string): string {
+  return `<script src="${origin}/public/web-chat.js" data-channel="${channel.id}" async></script>`;
+}
+
+/** How a channel is shown in lists: the bot of a Telegram channel, "Web chat" for the others. */
+export function channelHandle(channel: Channel): string {
+  return channel.type === 'web' ? 'Web chat' : `@${channel.bot?.username ?? ''}`;
 }

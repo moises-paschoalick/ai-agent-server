@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Pencil, Plus, Power, Send, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Globe, Pencil, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { AssistantSummary, Channel, ChannelMessage, ModelInfo } from '../types';
 import { ApiError, apiService } from '../services/api';
-import { LoadedMessages, refreshMessages } from '../services/flow';
+import { LoadedMessages, channelHandle, refreshMessages, webChatUrl } from '../services/flow';
 import { useVisiblePolling } from '../hooks/useVisiblePolling';
 import ChannelEditor, { ChannelSection } from './ChannelEditor';
 import ChannelFlow from './ChannelFlow';
@@ -95,7 +95,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
         replaceChannel(await apiService.activateChannel(target.id));
       } catch (err) {
         if (!(err instanceof ApiError) || err.status !== 409 || !err.message.includes('replace_webhook')) throw err;
-        if (window.confirm(`Another integration receives the messages of @${target.bot.username}. Activate this channel and stop that integration from receiving them?`)) {
+        if (window.confirm(`Another integration receives the messages of @${target.bot?.username}. Activate this channel and stop that integration from receiving them?`)) {
           replaceChannel(await apiService.activateChannel(target.id, true));
         }
       }
@@ -203,7 +203,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
                 <StatusBadge status={c.connection.status} />
               </span>
               <span className="block text-xs text-gray-500 truncate mt-1">
-                @{c.bot.username} · {assistants.find((a) => a.id === c.assistant_id)?.name ?? c.assistant_id}
+                {channelHandle(c)} · {assistants.find((a) => a.id === c.assistant_id)?.name ?? c.assistant_id}
               </span>
             </button>
           ))}
@@ -214,12 +214,20 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
         {channel ? (
           <>
             <header className="min-h-14 flex items-center gap-3 px-6 py-2 border-b border-[#2d2d2d] bg-[#111]">
-              <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-sky-500/15"><Send className="w-4 h-4 text-sky-400" /></span>
+              <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-sky-500/15">
+                {channel.type === 'web' ? <Globe className="w-4 h-4 text-sky-400" /> : <Send className="w-4 h-4 text-sky-400" />}
+              </span>
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-white truncate">{channel.name}</h2>
-                <a href={`https://t.me/${channel.bot.username}`} target="_blank" rel="noreferrer" title="Open the bot on Telegram" className="block text-xs text-sky-400 hover:underline truncate">
-                  @{channel.bot.username}
-                </a>
+                {channel.type === 'web' ? (
+                  <a href={webChatUrl(channel, window.location.origin)} target="_blank" rel="noreferrer" title="Open the public chat page" className="inline-flex items-center gap-1 text-xs text-sky-400 hover:underline truncate">
+                    Open chat page<ExternalLink className="w-3 h-3" />
+                  </a>
+                ) : (
+                  <a href={`https://t.me/${channel.bot?.username}`} target="_blank" rel="noreferrer" title="Open the bot on Telegram" className="block text-xs text-sky-400 hover:underline truncate">
+                    @{channel.bot?.username}
+                  </a>
+                )}
               </div>
               <StatusBadge status={channel.connection.status} />
               <span className="flex-1 min-w-0 text-xs text-red-300 truncate" title={channel.connection.error ?? undefined}>{channel.connection.error}</span>
@@ -260,10 +268,10 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
           channels && (
             <div className="m-auto max-w-md text-center p-6">
               <span className="grid place-items-center w-14 h-14 mx-auto mb-4 rounded-full bg-sky-500/15"><Send className="w-6 h-6 text-sky-400" /></span>
-              <h2 className="text-lg font-semibold text-white">Answer on Telegram</h2>
+              <h2 className="text-lg font-semibold text-white">Answer on Telegram or on your site</h2>
               <p className="mt-2 text-sm text-gray-400">
-                A channel connects a Telegram bot to one of your assistants. Each person gets their own conversation, and you follow every
-                message here: received, run and answered.
+                A channel connects a Telegram bot, or a web chat embedded in your site, to one of your assistants. Each person gets their own
+                conversation, and you follow every message here: received, run and answered.
               </p>
               <button className={`${primary} mt-5`} onClick={() => setEditor({ section: 'all', channel: null })}><Plus className="w-4 h-4" />New channel</button>
             </div>

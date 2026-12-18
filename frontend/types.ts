@@ -156,11 +156,16 @@ export interface StepState {
 
 export type AudioReply = 'never' | 'on_audio' | 'always';
 
-/** A Telegram bot answered by an assistant: GET /channels. The token is write-only. */
+export type ChannelType = 'telegram' | 'web';
+
+/** A Telegram bot or a web chat answered by an assistant: GET /channels. The token is write-only. */
 export interface Channel {
   id: string;
+  /** `web`: no bot, token, group, typing or media; visitors write through /public/channels/{id}. */
+  type: ChannelType;
   name: string;
-  bot: { id: number; username: string };
+  /** null in web channels. */
+  bot: { id: number; username: string } | null;
   /** Start and end of the token, such as 123456…WXYZ; null when the server cannot read it. */
   bot_token_hint: string | null;
   assistant_id: string;
@@ -180,6 +185,12 @@ export interface Channel {
   read_pdf: boolean;
   /** The files received are stored until their message is deleted. */
   keep_files: boolean;
+  /** Web chat: first message shown to the visitor. */
+  welcome_text: string | null;
+  /** Web chat: buttons shown before the first message (up to 6). */
+  starter_prompts: string[];
+  /** Web chat: the assistant may end an answer with a menu of options. */
+  quick_replies: boolean;
   active: boolean;
   connection: StepState;
 }

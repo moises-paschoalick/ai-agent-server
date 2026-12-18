@@ -24,6 +24,19 @@ server {
         try_files $uri /index.html;
     }
 
+    # Web chat of the web channels (widget and visitors' API): open to any site, without basic auth and
+    # without the playground key, which is only added under /api
+    location /public/ {
+        auth_basic off;
+        set $backend ${BACKEND_URL};
+        proxy_pass $backend;
+        client_max_body_size 64k;
+        proxy_set_header Host $proxy_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+    }
+
     location /api/ {
         # In a variable, the address is resolved while running, so a recreated backend is found at its new IP.
         # nginx then no longer replaces the /api/ prefix, so the rewrite does. BACKEND_URL must have no path.
