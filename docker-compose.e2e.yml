@@ -5,7 +5,7 @@
 name: agent-server-e2e
 
 x-node: &node
-  image: node:22-alpine
+  image: node:25-alpine
   working_dir: /e2e
   volumes:
     - ./e2e:/e2e:ro
