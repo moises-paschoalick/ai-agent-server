@@ -115,7 +115,8 @@ public class LlmGateway {
         CallOptions effective = new CallOptions(
                 sampling ? firstNonNull(options.temperature(), resolved.aliasTemperature(), defaultTemperature) : null,
                 sampling ? options.topP() : null,
-                options.maxTokens(), options.oneToolAtATime() || !tools.isEmpty());
+                // One tool at a time only when the execution asks for it, and only with tools (OpenAI refuses the flag without them)
+                options.maxTokens(), options.oneToolAtATime() && !tools.isEmpty());
 
         ChatRequest.Builder request = ChatRequest.builder()
                 .messages(messages)

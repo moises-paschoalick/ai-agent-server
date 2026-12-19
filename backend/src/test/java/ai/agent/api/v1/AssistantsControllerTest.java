@@ -122,4 +122,20 @@ class AssistantsControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.message").value("No assistant found with id 'asst_nao_existe'."));
     }
+
+    @Test
+    void parallelToolCallsIsOnByDefaultAndCanBeTurnedOff() throws Exception {
+        String id = createId("{\"model\":\"stub:stub-model\",\"name\":\"p\"}");
+        mvc.perform(get("/v1/assistants/{id}", id)).andExpect(jsonPath("$.parallel_tool_calls").value(true));
+
+        mvc.perform(post("/v1/assistants/{id}", id).contentType(MediaType.APPLICATION_JSON).content("{\"parallel_tool_calls\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.parallel_tool_calls").value(false)).andExpect(jsonPath("$.name").value("p"));
+        // A partial update without the field keeps it
+        mvc.perform(post("/v1/assistants/{id}", id).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"q\"}"))
+                .andExpect(jsonPath("$.parallel_tool_calls").value(false));
+        mvc.perform(get("/v1/assistants/{id}", id)).andExpect(jsonPath("$.parallel_tool_calls").value(false));
+
+        create("{\"model\":\"stub:stub-model\",\"parallel_tool_calls\":\"sim\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.param").value("parallel_tool_calls"));
+    }
 }

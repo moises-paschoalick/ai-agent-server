@@ -74,6 +74,30 @@ class PostgresFlowStoresTest {
     }
 
     @Test
+    void aConnectionSavedBeforeProviderAndPoolerReadsWithTheDefaults() {
+        database.jdbc().sql("INSERT INTO flow_connections (id, name, created_at, body) VALUES (?, ?, 1, ?::json)")
+                .params("fconn_old", "old", """
+                        {"id":"fconn_old","name":"old","type":"POSTGRES","postgres":{"host":"db.shop.test","port":5432,
+                        "database":"shop","username":"reader","ssl_mode":"REQUIRE","future_field":1},"encrypted_secret":"E","created_at":1,"updated_at":1}
+                        """).update();
+
+        FlowConnection.Postgres p = new PostgresFlowConnectionStore(database).find("fconn_old").orElseThrow().postgres();
+
+        assertThat(p.provider()).isEqualTo(FlowConnection.Provider.POSTGRES);
+        assertThat(p.transactionPooler()).isFalse();
+    }
+
+    @Test
+    void aSupabaseConnectionBehindThePoolerComesBack() {
+        FlowConnection c = new FlowConnection("fconn_sb", "sb", FlowConnection.Type.POSTGRES, null,
+                new FlowConnection.Postgres("aws-0-sa-east-1.pooler.supabase.com", 6543, "postgres", "postgres.abcd",
+                        FlowConnection.SslMode.REQUIRE, FlowConnection.Provider.SUPABASE, true), "E", 1, 2);
+        new PostgresFlowConnectionStore(database).save(c);
+
+        assertThat(new PostgresFlowConnectionStore(database).find("fconn_sb")).contains(c);
+    }
+
+    @Test
     void connectionKeepsTheEncryptedSecret() {
         new PostgresFlowConnectionStore(database).save(connection("fconn_1", "shop-db"));
 

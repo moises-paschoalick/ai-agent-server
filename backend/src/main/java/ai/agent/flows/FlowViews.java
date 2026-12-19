@@ -26,14 +26,14 @@ public final class FlowViews {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record View(String id, String object, String name, String status, Integer publishedVersion, String toolName,
-                       boolean draftChanged, FlowGraph.Trigger trigger, List<FlowGraph.Node> nodes, List<FlowGraph.Edge> edges,
+                       String declaredName, boolean draftChanged, FlowGraph.Trigger trigger, List<FlowGraph.Node> nodes, List<FlowGraph.Edge> edges,
                        List<VersionView> versions, JsonNode lastTestArguments, long createdAt, long updatedAt) {
 
         public static View of(Flow f) {
             FlowGraph draft = f.draft();
             boolean changed = f.published().map(v -> !v.graph().equals(draft)).orElse(false);
             return new View(f.id(), "flow", f.name(), f.publishedVersion() == null ? "draft" : "published", f.publishedVersion(),
-                    f.publishedToolName(), changed, draft.trigger(), draft.nodes(), draft.edges(),
+                    f.publishedToolName(), f.toolName(), changed, draft.trigger(), draft.nodes(), draft.edges(),
                     f.versions().stream().map(v -> new VersionView(v.version(), v.publishedAt())).toList(),
                     f.lastTestArguments(), f.createdAt(), f.updatedAt());
         }

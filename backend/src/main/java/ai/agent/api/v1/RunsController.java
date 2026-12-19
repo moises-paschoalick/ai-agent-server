@@ -1,7 +1,12 @@
 package ai.agent.api.v1;
 
 import ai.agent.api.v1.dto.ListResponse;
+import ai.agent.api.v1.dto.RunStepView;
 import ai.agent.api.v1.dto.RunView;
+import ai.agent.audit.AuditLog;
+import ai.agent.common.Page;
+import ai.agent.flows.FlowExecutionStore;
+import ai.agent.runs.Run;
 import ai.agent.common.ListQuery;
 import ai.agent.memory.ConversationStore;
 import ai.agent.runs.RunRequest;
@@ -18,10 +23,12 @@ public class RunsController {
 
     private final RunService runs;
     private final ConversationStore conversations;
+    private final RunSteps steps;
 
-    public RunsController(RunService runs, ConversationStore conversations) {
+    public RunsController(RunService runs, ConversationStore conversations, AuditLog audit, FlowExecutionStore executions) {
         this.runs = runs;
         this.conversations = conversations;
+        this.steps = new RunSteps(audit, executions);
     }
 
     @PostMapping("/{threadId}/runs")
@@ -60,6 +67,18 @@ public class RunsController {
     @GetMapping("/{threadId}/runs/{runId}")
     public RunView get(@PathVariable String threadId, @PathVariable String runId) {
         return RunView.of(runs.get(threadId, runId));
+    }
+
+    /** What the run did, step by step: the model calls and the tools, with arguments and results (OpenAI run steps). */
+    @GetMapping("/{threadId}/runs/{runId}/steps")
+    public ListResponse<RunStepView> steps(@PathVariable String threadId, @PathVariable String runId,
+                                           @RequestParam(required = false) Integer limit,
+                                           @RequestParam(required = false) String order,
+                                           @RequestParam(required = false) String after,
+                                           @RequestParam(required = false) String before) {
+        Run run = runs.get(threadId, runId);
+        List<RunStepView> all = steps.of(run, conversations.messages(threadId));
+        return ListResponse.of(Page.of(all, RunStepView::id, ListQuery.of(limit, order, after, before)));
     }
 
     @PostMapping("/{threadId}/runs/{runId}/submit_tool_outputs")

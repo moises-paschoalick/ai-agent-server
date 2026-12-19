@@ -4,7 +4,7 @@
 # Data in /data (AGENT_STORE=memory) or in PostgreSQL (AGENT_STORE=postgres). See docs/deployment.md.
 
 # --- build: the Spring Boot jar --------------------------------------------------------
-FROM eclipse-temurin:25-jdk AS backend
+FROM eclipse-temurin:21-jdk AS backend
 WORKDIR /workspace
 COPY backend/gradlew backend/settings.gradle backend/build.gradle ./
 COPY backend/gradle gradle

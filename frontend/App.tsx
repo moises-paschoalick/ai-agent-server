@@ -1,8 +1,9 @@
 
-import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatContainer from './components/ChatContainer';
 import Toast from './components/Toast';
+import NewChatNotice from './components/NewChatNotice';
 import HistoryView from './components/HistoryView';
 import AssistantPicker from './components/AssistantPicker';
 import ThreadMenu from './components/ThreadMenu';
@@ -12,6 +13,8 @@ import { ApiError, apiService, StreamError } from './services/api';
 import { applyDelta, failStream, finishStream, modelOptions, replyImages, toThreads, toTools, mergeHistory, toMessages } from './services/mappers';
 import { Attachment, ReadingModels, attachmentsBody, loadReadingModels, saveReadingModels, sentFiles, storedMessage } from './services/files';
 import { useVisiblePolling } from './hooks/useVisiblePolling';
+import { useAssistantFlows } from './hooks/useAssistantFlows';
+import { flowToolStates } from './services/flows';
 
 // Loaded only when opened: it brings the flow library
 const ChannelsView = lazy(() => import('./components/ChannelsView'));
@@ -55,6 +58,10 @@ const App: React.FC = () => {
   const [view, setView] = useState<'chat' | 'channels' | 'costs'>('chat');
   const [threadCost, setThreadCost] = useState<CostTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The assistant whose instructions were just saved, while a conversation is open: suggests a new chat. */
+  const [newChatFor, setNewChatFor] = useState<string | null>(null);
+  /** Bumped to open the System prompt of the selected assistant from its editor. */
+  const [openInstructions, setOpenInstructions] = useState(0);
   const [isDebugMode, setIsDebugMode] = useState(false);
   // Stream answers as they are generated (remembered in this browser; on by default)
   const [streamResponses, setStreamResponses] = useState<boolean>(() => {
@@ -98,6 +105,24 @@ const App: React.FC = () => {
 
   // /v1 assistants: the selected one scopes the sidebar fields and new threads
   const assistants = useAssistants();
+  // Functions of the assistant that declare a flow: read only in the sidebar (the flow decides its tool)
+  const assistantFlows = useAssistantFlows(assistants.selectedId);
+  const flowTools = useMemo(() => (assistantFlows.enabled ? flowToolStates(assistantFlows.all) : {}), [assistantFlows.enabled, assistantFlows.all]);
+  // Back from the channels, where flows are created and published: the assistant's tools may have changed
+  const reloadFlows = assistantFlows.reload;
+  const refreshAssistant = assistants.refreshSelected;
+  const [returned, setReturned] = useState(false);
+  // A flow to open in the channels screen, from the Edit of a flow tool in the sidebar
+  const [flowTarget, setFlowTarget] = useState<{ assistantId: string; flowId: string } | null>(null);
+  useEffect(() => {
+    if (view !== 'chat') {
+      setReturned(true);
+      return;
+    }
+    if (!returned) return;
+    reloadFlows();
+    refreshAssistant();
+  }, [view, reloadFlows, refreshAssistant]);
 
   // Left panel, remembered per browser
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
@@ -184,8 +209,14 @@ const App: React.FC = () => {
   };
 
   const handleUpdateAssistant = async (patch: Record<string, unknown>) => {
+    const before = assistants.assistant;
     try {
       await assistants.update(patch);
+      // New instructions while a conversation is open: the model also follows that conversation, so suggest a new chat
+      if ('instructions' in patch && before && (before.instructions ?? '').trim() !== String(patch.instructions ?? '').trim()
+          && messages.length > 0) {
+        setNewChatFor(before.name ?? before.id);
+      }
     } catch (err) {
       setError(errorMessage(err, 'Failed to save the assistant.'));
     }
@@ -590,10 +621,21 @@ const App: React.FC = () => {
             onSelect={handleSelectAssistant}
             onReload={assistants.reload}
             onSaved={assistants.saved}
+            onEditInstructions={() => {
+              setIsSidebarOpen(true);
+              setOpenInstructions((n) => n + 1);
+            }}
           />
         }
         assistant={assistants.assistant}
+        flowTools={flowTools}
+        onEditFlow={(flowId) => {
+          if (!assistants.selectedId) return;
+          setFlowTarget({ assistantId: assistants.selectedId, flowId });
+          setView('channels');
+        }}
         onUpdateAssistant={handleUpdateAssistant}
+        openInstructions={openInstructions}
         onRegisterTool={handleRegisterTool}
         onUpdateTool={handleUpdateTool}
         onDeleteTool={handleDeleteTool}
@@ -637,7 +679,10 @@ const App: React.FC = () => {
             />
           }
           onOpenSidebar={isSidebarOpen ? undefined : () => setIsSidebarOpen(true)}
-          onOpenChannels={() => setView('channels')}
+          onOpenChannels={() => {
+            setFlowTarget(null);
+            setView('channels');
+          }}
           onOpenCosts={() => setView('costs')}
           threadCost={threadCost}
         />
@@ -657,6 +702,7 @@ const App: React.FC = () => {
       {view === 'channels' && (
         <Suspense fallback={<p className="m-auto text-sm text-gray-500">Loading...</p>}>
           <ChannelsView
+            openFlow={flowTarget}
             assistants={assistants.assistants}
             models={availableModels}
             onReloadAssistants={assistants.reload}
@@ -681,6 +727,10 @@ const App: React.FC = () => {
 
       {/* Error Toasts */}
       {error && <Toast message={error} onClose={() => setError(null)} />}
+      {newChatFor && view === 'chat' && (
+        <NewChatNotice assistantName={newChatFor} onClose={() => setNewChatFor(null)}
+                       onNewChat={() => { setNewChatFor(null); handleNewThread(); }} />
+      )}
     </div>
   );
 };
