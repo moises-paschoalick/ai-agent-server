@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 # --- runtime: nginx serves the build and proxies /api to the backend with the API key -------
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 # nginx's entrypoint renders /etc/nginx/templates/*.template with these variables (envsubst);
 # NGINX_ENTRYPOINT_LOCAL_RESOLVERS makes it also give the container's DNS servers as NGINX_LOCAL_RESOLVERS
 # Without AGENT_API_KEY, the key the backend generated is read from AGENT_PLAYGROUND_KEY_FILE (a read-only volume)
