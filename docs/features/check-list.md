@@ -493,6 +493,8 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 | [05](../prds/05-provider-keys-in-ui.md) | Chave do provedor pela tela | `provider-keys-in-ui` | 📝 só a proposta (sem tarefas) |
 | [07](../prds/07-assistant-onboarding.md) | Onboarding de assistants | `assistant-onboarding` | 📝 só a proposta (sem tarefas) |
 | [03](../prds/03-chat-image-reading.md) | Leitura de imagens no chat | `chat-image-reading` | 📝 só a proposta (sem tarefas) |
+| [17](../prds/17-editor-assistants.md) | Assistant de IA nos editores de SQL e de tools | `editor-assistants` | 💡 ideia registrada |
+| [18](../prds/18-openai-responses-api.md) | Tools nos modelos GPT-5.6 e GPT-6 | `openai-responses-api` | 💡 ideia registrada |
 | [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | ✅ arquivada em 2026-12-10 |
 
 ### Feito em 2026-12-10
