@@ -3,6 +3,7 @@ import {
   argumentsOf, canConnect, debugEntries, exportFileName, exportFlow, importFlow, citedNode, danglingEdges, declaredNames, flowState, flowsOf, newDraft, newNodeId, outputCount, publishedCount,
   looseText, looseValue, schemaOf, stepStates, testArguments, toCanvas, toDraft, travelledEdges, withFunction, withoutFunction, withoutRule, flowToolStates,
 } from './flows';
+import { msgFieldsOf, parameterValue, unknownExpressions } from './flows';
 import type { FlowConnection, FlowDraft, FlowStep, FlowView } from '../types';
 import type { EditorNode, FlowNode } from './flows';
 
@@ -262,5 +263,26 @@ describe('flows', () => {
     expect(() => importFlow({ format: 'n8n' }, [])).toThrow('Unknown format "n8n"');
     expect(() => importFlow({ trigger: { name: 't' }, nodes: {} }, [])).toThrow('nodes and edges must be lists');
     expect(() => importFlow('x', [])).toThrow('expected a JSON object');
+  });
+});
+
+describe('fields of msg', () => {
+  const fields = msgFieldsOf(toCanvas(draft).nodes);
+
+  it('finds an expression on a field nothing writes, such as a misspelled payload', () => {
+    expect(unknownExpressions({ params: { name: '{{msg.playload.name}}' } }, fields)).toEqual(['{{msg.playload.name}}']);
+    expect(unknownExpressions({ params: { name: '{{msg.payload.name}}', all: '{{msg}}', env: '{{env.STORE}}' } }, fields)).toEqual([]);
+    expect(unknownExpressions({ operations: [{ value: { text: 'a {{ msg.eror.message }} b {{msg.rowCount}}' } }] }, fields)).toEqual(['{{ msg.eror.message }}']);
+  });
+
+  it('accepts a field written by a Set node', () => {
+    const set = { id: 'set_1', type: 'set' as const, config: { operations: [{ op: 'set', path: 'msg.order.id', value: 1 }, { op: 'delete', path: 'msg.gone' }] } };
+    const own = msgFieldsOf(toCanvas({ ...draft, nodes: [set], edges: [] }).nodes);
+    expect(unknownExpressions('{{msg.order.id}} {{msg.gone}}', own)).toEqual(['{{msg.gone}}']);
+  });
+
+  it('fills a new SQL parameter from the argument of the same name', () => {
+    expect(parameterValue('id', draft.trigger)).toBe('{{msg.payload.id}}');
+    expect(parameterValue('other', draft.trigger)).toBe('');
   });
 });

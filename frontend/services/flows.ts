@@ -152,6 +152,46 @@ export function citedNode(message: string): string | null {
   return m ? m[1] : null;
 }
 
+// --- Fields of msg ---
+
+/** The fields of msg the engine writes: the arguments and results, the HTTP and Postgres details, and a failure. */
+const MSG_FIELDS = ['payload', 'statusCode', 'headers', 'rowCount', 'truncated', 'error'];
+
+/** The fields msg can have in this flow: the engine's, and the ones a Set node writes. */
+export function msgFieldsOf(nodes: EditorNode[]): string[] {
+  const fields = new Set(MSG_FIELDS);
+  for (const n of nodes) {
+    if (n.type !== 'flow') continue;
+    const { nodeType, config } = n.data as FlowNodeData;
+    if (nodeType !== 'set' || !Array.isArray(config.operations)) continue;
+    for (const o of config.operations) {
+      const m = o?.op === 'set' ? /^\s*msg\.([\w$-]+)/.exec(String(o.path ?? '')) : null;
+      if (m) fields.add(m[1]);
+    }
+  }
+  return [...fields];
+}
+
+/**
+ * The {{msg.field...}} of a config whose field nothing in the flow writes, such as a misspelled {{msg.playload.id}}:
+ * the engine reads them as empty, without an error.
+ */
+export function unknownExpressions(config: unknown, fields: string[]): string[] {
+  const found = new Set<string>();
+  const walk = (value: unknown) => {
+    if (typeof value === 'string') {
+      for (const m of value.matchAll(/\{\{\s*msg\.([\w$-]+).*?\}\}/g)) if (!fields.includes(m[1])) found.add(m[0]);
+    } else if (value && typeof value === 'object') Object.values(value).forEach(walk);
+  };
+  walk(config);
+  return [...found];
+}
+
+/** The value a new SQL parameter comes with: the tool argument of the same name, when there is one. */
+export function parameterValue(name: string, trigger: Pick<FlowTrigger, 'parameters'> | null | undefined): string {
+  return Object.hasOwn(trigger?.parameters?.properties ?? {}, name) ? `{{msg.payload.${name}}}` : '';
+}
+
 // --- Arguments of the tool: list <-> JSON Schema ---
 
 export type ArgType = 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array';
