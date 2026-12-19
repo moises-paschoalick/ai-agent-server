@@ -14,6 +14,8 @@ export type StepNode = Node<
     /** State of the selected message in this step; null without one. */
     status: string | null;
     error: string | null;
+    /** Run only: the flows the assistant declares, by tool name; null when the server has flows turned off. */
+    flows?: { name: string; published: boolean }[] | null;
   },
   'step'
 >;
@@ -67,13 +69,16 @@ export const flowsLine = (count: number) => (count === 0 ? 'No flows' : count ==
  * assistant declares; null when the server has flows turned off, and the line is not shown.
  */
 export function toFlow(channel: Channel, assistantName: string | null, message: ChannelMessage | null,
-                       flowCount: number | null = null): { nodes: StepNode[]; edges: Edge[] } {
+                       flowCount: number | null = null,
+                       flows: { name: string; published: boolean }[] | null = null): { nodes: StepNode[]; edges: Edge[] } {
   const steps = message && stepsOf(message);
   const node = (step: Step, index: number, title: string, lines: string[]): StepNode => ({
     id: step,
     type: 'step',
-    position: { x: index * 340, y: 0 },
-    data: { step, title, lines, status: steps?.[step].status ?? null, error: steps?.[step].error ?? null },
+    // The Run node is wider: Output goes a bit further right
+    position: { x: index === 2 ? 720 : index * 340, y: 0 },
+    data: { step, title, lines, status: steps?.[step].status ?? null, error: steps?.[step].error ?? null,
+      ...(step === 'run' ? { flows } : {}) },
   });
   const edge = (source: Step, target: Step, travelled: boolean, moving: boolean): Edge => ({
     id: `${source}-${target}`,
@@ -94,11 +99,11 @@ export function toFlow(channel: Channel, assistantName: string | null, message: 
         ...(channel.keep_files ? ['Keeps the files received'] : []),
         channel.typing ? 'Shows "typing…"' : 'Does not show "typing…"',
       ]),
-      node('run', 1, '2. Run', [
+      { ...node('run', 1, '2. Run', [
         assistantName ?? `Assistant not found: ${channel.assistant_id}`,
         'One thread per contact',
         ...(flowCount === null ? [] : [flowsLine(flowCount)]),
-      ]),
+      ]), position: { x: 320, y: -14 } },
       node('output', 2, '3. Output', [ANSWERS[channel.audio_reply], `Without one: "${channel.failure_text}"`]),
     ],
     edges: [

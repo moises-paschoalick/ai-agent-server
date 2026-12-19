@@ -33,6 +33,15 @@ class SamplingSupportTest {
     }
 
     @Test
+    void gptSixAndGeminiFourRefuseItToo() {
+        for (String model : List.of("gpt-6-luna", "gpt-6.2-sol", "openai/gpt-6.2-sol")) {
+            assertThat(SamplingSupport.accepts("openai-compatible", model)).as(model).isFalse();
+        }
+        assertThat(SamplingSupport.accepts("gemini", "gemini-4-hydrogen")).isFalse();
+        assertThat(SamplingSupport.accepts("openai-compatible", "gpt-5.4-mini")).isTrue();
+    }
+
+    @Test
     void theGatewaySendsNeitherTemperatureNorTopPToThoseModels() {
         LlmTestFixtures.RecordingFactory factory = new LlmTestFixtures.RecordingFactory("anthropic");
         AgentLlmProperties properties = properties("anthropic:claude-haiku-5-5",

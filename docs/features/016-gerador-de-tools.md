@@ -58,7 +58,7 @@ Escrever o JSON Schema de uma tool à mão é a parte chata de montar um assista
 **Pedido ao modelo** (system prompt fixo, em inglês, mais a descrição do usuário):
 - responder só com um objeto JSON `{"name", "description", "parameters"}`, sem texto em volta;
 - `name` em snake_case, verbo + objeto (`get_order_status`);
-- `description` dizendo quando o modelo deve chamar a tool, no idioma da descrição recebida;
+- `description` dizendo quando o modelo deve chamar a tool; nome, descrição e parâmetros em inglês, mesmo com o pedido em outro idioma;
 - `parameters` como JSON Schema `type: object`, cada propriedade com `type` e `description`, `required` só com o que a tool não pode adivinhar, `enum` quando os valores forem fechados;
 - nomes reservados: os das system tools.
 

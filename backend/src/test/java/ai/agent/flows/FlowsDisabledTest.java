@@ -1,5 +1,7 @@
 package ai.agent.flows;
 
+import ai.agent.assistants.Assistant;
+import ai.agent.assistants.AssistantService;
 import ai.agent.assistants.AssistantTool;
 import ai.agent.assistants.AssistantToolPolicy;
 import ai.agent.engine.FlowToolSelection;
@@ -49,12 +51,16 @@ class FlowsDisabledTest {
     private AssistantToolPolicy policy;
     @Autowired
     private ToolService tools;
+    @Autowired
+    private AssistantService assistants;
 
     @Test
     void routesAnswer404() throws Exception {
         mvc.perform(get("/flows")).andExpect(status().isNotFound());
         mvc.perform(post("/flows")).andExpect(status().isNotFound());
         mvc.perform(get("/flow-connections")).andExpect(status().isNotFound());
+        mvc.perform(get("/flow-connections/fconn_1/schemas")).andExpect(status().isNotFound());
+        mvc.perform(post("/flow-connections/fconn_1/query")).andExpect(status().isNotFound());
     }
 
     @Test
@@ -69,5 +75,11 @@ class FlowsDisabledTest {
         assertThat(tools.list()).noneMatch(t -> t.name().equals("consultar_off"));
         assertThat(policy.resolve(List.of(AssistantTool.function("consultar_off", "d", Map.of("type", "object"), null))).clientTools())
                 .extracting(ToolSpecification::name).containsExactly("consultar_off");
+
+        // The assistant keeps the function as sent: with flows off it is not a declaration of the flow
+        Assistant assistant = assistants.create(JsonMapper.builder().build().readTree("""
+                {"model":"stub:stub-model","tools":[{"type":"function","function":{"name":"consultar_off","description":"sent",
+                 "parameters":{"type":"object","properties":{}}}}]}"""));
+        assertThat(assistant.tools().getFirst().function().description()).isEqualTo("sent");
     }
 }

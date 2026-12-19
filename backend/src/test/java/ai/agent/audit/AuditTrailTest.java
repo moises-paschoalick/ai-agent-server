@@ -54,9 +54,12 @@ class AuditTrailTest {
 
         post("/chat", "{\"conversation_id\":\"" + thread + "\",\"prompt\":\"meu CPF é 123, quanto é 123*2?\"}");
 
-        List<AuditEvent> events = events(thread);
-        assertThat(events).extracting(AuditEvent::type)
-                .containsExactly(AuditEvent.LLM_CALL, AuditEvent.TOOL_CALL, AuditEvent.LLM_CALL);
+        // The message is a playground run: its status changes are recorded around the calls
+        List<AuditEvent> all = events(thread);
+        assertThat(all).extracting(AuditEvent::type)
+                .containsExactly(AuditEvent.RUN_STATUS, AuditEvent.LLM_CALL, AuditEvent.TOOL_CALL, AuditEvent.LLM_CALL, AuditEvent.RUN_STATUS);
+        assertThat(all).allSatisfy(e -> assertThat(e.runId()).startsWith("run_"));
+        List<AuditEvent> events = all.subList(1, 4);
         assertThat(events.get(0)).satisfies(e -> {
             assertThat(e.model()).isEqualTo("stub:stub-model");
             assertThat(e.latencyMs()).isNotNegative();
@@ -70,9 +73,9 @@ class AuditTrailTest {
             assertThat(e.latencyMs()).isNotNull();
         });
         assertThat(events.get(2).outcome()).isEqualTo("message");
-        assertThat(events).extracting(AuditEvent::apiKeyHash).containsOnly(AuditContext.hash(DefaultApiKeyMockMvc.TEST_API_KEY));
+        assertThat(all).extracting(AuditEvent::apiKeyHash).containsOnly(AuditContext.hash(DefaultApiKeyMockMvc.TEST_API_KEY));
 
-        String json = JsonMapper.builder().build().writeValueAsString(events);
+        String json = JsonMapper.builder().build().writeValueAsString(all);
         assertThat(json).doesNotContain("123").doesNotContain("CPF").doesNotContain("246")
                 .doesNotContain(DefaultApiKeyMockMvc.TEST_API_KEY);
     }
@@ -85,7 +88,8 @@ class AuditTrailTest {
 
         mvc.perform(delete("/threads/{id}", thread)).andExpect(status().isOk());
 
-        assertThat(events(thread)).extracting(AuditEvent::type).containsExactly(AuditEvent.LLM_CALL, AuditEvent.THREAD_DELETED);
+        assertThat(events(thread)).extracting(AuditEvent::type)
+                .containsExactly(AuditEvent.RUN_STATUS, AuditEvent.LLM_CALL, AuditEvent.RUN_STATUS, AuditEvent.THREAD_DELETED);
     }
 
     @Test

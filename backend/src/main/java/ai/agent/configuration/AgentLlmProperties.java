@@ -1,5 +1,6 @@
 package ai.agent.configuration;
 
+import ai.agent.llm.RecommendedModels;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.boot.context.properties.bind.Name;
@@ -9,7 +10,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * LLM providers, default model and aliases ({@code agent.llm.*}).
+ * LLM providers, default model and aliases ({@code agent.llm.*}). A {@code default} that is empty or
+ * names no model ({@code openai:}) becomes the recommended model of the first provider with a key ({@link RecommendedModels});
+ * empty when none has one.
  */
 @ConfigurationProperties(prefix = "agent.llm")
 public record AgentLlmProperties(
@@ -24,6 +27,9 @@ public record AgentLlmProperties(
     public AgentLlmProperties {
         providers = providers == null ? Map.of() : Map.copyOf(providers);
         aliases = aliases == null ? Map.of() : Map.copyOf(aliases);
+        if (defaultModel == null || defaultModel.isBlank() || defaultModel.strip().endsWith(":")) {
+            defaultModel = RecommendedModels.defaultModel(providers).orElse("");
+        }
         discovery = discovery == null ? Discovery.DEFAULTS : discovery;
     }
 

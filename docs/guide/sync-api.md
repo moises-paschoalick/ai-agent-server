@@ -18,6 +18,7 @@ Full reference with request and response examples: [`docs/collection/`](../colle
 | `DELETE` | `/threads/{id}` | delete → `{"message":"Thread deleted"}` (404 if unknown) |
 | `POST` | `/chat` | `{"conversation_id","prompt","assistant_id"?,"images"?,"files"?}` ([files](#files-in-the-chat)) → `message` or `tool_call` (see below); 404 if the conversation or the assistant does not exist; 429/502/504 on LLM errors |
 | `POST` | `/tools/result` | `{"conversation_id","tool_name","tool_output","tool_call_id"?}` → next `tool_call` or the resumed answer |
+| `GET` | `/playground/messages` | the runs of `/chat`, newest first: input, status, tools called (and how many failed), start of the answer; `assistant_id` (or `none`), `limit` (default 50, up to 100), `before` |
 | `GET` / `PUT` | `/system-prompt` | `{"system_prompt"}` used by `/chat` without `assistant_id` (in memory; `""` = none) |
 | `GET` / `PUT` | `/model` | `{"model"}` used by `/chat` without `assistant_id` (in memory; `""` = `AGENT_LLM_DEFAULT`) |
 | `GET` | `/models` | models to pick from: the default, the aliases, then `AGENT_<PROVIDER>_MODELS` of every active provider (e.g. `["openai:gpt-5.4-mini","fast","openai:gpt-5.4"]`) |
@@ -122,6 +123,8 @@ Rules of `/tools/result`: missing `tool_output` or `tool_name` → 400; `tool_na
 
 `/threads/{id}/history` lists only user messages and text answers; tool calls stay internal.
 
+**Every message is a run.** Each accepted `/chat` is recorded as a run of the thread with `metadata.source` `playground` (and `metadata.user_message_id`, the message that started it): `completed`, `incomplete`, `failed` (the error answer is the same as before), `cancelled` (the client of a stream left) or `requires_action` (a client tool), with the usage of its model calls. `/tools/result` goes on with the same run. Read it like any run: `GET /v1/threads/{id}/runs` and `/v1/threads/{id}/runs/{run_id}/steps` (the tools, with arguments, result, kind and time). A playground run never blocks the thread and never expires: a new `/chat`, or a `/v1` message or run, ends one waiting for a client tool as `cancelled`. The Channels screen lists them under **Playground** ([guide](telegram.md#playground)).
+
 As in OpenAI, a thread belongs to no assistant: it only keeps the conversation. A `/chat` with `assistant_id` works like a `/v1` run: that message uses the assistant's model, instructions, tools, `temperature` and `top_p`, read on every call, instead of the global prompt, model and `/tools` catalog, and the answer is recorded with that `assistant_id`. `/tools/result` goes on with the assistant of the turn that asked for the tool (404 if it was deleted meanwhile). The assistant's function tools are client tools, as in a run. Different assistants can answer in the same thread; the model always gets the whole history.
 
 ### Tools
@@ -151,7 +154,7 @@ The catalog is saved in `data/tools.json` (atomic writes). On the first start it
 
 #### Generating a tool with the model
 
-`POST /tools/generate` turns a plain description into a tool definition, using `model` or, when empty, the global model of `/model`. Nothing is saved: the client reviews the result and creates it with `POST /tools` or puts it in an assistant.
+`POST /tools/generate` turns a plain description into a tool definition, using `model` or, when empty, the [recommended model](configuration.md#recommended-models) of the default provider. Nothing is saved: the client reviews the result and creates it with `POST /tools` or puts it in an assistant.
 
 ```bash
 curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools/generate -H "Content-Type: application/json" \

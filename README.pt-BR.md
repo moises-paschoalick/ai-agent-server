@@ -52,7 +52,7 @@ cp .env.example .env     # preencha OPENAI_API_KEY
 docker compose up --build
 ```
 
-Só isso: o servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (qualquer texto longo e aleatório). O playground fica aberto para quem alcançar a porta 3000: antes de expô-lo, defina `FRONTEND_USER` e `FRONTEND_PASSWORD`.
+Só isso: o servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (pelo menos 24 caracteres aleatórios: `openssl rand -hex 24`). O playground fica aberto para quem alcançar a porta 3000: antes de expô-lo, defina `FRONTEND_USER` e `FRONTEND_PASSWORD`.
 
 | | |
 | --- | --- |
@@ -86,6 +86,8 @@ Mais em [Canais do Telegram](docs/guide/telegram.pt-BR.md).
 
 **Fluxos de tools:** em **2. Run**, um fluxo transforma uma tool em nós que o próprio servidor executa (HTTP request, Postgres, Switch, Set), e o modelo recebe dados de APIs e bancos sem `requires_action`. Veja [Fluxos de tools](docs/guide/tool-flows.pt-BR.md).
 
+**Log da run e bancos:** clicar numa mensagem de um canal mostra o que a run fez: cada chamada ao modelo, as tools com argumentos e resultados e os nós de um fluxo. A aba **Databases** do **2. Run** mostra as tabelas das conexões Postgres dos fluxos (Supabase incluído), só para leitura. As mensagens enviadas pelo playground aparecem em **Playground**, na tela **Channels**, com o mesmo log.
+
 ## API
 
 Todas as rotas, menos `/health`, exigem `Authorization: Bearer <uma das AGENT_API_KEYS>`.
@@ -112,7 +114,7 @@ Acrescente `"stream": true` para receber o texto enquanto ele é escrito. Veja a
 1. Cadastre o assistant: envie o JSON exportado da OpenAI para `POST /v1/assistants`.
 2. No seu cliente, troque o endereço para `https://<seu-host>/v1`, a chave para uma das `AGENT_API_KEYS` e o `assistant_id` para o novo.
 
-As runs funcionam por polling, com `requires_action` e `submit_tool_outputs`. Não há streaming nem run steps em `/v1`, e só são aceitas tools do tipo `function`. Veja a [API `/v1`](docs/guide/assistants-api.pt-BR.md).
+As runs funcionam por polling, com `requires_action` e `submit_tool_outputs`. `GET /v1/threads/{thread_id}/runs/{run_id}/steps` mostra o que a run fez. Não há streaming em `/v1`, e só são aceitas tools do tipo `function`. Veja a [API `/v1`](docs/guide/assistants-api.pt-BR.md).
 
 ## Provedores
 
@@ -185,7 +187,7 @@ Railway, PostgreSQL e escala: [Deploy](docs/deployment.pt-BR.md).
 | [Configuração](docs/guide/configuration.pt-BR.md) | variáveis, provedores, modelos, armazenamento, auditoria, autenticação |
 | [Execução e deploy](docs/guide/running.pt-BR.md) | execução local, playground, Docker, rede com o Node-RED, Railway |
 | [Canais do Telegram](docs/guide/telegram.pt-BR.md) | configuração, threads, áudio, imagens e PDF, migração de um bot do Node-RED |
-| [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) | tools que o servidor executa: nós HTTP e Postgres, conexões, publicação, execuções, limites, vindo do Node-RED |
+| [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) | tools que o servidor executa: nós HTTP e Postgres, conexões, publicação, execuções, visualizador de tabelas, limites, vindo do Node-RED |
 | [API síncrona](docs/guide/sync-api.pt-BR.md) | `/chat`, streaming, arquivos, tools, erros |
 | [API `/v1`](docs/guide/assistants-api.pt-BR.md) | rotas, migração, runs, diferenças em relação à OpenAI |
 | [Referência da API](docs/collection/) | arquivo OpenAPI e coleção do Postman (em inglês) |

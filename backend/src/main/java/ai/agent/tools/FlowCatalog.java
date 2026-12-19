@@ -14,6 +14,11 @@ public interface FlowCatalog {
         return published().stream().filter(f -> f.tool().name().equals(name)).findFirst();
     }
 
+    /** The definition an assistant keeps for a function that names a flow, published or not (empty when flows are off). */
+    default Optional<ToolDefinition> definitionOf(String name) {
+        return Optional.empty();
+    }
+
     static FlowCatalog none() {
         return List::of;
     }
