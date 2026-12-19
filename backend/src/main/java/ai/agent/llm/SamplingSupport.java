@@ -14,8 +14,8 @@ import java.util.regex.Pattern;
  * Whether a model takes {@code temperature} and {@code top_p}. Anthropic's models after the 4.6
  * generation (Opus 4.7 and later, Sonnet 5, Haiku 5.5, Fable, Mythos) refuse them with a 400
  * ("temperature is deprecated for this model"), so they are not sent to those models. OpenAI's
- * GPT-6 refuses them too while it reasons, which is its default, and Gemini 4 ignores them (to become a 400). Other models
- * take them.
+ * reasoning models refuse them too while they reason, which is their default: GPT-5.5 and later, the first GPT-5, the
+ * o series and chat-latest. GPT-5.1 to 5.4 take them. Gemini 4 ignores them (to become a 400). Other models take them.
  */
 @Component
 public class SamplingSupport {
@@ -23,8 +23,9 @@ public class SamplingSupport {
     /** claude-opus-4-6, claude-sonnet-4-20250514, claude-haiku-4-5-20251001, claude-haiku-5-5. */
     private static final Pattern VERSIONED = Pattern.compile("claude-(?:opus|sonnet|haiku)-(\\d+)(?:-(\\d{1,2}))?(?:-\\d{8})?");
 
-    /** gpt-6-luna, gpt-6.2-sol, openai/gpt-6.2-sol (OpenRouter), gemini-4-hydrogen. */
-    private static final Pattern REASONING = Pattern.compile("(?:openai/)?gpt-6\\b|(?:google/)?gemini-4\\b");
+    /** gpt-5.6-terra, gpt-5-mini, gpt-6.2-sol, openai/gpt-6.2-sol (OpenRouter), o3-mini, gemini-4-hydrogen. */
+    private static final Pattern REASONING = Pattern.compile("(?:openai/)?(?:gpt-[6-9]\\b|gpt-5\\.(?:[5-9]|\\d{2})\\b"
+            + "|gpt-5(?![.\\d]|-chat)|o[134]\\b|chat-latest\\b)|(?:google/)?gemini-4\\b");
 
     private final Function<String, ResolvedModel> resolver;
     private final Function<String, String> typeOfProvider;
