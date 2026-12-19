@@ -514,6 +514,7 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onC
               <NodePanel
                 key={selected.id}
                 node={selected}
+                nodes={nodes}
                 state={overlay.states?.[selected.id] ?? null}
                 connections={connections}
                 onConnectionSaved={(c) => setConnections((list) => (list.some((x) => x.id === c.id) ? list.map((x) => (x.id === c.id ? c : x)) : [...list, c]))}

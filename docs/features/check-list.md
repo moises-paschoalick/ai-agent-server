@@ -491,12 +491,13 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 | [09](../prds/09-clearer-env.md) | Nomes de variáveis mais claros e `.env.example` enxuto | `clearer-env` | 📝 proposta pronta, 0/14 tarefas |
 | [06](../prds/06-default-ports.md) | Portas padrão | `default-ports` | 📝 só a proposta (sem tarefas) |
 | [05](../prds/05-provider-keys-in-ui.md) | Chave do provedor pela tela | `provider-keys-in-ui` | 📝 só a proposta (sem tarefas) |
-| [07](../prds/07-assistant-onboarding.md) | Onboarding de assistants | `assistant-onboarding` | 📝 só a proposta (sem tarefas) |
+| [07](../prds/07-assistant-onboarding.md) | Onboarding de assistants | `assistant-onboarding` | 🟡 13/14 tarefas; falta a conferência na tela e o arquivamento |
 | [03](../prds/03-chat-image-reading.md) | Leitura de imagens no chat | `chat-image-reading` | 📝 só a proposta (sem tarefas) |
-| [17](../prds/17-editor-assistants.md) | Assistant de IA nos editores de SQL e de tools | `editor-assistants` | 💡 ideia registrada |
+| [17](../prds/17-editor-assistants.md) | Assistant de IA nos editores de SQL e de tools, e seletor de propriedades | `editor-assistants` | 💡 ideia registrada |
 | [18](../prds/18-openai-responses-api.md) | Tools nos modelos GPT-5.6 e GPT-6 | `openai-responses-api` | 💡 ideia registrada |
 | [19](../prds/19-export-and-migration.md) | Exportar e migrar a instalação, com os canais | `export-and-migration` | 💡 ideia registrada |
 | [20](../prds/20-postgres-connections.md) | Conexões Postgres mais fáceis de corrigir | `connection-fixes` | 💡 ideia registrada |
+| [21](../prds/21-flow-editor-without-channel.md) | Criar tools no editor sem precisar de um canal | `flow-editor-without-channel` | 💡 ideia registrada |
 | [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | ✅ arquivada em 2026-12-10 |
 
 ### Feito em 2026-12-10
@@ -526,7 +527,8 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 - [x] Modelos novos da Anthropic (Opus 4.7 em diante, Sonnet 5, Haiku 5.5, Fable) recusam `temperature` e `top_p` ("`temperature` is deprecated for this model"): o servidor não manda os dois para eles, `GET /v1/models` traz `supports_sampling: false` e o editor de assistant mostra um aviso; conferido com o Haiku 5.5
 - [x] CI: o teste do PDF lento falhava às vezes (`PdfReaderTest`); uma etapa que passa do limite conta como demorada mesmo que termine antes da espera
 - [ ] Aplicar a `clearer-env` (PRD 09)
-- [ ] Escrever as tarefas e aplicar `default-ports`, `provider-keys-in-ui`, `assistant-onboarding` e `chat-image-reading`
+- [ ] Escrever as tarefas e aplicar `default-ports`, `provider-keys-in-ui` e `chat-image-reading`
+- [ ] Conferir na tela e arquivar a `assistant-onboarding`
 - [x] Enviar as branches e abrir os PRs para a `main` (#16 docs/v1-plan, #17 playground-polish, e o da zero-config-secrets)
 - [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave)
 - [ ] Testes com bot real do Telegram (019 a 022)
