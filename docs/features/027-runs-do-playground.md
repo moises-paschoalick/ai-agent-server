@@ -1,6 +1,6 @@
 # 027 — Runs do playground
 
-**Depende de:** 025 · **Change OpenSpec:** [`playground-runs`](../../openspec/changes/playground-runs/proposal.md) · **PRD:** [15](../prds/15-playground-runs.md) · **Status:** implementada na branch `feat/playground-runs`; falta conferir no navegador
+**Depende de:** 025 · **Change OpenSpec:** [`playground-runs`](../../openspec/changes/playground-runs/proposal.md) · **PRD:** [15](../prds/15-playground-runs.md) · **Status:** implementada, na `main`; falta conferir no navegador e arquivar
 
 ## Objetivo
 

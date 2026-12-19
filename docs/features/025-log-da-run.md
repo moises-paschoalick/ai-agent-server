@@ -1,6 +1,6 @@
 # 025 — Log da run
 
-**Depende de:** 019 · **Change OpenSpec:** [`run-log`](../../openspec/changes/run-log/proposal.md) · **PRD:** [13](../prds/13-run-log.md) · **Status:** implementada na branch `feat/run-log`; falta conferir no navegador
+**Depende de:** 019 · **Change OpenSpec:** [`run-log`](../../openspec/changes/run-log/proposal.md) · **PRD:** [13](../prds/13-run-log.md) · **Status:** implementada, na `main`; falta conferir no navegador e arquivar
 
 ## Objetivo
 

@@ -1,6 +1,6 @@
 # 024 — Visualizador de tabelas e conexão Supabase
 
-**Depende de:** 023 · **Change OpenSpec:** [`table-viewer`](../../openspec/changes/table-viewer/proposal.md) · **Status:** em implementação na branch `feat/table-viewer`; backend e telas prontos, falta conferir no navegador e testar com um projeto Supabase real
+**Depende de:** 023 · **Change OpenSpec:** [`table-viewer`](../../openspec/changes/table-viewer/proposal.md) · **Status:** na `main`; backend e telas prontos. Com um projeto Supabase real, a conexão e uma tool publicada funcionaram pelo Session pooler (19/12/2026). Falta testar o Transaction pooler, conferir as telas no navegador e arquivar
 
 ## Objetivo
 

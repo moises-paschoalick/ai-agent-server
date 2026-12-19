@@ -1,6 +1,6 @@
 # 029 — Onboarding de assistants
 
-**Depende de:** 016, 026 · **Change OpenSpec:** [`assistant-onboarding`](../../openspec/changes/assistant-onboarding/proposal.md) · **PRD:** [07](../prds/07-assistant-onboarding.md) · **Status:** implementada na branch `feat/assistant-onboarding`; falta conferir no navegador
+**Depende de:** 016, 026 · **Change OpenSpec:** [`assistant-onboarding`](../../openspec/changes/assistant-onboarding/proposal.md) · **PRD:** [07](../prds/07-assistant-onboarding.md) · **Status:** implementada, na `main`; falta conferir no navegador e arquivar
 
 ## Objetivo
 
