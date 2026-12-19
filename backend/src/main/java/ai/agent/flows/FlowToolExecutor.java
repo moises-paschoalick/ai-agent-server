@@ -65,6 +65,19 @@ public class FlowToolExecutor implements FlowTools, FlowCatalog {
     }
 
     @Override
+    public boolean isDraftFlow(String name) {
+        return settings.enabled() && name != null && !isFlow(name) && flows.declaredBy(name).isPresent();
+    }
+
+    @Override
+    public Optional<ToolDefinition> definitionOf(String name) {
+        if (!settings.enabled()) {
+            return Optional.empty();
+        }
+        return flows.declaredBy(name).map(Flow::toolTrigger).map(FlowToolExecutor::definition);
+    }
+
+    @Override
     public String execute(String name, String argumentsJson, Call call) {
         Optional<FlowExecution> done = executions.findByToolCall(call.runId(), call.toolCallId());
         if (done.isPresent()) {

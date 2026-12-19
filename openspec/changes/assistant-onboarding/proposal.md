@@ -2,35 +2,28 @@
 
 ## Why
 
-Quem abre o playground pela primeira vez encontra "Sem assistant (global)" selecionado, um conceito que confunde quem só quer criar um assistant. Também não há exemplo pronto nem ajuda para escrever as instruções.
+As instructions de um assistant aparecem em dois lugares: no **System prompt** da sidebar e no editor do assistant. Dois campos para o mesmo texto confundem: não fica claro qual vale, e o aviso de conversa nova só existe num deles. Além disso, criar um assistant começa por um formulário vazio, sem ajuda para escrever as instructions nem as tools.
 
 ## What Changes
 
-- **Primeiro uso:** sem nenhum assistant, o playground abre um guia com duas opções: descrever o que se quer ou começar por um exemplo.
-- **Criar com IA:** a partir de uma descrição em texto livre, o modelo propõe nome, descrição e instruções. A pessoa revisa e edita no editor atual, e nada é salvo antes de ela confirmar.
-- **Assistant de exemplo:** um assistant pronto, que pode ser editado e apagado como qualquer outro. Depois de apagado, não volta sozinho.
-- **BREAKING no playground: fim da opção sem assistant:** o seletor mostra só assistants. Threads antigas sem assistant continuam abrindo e, ao continuar uma delas, responde o assistant selecionado.
-- **Depois do primeiro uso:** "criar com IA" continua disponível ao criar um assistant.
+- **Instructions só no System prompt.** O editor do assistant deixa de ter o campo de instructions. Na edição, ele mostra um atalho que fecha o editor e abre o System prompt do assistant.
+- **Onboarding ao criar um assistant.** O editor de criação começa pedindo o nome, o que o assistant vai fazer e o modelo. **Generate** pede ao modelo uma proposta de instructions e tools. A pessoa revisa a proposta (as instructions só para leitura, as tools podendo ser tiradas) e **Create** salva o assistant. **Start blank** cria só com o nome, sem chamar o modelo.
+- **Geração de assistant no backend.** Rota nova que devolve instructions e tools a partir do nome e da descrição, sem gravar nada, no mesmo estilo de `POST /tools/generate`. A proposta pode usar fluxos publicados e tools de sistema que já existem, e criar tools novas.
+- **Aviso de conversa nova no System prompt.** O aviso que hoje aparece ao salvar instructions no editor passa a aparecer ao salvar o System prompt de um assistant com uma conversa aberta.
 
-**Fora do escopo:** gerar tools junto com o assistant (o gerador de tools já existe no editor); galeria de modelos prontos; mudar a API `/chat`, que continua aceitando mensagens sem assistant.
+**Fora do escopo** (ficam para uma change seguinte): guia do primeiro uso, assistant de exemplo e o fim da opção "No assistant". O prompt global continua editado pelo System prompt com "No assistant" selecionado. A API `/v1/assistants` não muda: `instructions` continua aceito em criar e editar.
 
 ## Capabilities
 
 ### New Capabilities
-- `assistant-generator`: geração de uma proposta de assistant a partir de uma descrição, sem salvar.
+- `assistant-generator`: proposta de instructions e tools de um assistant a partir do nome e do que ele vai fazer, sem salvar nada.
 
 ### Modified Capabilities
-- `web-frontend`: guia do primeiro uso, criação com IA, assistant de exemplo e seletor sem a opção "sem assistant".
+- `web-frontend`: editor de assistant sem instructions, onboarding na criação, atalho para o System prompt e aviso de conversa nova ao salvar o System prompt.
 
 ## Impact
 
-- **Depende de `provider-keys-in-ui`:** o guia começa pela chave do provedor quando ainda não há nenhuma. `playground-polish` vem antes e só troca o texto da opção que esta mudança remove.
-- **Backend:** rota nova para gerar a proposta, no mesmo estilo de `POST /tools/generate`.
-- **Front:** `AssistantPicker`, `AssistantEditor`, `Sidebar`, `App` e `ThreadMenu`.
-- **Recursos globais:** prompt, modelo e tools globais só são editados com "Sem assistant" selecionado. Sem essa opção, continuam disponíveis apenas pela API.
-- **Custo:** cada geração é uma chamada paga ao modelo.
-
-## Open Questions
-
-- As tools globais ainda precisam de um lugar na tela? A proposta as deixa só na API. Decidir antes das specs.
-- O exemplo é criado quando a pessoa escolhe, ou já vem criado? A proposta é criar só quando ela escolhe, para não gravar nada sem pedido.
+- **Backend:** `POST /assistants/generate`, ao lado do gerador de tools, usando as mesmas regras de nome de tool.
+- **Front:** `AssistantEditor` (criação em dois passos; edição sem instructions), `AssistantPicker`, `Sidebar` (abrir o System prompt pelo atalho; aviso ao salvar) e `App`.
+- **Docs:** guia de assistants (en/pt) e coleção da API.
+- **Custo:** cada **Generate** é uma chamada paga ao modelo escolhido, com uma nova tentativa quando a resposta vem inválida.

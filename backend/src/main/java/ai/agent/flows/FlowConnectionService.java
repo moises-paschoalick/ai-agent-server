@@ -335,6 +335,10 @@ public class FlowConnectionService {
         String database = p != null && p.database() != null ? p.database().strip() : current == null ? null : current.database();
         String username = p != null && p.username() != null ? p.username().strip() : current == null ? null : current.username();
         FlowConnection.SslMode ssl = p != null && p.sslMode() != null ? sslMode(p.sslMode()) : current == null ? FlowConnection.SslMode.REQUIRE : current.sslMode();
+        FlowConnection.Provider provider = p != null && p.provider() != null ? provider(p.provider())
+                : current == null ? FlowConnection.Provider.POSTGRES : current.provider();
+        boolean transactionPooler = p != null && p.transactionPooler() != null ? p.transactionPooler()
+                : current != null && current.transactionPooler();
         if (host == null || host.isEmpty() || host.contains("/") || host.contains("?")) {
             throw new ValidationException("postgres.host is required: a host name or IP.");
         }
@@ -344,7 +348,7 @@ public class FlowConnectionService {
         if (database == null || database.isEmpty() || username == null || username.isEmpty()) {
             throw new ValidationException("postgres.database and postgres.username are required.");
         }
-        return new FlowConnection.Postgres(host, port, database, username, ssl);
+        return new FlowConnection.Postgres(host, port, database, username, ssl, provider, transactionPooler);
     }
 
     private static FlowConnection.Type type(String type) {
@@ -361,6 +365,15 @@ public class FlowConnectionService {
         } catch (IllegalArgumentException e) {
             throw new ValidationException("http.auth.type must be none, bearer, basic or header, got '" + type + "'.");
         }
+    }
+
+    private static FlowConnection.Provider provider(String provider) {
+        for (FlowConnection.Provider p : FlowConnection.Provider.values()) {
+            if (p.json().equalsIgnoreCase(provider.strip())) {
+                return p;
+            }
+        }
+        throw new ValidationException("postgres.provider must be postgres or supabase, got '" + provider + "'.");
     }
 
     private static FlowConnection.SslMode sslMode(String mode) {

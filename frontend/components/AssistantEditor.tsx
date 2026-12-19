@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, Copy, Lock, Plus, Save, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, Copy, Lock, Plus, Save, ScrollText, Sparkles, Unlink, Workflow } from 'lucide-react';
+import { FlowToolInfo, declaredNames, flowToolStates, withoutFunction } from '../services/flows';
 import Modal from './Modal';
 import JsonEditor from './JsonEditor';
 import ToolGenerator from './ToolGenerator';
@@ -28,6 +29,8 @@ interface AssistantEditorProps {
   models: ModelInfo[];
   onClose: () => void;
   onSaved: (assistant: any) => void;
+  /** Closes the editor and opens the System prompt of the assistant, the only place where its instructions are edited. */
+  onEditInstructions: () => void;
 }
 
 const inputClass =
@@ -38,7 +41,7 @@ const Label: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 /** Create or edit a /v1 assistant. Backend errors stay in the modal, with what was typed. */
-const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, models, onClose, onSaved }) => {
+const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, models, onClose, onSaved, onEditInstructions }) => {
   const [form, setForm] = useState<AssistantForm>(() => toAssistantForm(assistant, models[0]?.id ?? ''));
   const [initialForm, setInitialForm] = useState(() => JSON.stringify(form));
   const [error, setError] = useState<{ field?: keyof AssistantForm; message: string } | null>(null);
@@ -51,6 +54,8 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
   const [generatorError, setGeneratorError] = useState<string | null>(null);
   // Server-run tools (GET /tools, kind "system" or "internal"): declared as {type:function, function:{name}}
   const [systemTools, setSystemTools] = useState<{ name: string; description: string }[]>([]);
+  // Functions that declare a flow: the server keeps the flow's definition in them, so they are not edited here
+  const [flowTools, setFlowTools] = useState<Record<string, FlowToolInfo>>({});
 
   useEffect(() => {
     if (!isOpen) return;
@@ -58,6 +63,8 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
       .getTools()
       .then((tools) => setSystemTools(tools.filter((t) => t.kind === 'system' || t.kind === 'internal').map((t) => ({ name: t.name, description: t.description ?? '' }))))
       .catch(() => setSystemTools([]));
+    // 404 with flows off: no flow tools
+    apiService.listFlows().then((flows) => setFlowTools(flowToolStates(flows))).catch(() => setFlowTools({}));
   }, [isOpen]);
 
   useEffect(() => {
@@ -182,15 +189,15 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
           <input className={inputClass} value={form.description} onChange={(e) => set('description')(e.target.value)} />
         </div>
 
-        <div>
-          <Label>Instructions</Label>
-          <textarea
-            rows={8}
-            className={`${inputClass} resize-y font-mono text-xs`}
-            value={form.instructions}
-            onChange={(e) => set('instructions')(e.target.value)}
-            placeholder="System prompt of the assistant..."
-          />
+        <div className="flex items-center gap-3 rounded-md border border-[#2d2d2d] bg-[#1a1a1a] px-3 py-2.5">
+          <ScrollText className="w-4 h-4 text-gray-500 shrink-0" />
+          <p className="flex-1 text-xs text-gray-400">
+            Instructions are edited in the sidebar's <span className="text-gray-200">System Instructions</span>. Saving this editor keeps them as they are.
+          </p>
+          <button type="button" onClick={onEditInstructions}
+                  className="shrink-0 px-2.5 py-1 text-xs rounded border border-[#2d2d2d] text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/50">
+            Edit instructions
+          </button>
         </div>
 
         {refusesSampling(models.find((m) => m.id === form.model)) && (
@@ -222,6 +229,18 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
             {fieldError('topP')}
           </div>
         </div>
+
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" className="mt-0.5 accent-emerald-500" checked={form.parallelToolCalls}
+                 onChange={(e) => setForm((f) => ({ ...f, parallelToolCalls: e.target.checked }))} />
+          <span>
+            <span className="block text-sm text-gray-200">Parallel tool calls</span>
+            <span className="block text-[11px] text-gray-500">
+              The model may ask for several tools in one answer, such as two flows, which saves a call to the model. They still run one after
+              the other, in order. Turn it off for models that get the arguments wrong when they do this.
+            </span>
+          </span>
+        </label>
 
         {systemTools.length > 0 && (
           <div>
@@ -275,7 +294,6 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
           {showGenerator && (
             <div className="mb-3 space-y-2">
               <ToolGenerator
-                model={form.model}
                 onGenerated={(tool) => {
                   setGeneratedTool(JSON.stringify(toAssistantTool(tool.name, tool.description ?? '', tool.parameters ?? {}), null, 2));
                   setGeneratorError(null);
@@ -299,6 +317,42 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
               {generatorError && <p className="text-xs text-red-400">{generatorError}</p>}
             </div>
           )}
+          {(() => {
+            let declared: string[] = [];
+            try {
+              declared = declaredNames(JSON.parse(form.tools)).filter((n) => flowTools[n]);
+            } catch {
+              declared = [];
+            }
+            if (!declared.length) return null;
+            return (
+              <div className="mb-3 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-2.5">
+                <p className="text-[11px] text-gray-400 mb-2">
+                  Tool flows: name, description and arguments come from the flow and are edited in the flow editor (Channels → 2. Run).
+                  Changes to them in the JSON below are replaced by the flow's on save.
+                </p>
+                <ul className="space-y-1">
+                  {declared.map((name) => (
+                    <li key={name} className="flex items-center gap-2 text-xs">
+                      <Workflow className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="font-mono text-gray-200">{name}</span>
+                      <span className={flowTools[name].state === 'published' ? 'text-emerald-300' : 'text-amber-300'}>
+                        {flowTools[name].state === 'published' ? 'published' : 'not published · left out of runs'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => set('tools')(JSON.stringify(withoutFunction(JSON.parse(form.tools), name), null, 2))}
+                        className="ml-auto inline-flex items-center gap-1 text-gray-400 hover:text-red-400"
+                        title="Remove from this assistant (the flow stays)"
+                      >
+                        <Unlink className="w-3 h-3" />Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
           <JsonEditor value={form.tools} onChange={set('tools')} height="h-56" />
           {fieldError('tools')}
         </div>
