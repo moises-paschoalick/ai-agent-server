@@ -1,0 +1,46 @@
+# 20. Conexões Postgres mais fáceis de corrigir
+
+- **Mudança:** a definir (sugestão: `connection-fixes`)
+- **Origem:** conexão de um banco da Railway, em 19/12/2026
+- **Depende de:** [`table-viewer`](12-table-viewer.md)
+
+## Problema
+
+- Uma senha com `#`, como `teste#123`, quebra a URL colada: tudo depois do `#` é ignorado.
+- Na tela de Databases, uma conexão com erro não pode ser editada nem removida. Editar só é possível pelo nó de um fluxo, e remover, só pela API.
+
+## Andamento
+
+- [x] Ideia registrada
+- [ ] Proposta, specs, design e tasks (`/opsx:propose connection-fixes`)
+- [ ] Implementação
+- [ ] Conferência dos itens abaixo
+- [ ] Arquivamento
+
+## Itens do PRD
+
+### 1. URL com caracteres especiais
+
+- [ ] Ao colar uma URL que não pode ser lida, converter usuário e senha para URL encoding e preencher os campos
+- [ ] Aceitar como está uma URL que já vem codificada (`%23`), sem codificar de novo
+- [ ] Quando não der para saber onde a senha termina, pedir a senha no campo próprio em vez de adivinhar
+
+### 2. Editar e remover a conexão
+
+- [ ] Em Databases, botões de **Edit** e **Remove** em cada conexão, também quando ela está com erro
+- [ ] Na mensagem de erro, um atalho **Edit connection** que abre o formulário preenchido, sem a senha
+- [ ] Depois de salvar, tentar conectar de novo
+- [ ] **Remove** pede confirmação e, se um fluxo usa a conexão, mostra quais
+
+## Já existe
+
+- `PUT` e `DELETE /flow-connections/{id}`. O `DELETE` já recusa uma conexão em uso e diz quais fluxos a usam.
+- O formulário de edição (`ConnectionForm`), usado no nó do fluxo.
+
+## Como conferir
+
+- [ ] Colar `postgresql://fluxos:teste#123@host:5432/dados` preenche a senha `teste#123`
+- [ ] Colar a mesma URL com `%23` dá o mesmo resultado
+- [ ] Senhas com `@`, `/`, `?`, `:` e `%` funcionam ou pedem o campo próprio
+- [ ] Uma conexão com a senha errada pode ser corrigida em Databases e conecta em seguida
+- [ ] Remover uma conexão em uso mostra os fluxos e não apaga nada
