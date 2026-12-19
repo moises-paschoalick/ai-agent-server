@@ -12,7 +12,11 @@ RUN ./gradlew --no-daemon bootJar -x test \
     && find build/libs -name '*.jar' ! -name '*-plain.jar' -exec cp {} /workspace/app.jar \;
 
 # --- runtime: JRE only, non-root, data in a volume -------------------------------------
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
+# curl is for the healthcheck: the Java 25 image does not bring it
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 # A new volume takes the owner of the folder it is mounted on: data and the playground key's folder belong to app
 RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
     && mkdir -p /app/data /app/playground-key && chown -R app:app /app
