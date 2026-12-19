@@ -22,7 +22,7 @@ COPY frontend/ .
 RUN npm run build
 
 # --- runtime: JRE + nginx, non-root -----------------------------------------------------
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN apt-get update \
     && apt-get install -y --no-install-recommends nginx gettext-base curl \
     && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/* \
