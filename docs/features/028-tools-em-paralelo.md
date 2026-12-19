@@ -1,6 +1,6 @@
 # 028 — Várias tools numa resposta
 
-**Depende de:** 008, 023 · **Change OpenSpec:** [`parallel-tool-calls`](../../openspec/changes/parallel-tool-calls/proposal.md) · **PRD:** [16](../prds/16-parallel-tool-calls.md) · **Status:** implementada na branch `feat/parallel-tool-calls`; falta conferir no navegador
+**Depende de:** 008, 023 · **Change OpenSpec:** [`parallel-tool-calls`](../../openspec/changes/parallel-tool-calls/proposal.md) · **PRD:** [16](../prds/16-parallel-tool-calls.md) · **Status:** implementada, na `main`; falta conferir no navegador e arquivar
 
 ## Objetivo
 

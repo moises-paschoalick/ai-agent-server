@@ -1,6 +1,6 @@
 # 026 — O fluxo define a tool
 
-**Depende de:** 023, 024 · **Change OpenSpec:** [`flow-tool-sync`](../../openspec/changes/flow-tool-sync/proposal.md) · **PRD:** [14](../prds/14-flow-tool-sync.md) · **Status:** implementada na branch `feat/flow-tool-sync`; falta conferir no navegador
+**Depende de:** 023, 024 · **Change OpenSpec:** [`flow-tool-sync`](../../openspec/changes/flow-tool-sync/proposal.md) · **PRD:** [14](../prds/14-flow-tool-sync.md) · **Status:** implementada, na `main`; falta conferir no navegador e arquivar
 
 ## Objetivo
 

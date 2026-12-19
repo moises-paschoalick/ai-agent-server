@@ -43,7 +43,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 021 | [Áudio e PDF no chat](021-arquivos-no-chat.md) | `chat-files` | 020 | 7 d | ✅ arquivada em 2026-12-06 (teste com bot real pendente) |
 | 022 | [Thread do contato no canal](022-thread-do-contato.md) | `contact-thread` | 021 | 2,5 d | ✅ arquivada em 2026-12-07 (falta o teste com bot real) |
 | 023 | [Flows de tools](023-tool-calling-edit-flow.md) | `tool-flows` | 022 | — | ✅ arquivada em 2026-12-15 (smoke HTTP pelo bot pendente; Function e contexto do fluxo ficam para depois) |
-| 024 | [Visualizador de tabelas e conexão Supabase](024-visualizador-de-tabelas.md) | `table-viewer` | 023 | — | 🚧 em implementação |
+| 024 | [Visualizador de tabelas e conexão Supabase](024-visualizador-de-tabelas.md) | `table-viewer` | 023 | — | 🚧 na `main`; falta conferir no navegador e testar o Transaction pooler do Supabase |
 | 025 | [Log da run](025-log-da-run.md) | `run-log` | 019 | — | 🚧 implementada, falta conferir no navegador |
 | 026 | [O fluxo define a tool](026-fluxo-define-a-tool.md) | `flow-tool-sync` | 023, 024 | — | 🚧 implementada, falta conferir no navegador |
 | 027 | [Runs do playground](027-runs-do-playground.md) | `playground-runs` | 025 | — | 🚧 implementada, falta conferir no navegador |
@@ -478,7 +478,7 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 ## 4b. Ajustes da versão 1 (PRDs 01 a 10)
 
 Saíram da [revisão da versão 1](../prds/08-revision-adjusts-version-01.md). Cada PRD fica em `docs/prds/`.
-Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao remoto ainda).
+Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 estão na [visão geral](#1-visão-geral), como as features 024 a 028.
 
 | PRD | Assunto | Change OpenSpec | Status |
 | --- | --- | --- | --- |
@@ -498,6 +498,9 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 | [19](../prds/19-export-and-migration.md) | Exportar e migrar a instalação, com os canais | `export-and-migration` | 💡 ideia registrada |
 | [20](../prds/20-postgres-connections.md) | Conexões Postgres mais fáceis de corrigir | `connection-fixes` | 💡 ideia registrada |
 | [21](../prds/21-flow-editor-without-channel.md) | Criar tools no editor sem precisar de um canal | `flow-editor-without-channel` | 💡 ideia registrada |
+| [22](../prds/22-stop-a-run.md) | Parar uma resposta em andamento, no playground e nos canais | `stop-run` | 💡 ideia registrada |
+| [23](../prds/23-temperature-and-top-p.md) | Temperature e top P: avaliar, slider e limite | `sampling-controls` | 💡 ideia registrada |
+| [24](../prds/24-channels-polling.md) | Menos chamadas repetidas na tela Channels | `lighter-polling` | 💡 ideia registrada |
 | [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | ✅ arquivada em 2026-12-10 |
 
 ### Feito em 2026-12-10
@@ -515,11 +518,30 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 - [x] Chave da Anthropic no `.env`: 14 modelos listados, todos com preço
 - [x] Testes: backend 772 e front 95 verdes; `openspec validate model-ranking --strict` válido
 
+### Feito até 2026-12-19
+
+- [x] Features 024 a 029 e os PRs até o #52 na `main`
+- [x] `temperature` e `top_p` não vão mais para os modelos da OpenAI que os recusam
+- [x] Conexão com um projeto Supabase real pelo Session pooler, com uma tool publicada respondendo
+- [x] Editor de fluxos: aviso de campo de `msg` que nada preenche e botão **Add :name** para o parâmetro que falta no SQL (falta conferir na tela)
+
+### Ordem para fechar a versão
+
+1. [ ] Conferir na tela e arquivar as 7 changes abertas: `table-viewer` (22/31), `flow-tool-sync` (12/17), `run-log` (4/6), `playground-runs` (13/14), `parallel-tool-calls` (10/11), `assistant-onboarding` (13/14) e `model-ranking` (11/12)
+2. [ ] PRD 22: parar uma resposta em andamento
+3. [ ] PRD 21: criar tools no editor sem precisar de um canal
+4. [ ] PRD 17, só o seletor de propriedades
+5. [ ] PRD 23: avaliação de temperature e top P, slider e limite
+6. [ ] PRD 20: conexões Postgres e passo a passo do Supabase
+7. [ ] PRD 24, itens 1 e 2: menos chamadas na tela Channels
+8. [ ] PRDs 05, 06 e 09: chave do provedor pela tela, portas padrão e nomes das variáveis
+
+Para a versão seguinte: PRD 18 (tools no GPT-5.6 e GPT-6; antecipar se esses modelos forem usados), o resto do 17 (IA nos editores), 19 (exportar e migrar) e 03 (imagens no chat).
+
 ### O que falta
 
 - [ ] `model-ranking` 5.3: conferir na tela as quatro ordens, a aba Text, a seção de gratuitos e o rodapé
 - [x] Commitar a `model-ranking` (código, docs e coleção)
-- [ ] Arquivar a `model-ranking`
 - [ ] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI
 - [x] Abrir a `ai-finops` (PRD 11)
 - [x] Aplicar a `ai-finops`: custo gravado na hora da chamada; custo por mensagem, por thread e total; página Costs; `GET /usage/costs`
@@ -528,7 +550,6 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 - [x] CI: o teste do PDF lento falhava às vezes (`PdfReaderTest`); uma etapa que passa do limite conta como demorada mesmo que termine antes da espera
 - [ ] Aplicar a `clearer-env` (PRD 09)
 - [ ] Escrever as tarefas e aplicar `default-ports`, `provider-keys-in-ui` e `chat-image-reading`
-- [ ] Conferir na tela e arquivar a `assistant-onboarding`
 - [x] Enviar as branches e abrir os PRs para a `main` (#16 docs/v1-plan, #17 playground-polish, e o da zero-config-secrets)
 - [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave)
 - [ ] Testes com bot real do Telegram (019 a 022)
