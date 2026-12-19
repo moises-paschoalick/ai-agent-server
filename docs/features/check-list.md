@@ -495,6 +495,8 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 | [03](../prds/03-chat-image-reading.md) | Leitura de imagens no chat | `chat-image-reading` | 📝 só a proposta (sem tarefas) |
 | [17](../prds/17-editor-assistants.md) | Assistant de IA nos editores de SQL e de tools | `editor-assistants` | 💡 ideia registrada |
 | [18](../prds/18-openai-responses-api.md) | Tools nos modelos GPT-5.6 e GPT-6 | `openai-responses-api` | 💡 ideia registrada |
+| [19](../prds/19-export-and-migration.md) | Exportar e migrar a instalação, com os canais | `export-and-migration` | 💡 ideia registrada |
+| [20](../prds/20-postgres-connections.md) | Conexões Postgres mais fáceis de corrigir | `connection-fixes` | 💡 ideia registrada |
 | [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | ✅ arquivada em 2026-12-10 |
 
 ### Feito em 2026-12-10
