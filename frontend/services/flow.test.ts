@@ -144,4 +144,11 @@ describe('audio model suggestions', () => {
     expect(run(1)).toContain('1 flow');
     expect(run(2)).toContain('2 flows');
   });
+
+  it('gives only the Run node the names of the flows, and leaves room for its wider box', () => {
+    const flows = [{ name: 'buscar_pedido', published: true }, { name: 'status_entrega', published: false }];
+    const { nodes } = toFlow(channel, 'Bot', null, 1, flows);
+    expect(nodes.map((n) => n.data.flows)).toEqual([undefined, flows, undefined]);
+    expect(nodes[2].position.x - nodes[1].position.x).toBeGreaterThan(nodes[1].position.x - nodes[0].position.x);
+  });
 });

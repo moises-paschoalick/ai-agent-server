@@ -1,13 +1,15 @@
 package ai.agent.services;
 
+import ai.agent.configuration.AgentLlmProperties;
 import ai.agent.errors.ValidationException;
 import ai.agent.llm.ModelRouter;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
  * Global system prompt and model of the sync chat. Kept in memory: a PUT lasts until the next
- * restart, and the initial values come from agent.chat.system-prompt and agent.llm.default.
+ * restart, and the initial values come from agent.chat.system-prompt and the default model.
  */
 @Component
 public class ChatSettings {
@@ -19,9 +21,12 @@ public class ChatSettings {
     private volatile String systemPrompt;
     private volatile String model;
 
-    public ChatSettings(ModelRouter router,
-                        @Value("${agent.chat.system-prompt:}") String systemPrompt,
-                        @Value("${agent.llm.default}") String defaultModel) {
+    @Autowired
+    public ChatSettings(ModelRouter router, @Value("${agent.chat.system-prompt:}") String systemPrompt, AgentLlmProperties properties) {
+        this(router, systemPrompt, properties.defaultModel());
+    }
+
+    ChatSettings(ModelRouter router, String systemPrompt, String defaultModel) {
         this.router = router;
         this.systemPrompt = systemPrompt;
         this.defaultModel = defaultModel;
@@ -47,7 +52,7 @@ public class ChatSettings {
         return model;
     }
 
-    /** Empty goes back to agent.llm.default; anything else must resolve to an active provider. */
+    /** Empty goes back to the default model; anything else must resolve to an active provider. */
     public void setModel(String value) {
         if (value == null || value.isBlank()) {
             this.model = defaultModel;

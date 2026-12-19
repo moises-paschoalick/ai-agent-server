@@ -52,11 +52,32 @@ public record FlowConnection(String id, String name, Type type, Http http, Postg
         }
     }
 
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record Postgres(String host, int port, String database, String username, SslMode sslMode) {
+    /** Who hosts the database: only for the screen (icon and hints); the server connects the same way. */
+    public enum Provider {
+        POSTGRES, SUPABASE;
 
+        public String json() {
+            return name().toLowerCase();
+        }
+    }
+
+    /**
+     * {@code transactionPooler}: behind a pooler in transaction mode (Supabase on 6543, PgBouncer), so the driver uses no
+     * server-side prepared statements. Connections saved before these fields read as {@code postgres} and {@code false}.
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Postgres(String host, int port, String database, String username, SslMode sslMode, Provider provider,
+                           Boolean transactionPooler) {
+
+        // Boolean, not boolean: Jackson refuses a primitive missing from JSON saved before the field
         public Postgres {
             sslMode = sslMode == null ? SslMode.REQUIRE : sslMode;
+            provider = provider == null ? Provider.POSTGRES : provider;
+            transactionPooler = Boolean.TRUE.equals(transactionPooler);
+        }
+
+        public Postgres(String host, int port, String database, String username, SslMode sslMode) {
+            this(host, port, database, username, sslMode, Provider.POSTGRES, false);
         }
     }
 

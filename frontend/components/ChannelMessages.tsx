@@ -4,6 +4,7 @@ import { ChannelMessage } from '../types';
 import { Step, mediaLabel, stepsOf } from '../services/flow';
 import { mediaSrc } from '../services/mappers';
 import AudioPlayer from './AudioPlayer';
+import RunLog from './RunLog';
 import StatusBadge from './StatusBadge';
 
 interface ChannelMessagesProps {
@@ -93,6 +94,7 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
             const Icon = m.media ? ICONS[m.media.type] : null;
             const details = errors.length > 0 || !!m.audio?.error || (!!media && !!m.text) || !!m.media?.url;
             const waiting = m.run.status === 'requires_action';
+            const hasLog = !!m.thread_id && !!m.run.id;
             return (
               <React.Fragment key={m.id}>
                 <tr
@@ -100,7 +102,7 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
                   className={`border-t border-[#222] cursor-pointer ${selected ? 'bg-emerald-500/10' : 'hover:bg-[#181818]'}`}
                 >
                   <td className="px-4 py-2 whitespace-nowrap">
-                    <button aria-pressed={selected} title="Show in the flow" className="text-left text-gray-200 focus-visible:outline-2 focus-visible:outline-emerald-500">
+                    <button aria-pressed={selected} title="Show in the flow and open the run log" className="text-left text-gray-200 focus-visible:outline-2 focus-visible:outline-emerald-500">
                       {m.contact.name || m.contact.id}
                       <span className="block text-[11px] text-gray-500">{new Date(m.created_at * 1000).toLocaleString()}</span>
                     </button>
@@ -137,7 +139,7 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
                     </div>
                   </td>
                 </tr>
-                {(waiting || (selected && details)) && (
+                {(waiting || (selected && (details || hasLog))) && (
                   <tr className={selected ? 'bg-emerald-500/10' : ''}>
                     <td colSpan={6} className="px-4 pb-3 space-y-2">
                       {selected && m.media?.url && <KeptFile media={m.media} />}
@@ -145,6 +147,7 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
                       {selected && m.audio?.error && <p className="text-xs text-amber-300 break-words">audio: {m.audio.error}</p>}
                       {selected && errors.map((s) => <p key={s} className="text-xs text-red-300 break-words">{s}: {steps[s].error}</p>)}
                       {waiting && <ToolOutputs key={m.run.tool_calls.map((c) => c.id).join()} message={m} onSubmit={onToolOutputs} />}
+                      {selected && hasLog && <RunLog threadId={m.thread_id!} runId={m.run.id!} runStatus={m.run.status} />}
                     </td>
                   </tr>
                 )}

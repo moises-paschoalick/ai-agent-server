@@ -2,11 +2,15 @@
 // forwards it to the backend and adds the API key, which never reaches the browser.
 import { readSse } from './sse';
 import type {
-  AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, FlowConnection, FlowConnectionTest,
+  AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, FlowConnection, FlowConnectionTest,
+  DbFilter, DbQueryResult, DbRows, DbStructure, DbTable, RunStep,
   FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
 } from '../types';
 
 const BASE_URL = '/api';
+
+const dbTablePath = (connectionId: string, schema: string) =>
+  `/flow-connections/${encodeURIComponent(connectionId)}/schemas/${encodeURIComponent(schema)}/tables`;
 
 /** Error answered by the backend, with its `error.message` when the body has one. */
 export class ApiError extends Error {
@@ -146,11 +150,18 @@ export const apiService = {
 
   getTools: () => request<any[]>('/tools'),
 
-  /** Tool suggested by the model from a description ({name, description, parameters}); nothing is saved. */
-  generateTool: (description: string, model?: string | null) =>
+  /** Tool suggested from a description ({name, description, parameters}) by the model the server recommends; nothing is saved. */
+  generateTool: (description: string) =>
     request<{ name: string; description: string; parameters: any }>('/tools/generate', {
       method: 'POST',
-      body: { description, ...(model ? { model } : {}) },
+      body: { description },
+    }),
+
+  /** Instructions and tools proposed for a new assistant by the model the server recommends; nothing is saved. */
+  generateAssistant: (name: string, description: string) =>
+    request<AssistantProposal>('/assistants/generate', {
+      method: 'POST',
+      body: { name, description },
     }),
 
   registerTool: (toolDef: any) => request<any>('/tools', { method: 'POST', body: toolDef }),
@@ -239,6 +250,14 @@ export const apiService = {
     }),
 
   /** Newest first. */
+  /** `assistantId`: one assistant, 'none' for messages without one, undefined for all. */
+  listPlaygroundMessages: (assistantId?: string, before?: string) => {
+    const query = new URLSearchParams({ limit: '50' });
+    if (assistantId) query.set('assistant_id', assistantId);
+    if (before) query.set('before', before);
+    return request<PlaygroundMessagePage>(`/playground/messages?${query}`);
+  },
+
   listChannelMessages: (id: string, after?: string) =>
     request<ChannelMessagePage>(
       `/channels/${encodeURIComponent(id)}/messages?limit=50${after ? `&after=${encodeURIComponent(after)}` : ''}`,
@@ -281,6 +300,10 @@ export const apiService = {
   listFlowExecutions: async (id: string, onlyErrors = false) =>
     (await request<{ data: FlowExecution[] }>(`/flows/${encodeURIComponent(id)}/executions?limit=50${onlyErrors ? '&status=error' : ''}`)).data ?? [],
 
+  /** What a run did, oldest first: the model calls and the tools, with arguments and results. */
+  listRunSteps: async (threadId: string, runId: string) =>
+    (await request<{ data: RunStep[] }>(`/v1/threads/${encodeURIComponent(threadId)}/runs/${encodeURIComponent(runId)}/steps?order=asc&limit=100`)).data ?? [],
+
   getFlowExecution: (id: string, executionId: string) =>
     request<FlowExecution>(`/flows/${encodeURIComponent(id)}/executions/${encodeURIComponent(executionId)}`),
 
@@ -297,4 +320,27 @@ export const apiService = {
   /** HTTP: GET of `path` on the base URL; Postgres: SELECT 1. */
   testFlowConnection: (id: string, path?: string) =>
     request<FlowConnectionTest>(`/flow-connections/${encodeURIComponent(id)}/test`, { method: 'POST', body: path ? { path } : {} }),
+
+  // Table viewer: read-only, on a postgres connection
+  listDbSchemas: async (connectionId: string) =>
+    (await request<{ data: { name: string }[] }>(`/flow-connections/${encodeURIComponent(connectionId)}/schemas`)).data.map((s) => s.name),
+
+  listDbTables: async (connectionId: string, schema: string) =>
+    (await request<{ data: DbTable[] }>(`${dbTablePath(connectionId, schema)}`)).data,
+
+  getDbTable: (connectionId: string, schema: string, table: string) =>
+    request<DbStructure>(`${dbTablePath(connectionId, schema)}/${encodeURIComponent(table)}`),
+
+  listDbRows: (connectionId: string, schema: string, table: string,
+               page: { limit: number; offset: number; order_by?: string; direction?: 'asc' | 'desc'; filters: DbFilter[] }) =>
+    request<DbRows>(`${dbTablePath(connectionId, schema)}/${encodeURIComponent(table)}/rows`, { method: 'POST', body: page }),
+
+  countDbRows: async (connectionId: string, schema: string, table: string, filters: DbFilter[]) =>
+    (await request<{ count: number }>(`${dbTablePath(connectionId, schema)}/${encodeURIComponent(table)}/count`,
+      { method: 'POST', body: { filters } })).count,
+
+  /** `params`: values of the :name parameters, sent as parameters like the Postgres node does (Run in its panel). */
+  runDbQuery: (connectionId: string, sql: string, params?: Record<string, string>) =>
+    request<DbQueryResult>(`/flow-connections/${encodeURIComponent(connectionId)}/query`,
+      { method: 'POST', body: params && Object.keys(params).length ? { sql, params } : { sql } }),
 };

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- build: compile the Spring Boot jar ------------------------------------------------
-FROM eclipse-temurin:25-jdk AS build
+FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 # Gradle wrapper and build scripts first, so dependencies are cached while only src changes
 COPY gradlew settings.gradle build.gradle ./
@@ -13,6 +13,10 @@ RUN ./gradlew --no-daemon bootJar -x test \
 
 # --- runtime: JRE only, non-root, data in a volume -------------------------------------
 FROM eclipse-temurin:25-jre
+# curl is for the healthcheck: the Java 25 image does not bring it
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 # A new volume takes the owner of the folder it is mounted on: data and the playground key's folder belong to app
 RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
     && mkdir -p /app/data /app/playground-key && chown -R app:app /app

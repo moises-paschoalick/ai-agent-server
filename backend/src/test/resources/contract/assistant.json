@@ -11,5 +11,6 @@
   "metadata": "map",
   "temperature": "number|null",
   "top_p": "number|null",
-  "response_format": "string|object|null"
+  "response_format": "string|object|null",
+  "parallel_tool_calls": "boolean"
 }
