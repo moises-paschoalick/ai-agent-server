@@ -14,4 +14,6 @@ export OPENAI_API_KEY="<AGENT_API_KEY>"
 python orders.py "What is the status of order A-1001?"
 ```
 
+Funciona com `openai==3.74.1` (a mais recente testada com a Assistants API) e `openai==1.102.0`. Para não depender do PyPI, guarde os wheels da `1.102.0` em `packages/` (`pip download openai==1.102.0 -d packages`) e instale com `pip install --no-index --find-links packages openai==1.102.0`; a pasta não vai para o git.
+
 Troque `<ASSISTANT_ID>` no arquivo pelo id do assistant criado no Agent Server. O passo a passo, a configuração de cada assistant e o SQL dos bancos de exemplo estão no artigo [Testando um clone da Assistants API com Python](../../docs/blog/artigo-clone-assistants-api-python.md).

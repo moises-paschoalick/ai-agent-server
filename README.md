@@ -193,7 +193,7 @@ Railway, PostgreSQL and scaling: [Deployment](docs/deployment.md).
 | [API reference](docs/collection/) | OpenAPI file and Postman collection |
 | [Deployment](docs/deployment.md) | single image, PostgreSQL, scaling |
 | [Development](docs/guide/development.md) | tech stack, tests, packages, roadmap |
-| [Examples](examples/) | Java, n8n and Node-RED clients |
+| [Examples](examples/) | Python, Java, n8n and Node-RED clients |
 
 ## License
 
