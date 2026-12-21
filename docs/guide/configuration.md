@@ -146,6 +146,8 @@ curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thre
 
 Every route requires `Authorization: Bearer <key>`, with a key listed in `AGENT_API_KEYS` (comma-separated; independent from the LLM provider keys) or the playground key. Only `GET /health` and CORS preflight (`OPTIONS`) are open.
 
+- **`AGENT_CORS_ALLOWED_ORIGINS`:** web pages on other origins that may call the API from the browser, such as an API reference with a **Try it** console (comma-separated; patterns work: `https://you.github.io,http://localhost:*`). Empty by default: then browsers on other origins are refused, while the playground (same origin) and programs outside a browser work as before. The key still goes in `Authorization`; CORS only lets the browser send it.
+
 - **`AGENT_API_KEYS`:** the keys of your own programs. Any random text of at least 24 characters works (the server refuses to start with a shorter one); `openssl rand -hex 24` is one way to make one.
 - **Playground key:** the one the playground's proxy sends. It is `AGENT_API_KEY` or, without it, a key the backend generates once in `playground.key`, in the data directory (`AGENT_PLAYGROUND_KEY_FILE` changes the file), and the proxy reads. The dev server reads it only for a backend on the same machine, in `backend/data/` (an IDE that runs the backend from the repository root writes to `data/` instead: set `AGENT_PLAYGROUND_KEY_FILE` for both, or `AGENT_API_KEY`). Front and backend in separate services, without a shared disk, need `AGENT_API_KEY` with the same value on both.
 
