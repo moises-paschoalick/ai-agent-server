@@ -478,7 +478,9 @@ SCHEMAS = {
 
 
 def list_of(item_schema):
-    return obj({"object": {"type": "string", "enum": ["list"]}, "data": {"type": "array", "items": S(item_schema)},
+    """A list whose items are the named schema, or the schema given (S(...) or obj(...))."""
+    items = item_schema if isinstance(item_schema, dict) else S(item_schema)
+    return obj({"object": {"type": "string", "enum": ["list"]}, "data": {"type": "array", "items": items},
                 "first_id": NSTR, "last_id": NSTR, "has_more": BOOL})
 
 

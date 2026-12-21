@@ -5024,7 +5024,10 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/{''type'': ''object'', ''properties'': {''name'': {''type'': ''string''}}}'
+                      type: object
+                      properties:
+                        name:
+                          type: string
                   first_id:
                     type: string
                     nullable: true
@@ -5100,7 +5103,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/{''$ref'': ''#/components/schemas/DbTable''}'
+                      $ref: '#/components/schemas/DbTable'
                   first_id:
                     type: string
                     nullable: true
