@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Server API Reference — paschoalick</title>
+<meta name="description" content="API reference of the Agent Server: sync chat with client tools, OpenAI-compatible assistants, threads, messages and runs. Every endpoint with examples and a live Try it console.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='1' y='1' width='38' height='38' rx='10'/%3E%3Cpath d='M13 30V10' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='16' r='2.4' fill='%23fff'/%3E%3Ccircle cx='24.1' cy='11.4' r='1.9' fill='%23fff'/%3E%3Ccircle cx='24.1' cy='20.6' r='1.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0a0a0a;--muted:#525252;--faint:#737373;--line:#e5e5e5;--soft:#f5f5f5;--bg:#ffffff;
+  --code-bg:#0b0b0b;--code-panel:#141414;--code-line:#262626;--code-ink:#e5e5e5;--code-muted:#a3a3a3;
+  --get:#15803d;--post:#1d4ed8;--put:#b45309;--delete:#b91c1c;
+  --get-bg:#dcfce7;--post-bg:#dbeafe;--put-bg:#fef3c7;--delete-bg:#fee2e2;
+  --top:64px;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:calc(var(--top) + 16px)}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.6}
+a{color:var(--ink)}
+code,pre,.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+button,input,select,textarea{font:inherit;color:inherit}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:30;height:var(--top);background:#000;color:#fff;border-bottom:1px solid #262626;display:flex;align-items:center;gap:16px;padding:0 20px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;flex:none}
+.brand b{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;letter-spacing:-.02em}
+.brand span{font-size:13px;color:#a3a3a3;border-left:1px solid #404040;padding-left:10px}
+.top .spacer{flex:1}
+.top label{font-size:12px;color:#a3a3a3;display:flex;align-items:center;gap:8px}
+.top select,.top input{background:#141414;border:1px solid #404040;border-radius:8px;color:#fff;padding:7px 10px;font-size:13px}
+.top select{max-width:220px}
+.top input{width:230px;font-family:'JetBrains Mono',monospace}
+.top select:focus,.top input:focus{outline:2px solid #fff;outline-offset:1px}
+.top a.gh{color:#d4d4d4;text-decoration:none;font-size:14px;padding:8px}
+.menu-btn{display:none;background:none;border:1px solid #404040;border-radius:8px;color:#fff;padding:6px 10px;cursor:pointer}
+
+/* layout */
+.layout{display:flex;min-height:calc(100vh - var(--top))}
+.nav{width:272px;flex:none;border-right:1px solid var(--line);background:#fafafa;position:sticky;top:var(--top);height:calc(100vh - var(--top));overflow-y:auto;padding:16px 12px 40px}
+.nav input{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;background:#fff;margin-bottom:12px}
+.nav h4{margin:18px 8px 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.nav a{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;text-decoration:none;color:#262626;font-size:14px;line-height:1.35}
+.nav a:hover{background:var(--soft)}
+.nav a.active{background:#000;color:#fff}
+.nav a.active .badge{background:#fff}
+.main{flex:1;min-width:0}
+
+/* method badges */
+.badge{flex:none;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:500;border-radius:4px;padding:2px 5px;min-width:46px;text-align:center;letter-spacing:.02em}
+.m-get{color:var(--get);background:var(--get-bg)}.m-post{color:var(--post);background:var(--post-bg)}
+.m-put{color:var(--put);background:var(--put-bg)}.m-delete{color:var(--delete);background:var(--delete-bg)}
+
+/* sections */
+.sec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-bottom:1px solid var(--line)}
+.doc{padding:48px 40px;min-width:0}
+.side{background:var(--code-bg);padding:48px 28px;min-width:0}
+.side-inner{position:sticky;top:calc(var(--top) + 24px);display:flex;flex-direction:column;gap:16px}
+.sec.intro .side{background:var(--code-bg)}
+h1,h2,h3{font-family:'Space Grotesk',sans-serif;letter-spacing:-.02em;line-height:1.2}
+.tag-head{padding:56px 40px 8px;border-bottom:1px solid var(--line)}
+.tag-head h2{font-size:30px;margin:0 0 8px}
+.doc h2{font-size:26px;margin:0 0 12px}
+.doc h3{font-size:15px;margin:28px 0 10px;font-family:Inter,sans-serif;letter-spacing:0;font-weight:600}
+.endpoint{display:flex;align-items:center;gap:10px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 16px;font-size:13px;overflow-x:auto}
+.endpoint code{white-space:nowrap}
+.md p{margin:0 0 12px}.md ul,.md ol{margin:0 0 12px;padding-left:22px}.md li{margin:2px 0}
+.md code{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:.86em}
+.md pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:13px}
+.md pre code{background:none;border:0;padding:0;color:inherit}
+.md blockquote{margin:0 0 12px;border-left:3px solid var(--ink);background:var(--soft);padding:10px 14px;border-radius:0 8px 8px 0}
+.md blockquote p:last-child{margin:0}
+.md table{border-collapse:collapse;width:100%;margin:0 0 14px;font-size:14px;display:block;overflow-x:auto}
+.md th,.md td{border-bottom:1px solid var(--line);text-align:left;padding:7px 10px;vertical-align:top}
+.md th{font-weight:600;background:#fafafa}
+.md h2{font-size:22px;margin:28px 0 10px}
+
+/* params */
+.params{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.param{padding:12px 14px;border-top:1px solid var(--line)}
+.param:first-child{border-top:0}
+.param-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.param-name{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:500}
+.param-type{font-size:12px;color:var(--faint)}
+.req{font-size:11px;color:var(--delete);font-weight:600}
+.param-desc{font-size:14px;color:var(--muted);margin-top:4px}
+.param-desc code{background:var(--soft);border-radius:4px;padding:0 4px;font-size:.88em}
+.enum{font-size:12px;color:var(--muted);margin-top:4px}
+.enum code{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:4px}
+details.child{margin-top:8px}
+details.child>summary{cursor:pointer;font-size:13px;color:var(--muted);list-style:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+details.child>summary::before{content:'+';font-family:'JetBrains Mono',monospace}
+details.child[open]>summary::before{content:'−'}
+details.child .params{margin-top:8px}
+.oneof{font-size:13px;color:var(--muted);margin:0 0 8px}
+.resp-list .param-head .status{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:500}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.s2{background:var(--get)}.s4{background:var(--put)}.s5{background:var(--delete)}
+
+/* code cards (dark side) */
+.card{background:var(--code-panel);border:1px solid var(--code-line);border-radius:12px;overflow:hidden;color:var(--code-ink)}
+.card-head{display:flex;align-items:center;gap:4px;padding:6px 8px;border-bottom:1px solid var(--code-line);flex-wrap:wrap}
+.card-title{font-size:12px;color:var(--code-muted);padding:4px 8px;margin-right:auto;display:flex;align-items:center;gap:8px;min-width:0}
+.card-title code{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab{background:none;border:0;color:var(--code-muted);font-size:12px;padding:5px 9px;border-radius:6px;cursor:pointer}
+.tab:hover{color:#fff}
+.tab.on{background:#262626;color:#fff}
+.icon-btn{background:none;border:1px solid var(--code-line);color:var(--code-muted);font-size:12px;padding:4px 9px;border-radius:6px;cursor:pointer}
+.icon-btn:hover{color:#fff;border-color:#525252}
+.card pre{margin:0;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.6;max-height:420px;white-space:pre}
+.tk-k{color:#93c5fd}.tk-s{color:#86efac}.tk-n{color:#fcd34d}.tk-b{color:#f9a8d4}.tk-c{color:#737373}
+.try-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:#fff;color:#000;border:0;border-radius:10px;padding:11px 14px;font-weight:600;cursor:pointer}
+.try-btn:hover{background:#e5e5e5}
+.try-btn:disabled{opacity:.6;cursor:wait}
+
+/* try it */
+.try{display:none;flex-direction:column;gap:12px;padding:14px 16px}
+.try.open{display:flex}
+.try label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--code-muted)}
+.try label span b{color:#fca5a5;font-weight:500}
+.try input,.try textarea{background:#0b0b0b;border:1px solid var(--code-line);border-radius:8px;color:#fff;padding:8px 10px;font-size:12.5px;font-family:'JetBrains Mono',monospace;width:100%}
+.try textarea{min-height:150px;resize:vertical;line-height:1.55}
+.try input:focus,.try textarea:focus{outline:2px solid #fff;outline-offset:0}
+.try .grp{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#737373;margin-top:4px}
+.try .row{display:flex;gap:8px;align-items:center}
+.try .note{font-size:12px;color:var(--code-muted)}
+.try .note a{color:#fff}
+.status-line{display:flex;align-items:center;gap:10px;font-size:12px;padding:4px 8px;color:var(--code-muted)}
+.pill{font-family:'JetBrains Mono',monospace;border-radius:999px;padding:1px 8px;font-size:12px}
+.p2{background:#14532d;color:#bbf7d0}.p4{background:#78350f;color:#fde68a}.p5{background:#7f1d1d;color:#fecaca}.p0{background:#404040;color:#fff}
+.vars{display:flex;flex-wrap:wrap;gap:6px}
+.var{font-family:'JetBrains Mono',monospace;font-size:11px;background:#0b0b0b;border:1px solid var(--code-line);border-radius:6px;padding:2px 6px;color:var(--code-muted)}
+.var b{color:#fff;font-weight:500}
+
+.foot{padding:32px 40px;font-size:13px;color:var(--muted)}
+
+@media (max-width:1100px){
+  .sec{grid-template-columns:1fr}
+  .side{padding:24px 20px 32px}
+  .side-inner{position:static}
+  .doc{padding:36px 24px 28px}
+  .tag-head{padding:40px 24px 8px}
+}
+@media (max-width:820px){
+  .menu-btn{display:block}
+  .nav{position:fixed;left:0;top:var(--top);z-index:25;transform:translateX(-100%);transition:transform .2s;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+  .nav.open{transform:none}
+  .top{gap:10px;padding:0 16px}
+  .brand span,.top a.gh,.top label span{display:none}
+  .top input{width:140px}
+  .doc{padding:28px 16px 24px}.side{padding:20px 16px 28px}.tag-head{padding:32px 16px 8px}.foot{padding:24px 16px}
+}
+.top .srv-url{width:220px}
+.top [hidden]{display:none}
+@media (max-width:520px){ .top label.srv,.top .srv-url{display:none} .top input{width:120px} }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <button class="menu-btn" id="menuBtn" aria-label="Open navigation" aria-expanded="false">☰</button>
+  <a class="brand" href="../">
+    <svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="10" fill="#ffffff"></rect><path d="M13 30 V10" fill="none" stroke="#000000" stroke-width="3" stroke-linecap="round"></path><circle cx="19.5" cy="9.5" r="1.5" fill="#000000"></circle><circle cx="24.1" cy="11.4" r="1.9" fill="#000000"></circle><circle cx="26" cy="16" r="2.4" fill="#000000"></circle><circle cx="24.1" cy="20.6" r="1.9" fill="#000000"></circle><circle cx="19.5" cy="22.5" r="1.5" fill="#000000"></circle></svg>
+    <b>paschoalick</b><span>Agent Server API</span>
+  </a>
+  <div class="spacer"></div>
+  <label class="srv"><span>Server</span><select id="server" aria-label="Server"></select></label>
+  <input id="serverUrl" class="srv-url" type="url" placeholder="https://your-server" autocomplete="off" spellcheck="false" aria-label="Server URL" hidden>
+  <label><span class="sr-key">API key</span><input id="apiKey" type="password" placeholder="Bearer key" autocomplete="off" spellcheck="false" aria-label="API key"></label>
+  <a class="gh" href="https://github.com/moises-paschoalick/ai-agent-server/tree/main/docs/guide">Guides</a>
+  <a class="gh" href="https://github.com/moises-paschoalick/ai-agent-server">GitHub</a>
+</header>
+
+<div class="layout">
+  <nav class="nav" id="nav" aria-label="API reference"></nav>
+  <main class="main" id="main"></main>
+</div>
+
+<script src="openapi.js"></script>
+<script>
+(function () {
+  "use strict";
+  const spec = window.AGENT_SPEC;
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // ---------------------------------------------------------------- storage (per viewer, best effort)
+  const store = {
+    get(k, d) { try { const v = sessionStorage.getItem("as." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { sessionStorage.setItem("as." + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
+  };
+  // ids captured from Try it responses, reused in later requests (like Postman variables)
+  const vars = store.get("vars", {});
+
+  // ---------------------------------------------------------------- tiny markdown
+  function inline(s) {
+    return esc(s)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
+  }
+  function md(src) {
+    if (!src) return "";
+    const lines = src.replace(/\r/g, "").split("\n");
+    let out = "", i = 0;
+    while (i < lines.length) {
+      const l = lines[i];
+      if (/^```/.test(l)) {
+        const buf = []; i++;
+        while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+        i++; out += "<pre><code>" + esc(buf.join("\n")) + "</code></pre>"; continue;
+      }
+      if (/^\s*$/.test(l)) { i++; continue; }
+      let m;
+      if ((m = /^(#{1,4})\s+(.*)/.exec(l))) { const n = Math.min(m[1].length + 1, 4); out += `<h${n}>${inline(m[2])}</h${n}>`; i++; continue; }
+      if (/^\|/.test(l)) {
+        const rows = [];
+        while (i < lines.length && /^\|/.test(lines[i])) rows.push(lines[i++]);
+        const cells = (r) => r.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+        out += "<table><thead><tr>" + cells(rows[0]).map((c) => "<th>" + inline(c) + "</th>").join("") + "</tr></thead><tbody>";
+        rows.slice(2).forEach((r) => { out += "<tr>" + cells(r).map((c) => "<td>" + inline(c) + "</td>").join("") + "</tr>"; });
+        out += "</tbody></table>"; continue;
+      }
+      if (/^>/.test(l)) {
+        const buf = [];
+        while (i < lines.length && /^>/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ""));
+        out += "<blockquote>" + md(buf.join("\n")) + "</blockquote>"; continue;
+      }
+      if (/^\s*([*-]|\d+\.)\s+/.test(l)) {
+        const ordered = /^\s*\d+\./.test(l), items = [];
+        while (i < lines.length && (/^\s*([*-]|\d+\.)\s+/.test(lines[i]) || (/^\s{2,}\S/.test(lines[i]) && items.length))) {
+          if (/^\s*([*-]|\d+\.)\s+/.test(lines[i])) items.push(lines[i].replace(/^\s*([*-]|\d+\.)\s+/, ""));
+          else items[items.length - 1] += " " + lines[i].trim();
+          i++;
+        }
+        const t = ordered ? "ol" : "ul";
+        out += `<${t}>` + items.map((x) => "<li>" + inline(x) + "</li>").join("") + `</${t}>`; continue;
+      }
+      const buf = [];
+      while (i < lines.length && lines[i].trim() && !/^(```|#|\||>|\s*([*-]|\d+\.)\s)/.test(lines[i])) buf.push(lines[i++]);
+      out += "<p>" + inline(buf.join(" ")) + "</p>";
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- JSON highlight
+  function hl(text) {
+    return esc(text).replace(/(&quot;(?:\\.|[^\\&]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+      (all, str, colon, lit, num) => {
+        if (str) return colon ? `<span class="tk-k">${str}</span>${colon}` : `<span class="tk-s">${str}</span>`;
+        if (lit) return `<span class="tk-b">${lit}</span>`;
+        return `<span class="tk-n">${num}</span>`;
+      });
+  }
+  const pretty = (v) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
+
+  // ---------------------------------------------------------------- schema helpers
+  function deref(s) {
+    let guard = 0;
+    while (s && s.$ref && guard++ < 10) {
+      s = s.$ref.replace(/^#\//, "").split("/").reduce((o, k) => o[k], spec);
+    }
+    return s || {};
+  }
+  const refName = (s) => (s && s.$ref ? s.$ref.split("/").pop() : null);
+  function merged(s) {
+    s = deref(s);
+    if (!s.allOf) return s;
+    const out = { type: "object", properties: {}, required: [] };
+    s.allOf.forEach((p) => { const d = merged(p); Object.assign(out.properties, d.properties || {}); out.required.push(...(d.required || [])); });
+    return out;
+  }
+  function typeLabel(raw) {
+    const s = deref(raw);
+    let t;
+    if (s.type === "array") { const it = s.items || {}; t = "array of " + (refName(it) || deref(it).type || "any"); }
+    else if (s.oneOf) t = s.oneOf.map((o) => refName(o) || deref(o).type || "any").join(" | ");
+    else t = s.type || refName(raw) || "any";
+    if (s.format) t += " (" + s.format + ")";
+    if (s.nullable) t += ", nullable";
+    return t;
+  }
+  function children(raw) {
+    const s = merged(raw);
+    if (s.type === "array") { const it = merged(s.items || {}); return it.properties ? it : null; }
+    return s.properties && Object.keys(s.properties).length ? s : null;
+  }
+  function schemaHtml(raw, depth = 0) {
+    const s = merged(raw);
+    if (s.oneOf) {
+      return '<p class="oneof">One of:</p>' + s.oneOf.map((o) =>
+        `<details class="child" open><summary>${esc(refName(o) || "option")}</summary>${schemaHtml(o, depth + 1)}</details>`).join("");
+    }
+    const props = s.properties || {};
+    const keys = Object.keys(props);
+    if (!keys.length) return `<div class="params"><div class="param"><span class="param-type">${esc(typeLabel(raw))}</span>${s.description ? `<div class="param-desc">${inline(s.description)}</div>` : ""}</div></div>`;
+    const req = new Set(s.required || []);
+    return '<div class="params">' + keys.map((k) => {
+      const p = props[k], d = deref(p);
+      const desc = d.description || p.description;
+      const kids = depth < 3 ? children(p) : null;
+      const en = d.enum ? `<div class="enum">${d.enum.map((v) => `<code>${esc(v)}</code>`).join("")}</div>` : "";
+      return `<div class="param"><div class="param-head"><span class="param-name">${esc(k)}</span><span class="param-type">${esc(typeLabel(p))}</span>${req.has(k) ? '<span class="req">required</span>' : ""}${d.default !== undefined ? `<span class="param-type">default: ${esc(JSON.stringify(d.default))}</span>` : ""}</div>${desc ? `<div class="param-desc">${inline(desc)}</div>` : ""}${en}${kids ? `<details class="child"><summary>${esc(Object.keys(kids.properties).length)} fields</summary>${schemaHtml(kids, depth + 1)}</details>` : ""}</div>`;
+    }).join("") + "</div>";
+  }
+  function paramsHtml(list) {
+    return '<div class="params">' + list.map((p) =>
+      `<div class="param"><div class="param-head"><span class="param-name">${esc(p.name)}</span><span class="param-type">${esc(typeLabel(p.schema || {}))}</span>${p.required ? '<span class="req">required</span>' : ""}</div>${p.description ? `<div class="param-desc">${inline(p.description)}</div>` : ""}</div>`).join("") + "</div>";
+  }
+
+  // ---------------------------------------------------------------- operations
+  const ops = [];
+  Object.entries(spec.paths).forEach(([path, methods]) => {
+    Object.entries(methods).forEach(([method, op]) => ops.push({ path, method, op, tag: (op.tags || ["Other"])[0] }));
+  });
+  const byTag = {};
+  spec.tags.forEach((t) => (byTag[t.name] = []));
+  ops.forEach((o) => (byTag[o.tag] = byTag[o.tag] || []).push(o));
+  const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+  const PATH_VAR = { conversationId: "conversation_id", threadId: "thread_id", runId: "run_id", messageId: "message_id", assistantId: "assistant_id", name: "tool_name" };
+  const BODY_VARS = ["conversation_id", "thread_id", "assistant_id", "run_id", "tool_call_id"];
+
+  function exampleBody(o) {
+    const c = o.op.requestBody && o.op.requestBody.content["application/json"];
+    if (!c) return null;
+    const ex = JSON.parse(JSON.stringify(c.example !== undefined ? c.example : {}));
+    // use ids captured from earlier calls in place of the documentation's sample ids
+    (function walk(v) {
+      if (Array.isArray(v)) v.forEach(walk);
+      else if (v && typeof v === "object") Object.keys(v).forEach((k) => {
+        if (BODY_VARS.includes(k) && typeof v[k] === "string" && vars[k]) v[k] = vars[k];
+        else walk(v[k]);
+      });
+    })(ex);
+    return ex;
+  }
+  function pathValue(o, p) { return vars[PATH_VAR[p.name]] || (p.example != null ? String(p.example) : ""); }
+
+  // ---------------------------------------------------------------- code samples
+  function sampleUrl(o, values) {
+    const server = currentServer();
+    let path = o.path.replace(/\{(\w+)\}/g, (_, n) => encodeURIComponent(values.path[n] || `{${n}}`));
+    const q = Object.entries(values.query).filter(([, v]) => v !== "" && v != null).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
+    return server + path + (q.length ? "?" + q.join("&") : "");
+  }
+  const needsAuth = (o) => !(o.op.security && o.op.security.length === 0);
+  const isStream = (body) => body && typeof body === "object" && body.stream === true;
+  function samples(o, values) {
+    const url = sampleUrl(o, values), m = o.method.toUpperCase(), body = values.body;
+    const auth = needsAuth(o), stream = isStream(body);
+    const json = body != null ? JSON.stringify(body, null, 2) : null;
+    // the samples never show the real key, even when one is typed in the top bar
+    let curl = `curl ${stream ? "-N " : ""}-X ${m} '${url}'`;
+    if (auth) curl += ` \\\n  -H "Authorization: Bearer $AGENT_API_KEY"`;
+    if (json) curl += ` \\\n  -H 'Content-Type: application/json' \\\n  -d '${json.replace(/'/g, "'\\''")}'`;
+
+    const jsHeaders = [];
+    if (auth) jsHeaders.push("Authorization: `Bearer ${process.env.AGENT_API_KEY}`");
+    if (json) jsHeaders.push('"Content-Type": "application/json"');
+    let js = `const res = await fetch("${url}", {\n  method: "${m}"`;
+    if (jsHeaders.length) js += `,\n  headers: {\n    ${jsHeaders.join(",\n    ")}\n  }`;
+    if (json) js += `,\n  body: JSON.stringify(${json.replace(/\n/g, "\n  ")})`;
+    js += "\n});\n";
+    js += stream
+      ? "const reader = res.body.getReader();\nconst decoder = new TextDecoder();\nfor (;;) {\n  const { value, done } = await reader.read();\n  if (done) break;\n  process.stdout.write(decoder.decode(value)); // event: delta / message\n}"
+      : "console.log(res.status, await res.json());";
+
+    let py = "import os\nimport requests\n\n";
+    py += `res = requests.${o.method}(\n    "${url}"`;
+    if (auth) py += `,\n    headers={"Authorization": f"Bearer {os.environ['AGENT_API_KEY']}"}`;
+    if (json) py += `,\n    json=${toPy(body, 4)}`;
+    if (stream) py += ",\n    stream=True";
+    py += ",\n)\n";
+    py += stream ? "for line in res.iter_lines(decode_unicode=True):\n    print(line)" : "print(res.status_code, res.json())";
+    return { cURL: curl, JavaScript: js, Python: py };
+  }
+  function toPy(v, ind) {
+    const s = JSON.stringify(v, null, 4).replace(/\btrue\b/g, "True").replace(/\bfalse\b/g, "False").replace(/\bnull\b/g, "None");
+    return s.replace(/\n/g, "\n" + " ".repeat(ind));
+  }
+
+  // ---------------------------------------------------------------- server and key
+  const serverSel = $("#server"), keyInput = $("#apiKey");
+  const urlInput = $("#serverUrl");
+  spec.servers.forEach((s, i) => serverSel.insertAdjacentHTML("beforeend", `<option value="${i}">${esc(s.description || s.url)}</option>`));
+  serverSel.insertAdjacentHTML("beforeend", `<option value="custom">Custom URL…</option>`);
+  const savedServer = store.get("server", 0);
+  serverSel.value = savedServer === "custom" ? "custom" : String(Math.min(Number(savedServer) || 0, spec.servers.length - 1));
+  urlInput.value = store.get("serverUrl", "");
+  urlInput.hidden = serverSel.value !== "custom";
+  // A server of your own (Railway, a VPS...): it must list this site's origin in AGENT_CORS_ALLOWED_ORIGINS
+  const currentServer = () => (serverSel.value === "custom"
+    ? (urlInput.value.trim() || "http://localhost:8080")
+    : spec.servers[Number(serverSel.value)].url).replace(/\/$/, "");
+  keyInput.value = store.get("key", "");
+  serverSel.addEventListener("change", () => {
+    store.set("server", serverSel.value === "custom" ? "custom" : Number(serverSel.value));
+    urlInput.hidden = serverSel.value !== "custom";
+    if (!urlInput.hidden) urlInput.focus();
+    refreshAllSamples();
+  });
+  urlInput.addEventListener("input", () => { store.set("serverUrl", urlInput.value.trim()); refreshAllSamples(); });
+  keyInput.addEventListener("input", () => store.set("key", keyInput.value.trim()));
+
+  // ---------------------------------------------------------------- render
+  const nav = $("#nav"), main = $("#main");
+  const intro = (spec.info.description || "").split(/\n(?=## )/);
+  const introParts = [{ id: "introduction", title: "Introduction", body: intro[0] }].concat(
+    intro.slice(1).map((p) => { const t = p.match(/^## (.*)/)[1]; return { id: slug(t), title: t, body: p.replace(/^## .*\n/, "") }; }));
+
+  let navHtml = '<input id="search" type="search" placeholder="Search endpoints" aria-label="Search endpoints"><h4>Getting started</h4>';
+  introParts.forEach((p) => (navHtml += `<a href="#${p.id}" data-k="${esc(p.title.toLowerCase())}">${esc(p.title)}</a>`));
+  spec.tags.forEach((t) => {
+    navHtml += `<h4 data-group="${slug(t.name)}">${esc(t.name)}</h4>`;
+    (byTag[t.name] || []).forEach((o) => {
+      navHtml += `<a href="#${o.op.operationId}" data-group="${slug(t.name)}" data-k="${esc((o.op.summary + " " + o.path + " " + o.method).toLowerCase())}"><span class="badge m-${o.method}">${o.method.toUpperCase()}</span>${esc(o.op.summary)}</a>`;
+    });
+  });
+  nav.innerHTML = navHtml;
+
+  let html = "";
+  introParts.forEach((p, i) => {
+    html += `<section class="sec intro" id="${p.id}"><div class="doc md">${i === 0 ? `<h1 style="font-size:38px;margin:0 0 16px">${esc(spec.info.title)}</h1>` : `<h2>${esc(p.title)}</h2>`}${md(p.body)}</div><div class="side"><div class="side-inner">${introSide(p.id)}</div></div></section>`;
+  });
+  spec.tags.forEach((t) => {
+    html += `<div class="tag-head" id="tag-${slug(t.name)}"><h2>${esc(t.name)}</h2><div class="md">${md(t.description)}</div></div>`;
+    (byTag[t.name] || []).forEach((o) => (html += opHtml(o)));
+  });
+  html += `<div class="foot">Generated from the OpenAPI file of <a href="https://github.com/moises-paschoalick/ai-agent-server">ai-agent-server</a> · <a href="openapi.js">spec</a> · © 2026 paschoalick</div>`;
+  main.innerHTML = html;
+
+  function introSide(id) {
+    if (id === "introduction") {
+      return card("Base URLs", null, `<pre>${spec.servers.map((s) => `<span class="tk-c"># ${esc(s.description)}</span>\n${esc(s.url)}`).join("\n\n")}</pre>`) +
+        card("Quick start", null, `<pre>${esc(`export AGENT_API_KEY=...   # one of AGENT_API_KEYS
+
+# 1. create a conversation
+curl -X POST ${spec.servers[0].url}/threads \\
+  -H "Authorization: Bearer $AGENT_API_KEY"
+
+# 2. send a message
+curl -X POST ${spec.servers[0].url}/chat \\
+  -H "Authorization: Bearer $AGENT_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"conversation_id":"thread_...","prompt":"Hello"}'`)}</pre>`) +
+        `<p style="color:#a3a3a3;font-size:13px;margin:0">Paste your key in the top bar to use <b style="color:#fff">Try it</b> on any endpoint. It is kept only in this browser tab.</p>`;
+    }
+    if (id === "authentication") return card("Header", null, `<pre>Authorization: Bearer &lt;your-api-key&gt;</pre>`) + card("401 response", null, `<pre>${hl(pretty({ error: { message: "Missing API key. Send Authorization: Bearer <key>.", code: "invalid_api_key" } }))}</pre>`);
+    if (id === "errors") return card("Sync API error", null, `<pre>${hl(pretty({ error: { message: "No thread found with id 'thread_nope'.", code: "not_found" } }))}</pre>`) + card("/v1 error (OpenAI format)", null, `<pre>${hl(pretty({ error: { message: "model is required", type: "invalid_request_error", param: "model", code: "invalid_request" } }))}</pre>`);
+    return card("Example", null, `<pre>${hl(pretty({ model: "openai:gpt-5.4-mini" }))}</pre>`);
+  }
+  function card(title, tabs, body, extra = "") {
+    return `<div class="card"><div class="card-head"><span class="card-title">${title}</span>${tabs || ""}${extra}</div>${body}</div>`;
+  }
+
+  function opHtml(o) {
+    const op = o.op, id = op.operationId;
+    const pathP = (op.parameters || []).filter((p) => p.in === "path");
+    const queryP = (op.parameters || []).filter((p) => p.in === "query");
+    const body = op.requestBody && op.requestBody.content["application/json"];
+    const responses = Object.entries(op.responses || {});
+
+    let doc = `<h2>${esc(op.summary)}</h2><div class="endpoint"><span class="badge m-${o.method}">${o.method.toUpperCase()}</span><code>${esc(o.path)}</code>${needsAuth(o) ? "" : '<span class="param-type" style="margin-left:auto">no auth</span>'}</div><div class="md">${md(op.description)}</div>`;
+    if (pathP.length) doc += "<h3>Path parameters</h3>" + paramsHtml(pathP);
+    if (queryP.length) doc += "<h3>Query parameters</h3>" + paramsHtml(queryP);
+    if (body) doc += "<h3>Request body</h3>" + schemaHtml(body.schema);
+    doc += '<h3>Responses</h3><div class="params resp-list">' + responses.map(([code, r]) => {
+      const rr = deref(r), c = rr.content || {}, ct = Object.keys(c)[0], sch = ct && c[ct].schema;
+      const kids = sch && !/event-stream/.test(ct) ? merged(sch) : null;
+      const showKids = kids && (kids.properties || kids.oneOf || kids.type === "array");
+      return `<div class="param"><div class="param-head"><span class="dot s${code[0]}"></span><span class="status">${code}</span><span class="param-type">${esc(rr.description || "")}</span>${sch ? `<span class="param-type">${esc(typeLabel(sch))}</span>` : ""}</div>${showKids && code[0] === "2" ? `<details class="child"><summary>schema</summary>${kids.type === "array" ? schemaHtml(kids.items) : schemaHtml(sch)}</details>` : ""}</div>`;
+    }).join("") + "</div>";
+
+    // right side: request samples, try it, responses
+    const langs = ["cURL", "JavaScript", "Python"];
+    const reqTabs = langs.map((l, i) => `<button class="tab${i === 0 ? " on" : ""}" data-lang="${l}">${l}</button>`).join("");
+    const reqCard = card(`<span class="badge m-${o.method}">${o.method.toUpperCase()}</span><code>${esc(o.path)}</code>`, reqTabs,
+      `<pre class="sample"></pre>`, `<button class="icon-btn copy" data-copy="sample">Copy</button>`);
+
+    let tryForm = "";
+    if (pathP.length) tryForm += '<div class="grp">Path</div>' + pathP.map((p) => `<label><span>${esc(p.name)} <b>*</b></span><input data-path="${esc(p.name)}" value="${esc(pathValue(o, p))}"></label>`).join("");
+    if (queryP.length) tryForm += '<div class="grp">Query</div>' + queryP.map((p) => `<label><span>${esc(p.name)}</span><input data-query="${esc(p.name)}" placeholder="${esc(p.example != null ? String(p.example) : "")}"></label>`).join("");
+    if (body) tryForm += `<div class="grp">Body</div><label><span>application/json</span><textarea data-body spellcheck="false"></textarea></label>`;
+    tryForm += `<div class="row"><button class="try-btn send">Send request</button></div><div class="note keynote"></div>`;
+
+    const exTabs = [];
+    const exBodies = [];
+    responses.forEach(([code, r]) => {
+      const c = deref(r).content || {};
+      Object.entries(c).forEach(([ct, media]) => {
+        if (media.examples) Object.values(media.examples).forEach((e) => { exTabs.push(`${code} ${e.summary}`); exBodies.push(pretty(e.value)); });
+        else if (media.example !== undefined) { exTabs.push(/event-stream/.test(ct) ? `${code} stream` : code); exBodies.push(pretty(media.example)); }
+      });
+    });
+    const respTabs = exTabs.map((t, i) => `<button class="tab${i === 0 ? " on" : ""}" data-ex="${i}">${esc(t)}</button>`).join("");
+    const respCard = `<div class="card resp"><div class="card-head"><span class="card-title">Response</span><span class="ex-tabs">${respTabs}</span><button class="icon-btn copy" data-copy="resp">Copy</button></div><div class="status-line" hidden></div><pre class="resp-body">${exBodies.length ? hl(exBodies[0]) : ""}</pre></div>`;
+
+    return `<section class="sec op" id="${id}" data-op="${id}"><div class="doc">${doc}</div><div class="side"><div class="side-inner">${reqCard}<button class="try-btn try-toggle">▶ Try it</button><div class="card"><div class="try">${tryForm}</div></div>${respCard}</div></div></section>`
+      .replace("<div class=\"card\"><div class=\"try\">", `<div class="card try-card" hidden><div class="try">`)
+      + `<script type="application/json" data-ex-for="${id}">${JSON.stringify(exBodies).replace(/</g, "\\u003c")}<\/script>`;
+  }
+
+  // ---------------------------------------------------------------- wiring
+  const opById = {};
+  ops.forEach((o) => (opById[o.op.operationId] = o));
+
+  function readValues(sec, o) {
+    const values = { path: {}, query: {}, body: null, bodyError: null };
+    (o.op.parameters || []).forEach((p) => {
+      if (p.in === "path") { const el = $(`[data-path="${p.name}"]`, sec); values.path[p.name] = el ? el.value.trim() : pathValue(o, p); }
+      if (p.in === "query") { const el = $(`[data-query="${p.name}"]`, sec); values.query[p.name] = el ? el.value.trim() : ""; }
+    });
+    const ta = $("[data-body]", sec);
+    if (ta) {
+      const txt = ta.value.trim();
+      if (txt) { try { values.body = JSON.parse(txt); } catch (e) { values.bodyError = e.message; } }
+    } else if (o.op.requestBody) values.body = exampleBody(o);
+    return values;
+  }
+  function refreshSample(sec) {
+    const o = opById[sec.dataset.op], v = readValues(sec, o);
+    if (v.bodyError) v.body = exampleBody(o);
+    const lang = $(".card .tab.on[data-lang]", sec).dataset.lang;
+    const code = samples(o, v)[lang];
+    const pre = $(".sample", sec);
+    pre.dataset.raw = code;
+    pre.innerHTML = lang === "cURL" ? esc(code).replace(/(-[XHdN])\b/g, '<span class="tk-k">$1</span>') : hl(code);
+  }
+  function refreshAllSamples() { document.querySelectorAll("section.op").forEach(refreshSample); }
+  function fillBody(sec) {
+    const ta = $("[data-body]", sec);
+    if (ta && !ta.dataset.touched) ta.value = JSON.stringify(exampleBody(opById[sec.dataset.op]), null, 2);
+  }
+
+  document.querySelectorAll("section.op").forEach((sec) => {
+    fillBody(sec);
+    refreshSample(sec);
+    sec.addEventListener("input", (e) => {
+      if (e.target.matches("[data-body]")) e.target.dataset.touched = "1";
+      if (e.target.matches("input,textarea")) refreshSample(sec);
+    });
+  });
+
+  main.addEventListener("click", async (e) => {
+    const sec = e.target.closest("section.op");
+    if (!sec) return;
+    const t = e.target.closest("button");
+    if (!t) return;
+    if (t.dataset.lang) {
+      t.parentElement.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b === t));
+      refreshSample(sec);
+    } else if (t.dataset.ex) {
+      const all = JSON.parse(document.querySelector(`script[data-ex-for="${sec.dataset.op}"]`).textContent);
+      t.parentElement.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b === t));
+      $(".status-line", sec).hidden = true;
+      const pre = $(".resp-body", sec);
+      pre.dataset.raw = all[Number(t.dataset.ex)];
+      pre.innerHTML = hl(all[Number(t.dataset.ex)]);
+    } else if (t.classList.contains("copy")) {
+      const pre = t.dataset.copy === "sample" ? $(".sample", sec) : $(".resp-body", sec);
+      const text = pre.dataset.raw || pre.textContent;
+      try { await navigator.clipboard.writeText(text); t.textContent = "Copied"; } catch (err) { t.textContent = "Select & copy"; }
+      setTimeout(() => (t.textContent = "Copy"), 1400);
+    } else if (t.classList.contains("try-toggle")) {
+      const c = $(".try-card", sec), tr = $(".try", sec);
+      const open = c.hidden;
+      c.hidden = !open; tr.classList.toggle("open", open);
+      t.textContent = open ? "✕ Close Try it" : "▶ Try it";
+      if (open) {
+        // ids captured since the page loaded
+        (sec.querySelectorAll("[data-path]") || []).forEach((el) => { const v = vars[PATH_VAR[el.dataset.path]]; if (v && !el.dataset.touched) el.value = v; });
+        fillBody(sec);
+        keyNote(sec);
+        refreshSample(sec);
+      }
+    } else if (t.classList.contains("send")) {
+      send(sec, t);
+    }
+  });
+  main.addEventListener("input", (e) => { if (e.target.matches("[data-path]")) e.target.dataset.touched = "1"; });
+
+  function keyNote(sec) {
+    const o = opById[sec.dataset.op], note = $(".keynote", sec);
+    const parts = [];
+    if (needsAuth(o) && !keyInput.value.trim()) parts.push("Paste your API key in the top bar first.");
+    const known = Object.entries(vars);
+    if (known.length) parts.push('<div class="vars">' + known.map(([k, v]) => `<span class="var">${esc(k)} <b>${esc(v)}</b></span>`).join("") + "</div>");
+    note.innerHTML = parts.join("");
+  }
+
+  function capture(data) {
+    if (!data || typeof data !== "object" || Array.isArray(data)) return;
+    const id = typeof data.id === "string" ? data.id : null;
+    if (data.conversation_id) vars.conversation_id = data.conversation_id;
+    if (id && id.startsWith("thread_") && data.object === "thread") { vars.thread_id = id; vars.conversation_id = id; }
+    if (id && id.startsWith("asst_") && !data.deleted) vars.assistant_id = id;
+    if (id && id.startsWith("run_")) { vars.run_id = id; if (data.thread_id) vars.thread_id = data.thread_id; }
+    if (id && id.startsWith("msg_")) vars.message_id = id;
+    if (data.object === "list" && Array.isArray(data.data) && data.data[0] && String(data.data[0].id).startsWith("msg_")) vars.message_id = data.data[0].id;
+    if (data.tool_call_id) vars.tool_call_id = data.tool_call_id;
+    const calls = data.required_action && data.required_action.submit_tool_outputs && data.required_action.submit_tool_outputs.tool_calls;
+    if (calls && calls.length) vars.tool_call_id = calls[0].id;
+    if (data.kind === "dynamic" && data.name) vars.tool_name = data.name;
+    store.set("vars", vars);
+  }
+
+  async function send(sec, btn) {
+    const o = opById[sec.dataset.op], v = readValues(sec, o);
+    const statusLine = $(".status-line", sec), pre = $(".resp-body", sec);
+    sec.querySelectorAll(".ex-tabs .tab").forEach((b) => b.classList.remove("on"));
+    statusLine.hidden = false;
+    const show = (pill, text, cls) => { statusLine.innerHTML = `<span class="pill ${cls}">${esc(pill)}</span><span>${esc(text)}</span>`; };
+    if (v.bodyError) { show("JSON", "The body is not valid JSON: " + v.bodyError, "p4"); pre.textContent = ""; return; }
+    const missing = Object.entries(v.path).filter(([, val]) => !val).map(([k]) => k);
+    if (missing.length) { show("400", "Fill in: " + missing.join(", "), "p4"); return; }
+    const key = keyInput.value.trim();
+    if (needsAuth(o) && !key) { show("Key", "Paste your API key in the top bar.", "p4"); keyInput.focus(); return; }
+
+    const headers = {};
+    if (needsAuth(o)) headers.Authorization = "Bearer " + key;
+    if (v.body != null) headers["Content-Type"] = "application/json";
+    if (isStream(v.body)) headers.Accept = "text/event-stream";
+    const url = sampleUrl(o, v);
+    btn.disabled = true; btn.textContent = "Sending…";
+    pre.dataset.raw = ""; pre.textContent = "";
+    const t0 = performance.now();
+    try {
+      const res = await fetch(url, { method: o.method.toUpperCase(), headers, body: v.body != null ? JSON.stringify(v.body) : undefined });
+      const ct = res.headers.get("content-type") || "";
+      const cls = "p" + String(res.status)[0];
+      if (/event-stream/.test(ct) && res.body) {
+        show(res.status, "streaming…", cls);
+        const reader = res.body.getReader(), dec = new TextDecoder();
+        let text = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          text += dec.decode(value, { stream: true });
+          pre.textContent = text; pre.scrollTop = pre.scrollHeight;
+        }
+        pre.dataset.raw = text;
+        const last = text.trim().split(/\n\n/).pop() || "";
+        const data = (last.match(/^data: (.*)$/m) || [])[1];
+        try { capture(JSON.parse(data)); } catch (err) { /* not JSON */ }
+        show(res.status, `${Math.round(performance.now() - t0)} ms · stream complete`, cls);
+      } else {
+        const text = await res.text();
+        let shown = text, data = null;
+        try { data = JSON.parse(text); shown = JSON.stringify(data, null, 2); } catch (err) { /* not JSON */ }
+        pre.dataset.raw = shown;
+        pre.innerHTML = data ? hl(shown) : esc(shown);
+        show(res.status, `${res.statusText || ""} · ${Math.round(performance.now() - t0)} ms`, cls);
+        if (res.ok) capture(data);
+      }
+      keyNote(sec);
+    } catch (err) {
+      show("Network", "The browser could not reach the API.", "p0");
+      pre.innerHTML = esc(`${err.message}\n\nCheck that the server is up at ${currentServer()}.\nThe usual cause is CORS: the server must allow this site's origin.\nSet it in the server's environment and restart it:\n\n  AGENT_CORS_ALLOWED_ORIGINS=${location.origin}\n\nOr copy the cURL sample on the left card and run it in a terminal.`);
+    } finally {
+      btn.disabled = false; btn.textContent = "Send request";
+    }
+  }
+
+  // ---------------------------------------------------------------- nav: search, active item, mobile
+  const search = $("#search");
+  search.addEventListener("input", () => {
+    const q = search.value.trim().toLowerCase();
+    nav.querySelectorAll("a").forEach((a) => (a.hidden = q && !a.dataset.k.includes(q)));
+    nav.querySelectorAll("h4[data-group]").forEach((h) => {
+      h.hidden = q && !nav.querySelector(`a[data-group="${h.dataset.group}"]:not([hidden])`);
+    });
+  });
+  const links = {};
+  nav.querySelectorAll("a").forEach((a) => (links[a.getAttribute("href").slice(1)] = a));
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (!en.isIntersecting) return;
+      Object.values(links).forEach((a) => a.classList.remove("active"));
+      const a = links[en.target.id];
+      if (a) { a.classList.add("active"); if (a.scrollIntoViewIfNeeded) a.scrollIntoViewIfNeeded(false); }
+    });
+  }, { rootMargin: "-70px 0px -70% 0px" });
+  document.querySelectorAll("section.sec").forEach((s) => observer.observe(s));
+
+  const menuBtn = $("#menuBtn");
+  menuBtn.addEventListener("click", () => { const open = nav.classList.toggle("open"); menuBtn.setAttribute("aria-expanded", String(open)); });
+  nav.addEventListener("click", (e) => { if (e.target.closest("a")) { nav.classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false"); } });
+})();
+</script>
+</body>
+</html>

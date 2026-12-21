@@ -57,3 +57,6 @@ docs/notes.md
 examples/python/.venv/
 examples/python/packages/
 __pycache__/
+
+### Site (built by site/build.py) ###
+site/docs/openapi.js
