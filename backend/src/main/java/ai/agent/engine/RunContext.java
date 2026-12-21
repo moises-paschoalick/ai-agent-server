@@ -2,27 +2,23 @@ package ai.agent.engine;
 
 import ai.agent.llm.CancelSignal;
 
-import java.util.function.BooleanSupplier;
-
 /**
- * Execution context: run id (null in the sync contract), assistant id (null for the global sync
- * settings), cancellation flag and the tool rounds already spent on the current user input.
- * With a {@code listener}, model calls stream and their text goes to it as it arrives;
- * {@code streamCancel} stops such a stream when its reader is gone.
+ * Execution context: run id (null in a thread paused before playground runs existed), assistant id (null for the
+ * global sync settings), the signal that stops the execution and the tool rounds already spent on the current user
+ * input. With a {@code listener}, the text of the model goes to it as it arrives.
  */
-public record RunContext(String runId, String assistantId, BooleanSupplier cancelRequested, int initialRounds,
-                         StreamListener listener, CancelSignal streamCancel) {
+public record RunContext(String runId, String assistantId, CancelSignal cancel, int initialRounds, StreamListener listener) {
 
-    public RunContext {
-        streamCancel = streamCancel == null ? new CancelSignal() : streamCancel;
-    }
-
-    /** Without streaming. */
-    public RunContext(String runId, String assistantId, BooleanSupplier cancelRequested, int initialRounds) {
-        this(runId, assistantId, cancelRequested, initialRounds, null, null);
+    /** Nobody reads the text before the end. */
+    public RunContext(String runId, String assistantId, CancelSignal cancel, int initialRounds) {
+        this(runId, assistantId, cancel, initialRounds, null);
     }
 
     public static RunContext sync() {
-        return new RunContext(null, null, () -> false, 0);
+        return new RunContext(null, null, new CancelSignal(), 0);
+    }
+
+    public boolean cancelled() {
+        return cancel.isCancelled();
     }
 }

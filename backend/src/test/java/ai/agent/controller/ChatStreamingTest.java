@@ -219,7 +219,9 @@ class ChatStreamingTest {
         controller.chat(new ChatPromptRequest(threadId, "oi", null, true, null, null, null, null), response);
 
         org.awaitility.Awaitility.await().until(() -> streaming.cancelled() == 1);
-        assertThat(conversations.messages(threadId)).extracting(StoredMessage::content).containsExactly("oi");
+        // What the model had written is kept, marked as stopped
+        assertThat(conversations.messages(threadId)).extracting(StoredMessage::content).containsExactly("oi", "um dois ");
+        assertThat(conversations.messages(threadId).getLast().interrupted()).isTrue();
         model.enqueueText("de novo");
         assertThat(JsonPath.<String>read(chat("oi de novo", false).getResponse().getContentAsString(), "$.content")).isEqualTo("de novo");
         // The run of the message whose client left is cancelled; the next one completes

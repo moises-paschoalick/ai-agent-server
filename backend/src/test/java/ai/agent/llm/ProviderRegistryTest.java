@@ -87,7 +87,7 @@ class ProviderRegistryTest {
     void globalDiscoveryOffLeavesNoListers() {
         AgentLlmProperties base = properties("main:m", Map.of("main", active("fake")), Map.of());
         AgentLlmProperties off = new AgentLlmProperties(base.defaultModel(), base.temperature(), base.timeout(),
-                base.maxRetries(), base.providers(), base.aliases(),
+                base.maxRetries(), base.maxTokens(), base.providers(), base.aliases(),
                 new AgentLlmProperties.Discovery(false, Duration.ofHours(1), Duration.ofMinutes(1), Duration.ofSeconds(5)));
 
         assertThat(new ProviderRegistry(off, List.of(new LlmTestFixtures.RecordingFactory())).modelListers()).isEmpty();

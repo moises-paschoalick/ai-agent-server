@@ -66,8 +66,10 @@ Por isso o cliente deve olhar o status e o `Content-Type` antes de ler o stream.
 
 ## 4. Gravação e desconexão
 
-- Só a resposta completa é gravada na thread. Os pedaços não são gravados.
-- Se o cliente fecha a conexão no meio, o servidor cancela a geração no modelo, não grava a resposta incompleta e libera a thread para a próxima mensagem. A mensagem do usuário continua no histórico.
+- A resposta é gravada na thread de uma vez, no fim. Os pedaços não são gravados um a um.
+- **Parar:** `POST /threads/{id}/stop` para a resposta em andamento. O stream termina com um `message` normal, com o texto recebido até ali e `incomplete_reason` `run_cancelled`.
+- **Desconexão:** se o cliente fecha a conexão no meio, o servidor também para a geração, grava o texto recebido e libera a thread para a próxima mensagem.
+- Um texto interrompido aparece no histórico com `incomplete_reason` `run_cancelled`, mas não é enviado ao modelo nas mensagens seguintes.
 
 ## 5. Exemplos
 

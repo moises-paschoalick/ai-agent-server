@@ -69,6 +69,7 @@ agent.llm.providers.local.api-key=qualquer-valor
 - A lista de modelos é lida do `/v1/models` do servidor, então a descoberta pode ficar ligada.
 - No Docker, `localhost` é o próprio container: use o nome do servidor na rede, ou `host.docker.internal`.
 - **Tools** dependem do modelo e do servidor: o vLLM precisa do tool calling ligado na partida (`--enable-auto-tool-choice` e um `--tool-call-parser` do modelo), e modelos pequenos costumam chamar tools mal. Teste um assistant com tools antes de usá-lo num channel.
+- **Streaming** precisa funcionar, também com tools: nas conversas, o servidor sempre recebe a resposta do modelo em streaming, inclusive no `/v1` e nos canais, para que ela possa ser parada.
 - Esses modelos não têm preço por token, então o custo aparece como "no price".
 
 ## Escolhendo para uma empresa regulada

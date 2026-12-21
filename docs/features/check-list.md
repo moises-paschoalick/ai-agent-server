@@ -498,7 +498,7 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 | [19](../prds/19-export-and-migration.md) | Exportar e migrar a instalação, com os canais | `export-and-migration` | 💡 ideia registrada |
 | [20](../prds/20-postgres-connections.md) | Conexões Postgres mais fáceis de corrigir | `connection-fixes` | 💡 ideia registrada |
 | [21](../prds/21-flow-editor-without-channel.md) | Criar tools no editor sem precisar de um canal | `flow-editor-without-channel` | 💡 ideia registrada |
-| [22](../prds/22-stop-a-run.md) | Parar uma resposta em andamento, no playground e nos canais | `stop-run` | 💡 ideia registrada |
+| [22](../prds/22-stop-a-run.md) | Parar uma resposta em andamento, no playground e nos canais | `stop-run` | ✅ arquivada em 2026-12-19 |
 | [23](../prds/23-temperature-and-top-p.md) | Temperature e top P: avaliar, slider e limite | `sampling-controls` | 💡 ideia registrada |
 | [24](../prds/24-channels-polling.md) | Menos chamadas repetidas na tela Channels | `lighter-polling` | 💡 ideia registrada |
 | [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | ✅ arquivada em 2026-12-10 |
@@ -528,7 +528,7 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 ### Ordem para fechar a versão
 
 1. [ ] Conferir na tela e arquivar as 7 changes abertas: `table-viewer` (22/31), `flow-tool-sync` (12/17), `run-log` (4/6), `playground-runs` (13/14), `parallel-tool-calls` (10/11), `assistant-onboarding` (13/14) e `model-ranking` (11/12)
-2. [ ] PRD 22: parar uma resposta em andamento
+2. [x] PRD 22: parar uma resposta em andamento
 3. [ ] PRD 21: criar tools no editor sem precisar de um canal
 4. [ ] PRD 17, só o seletor de propriedades
 5. [ ] PRD 23: avaliação de temperature e top P, slider e limite

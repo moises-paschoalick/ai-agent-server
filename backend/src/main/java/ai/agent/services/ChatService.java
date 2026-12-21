@@ -18,7 +18,6 @@ import ai.agent.errors.ConflictException;
 import ai.agent.errors.NotFoundException;
 import ai.agent.llm.CallOptions;
 import ai.agent.llm.CancelSignal;
-import ai.agent.llm.StreamCancelledException;
 import ai.agent.errors.ValidationException;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.MessageImage;
@@ -211,16 +210,12 @@ public class ChatService {
             firstPiece.compareAndSet(0, System.nanoTime());
             stream.listener().onDelta(piece);
         };
+        CancelSignal cancel = run == null ? new CancelSignal() : playgroundRuns.cancelSignal(run);
         RunOutcome outcome;
-        try {
-            outcome = runner.run(conversationId, config, new RunContext(run == null ? null : run.id(), assistantId, () -> false,
-                    initialRounds, listener, stream == null ? null : stream.cancel()));
-        } catch (StreamCancelledException e) {
-            // the client of the stream left
-            if (run != null) {
-                playgroundRuns.finish(run, new RunOutcome.CancelledOutcome(null));
-            }
-            throw e;
+        // The client of the stream leaving stops the run, as Stop does
+        try (CancelSignal.Registration ignored = stream == null ? () -> { } : stream.gone().onCancel(cancel::cancel)) {
+            outcome = runner.run(conversationId, config, new RunContext(run == null ? null : run.id(), assistantId, cancel,
+                    initialRounds, listener));
         } catch (ApiException e) {
             if (run != null) {
                 playgroundRuns.fail(run, e.getCode(), e.getMessage());
@@ -245,9 +240,15 @@ public class ChatService {
                             message.images().stream().map(MediaResolver::historyUrl).toList());
             case RunOutcome.ToolCallsOutcome calls -> toolCallReply(calls.pending().getFirst());
             case RunOutcome.IncompleteOutcome incomplete ->
-                    ChatReply.MessageReply.of(incomplete.text(), metadata(latencyMs, ttftMs, incomplete.usage(), incomplete.model(), incomplete.costUsd()));
+                    ChatReply.MessageReply.incomplete(incomplete.text(),
+                            metadata(latencyMs, ttftMs, incomplete.usage(), incomplete.model(), incomplete.costUsd()),
+                            // The round limit answers with a notice, not with a cut text
+                            StoredMessage.MAX_TOKENS.equals(incomplete.reason()) ? incomplete.reason() : null);
             case RunOutcome.FailedOutcome failed -> throw LlmFailures.toApiException(failed);
-            case RunOutcome.CancelledOutcome cancelled -> throw new IllegalStateException("Sync chat cannot be cancelled");
+            case RunOutcome.CancelledOutcome cancelled ->
+                    ChatReply.MessageReply.incomplete(cancelled.text(),
+                            metadata(latencyMs, ttftMs, cancelled.usage(), cancelled.model(), cancelled.costUsd()),
+                            StoredMessage.RUN_CANCELLED);
         };
     }
 
@@ -262,8 +263,8 @@ public class ChatService {
         return tokens == null ? 0 : tokens;
     }
 
-    /** Where the text of a streamed answer goes, and the signal that its reader is gone. */
-    public record Stream(StreamListener listener, CancelSignal cancel) {}
+    /** Where the text of a streamed answer goes, and the signal that its reader is {@code gone}. */
+    public record Stream(StreamListener listener, CancelSignal gone) {}
 
     private static ChatReply.ToolCallReply toolCallReply(ToolCall call) {
         return ChatReply.ToolCallReply.of(call.name(), toolInput(call.argumentsJson()), call.id());

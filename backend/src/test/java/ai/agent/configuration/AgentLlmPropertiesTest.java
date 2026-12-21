@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AgentLlmPropertiesTest {
 
@@ -36,6 +37,19 @@ class AgentLlmPropertiesTest {
         assertThat(properties.providers().get("openrouter").timeout()).isEqualTo(Duration.ofSeconds(30));
         assertThat(properties.aliases().get("fast").model()).isEqualTo("openrouter:meta-llama/llama-3.3-70b-instruct:free");
         assertThat(properties.aliases().get("fast").temperature()).isEqualTo(0.2);
+    }
+
+    private static AgentLlmProperties withMaxTokens(String value) {
+        return new Binder(new MapConfigurationPropertySource(Map.of("agent.llm.default", "openai:m", "agent.llm.max-tokens", value)))
+                .bindOrCreate("agent.llm", AgentLlmProperties.class);
+    }
+
+    @Test
+    void theTokenLimitOfConversations() {
+        assertThat(new Binder(new MapConfigurationPropertySource(Map.of("agent.llm.default", "openai:m")))
+                .bindOrCreate("agent.llm", AgentLlmProperties.class).maxTokens()).isEqualTo(4096);
+        assertThat(withMaxTokens("0").maxTokens()).isZero();
+        assertThatThrownBy(() -> withMaxTokens("-1")).hasStackTraceContaining("AGENT_LLM_MAX_TOKENS");
     }
 
     @Test

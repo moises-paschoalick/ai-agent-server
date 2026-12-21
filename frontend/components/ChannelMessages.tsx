@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ExternalLink, FileText, Image, Mic, RotateCcw, XCircle } from 'lucide-react';
+import { ExternalLink, FileText, Image, Mic, RotateCcw, Square } from 'lucide-react';
 import { ChannelMessage } from '../types';
 import { Step, mediaLabel, stepsOf } from '../services/flow';
 import { mediaSrc } from '../services/mappers';
@@ -13,7 +13,8 @@ interface ChannelMessagesProps {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onLoadMore: () => void;
-  onCancel: (message: ChannelMessage) => void;
+  /** Ends when the server has answered, well or not. */
+  onCancel: (message: ChannelMessage) => Promise<void>;
   onRetry: (message: ChannelMessage) => void;
   onToolOutputs: (message: ChannelMessage, outputs: { tool_call_id: string; output: string }[]) => Promise<void>;
   onOpenThread: (threadId: string) => void;
@@ -69,6 +70,13 @@ const ToolOutputs: React.FC<{ message: ChannelMessage; onSubmit: ChannelMessages
 const ChannelMessages: React.FC<ChannelMessagesProps> = ({
   messages, hasMore, selectedId, onSelect, onLoadMore, onCancel, onRetry, onToolOutputs, onOpenThread,
 }) => {
+  const [stopping, setStopping] = useState<string | null>(null);
+  const stop = async (m: ChannelMessage) => {
+    setStopping(m.id);
+    await onCancel(m);
+    setStopping(null);
+  };
+
   if (messages.length === 0) {
     return <p className="p-6 text-sm text-gray-500">No messages yet. Activate the channel and write to the bot on Telegram.</p>;
   }
@@ -129,7 +137,11 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
                   ))}
                   <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
                     <div className="flex justify-end gap-1.5">
-                      {m.can_cancel && <button className={action} onClick={() => onCancel(m)}><XCircle className="w-3.5 h-3.5" />Cancel</button>}
+                      {(m.can_cancel || m.run.status === 'cancelling') && (
+                        <button className={`${action} disabled:opacity-60 whitespace-nowrap`} disabled={!m.can_cancel || stopping === m.id} onClick={() => stop(m)}>
+                          <Square className="w-3 h-3 fill-current text-red-400" />{!m.can_cancel || stopping === m.id ? 'Stopping…' : 'Stop'}
+                        </button>
+                      )}
                       {m.can_retry && <button className={action} onClick={() => onRetry(m)}><RotateCcw className="w-3.5 h-3.5" />Retry</button>}
                       {m.thread_id && (
                         <button className={action} onClick={() => onOpenThread(m.thread_id!)} title="Open the conversation in the chat">

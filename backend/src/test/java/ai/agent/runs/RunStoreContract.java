@@ -102,11 +102,15 @@ public abstract class RunStoreContract {
     }
 
     @Test
-    void cancelFlagPerRun() {
+    void cancelSignalPerRunUntilItEnds() {
         store.save(run("run_1", threadA, RunStatus.IN_PROGRESS));
-        store.cancelFlag("run_1").set(true);
+        store.cancelSignal("run_1").cancel();
+        store.save(run("run_1", threadA, RunStatus.CANCELLING));
 
-        assertThat(store.cancelFlag("run_1").get()).isTrue();
-        assertThat(store.cancelFlag("run_2").get()).isFalse();
+        assertThat(store.cancelSignal("run_1").isCancelled()).isTrue();
+        assertThat(store.cancelSignal("run_2").isCancelled()).isFalse();
+
+        store.save(run("run_1", threadA, RunStatus.CANCELLED));
+        assertThat(store.cancelSignal("run_1").isCancelled()).isFalse();
     }
 }

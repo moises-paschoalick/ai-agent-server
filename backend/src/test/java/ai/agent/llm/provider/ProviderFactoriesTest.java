@@ -69,7 +69,27 @@ class ProviderFactoriesTest {
         ChatRequestParameters params = new OpenAiCompatibleProviderFactory().create("openai", SETTINGS).parameters(ONE_TOOL);
         assertThat(params).isInstanceOf(OpenAiChatRequestParameters.class);
         assertThat(((OpenAiChatRequestParameters) params).parallelToolCalls()).isFalse();
-        assertCommon(params);
+        assertThat(params.temperature()).isEqualTo(0.7);
+        assertThat(params.topP()).isEqualTo(0.9);
+    }
+
+    @Test
+    void openAiAndAzureGetTheLimitInMaxCompletionTokens() {
+        for (String url : new String[]{null, "https://api.openai.com/v1", "https://eu.api.openai.com/v1", "https://acme.openai.azure.com/openai/v1"}) {
+            OpenAiChatRequestParameters params = openAiParameters(url);
+            assertThat(params.maxCompletionTokens()).as(url).isEqualTo(100);
+            assertThat(params.maxOutputTokens()).as(url).isNull();
+        }
+        for (String url : new String[]{"https://openrouter.ai/api/v1", "http://localhost:11434/v1", "https://notopenai.com/v1"}) {
+            OpenAiChatRequestParameters params = openAiParameters(url);
+            assertThat(params.maxOutputTokens()).as(url).isEqualTo(100);
+            assertThat(params.maxCompletionTokens()).as(url).isNull();
+        }
+    }
+
+    private static OpenAiChatRequestParameters openAiParameters(String url) {
+        return (OpenAiChatRequestParameters) new OpenAiCompatibleProviderFactory()
+                .create("o", new ProviderSettings("k", url, Duration.ofSeconds(5), 0, null)).parameters(ONE_TOOL);
     }
 
     @Test

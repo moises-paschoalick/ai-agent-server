@@ -70,7 +70,7 @@ public class ChannelService {
         JsonNode json = object(body);
         requireKey();
         Channel channel = withFields(new Channel(Ids.newId("chn_"), clock.instant().getEpochSecond(), null, 0, null, null, null, null,
-                DEFAULT_REFUSAL, DEFAULT_FAILURE, false, true, MediaSettings.NONE), json);
+                DEFAULT_REFUSAL, DEFAULT_FAILURE, false, true, MediaSettings.NONE, true), json);
         if (text(json, "bot_token") == null) {
             throw new ValidationException("bot_token is required", "bot_token");
         }
@@ -226,7 +226,8 @@ public class ChannelService {
         }
         return c.withMedia(media(json, c.media())).withTyping(flag(json, "typing", c.typing())).withName(name).withAssistantId(assistantId).withRequiredGroupId(group)
                 .withRefusalText(notice(json, "refusal_text", c.refusalText(), DEFAULT_REFUSAL))
-                .withFailureText(notice(json, "failure_text", c.failureText(), DEFAULT_FAILURE));
+                .withFailureText(notice(json, "failure_text", c.failureText(), DEFAULT_FAILURE))
+                .withSendFailureText(flag(json, "send_failure_text", c.sendFailureText()));
     }
 
     private MediaSettings media(JsonNode json, MediaSettings current) {

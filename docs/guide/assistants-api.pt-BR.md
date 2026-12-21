@@ -71,9 +71,9 @@ Uma run executa um assistant em uma thread, em segundo plano. `POST /runs` respo
 | --- | --- | --- |
 | `queued`, `in_progress` | esperando ou chamando o modelo | continua consultando |
 | `requires_action` | o modelo pediu tools do cliente; `required_action.submit_tool_outputs.tool_calls` lista todas (`function.arguments` é uma string JSON) | executa as tools, faz `POST .../submit_tool_outputs` e continua consultando |
-| `cancelling` | o cancelamento foi pedido enquanto o modelo respondia; a resposta é descartada | continua consultando |
+| `cancelling` | o cancelamento foi pedido enquanto o modelo respondia; o modelo para de escrever, e o texto até ali fica como uma mensagem `incomplete` | continua consultando |
 | `completed` | pronto; a resposta é a mensagem mais nova da thread (com `run_id` e `assistant_id`) | `GET .../messages?limit=1` |
-| `incomplete` | as rodadas de tools do servidor chegaram a `AGENT_MAX_TOOL_ROUNDS` (`incomplete_details.reason`) | |
+| `incomplete` | `incomplete_details.reason` diz o motivo: `max_tool_rounds` (`AGENT_MAX_TOOL_ROUNDS`) ou `max_completion_tokens` (a resposta chegou a `AGENT_LLM_MAX_TOKENS`) | |
 | `failed` | a chamada ao modelo falhou (`last_error.code`, por exemplo `rate_limit_exceeded`) | |
 | `cancelled`, `expired` | cancelada, ou parada em `requires_action` por mais tempo que `AGENT_RUN_EXPIRES` (padrão `600s`); as chamadas pendentes recebem `Tool call cancelled.` / `Tool call expired.` | |
 

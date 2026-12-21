@@ -10,6 +10,7 @@ import ThreadMenu from './components/ThreadMenu';
 import { useAssistants } from './hooks/useAssistants';
 import { AssistantConfig, CostTotals, Message, MessageRole, ModelInfo, Thread, ToolDefinition } from './types';
 import { ApiError, apiService, StreamError } from './services/api';
+import { stopAnswer } from './services/stopAnswer';
 import { applyDelta, failStream, finishStream, modelOptions, replyImages, toThreads, toTools, mergeHistory, toMessages } from './services/mappers';
 import { Attachment, ReadingModels, attachmentsBody, loadReadingModels, saveReadingModels, sentFiles, storedMessage } from './services/files';
 import { useVisiblePolling } from './hooks/useVisiblePolling';
@@ -72,6 +73,9 @@ const App: React.FC = () => {
     }
   });
   const streamAbort = useRef<AbortController | null>(null);
+  /** The thread of the answer being waited for (a new chat has no open thread when it is sent). */
+  const answeringThread = useRef<string | null>(null);
+  const [isStopping, setIsStopping] = useState(false);
 
   const toggleStreamResponses = (on: boolean) => {
     setStreamResponses(on);
@@ -89,10 +93,11 @@ const App: React.FC = () => {
     saveReadingModels(models);
   };
 
-  // Leaving the thread stops an answer still streaming; the backend then stops generating it
+  // Leaving the thread drops the answer it waits for; when it was streaming, the backend stops generating it
   const stopStream = () => {
     streamAbort.current?.abort();
     streamAbort.current = null;
+    setIsStopping(false);
   };
 
   // History View State
@@ -473,8 +478,9 @@ const App: React.FC = () => {
     try {
       // The selected assistant answers this message (null: the global settings)
       await answer(
+        threadId,
         (onDelta, signal) => apiService.sendMessageStream(threadId, prompt, assistants.selectedId, onDelta, signal, extra),
-        () => apiService.sendMessage(threadId, prompt, assistants.selectedId, extra),
+        (signal) => apiService.sendMessage(threadId, prompt, assistants.selectedId, extra, signal),
         'The request failed. Check the backend.');
       return userMessage.files ? await settleFiles(threadId, userMessage) : true;
     } finally {
@@ -497,27 +503,52 @@ const App: React.FC = () => {
     }
   };
 
+  /** The Stop button: the answer ends on the server and arrives as it was. */
+  const handleStop = async () => {
+    const waiting = streamAbort.current;
+    if (!waiting || !answeringThread.current || isStopping) return;
+    const threadId = answeringThread.current;
+    setIsStopping(true);
+    await stopAnswer({
+      stop: () => apiService.stopThread(threadId),
+      ended: () => streamAbort.current !== waiting,
+      abort: () => waiting.abort(),
+    });
+  };
+
   /**
    * Gets the answer streamed (text shown as it arrives) or whole, as the switch says. An error
    * after part of the text keeps that text and shows the error on the message itself.
    */
   const answer = async (
+    threadId: string,
     streamed: (onDelta: (text: string) => void, signal: AbortSignal) => Promise<any>,
-    whole: () => Promise<any>,
+    whole: (signal: AbortSignal) => Promise<any>,
     fallback: string,
   ) => {
+    const controller = new AbortController();
+    stopStream();
+    streamAbort.current = controller;
+    answeringThread.current = threadId;
+    setIsStopping(false);
+    const finished = () => {
+      if (streamAbort.current === controller) {
+        streamAbort.current = null;
+        setIsStopping(false);
+      }
+    };
     if (!streamResponses) {
       try {
-        handleApiResponse(await whole());
-      } catch (err) {
-        setError(errorMessage(err, fallback));
+        const reply = await whole(controller.signal);
+        if (!controller.signal.aborted) handleApiResponse(reply);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') setError(errorMessage(err, fallback));
+      } finally {
+        finished();
       }
       return;
     }
     const id = `assistant-${Date.now()}`;
-    const controller = new AbortController();
-    stopStream();
-    streamAbort.current = controller;
     setMessages(prev => [...prev, { id, role: MessageRole.ASSISTANT, content: '', timestamp: Date.now(), streaming: true }]);
     try {
       const reply = await streamed(text => setMessages(prev => applyDelta(prev, id, text)), controller.signal);
@@ -535,9 +566,7 @@ const App: React.FC = () => {
         setError(errorMessage(err, fallback));
       }
     } finally {
-      if (streamAbort.current === controller) {
-        streamAbort.current = null;
-      }
+      finished();
     }
   };
 
@@ -560,7 +589,8 @@ const App: React.FC = () => {
       const assistantMessage: Message = {
         id: `assistant-${Date.now()}`,
         role: MessageRole.ASSISTANT,
-        content: response.content || response.text || "No answer from the server.",
+        content: response.content || response.text || (response.incomplete_reason ? '' : "No answer from the server."),
+        incompleteReason: response.incomplete_reason ?? undefined,
         timestamp: Date.now(),
         metadata: response.metadata,
         images: replyImages(response)
@@ -590,8 +620,9 @@ const App: React.FC = () => {
 
     try {
       await answer(
+        currentThreadId,
         (onDelta, signal) => apiService.sendToolResultStream(currentThreadId, toolName, output, toolCallId, onDelta, signal),
-        () => apiService.sendToolResult(currentThreadId, toolName, output, toolCallId),
+        (signal) => apiService.sendToolResult(currentThreadId, toolName, output, toolCallId, signal),
         'Failed to send the tool result.');
     } finally {
       setIsLoading(false);
@@ -662,6 +693,9 @@ const App: React.FC = () => {
           }}
           onToolSubmit={handleToolSubmit}
           isLoading={isLoading}
+          isStopping={isStopping}
+          onStop={handleStop}
+          isVisible={view === 'chat'}
           currentThreadId={currentThreadId}
           isDebugMode={isDebugMode}
           onToggleDebug={() => setIsDebugMode(!isDebugMode)}

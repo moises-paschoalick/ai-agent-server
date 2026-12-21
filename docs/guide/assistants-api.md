@@ -71,9 +71,9 @@ A run executes an assistant on a thread in the background. `POST /runs` answers 
 | --- | --- | --- |
 | `queued`, `in_progress` | waiting or calling the model | keep polling |
 | `requires_action` | the model asked for client tools; `required_action.submit_tool_outputs.tool_calls` lists all of them (`function.arguments` is a JSON string) | run the tools, `POST .../submit_tool_outputs`, keep polling |
-| `cancelling` | cancel requested while the model was answering; the answer is discarded | keep polling |
+| `cancelling` | cancel requested while the model was answering; the model stops writing, and the text so far stays as an `incomplete` message | keep polling |
 | `completed` | done; the answer is the newest message of the thread (with `run_id` and `assistant_id`) | `GET .../messages?limit=1` |
-| `incomplete` | server-side tool rounds hit `AGENT_MAX_TOOL_ROUNDS` (`incomplete_details.reason`) | |
+| `incomplete` | `incomplete_details.reason` says why: `max_tool_rounds` (`AGENT_MAX_TOOL_ROUNDS`) or `max_completion_tokens` (the answer reached `AGENT_LLM_MAX_TOKENS`) | |
 | `failed` | the model call failed (`last_error.code`, e.g. `rate_limit_exceeded`) | |
 | `cancelled`, `expired` | cancelled, or left in `requires_action` longer than `AGENT_RUN_EXPIRES` (default `600s`); pending calls get `Tool call cancelled.` / `Tool call expired.` | |
 

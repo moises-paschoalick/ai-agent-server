@@ -24,7 +24,13 @@ public record StoredMessage(
         long createdAt,
         Map<String, String> metadata,
         List<MessageImage> images,
-        List<MessageFile> files) {
+        List<MessageFile> files,
+        String incompleteReason) {
+
+    /** {@link #incompleteReason} of an answer stopped before its end: shown, but never sent back to the model. */
+    public static final String RUN_CANCELLED = "run_cancelled";
+    /** {@link #incompleteReason} of an answer cut by the token limit. */
+    public static final String MAX_TOKENS = "max_completion_tokens";
 
     public enum Role { USER, ASSISTANT, TOOL }
 
@@ -64,7 +70,7 @@ public record StoredMessage(
 
     public static StoredMessage user(String threadId, String content, List<MessageImage> images, List<MessageFile> files) {
         return new StoredMessage(newId(), threadId, Role.USER, content == null ? "" : content, List.of(), null, null,
-                null, null, null, now(), Map.of(), images, files);
+                null, null, null, now(), Map.of(), images, files, null);
     }
 
     public static StoredMessage assistantText(String threadId, String content, String runId, String assistantId) {
@@ -74,13 +80,13 @@ public record StoredMessage(
     /** Assistant answer with the images internal tools generated for it. */
     public static StoredMessage assistantText(String threadId, String content, String runId, String assistantId,
                                               List<MessageImage> images) {
-        return new StoredMessage(newId(), threadId, Role.ASSISTANT, content, List.of(), null, null, null, runId, assistantId, now(), Map.of(), images, List.of());
+        return new StoredMessage(newId(), threadId, Role.ASSISTANT, content, List.of(), null, null, null, runId, assistantId, now(), Map.of(), images, List.of(), null);
     }
 
     public static StoredMessage assistantToolCalls(String threadId, String content, List<ToolCall> toolCalls,
                                                    String turnId, String runId, String assistantId) {
         return new StoredMessage(newId(), threadId, Role.ASSISTANT, content == null ? "" : content, toolCalls,
-                null, null, turnId, runId, assistantId, now(), Map.of(), List.of(), List.of());
+                null, null, turnId, runId, assistantId, now(), Map.of(), List.of(), List.of(), null);
     }
 
     public static StoredMessage toolResult(String threadId, ToolCall call, String result, String turnId, String runId) {
@@ -91,13 +97,30 @@ public record StoredMessage(
     public static StoredMessage toolResult(String threadId, ToolCall call, String result, String turnId, String runId,
                                            List<MessageImage> images) {
         return new StoredMessage(newId(), threadId, Role.TOOL, result, List.of(), call.id(), call.name(),
-                turnId, runId, null, now(), Map.of(), images, List.of());
+                turnId, runId, null, now(), Map.of(), images, List.of(), null);
     }
 
     /** Same message with the given metadata (used by /v1). */
     public StoredMessage withMetadata(Map<String, String> value) {
         return new StoredMessage(id, threadId, role, content, toolCalls, toolCallId, toolName, turnId, runId,
-                assistantId, createdAt, value, images, files);
+                assistantId, createdAt, value, images, files, incompleteReason);
+    }
+
+    /** Same message with other images. */
+    public StoredMessage withImages(List<MessageImage> value) {
+        return new StoredMessage(id, threadId, role, content, toolCalls, toolCallId, toolName, turnId, runId,
+                assistantId, createdAt, metadata, value, files, incompleteReason);
+    }
+
+    /** Same answer, marked as ended before its time: {@link #RUN_CANCELLED} or {@link #MAX_TOKENS}. */
+    public StoredMessage incomplete(String reason) {
+        return new StoredMessage(id, threadId, role, content, toolCalls, toolCallId, toolName, turnId, runId,
+                assistantId, createdAt, metadata, images, files, reason);
+    }
+
+    /** Stopped by the user or left by the client. */
+    public boolean interrupted() {
+        return RUN_CANCELLED.equals(incompleteReason);
     }
 
     private static String newId() {

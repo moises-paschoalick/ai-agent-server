@@ -12,7 +12,8 @@ import java.util.Map;
 /**
  * LLM providers, default model and aliases ({@code agent.llm.*}). A {@code default} that is empty or
  * names no model ({@code openai:}) becomes the recommended model of the first provider with a key ({@link RecommendedModels});
- * empty when none has one.
+ * empty when none has one. {@code maxTokens} limits each answer of a conversation; 0 turns the limit off, and
+ * the provider's own ({@link Provider#maxTokens}) is used.
  */
 @ConfigurationProperties(prefix = "agent.llm")
 public record AgentLlmProperties(
@@ -20,11 +21,18 @@ public record AgentLlmProperties(
         @DefaultValue("0.3") Double temperature,
         @DefaultValue("60s") Duration timeout,
         @DefaultValue("2") Integer maxRetries,
+        @DefaultValue("4096") Integer maxTokens,
         Map<String, Provider> providers,
         Map<String, Alias> aliases,
         Discovery discovery) {
 
+    static final int DEFAULT_MAX_TOKENS = 4096;
+
     public AgentLlmProperties {
+        maxTokens = maxTokens == null ? DEFAULT_MAX_TOKENS : maxTokens;
+        if (maxTokens < 0) {
+            throw new IllegalArgumentException("agent.llm.max-tokens (AGENT_LLM_MAX_TOKENS) must be 0 (no limit) or more, got " + maxTokens);
+        }
         providers = providers == null ? Map.of() : Map.copyOf(providers);
         aliases = aliases == null ? Map.of() : Map.copyOf(aliases);
         if (defaultModel == null || defaultModel.isBlank() || defaultModel.strip().endsWith(":")) {

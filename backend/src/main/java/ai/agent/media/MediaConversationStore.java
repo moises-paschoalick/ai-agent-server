@@ -47,8 +47,7 @@ public class MediaConversationStore implements ConversationStore {
             images.add(image.inMediaStore() ? image : MessageImage.stored(image.mimeType(),
                     media.save(threadId, MediaKind.IMAGE, image.mimeType(), Base64.getDecoder().decode(image.data())).id()));
         }
-        return new StoredMessage(m.id(), m.threadId(), m.role(), m.content(), m.toolCalls(), m.toolCallId(), m.toolName(),
-                m.turnId(), m.runId(), m.assistantId(), m.createdAt(), m.metadata(), List.copyOf(images), m.files());
+        return m.withImages(images);
     }
 
     @Override

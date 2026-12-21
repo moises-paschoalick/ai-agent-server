@@ -42,6 +42,8 @@ import {
   toTools,
   failStream,
   finishStream,
+  incompleteLabel,
+  toMessages,
   toggleSystemTool,
 } from './mappers';
 import { Message, MessageRole, Thread } from '../types';
@@ -461,6 +463,17 @@ describe('streamed answers', () => {
   it('the final message brings the generated images', () => {
     const after = finishStream([user, draft], 'a1', { type: 'message', content: 'Pronto.', images: ['/media/med_x'] });
     expect(after[1]).toMatchObject({ content: 'Pronto.', images: ['/api/media/med_x'] });
+  });
+
+  it('a stopped or cut answer is marked, also when the conversation is opened again', () => {
+    const stopped = finishStream([user, { ...draft, content: 'Era uma' }], 'a1', { type: 'message', content: 'Era uma', incomplete_reason: 'run_cancelled' });
+    expect(stopped[1]).toMatchObject({ content: 'Era uma', streaming: false, incompleteReason: 'run_cancelled' });
+    expect(finishStream([user, draft], 'a1', { type: 'message', content: '', incomplete_reason: 'run_cancelled' })).toHaveLength(2);
+    const [, cut, whole] = toMessages([{ role: 'user', content: 'oi' }, { role: 'assistant', content: 'Um', incomplete_reason: 'max_completion_tokens' },
+      { role: 'assistant', content: 'ok', incomplete_reason: null }]);
+    expect(incompleteLabel(cut.incompleteReason)).toContain('token limit');
+    expect(incompleteLabel('run_cancelled')).toBe('Stopped');
+    expect(incompleteLabel(whole.incompleteReason)).toBeNull();
   });
 
   it('a tool call drops the empty draft, or keeps the text that came before it', () => {

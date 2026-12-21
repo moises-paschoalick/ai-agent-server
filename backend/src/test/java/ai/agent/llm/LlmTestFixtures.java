@@ -31,7 +31,7 @@ final class LlmTestFixtures {
     static AgentLlmProperties properties(String defaultModel,
                                          Map<String, AgentLlmProperties.Provider> providers,
                                          Map<String, AgentLlmProperties.Alias> aliases) {
-        return new AgentLlmProperties(defaultModel, 0.3, Duration.ofSeconds(60), 2, providers, aliases, null);
+        return new AgentLlmProperties(defaultModel, 0.3, Duration.ofSeconds(60), 2, 4096, providers, aliases, null);
     }
 
     /** Factory of type "fake" whose providers record every request and requested model. */

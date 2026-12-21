@@ -36,7 +36,7 @@ public abstract class ChannelStoreContract {
 
     static Channel channel(String id, long botId) {
         return new Channel(id, 1, "Canal", botId, "bot" + botId, "cifrado", "asst_1", "-100", "recusa", "falha", false, true,
-                new MediaSettings("openai:a", "x:b", MediaSettings.AudioReply.ON_AUDIO, "openai:c", "nova", true, true));
+                new MediaSettings("openai:a", "x:b", MediaSettings.AudioReply.ON_AUDIO, "openai:c", "nova", true, true), false);
     }
 
     private ChannelMessage receive(String id, long updateId, String contact) {

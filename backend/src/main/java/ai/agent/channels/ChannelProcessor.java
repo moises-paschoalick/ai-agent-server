@@ -358,7 +358,7 @@ public class ChannelProcessor implements DisposableBean {
     private Run createRun(Channel channel, ChannelMessage m) {
         boolean stored = conversations.messages(m.threadId()).stream().anyMatch(s -> s.id().equals(m.userMessageId()));
         List<StoredMessage> text = stored ? List.of() : List.of(new StoredMessage(m.userMessageId(), m.threadId(), StoredMessage.Role.USER,
-                m.text(), List.of(), null, null, null, null, null, now(), Map.of(), List.of(), List.of()));
+                m.text(), List.of(), null, null, null, null, null, now(), Map.of(), List.of(), List.of(), null));
         return runs.create(m.threadId(), new RunRequest(channel.assistantId(), null, null, null, null, null, null, null, null,
                 Map.of(RUN_MESSAGE, m.id(), RUN_ATTEMPT, String.valueOf(m.attempt())), text, false));
     }
@@ -381,8 +381,12 @@ public class ChannelProcessor implements DisposableBean {
 
     /** 3. The answer of the run or, when there is none, a notice. */
     private void deliver(Channel channel, String token, ChannelMessage message) throws InterruptedException {
-        String answer = message.runStatus() == RunStatus.COMPLETED ? answer(message) : "";
+        String answer = answer(message);
         boolean notice = answer.isBlank();
+        if (notice && message.inbound() != Inbound.REJECTED && !channel.sendFailureText()) {
+            update(message, m -> m.withOutput(Output.NOTICE_SKIPPED).withOutputError(null).withFinishedAt(now()));
+            return;
+        }
         String text = !notice ? answer : message.inbound() == Inbound.REJECTED ? channel.refusalText() : channel.failureText();
         FormattedText formatted = notice ? FormattedText.plain(text) : FormattedText.ofMarkdown(text);
         List<FormattedText> parts = formatted.split(TelegramClient.MAX_TEXT);
@@ -470,10 +474,16 @@ public class ChannelProcessor implements DisposableBean {
         }
     }
 
+    /** What the assistant answered, even when cut by the token limit; "" when there is no answer, also when it was stopped. */
     private String answer(ChannelMessage m) {
+        if (m.runStatus() != RunStatus.COMPLETED && m.runStatus() != RunStatus.INCOMPLETE) {
+            return "";
+        }
         return conversations.messages(m.threadId()).stream()
                 .filter(s -> s.role() == StoredMessage.Role.ASSISTANT && s.visible() && m.runId().equals(s.runId()))
                 .reduce((first, last) -> last)
+                // An incomplete run without a cut answer stopped for another reason: its text is a notice, not an answer
+                .filter(s -> m.runStatus() == RunStatus.COMPLETED || StoredMessage.MAX_TOKENS.equals(s.incompleteReason()))
                 .map(StoredMessage::content).orElse("");
     }
 

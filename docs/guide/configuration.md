@@ -91,8 +91,9 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | --- | --- | --- |
 | `AGENT_LLM_DEFAULT` | the [recommended](#recommended-models) chat model of the first provider with a key | default model (`provider:model`) |
 | `AGENT_LLM_TEMPERATURE` | `0.3` | default temperature (call > alias > this) |
-| `AGENT_LLM_TIMEOUT` | `60s` | timeout per LLM call (overridable per provider) |
+| `AGENT_LLM_TIMEOUT` | `60s` | timeout per LLM call (overridable per provider); in a conversation, the longest wait for the next piece of the answer |
 | `AGENT_LLM_MAX_RETRIES` | `2` | client retries (overridable per provider) |
+| `AGENT_LLM_MAX_TOKENS` | `4096` | most tokens in each answer of a conversation (playground, `/v1` and channels), for every provider, Anthropic included; a cut answer ends the run as `incomplete` (`max_completion_tokens`). Reasoning counts too: raise it when a reasoning model gives cut or empty answers. `0` turns it off |
 | `AGENT_STORE` | `memory` | where data is kept: `memory` (conversations and runs in memory, assistants and tools in `AGENT_DATA_DIR`) or `postgres` (everything in PostgreSQL, see [Storage](#storage)) |
 | `DATABASE_URL` | (empty) | PostgreSQL for `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (as Railway gives it) or `jdbc:postgresql://...`; the password is never logged |
 | `AGENT_AUDIT_RETENTION` | `90d` | audit events older than this are deleted once a day |

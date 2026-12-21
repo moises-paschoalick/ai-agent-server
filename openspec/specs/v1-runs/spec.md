@@ -93,7 +93,7 @@ Quando o modelo pedir tools dinâmicas, a run SHALL ir para `requires_action` co
 - **THEN** a resposta é 400 com a mensagem `Runs in status "completed" do not accept tool outputs.`
 
 ### Requirement: Cancelamento
-`POST /v1/threads/{id}/runs/{run_id}/cancel` SHALL levar uma run `queued` ou `requires_action` direto a `cancelled` (com `cancelled_at`), e uma run `in_progress` a `cancelling` e depois a `cancelled` quando a execução terminar, descartando a resposta do modelo que chegar depois do pedido; tool calls pendentes recebem o resultado `Tool call cancelled.`. Run terminal → 400 `Cannot cancel run with status '<status>'.`
+`POST /v1/threads/{id}/runs/{run_id}/cancel` SHALL levar uma run `queued` ou `requires_action` direto a `cancelled` (com `cancelled_at`), e uma run `in_progress` a `cancelling` e depois a `cancelled`, interrompendo a geração do modelo; o texto recebido antes do pedido é gravado como mensagem incompleta, e o que chegar depois é descartado; tool calls pendentes recebem o resultado `Tool call cancelled.`. Run terminal → 400 `Cannot cancel run with status '<status>'.`
 
 #### Scenario: Cancelar em requires_action
 - **WHEN** o cliente cancela uma run em `requires_action`
@@ -102,6 +102,14 @@ Quando o modelo pedir tools dinâmicas, a run SHALL ir para `requires_action` co
 #### Scenario: Cancelar run terminal
 - **WHEN** o cliente cancela uma run `completed`
 - **THEN** a resposta é 400 com a mensagem `Cannot cancel run with status 'completed'.`
+
+#### Scenario: Cancelar durante a geração
+- **WHEN** o cliente cancela uma run `in_progress` enquanto o modelo gera uma resposta longa
+- **THEN** a resposta é 200 com `status` `cancelling`, e a run chega a `cancelled` em até 2 segundos, sem esperar o fim da geração
+
+#### Scenario: Cancelar uma run do playground
+- **WHEN** o cliente cancela uma run do playground enquanto o modelo gera a resposta
+- **THEN** a resposta é 200 sem esperar a geração, e a run chega a `cancelled`
 
 ### Requirement: Expiração
 Uma run em `requires_action` por mais de `agent.runs.expires-after` (padrão 10 minutos) SHALL ir para `expired`, e suas tool calls pendentes recebem o resultado `Tool call expired.`; `expires_at` informa quando isso acontecerá.
@@ -137,3 +145,10 @@ Além dos campos do objeto da run, a run SHALL trazer `max_prompt_tokens` e `max
 #### Scenario: Campos sem efeito
 - **WHEN** o cliente cria uma run
 - **THEN** a resposta tem `max_prompt_tokens` e `max_completion_tokens` `null`, `truncation_strategy` `{"type":"auto","last_messages":null}` e `response_format` `"auto"`
+
+### Requirement: Run cortada pelo limite de tokens
+Quando a resposta do modelo parar no limite de tokens, a run SHALL terminar em `incomplete` com `incomplete_details.reason` `max_completion_tokens`, e o texto recebido fica na thread com o `run_id` da run.
+
+#### Scenario: Limite de tokens
+- **WHEN** o modelo para por atingir o limite de tokens da resposta
+- **THEN** a run chega a `incomplete` com `incomplete_details.reason` `max_completion_tokens`, e a mensagem com o texto recebido tem o `run_id` da run

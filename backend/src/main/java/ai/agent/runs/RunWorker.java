@@ -1,5 +1,6 @@
 package ai.agent.runs;
 
+import ai.agent.llm.CancelSignal;
 import ai.agent.assistants.AssistantToolPolicy;
 import ai.agent.audit.AuditContext;
 import ai.agent.engine.AgentRunner;
@@ -18,7 +19,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Executes one step of a run on a virtual thread: takes the lock to move queued -> in_progress,
@@ -79,7 +79,7 @@ public class RunWorker {
         }
 
         long start = System.nanoTime();
-        AtomicBoolean cancel = runs.cancelFlag(runId);
+        CancelSignal cancel = runs.cancelSignal(runId);
         RunOutcome outcome;
         AssistantToolPolicy.ExecutionTools tools = toolPolicy.resolve(run.tools());
         try {
@@ -88,7 +88,7 @@ public class RunWorker {
                             new CallOptions(run.temperature(), run.topP(), null, Boolean.FALSE.equals(run.parallelToolCalls())),
                             tools.systemTools(),
                             tools.internalTools(), tools.flowTools()),
-                    new RunContext(run.id(), run.assistantId(), cancel::get,
+                    new RunContext(run.id(), run.assistantId(), cancel,
                             conversations.toolRoundsSinceLastUserMessage(threadId)));
         } catch (ApiException e) {
             outcome = new RunOutcome.FailedOutcome(e.getCode(), e.getMessage(), null);
@@ -100,7 +100,7 @@ public class RunWorker {
         long latencyMs = (System.nanoTime() - start) / 1_000_000;
 
         try {
-            locks.withLock(threadId, () -> apply(runId, threadId, result, cancel.get(), latencyMs));
+            locks.withLock(threadId, () -> apply(runId, threadId, result, cancel.isCancelled(), latencyMs));
         } catch (RuntimeException e) {
             log.error("Run {} could not store its outcome", runId, e);
             locks.withLock(threadId, () -> runs.find(runId)

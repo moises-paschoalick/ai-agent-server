@@ -82,7 +82,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 
 1. **Health and diagnostics**: Health check → Random joke (LLM check) → Joke on a topic (LLM check)
 2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
-3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Get media → List thread ids → List thread summaries → List playground messages → Delete thread
+3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → Delete thread
 4. **Tools catalog**: List tools → Generate tool with AI → Generate assistant with AI → Create tool → Get tool → Update tool
 5. **Models (/v1)**: List models (v1)
 6. **Assistants (/v1)**: Create assistant → List assistants → Get assistant → Update assistant
@@ -222,6 +222,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Chat (sync API) | `POST` | `/chat` | Send message (streaming) |
 | Chat (sync API) | `POST` | `/tools/result` | Send tool result |
 | Chat (sync API) | `GET` | `/threads/{conversationId}/history` | Thread history |
+| Chat (sync API) | `POST` | `/threads/{conversationId}/stop` | Stop answer |
 | Chat (sync API) | `GET` | `/media/{mediaId}` | Get media |
 | Chat (sync API) | `DELETE` | `/threads/{conversationId}` | Delete thread |
 | Settings | `GET` | `/models` | List models |
@@ -910,7 +911,48 @@ In Postman this request saves `{{media_id}}`.
 }
 ```
 
-### 8.9 Get media
+### 8.9 Stop answer
+
+`POST /threads/{conversationId}/stop` · requires `Authorization: Bearer`
+
+Stops the answer being given to a `/chat` or `/tools/result` of the conversation, without waiting for it: that request ends with 200 and the text written so far (`incomplete_reason` `run_cancelled`). With nothing to stop, `stopped` is `false`. Runs of `/v1` and of channels have their own cancel routes.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `conversationId` | `{{conversation_id}}` | Thread id of the sync API (POST /threads). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/stop" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "run_id": null,
+  "stopped": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No thread found with id 'thread_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 8.10 Get media
 
 `GET /media/{mediaId}` · requires `Authorization: Bearer`
 
@@ -946,7 +988,7 @@ The file's bytes, with `Content-Type` `image/png` (or the type of the stored fil
 }
 ```
 
-### 8.10 Delete thread
+### 8.11 Delete thread
 
 `DELETE /threads/{conversationId}` · requires `Authorization: Bearer`
 
@@ -3675,6 +3717,7 @@ Checks the token with Telegram and creates the channel, inactive. One bot belong
 | `refusal_text` | string |  | Sent to who is not in the required group. |
 | `typing` | boolean |  | Shows the bot typing while the assistant answers. Default true. |
 | `failure_text` | string |  | Sent when there is no answer (run failed, cancelled, expired...). |
+| `send_failure_text` | boolean |  | Whether the contact gets failure_text when there is no answer. Default true. |
 | `transcription_model` | string, nullable |  | Turns received audio into text, as `openai:model` (only the `openai` provider). null ignores audio. |
 | `image_model` | string, nullable |  | Turns received images into text, as `provider:model`; it must read images. null ignores images. |
 | `audio_reply` | string |  | When the answer also goes as a voice message: never (default), only to who sent audio, or always. The text is always sent. One of: `never`, `on_audio`, `always`. |
@@ -3719,6 +3762,7 @@ In Postman this request saves `{{channel_id}}`.
   "required_group_id": null,
   "refusal_text": "You do not have access to this service.",
   "failure_text": "Sorry, I could not answer now. Please try again.",
+  "send_failure_text": true,
   "typing": true,
   "transcription_model": "openai:gpt-4o-mini-transcribe",
   "image_model": null,
@@ -3792,6 +3836,7 @@ curl -X GET "$BASE_URL/channels" \
     "required_group_id": null,
     "refusal_text": "You do not have access to this service.",
     "failure_text": "Sorry, I could not answer now. Please try again.",
+    "send_failure_text": true,
     "typing": true,
     "transcription_model": "openai:gpt-4o-mini-transcribe",
     "image_model": null,
@@ -3849,6 +3894,7 @@ curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
   "required_group_id": null,
   "refusal_text": "You do not have access to this service.",
   "failure_text": "Sorry, I could not answer now. Please try again.",
+  "send_failure_text": true,
   "typing": true,
   "transcription_model": "openai:gpt-4o-mini-transcribe",
   "image_model": null,
@@ -3899,6 +3945,7 @@ Changes only the fields sent. The token can only be changed while the channel is
 | `refusal_text` | string |  | Sent to who is not in the required group. |
 | `typing` | boolean |  | Shows the bot typing while the assistant answers. Default true. |
 | `failure_text` | string |  | Sent when there is no answer (run failed, cancelled, expired...). |
+| `send_failure_text` | boolean |  | Whether the contact gets failure_text when there is no answer. Default true. |
 | `transcription_model` | string, nullable |  | Turns received audio into text, as `openai:model` (only the `openai` provider). null ignores audio. |
 | `image_model` | string, nullable |  | Turns received images into text, as `provider:model`; it must read images. null ignores images. |
 | `audio_reply` | string |  | When the answer also goes as a voice message: never (default), only to who sent audio, or always. The text is always sent. One of: `never`, `on_audio`, `always`. |
@@ -3939,6 +3986,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
   "required_group_id": null,
   "refusal_text": "You do not have access to this service.",
   "failure_text": "Sorry, I could not answer now. Please try again.",
+  "send_failure_text": true,
   "typing": true,
   "transcription_model": "openai:gpt-4o-mini-transcribe",
   "image_model": null,
@@ -4027,6 +4075,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/activate" \
   "required_group_id": null,
   "refusal_text": "You do not have access to this service.",
   "failure_text": "Sorry, I could not answer now. Please try again.",
+  "send_failure_text": true,
   "typing": true,
   "transcription_model": "openai:gpt-4o-mini-transcribe",
   "image_model": null,
@@ -4456,6 +4505,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/deactivate" \
   "required_group_id": null,
   "refusal_text": "You do not have access to this service.",
   "failure_text": "Sorry, I could not answer now. Please try again.",
+  "send_failure_text": true,
   "typing": true,
   "transcription_model": "openai:gpt-4o-mini-transcribe",
   "image_model": null,
