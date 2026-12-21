@@ -146,6 +146,8 @@ curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thre
 
 Todas as rotas exigem `Authorization: Bearer <chave>`, com uma chave listada em `AGENT_API_KEYS` (separadas por vírgula e independentes das chaves dos provedores de LLM) ou a chave do playground. Só `GET /health` e o preflight de CORS (`OPTIONS`) são abertos.
 
+- **`AGENT_CORS_ALLOWED_ORIGINS`:** páginas de outras origens que podem chamar a API pelo navegador, como uma referência da API com console **Try it** (separadas por vírgula; aceita padrões: `https://voce.github.io,http://localhost:*`). Vazia por padrão: aí o navegador recusa outras origens, e o playground (mesma origem) e os programas fora do navegador continuam funcionando. A chave continua indo em `Authorization`; o CORS só deixa o navegador enviá-la.
+
 - **`AGENT_API_KEYS`:** as chaves dos seus próprios programas. Qualquer texto aleatório de pelo menos 24 caracteres serve (o servidor não sobe com uma menor); `openssl rand -hex 24` é uma forma de criar uma.
 - **Chave do playground:** a que o proxy do playground envia. É `AGENT_API_KEY` ou, sem ela, uma chave que o backend gera uma vez em `playground.key`, no diretório de dados (`AGENT_PLAYGROUND_KEY_FILE` muda o arquivo), e o proxy lê. O servidor de desenvolvimento só a lê para um backend na mesma máquina, em `backend/data/` (uma IDE que roda o backend a partir da raiz do repositório grava em `data/`: defina `AGENT_PLAYGROUND_KEY_FILE` para os dois, ou `AGENT_API_KEY`). Front e backend em serviços separados, sem disco em comum, precisam de `AGENT_API_KEY` com o mesmo valor nos dois.
 
