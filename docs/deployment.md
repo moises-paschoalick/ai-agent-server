@@ -81,7 +81,7 @@ With `AGENT_STORE=postgres` and `DATABASE_URL`, **everything** goes to PostgreSQ
 
 `DATABASE_URL` takes `postgresql://user:password@host:port/db` or `jdbc:postgresql://...`. Query parameters pass through to the JDBC driver, e.g. `?sslmode=require` for managed databases. The password is never logged.
 
-**Moving from `/data` to PostgreSQL:** on the first start against an empty database, `assistants.json` and `tools.json` from `AGENT_DATA_DIR` are imported with the same ids, so the `assistant_id` in existing clients keeps working. Keep the `/data` volume mounted on that first start. After that, `/data` is no longer used.
+**Moving from `/data` to PostgreSQL:** on the first start against an empty database, `assistants.json`, `tools.json`, the flows, their connections and the provider keys saved in the playground from `AGENT_DATA_DIR` are imported with the same ids, so the `assistant_id` in existing clients keeps working. Keep the `/data` volume mounted on that first start. The secrets and the provider keys come over still encrypted: keep the same secrets key (`secrets.key` in `/data`, or `AGENT_SECRETS_KEY`). After that, `/data` is no longer used.
 
 ### PostgreSQL next to the container
 
