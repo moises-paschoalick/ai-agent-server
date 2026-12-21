@@ -119,6 +119,15 @@ public abstract class ConversationStoreContract {
     }
 
     @Test
+    void theReasonOfAnIncompleteAnswerIsKept() {
+        String id = store.create();
+        store.append(id, StoredMessage.assistantText(id, "Era uma", null, null).incomplete(StoredMessage.RUN_CANCELLED));
+        store.append(id, StoredMessage.assistantText(id, "inteira", null, null));
+
+        assertThat(reopen().messages(id)).extracting(StoredMessage::incompleteReason).containsExactly("run_cancelled", null);
+    }
+
+    @Test
     void manyMessagesInTheSameSecondKeepTheirOrder() {
         String id = store.create();
         for (int i = 0; i < 30; i++) {

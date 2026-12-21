@@ -1557,6 +1557,99 @@
           ]
         },
         {
+          "id": "a7cdae10-de6a-5815-9c8a-e3fac705e934",
+          "name": "Stop answer",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/threads/{{conversation_id}}/stop",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "threads",
+                "{{conversation_id}}",
+                "stop"
+              ]
+            },
+            "description": "Stops the answer being given to a `/chat` or `/tools/result` of the conversation, without waiting for it: that request ends with 200 and the text written so far (`incomplete_reason` `run_cancelled`). With nothing to stop, `stopped` is `false`. Runs of `/v1` and of channels have their own cancel routes."
+          },
+          "response": [
+            {
+              "id": "d9390c9a-abcf-525b-9ea5-454b4db085cb",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/threads/{{conversation_id}}/stop",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "threads",
+                    "{{conversation_id}}",
+                    "stop"
+                  ]
+                },
+                "description": "Stops the answer being given to a `/chat` or `/tools/result` of the conversation, without waiting for it: that request ends with 200 and the text written so far (`incomplete_reason` `run_cancelled`). With nothing to stop, `stopped` is `false`. Runs of `/v1` and of channels have their own cancel routes."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"run_id\": null,\n  \"stopped\": false\n}"
+            },
+            {
+              "id": "5e1a570a-206d-5eb9-bde2-08d7774768d1",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/threads/{{conversation_id}}/stop",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "threads",
+                    "{{conversation_id}}",
+                    "stop"
+                  ]
+                },
+                "description": "Stops the answer being given to a `/chat` or `/tools/result` of the conversation, without waiting for it: that request ends with 200 and the text written so far (`incomplete_reason` `run_cancelled`). With nothing to stop, `stopped` is `false`. Runs of `/v1` and of channels have their own cancel routes."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No thread found with id 'thread_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "id": "f557984d-6b22-5e8c-854a-e0eec8edabdb",
           "name": "Get media",
           "request": {
@@ -7114,7 +7207,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": false,\n  \"connection\": {\n    \"status\": \"inactive\",\n    \"error\": null\n  }\n}"
+              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": false,\n  \"connection\": {\n    \"status\": \"inactive\",\n    \"error\": null\n  }\n}"
             },
             {
               "id": "43c757ed-3c5e-5cfb-a032-40c2ed763446",
@@ -7259,7 +7352,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "[\n  {\n    \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n    \"object\": \"channel\",\n    \"type\": \"telegram\",\n    \"created_at\": 1794524506,\n    \"name\": \"Support\",\n    \"bot\": {\n      \"id\": 123456789,\n      \"username\": \"example_support_bot\"\n    },\n    \"bot_token_set\": true,\n    \"bot_token_hint\": \"123456…WXYZ\",\n    \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n    \"required_group_id\": null,\n    \"refusal_text\": \"You do not have access to this service.\",\n    \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n    \"typing\": true,\n    \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n    \"image_model\": null,\n    \"audio_reply\": \"never\",\n    \"speech_model\": null,\n    \"speech_voice\": null,\n    \"read_pdf\": false,\n    \"keep_files\": false,\n    \"active\": true,\n    \"connection\": {\n      \"status\": \"connected\",\n      \"error\": null\n    }\n  }\n]"
+              "body": "[\n  {\n    \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n    \"object\": \"channel\",\n    \"type\": \"telegram\",\n    \"created_at\": 1794524506,\n    \"name\": \"Support\",\n    \"bot\": {\n      \"id\": 123456789,\n      \"username\": \"example_support_bot\"\n    },\n    \"bot_token_set\": true,\n    \"bot_token_hint\": \"123456…WXYZ\",\n    \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n    \"required_group_id\": null,\n    \"refusal_text\": \"You do not have access to this service.\",\n    \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n    \"send_failure_text\": true,\n    \"typing\": true,\n    \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n    \"image_model\": null,\n    \"audio_reply\": \"never\",\n    \"speech_model\": null,\n    \"speech_voice\": null,\n    \"read_pdf\": false,\n    \"keep_files\": false,\n    \"active\": true,\n    \"connection\": {\n      \"status\": \"connected\",\n      \"error\": null\n    }\n  }\n]"
             }
           ],
           "event": [
@@ -7320,7 +7413,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connected\",\n    \"error\": null\n  }\n}"
+              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connected\",\n    \"error\": null\n  }\n}"
             },
             {
               "id": "581c160a-4074-568b-abdc-b4a7afca8e34",
@@ -7438,7 +7531,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connected\",\n    \"error\": null\n  }\n}"
+              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connected\",\n    \"error\": null\n  }\n}"
             },
             {
               "id": "25b3295c-5ac7-51a0-82b0-38b67cfeae31",
@@ -7615,7 +7708,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connecting\",\n    \"error\": null\n  }\n}"
+              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connecting\",\n    \"error\": null\n  }\n}"
             },
             {
               "id": "3c4e2f1e-b991-5fd0-bc05-bbdc2fa9967e",
@@ -8417,7 +8510,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": false,\n  \"connection\": {\n    \"status\": \"inactive\",\n    \"error\": null\n  }\n}"
+              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": false,\n  \"connection\": {\n    \"status\": \"inactive\",\n    \"error\": null\n  }\n}"
             },
             {
               "id": "10b48639-632f-5e92-83ce-f078f748750a",

@@ -66,7 +66,7 @@ async function readJson<T>(response: Response): Promise<T> {
   return json as T;
 }
 
-async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+async function request<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   return readJson<T>(await send(path, init));
 }
 
@@ -122,18 +122,26 @@ export const apiService = {
   getThreadSummaries: () => request<any[]>('/threads/summaries'),
 
   getThreadHistory: (threadId: string) =>
-    request<{ role: string; content: string; images?: string[]; files?: MessageFile[] }[]>(`/threads/${encodeURIComponent(threadId)}/history`),
+    request<{ role: string; content: string; images?: string[]; files?: MessageFile[]; incomplete_reason?: string | null }[]>(`/threads/${encodeURIComponent(threadId)}/history`),
+
+  /** Stops the answer being given in the thread; the request that asked for it ends with the text so far. */
+  stopThread: (threadId: string) =>
+    request<{ run_id: string | null; stopped: boolean }>(`/threads/${encodeURIComponent(threadId)}/stop`, { method: 'POST' }),
+
+  cancelRun: (threadId: string, runId: string) =>
+    request<{ status: string }>(`/v1/threads/${encodeURIComponent(threadId)}/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' }),
 
   deleteThread: (threadId: string) =>
     request<{ message: string }>(`/threads/${encodeURIComponent(threadId)}`, { method: 'DELETE' }),
 
   /** With an assistant, this message runs with its model, prompt and tools (as a /v1 run); the thread belongs to none. */
-  sendMessage: (conversation_id: string, prompt: string, assistantId?: string | null, extra: Record<string, unknown> = {}) =>
-    request<any>('/chat', { method: 'POST', body: chatBody(conversation_id, prompt, assistantId, extra) }),
+  sendMessage: (conversation_id: string, prompt: string, assistantId?: string | null, extra: Record<string, unknown> = {}, signal?: AbortSignal) =>
+    request<any>('/chat', { method: 'POST', body: chatBody(conversation_id, prompt, assistantId, extra), signal }),
 
-  sendToolResult: (conversation_id: string, tool_name: string, tool_output: string, tool_call_id?: string) =>
+  sendToolResult: (conversation_id: string, tool_name: string, tool_output: string, tool_call_id?: string, signal?: AbortSignal) =>
     request<any>('/tools/result', {
       method: 'POST',
+      signal,
       body: { conversation_id, tool_name, tool_output, ...(tool_call_id ? { tool_call_id } : {}) },
     }),
 

@@ -3,6 +3,7 @@ package ai.agent.llm;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -43,8 +44,18 @@ public abstract class CachingLlmProvider implements LlmProvider {
         return streamingModels.computeIfAbsent(modelName, this::buildStreamingModel);
     }
 
+    @Override
+    public int maxRetries() {
+        return settings.maxRetries() == null ? 0 : settings.maxRetries();
+    }
+
+    @Override
+    public Duration timeout() {
+        return settings.timeout();
+    }
+
     protected abstract ChatModel buildModel(String modelName);
 
-    /** Streaming clients have no retries: a retry after the first piece would repeat text already sent. */
+    /** Streaming clients have no retries of their own: {@link LlmGateway} repeats a call that failed before its first piece. */
     protected abstract StreamingChatModel buildStreamingModel(String modelName);
 }

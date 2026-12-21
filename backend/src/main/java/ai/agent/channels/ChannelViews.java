@@ -16,14 +16,15 @@ final class ChannelViews {
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record ChannelView(String id, String object, String type, long createdAt, String name, BotView bot, boolean botTokenSet, String botTokenHint,
-                       String assistantId, String requiredGroupId, String refusalText, String failureText, boolean typing,
+                       String assistantId, String requiredGroupId, String refusalText, String failureText,
+                       boolean sendFailureText, boolean typing,
                        String transcriptionModel, String imageModel, String audioReply, String speechModel, String speechVoice,
                        boolean readPdf, boolean keepFiles,
                        boolean active, StepView connection) {
 
         static ChannelView of(Channel c, String tokenHint, ChannelConnections.State state) {
             return new ChannelView(c.id(), "channel", "telegram", c.createdAt(), c.name(), new BotView(c.botId(), c.botUsername()), true, tokenHint,
-                    c.assistantId(), c.requiredGroupId(), c.refusalText(), c.failureText(), c.typing(),
+                    c.assistantId(), c.requiredGroupId(), c.refusalText(), c.failureText(), c.sendFailureText(), c.typing(),
                     c.media().transcriptionModel(), c.media().imageModel(), c.media().audioReply().json(), c.media().speechModel(),
                     c.media().speechVoice(), c.media().readPdf(), c.media().keepFiles(), c.active(),
                     new StepView(state.status().json(), state.error()));

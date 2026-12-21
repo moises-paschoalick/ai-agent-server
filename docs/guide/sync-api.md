@@ -15,6 +15,7 @@ Full reference with request and response examples: [`docs/collection/`](../colle
 | `GET` | `/threads` | list conversation ids |
 | `GET` | `/threads/summaries` | every conversation, latest activity first: `conversation_id`, `created_at`, `assistant_id` (the last assistant that answered), `title` (first user message, 80 chars), `message_count`, `last_activity_at`, `contact` (the Telegram contact using it now: `channel_id`, `id`, `name`; or null) |
 | `GET` | `/threads/{id}/history` | messages of a conversation (404 if unknown) |
+| `POST` | `/threads/{id}/stop` | stop the answer being given in the conversation (see [Stopping an answer](#stopping-an-answer)) |
 | `DELETE` | `/threads/{id}` | delete → `{"message":"Thread deleted"}` (404 if unknown) |
 | `POST` | `/chat` | `{"conversation_id","prompt","assistant_id"?,"images"?,"files"?}` ([files](#files-in-the-chat)) → `message` or `tool_call` (see below); 404 if the conversation or the assistant does not exist; 429/502/504 on LLM errors |
 | `POST` | `/tools/result` | `{"conversation_id","tool_name","tool_output","tool_call_id"?}` → next `tool_call` or the resumed answer |
@@ -73,10 +74,19 @@ curl -N -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/chat -H "C
 
 - **Errors before the first event** are the usual JSON with its HTTP status: invalid body (400), unknown thread or assistant (404), active run (400), and also a model error before any text (429, 502, 504). Nothing is sent until the first event.
 - **Errors after it** are an `error` event, `{"code","message"}` with the codes above (`timeout`, `rate_limit_exceeded`, `server_error`), and the stream ends.
-- Only the complete answer is saved. A client that disconnects stops the generation, frees the thread for the next message, and leaves no answer saved.
+- A client that disconnects stops the generation and frees the thread for the next message; the text so far is saved as a stopped answer (see [below](#stopping-an-answer)).
 - Behind a proxy, turn off response buffering for these routes; the server sends `X-Accel-Buffering: no` and `Cache-Control: no-cache`, and the frontend's nginx is already set up.
 - `/v1` runs do not stream (see below).
 - Client examples (curl, JavaScript with `fetch`, Python) and the details: [`docs/streaming-sse.md`](../streaming-sse.md).
+
+### Stopping an answer
+
+`POST /threads/{id}/stop` stops the answer being given to a `/chat` or `/tools/result`, with or without streaming. It answers at once with `{"run_id","stopped"}`; `stopped` is `false` when there was nothing to stop.
+
+- **The stopped request** ends with 200 and a `message`: the text written so far in `content` and `incomplete_reason` `run_cancelled`.
+- **The text** stays in the history with the same `incomplete_reason`, but the model does not get it in the next messages. A client that closes a stream has the same effect.
+- **Token limit:** an answer that reaches `AGENT_LLM_MAX_TOKENS` ends with `incomplete_reason` `max_completion_tokens`.
+- **Costs:** the provider does not report the tokens of a stopped call, so Costs shows less than was spent.
 
 Client tool cycle:
 

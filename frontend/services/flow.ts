@@ -22,7 +22,7 @@ export type StepNode = Node<
 
 const OK = ['accepted', 'completed', 'sent', 'connected'];
 const ACTIVE = ['queued', 'reading', 'in_progress', 'requires_action', 'cancelling', 'sending', 'connecting'];
-const ERROR = ['failed', 'rejected', 'cancelled', 'expired', 'incomplete', 'notice_sent', 'error'];
+const ERROR = ['failed', 'rejected', 'cancelled', 'expired', 'incomplete', 'notice_sent', 'notice_skipped', 'error'];
 
 export function toneOf(status: string | null): Tone {
   if (!status) return 'idle';
@@ -104,7 +104,7 @@ export function toFlow(channel: Channel, assistantName: string | null, message: 
         'One thread per contact',
         ...(flowCount === null ? [] : [flowsLine(flowCount)]),
       ]), position: { x: 320, y: -14 } },
-      node('output', 2, '3. Output', [ANSWERS[channel.audio_reply], `Without one: "${channel.failure_text}"`]),
+      node('output', 2, '3. Output', [ANSWERS[channel.audio_reply], channel.send_failure_text ? `Without one: "${channel.failure_text}"` : 'Without one: sends nothing']),
     ],
     edges: [
       edge('message', 'run', reachedRun, reachedRun && toneOf(steps!.run.status) === 'active'),
@@ -133,6 +133,7 @@ export function channelBody(form: ChannelForm): Record<string, unknown> {
     required_group_id: form.groupId.trim() || null,
     refusal_text: form.refusalText,
     failure_text: form.failureText,
+    send_failure_text: form.sendFailureText,
     typing: form.typing,
     transcription_model: form.transcriptionModel?.trim() || null,
     image_model: form.imageModel || null,
@@ -151,6 +152,7 @@ export interface ChannelForm {
   groupId: string;
   refusalText: string;
   failureText: string;
+  sendFailureText: boolean;
   typing: boolean;
   /** null: off. Empty: on, with the model still to be chosen. */
   transcriptionModel: string | null;
@@ -189,6 +191,7 @@ export function toChannelForm(channel: Channel | null, assistantId: string | nul
     groupId: channel?.required_group_id ?? '',
     refusalText: channel?.refusal_text ?? '',
     failureText: channel?.failure_text ?? '',
+    sendFailureText: channel?.send_failure_text ?? true,
     typing: channel?.typing ?? true,
     transcriptionModel: channel?.transcription_model ?? null,
     imageModel: channel?.image_model ?? null,

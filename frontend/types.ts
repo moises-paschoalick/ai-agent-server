@@ -44,6 +44,8 @@ export interface Message {
   streaming?: boolean;
   /** The answer failed after part of it was shown; the text so far is kept. */
   error?: string;
+  /** Why the answer is not whole: stopped (run_cancelled) or cut by the token limit (max_completion_tokens). */
+  incompleteReason?: string;
 }
 
 /** A sync thread as summarized by GET /threads/summaries; times in ms. */
@@ -175,6 +177,8 @@ export interface Channel {
   required_group_id: string | null;
   refusal_text: string;
   failure_text: string;
+  /** Whether the contact gets failure_text when there is no answer. */
+  send_failure_text: boolean;
   /** Shows the bot typing while the assistant answers. */
   typing: boolean;
   /** "provider:model" that reads each kind of message; null ignores it. */

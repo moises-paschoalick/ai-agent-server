@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Paperclip, Wrench } from 'lucide-react';
-import { AssistantSummary } from '../types';
-import { apiService } from '../services/api';
+import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Paperclip, Square, Wrench } from 'lucide-react';
+import { AssistantSummary, PlaygroundMessage } from '../types';
+import { ApiError, apiService } from '../services/api';
 import { LoadedPlayground, appendPlayground, attachments, refreshPlayground, toolsLabel } from '../services/playground';
+import { incompleteLabel } from '../services/mappers';
 import { useVisiblePolling } from '../hooks/useVisiblePolling';
 import StatusBadge from './StatusBadge';
 import RunLog from './RunLog';
@@ -46,6 +47,23 @@ const PlaygroundMessages: React.FC<PlaygroundMessagesProps> = ({ assistants, onO
     setList(EMPTY);
     setLoaded(false);
     setOpenId(null);
+  };
+
+  /** Runs asked to stop; the button stays off until the state changes. */
+  const [stopping, setStopping] = useState<Set<string>>(new Set());
+  const stop = async (m: PlaygroundMessage) => {
+    setStopping((prev) => new Set(prev).add(m.run_id));
+    try {
+      await apiService.cancelRun(m.thread_id, m.run_id);
+    } catch (err) {
+      // 400: it ended meanwhile, and the list says how
+      if (!(err instanceof ApiError && err.status === 400)) {
+        setError(err instanceof Error ? err.message : 'Failed to stop the run.');
+        setStopping((prev) => new Set([...prev].filter((id) => id !== m.run_id)));
+        return;
+      }
+    }
+    refresh();
   };
 
   const loadMore = async () => {
@@ -113,6 +131,7 @@ const PlaygroundMessages: React.FC<PlaygroundMessagesProps> = ({ assistants, onO
                     ) : m.answer ? (
                       <p className={`text-xs text-gray-400 break-words ${open ? '' : 'line-clamp-1'}`}>{m.answer}</p>
                     ) : null}
+                    {incompleteLabel(m.incomplete_reason ?? undefined) && <p className="text-xs text-amber-400">{incompleteLabel(m.incomplete_reason ?? undefined)}</p>}
                   </div>
                   <div className="w-64 shrink-0 space-y-1.5 text-right">
                     <span className="block text-xs text-gray-300 truncate">{assistantName(m.assistant_id)}</span>
@@ -120,6 +139,14 @@ const PlaygroundMessages: React.FC<PlaygroundMessagesProps> = ({ assistants, onO
                     <span className="flex items-center justify-end gap-1.5">
                       {m.model && <span className="text-[11px] font-mono text-gray-500 truncate max-w-[9rem]" title={m.model}>{m.model}</span>}
                       <StatusBadge status={m.status} />
+                      {['in_progress', 'requires_action'].includes(m.status) && (
+                        // The row opens the log with a click, Enter or space: not from here
+                        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                          <button className={`${action} disabled:opacity-60`} disabled={stopping.has(m.run_id)} onClick={() => stop(m)}>
+                            <Square className="w-3 h-3 fill-current text-red-400" />{stopping.has(m.run_id) ? 'Stopping…' : 'Stop'}
+                          </button>
+                        </span>
+                      )}
                     </span>
                     <span className="flex flex-wrap justify-end gap-1">
                       {m.tools.names.map((name) => (

@@ -1,5 +1,6 @@
 package ai.agent.persistence;
 
+import ai.agent.llm.CancelSignal;
 import ai.agent.runs.Run;
 import ai.agent.runs.RunStatus;
 import ai.agent.runs.RunStore;
@@ -11,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Runs in the {@code runs} table, one row per run replaced on every transition. Cancellation flags
@@ -21,7 +21,7 @@ public class PostgresRunStore implements RunStore {
 
     private final JdbcClient jdbc;
     private final Clock clock;
-    private final Map<String, AtomicBoolean> cancelFlags = new ConcurrentHashMap<>();
+    private final Map<String, CancelSignal> cancelSignals = new ConcurrentHashMap<>();
 
     public PostgresRunStore(PostgresDatabase database, Clock clock) {
         this.jdbc = database.jdbc();
@@ -37,6 +37,9 @@ public class PostgresRunStore implements RunStore {
                 .params(run.id(), run.threadId(), run.status().name(), run.createdAt(), clock.instant().getEpochSecond(),
                         Json.write(run))
                 .update();
+        if (run.status().isTerminal()) {
+            cancelSignals.remove(run.id());
+        }
     }
 
     @Override
@@ -83,7 +86,7 @@ public class PostgresRunStore implements RunStore {
     }
 
     @Override
-    public AtomicBoolean cancelFlag(String runId) {
-        return cancelFlags.computeIfAbsent(runId, id -> new AtomicBoolean());
+    public CancelSignal cancelSignal(String runId) {
+        return cancelSignals.computeIfAbsent(runId, id -> new CancelSignal());
     }
 }
