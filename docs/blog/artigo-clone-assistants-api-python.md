@@ -58,6 +58,30 @@ pip show openai
 
 A versão utilizada neste teste foi `3.74.1`.
 
+### Versões testadas e cópia local
+
+O exemplo funciona com duas versões do SDK:
+
+  Versão      Observação
+  ----------- ---------------------------------------------------------
+  `3.74.1`    a mais recente testada que ainda traz a Assistants API
+  `1.102.0`   versão anterior, guardada em `examples/python/packages/`
+
+Como a Assistants API está depreciada, versões futuras do SDK podem
+removê-la, e versões antigas podem sair do PyPI. Por isso a `1.102.0` e
+suas dependências ficam copiadas como wheels em `packages/` (Python 3.10,
+Linux x86_64). Para instalar sem acessar o PyPI:
+
+``` bash
+pip install --no-index --find-links packages openai==1.102.0
+```
+
+A pasta `packages/` não é versionada no git; gere a sua cópia com:
+
+``` bash
+pip download openai==1.102.0 -d packages
+```
+
 Para registrar a dependência, crie um arquivo `requirements.txt`:
 
 ``` text
