@@ -34,7 +34,7 @@ Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same 
 
 ## Authentication
 
-Every route except `GET /health` needs an API key (one of the server's `AGENT_API_KEYS`):
+Every route except `GET /health` needs an API key: one of the server's `AGENT_API_KEYS`, or the playground's own key, which the playground shows under **Configuration → API key**:
 
 ```
 Authorization: Bearer <your-api-key>
@@ -851,6 +851,12 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
                  "tools": {"count": 1, "failed": 0, "names": ["get_order"]},
                  "answer": "Order A1002 was shipped yesterday."}]}),
                         e400(err("No playground run found with id 'run_x'.", "invalid_request"))]),
+        dict(id="getPlaygroundKey", name="Get the playground key", method="GET", path="/playground/api-key",
+             desc="The key the playground's proxy adds to its calls, shown in the playground under Configuration → API key "
+                  "to be copied into curl, scripts and this page. Answered only to a request that carries that same key "
+                  "(the proxy); a key of `AGENT_API_KEYS` gets 404. `Cache-Control: no-store`.",
+             responses=[ok(obj({"key": STR}, ["key"]), {"key": "pg_6dX0...Qk3"}),
+                        e404x(err("Only the playground reads its key.", "not_found"))]),
         dict(id="chatStream", name="Send message (streaming)", method="POST", path="/chat",
              desc="Same as above with `\"stream\": true`: the answer is `text/event-stream`. Each `delta` event "
                   "carries a piece of text; the stream ends with exactly one `message`, `tool_call` or `error` "
@@ -1564,7 +1570,7 @@ POSTMAN_ORDER = [
     ("Health and diagnostics", ["health", "jokeGet", "jokePost"]),
     ("Settings", ["listModels", "listAudioModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
     ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "stopThread", "getMedia",
-                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "deleteSyncThread"]),
+                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "getPlaygroundKey", "deleteSyncThread"]),
     ("Tools catalog", ["listTools", "generateTool", "generateAssistant", "createTool", "getTool", "updateTool"]),
     ("Models (/v1)", ["listModelsV1"]),
     ("Assistants (/v1)", ["createAssistant", "listAssistants", "getAssistant", "updateAssistant"]),

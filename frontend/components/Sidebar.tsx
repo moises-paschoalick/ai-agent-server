@@ -5,6 +5,7 @@ import { FlowToolInfo } from '../services/flows';
 import JsonEditor from './JsonEditor';
 import Modal from './Modal';
 import ToolGenerator from './ToolGenerator';
+import ApiKeyPanel from './ApiKeyPanel';
 import ModelSelect from './ModelSelect';
 import { ReadingModels } from '../services/files';
 import { audioOptions } from '../services/flow';
@@ -404,6 +405,8 @@ const Sidebar: React.FC<SidebarProps> = ({
             ))}
           </div>
         </section>
+
+        <ApiKeyPanel />
 
         {/* Tool Modal */}
         <Modal

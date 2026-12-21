@@ -32,6 +32,8 @@ public class ApiKeys {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final List<byte[]> keys;
+    /** The playground key, or null; also in {@link #keys}. */
+    private final byte[] playground;
 
     /** Only the keys of external clients, without a playground key. */
     public ApiKeys(String configured) {
@@ -55,8 +57,9 @@ public class ApiKeys {
             requireLength(clients.get(i), "AGENT_API_KEYS (key " + (i + 1) + " of " + clients.size() + ")");
         }
         List<byte[]> all = new ArrayList<>(clients.stream().map(k -> k.getBytes(StandardCharsets.UTF_8)).toList());
-        if (playground != null) {
-            all.add(playground.getBytes(StandardCharsets.UTF_8));
+        this.playground = playground == null ? null : playground.getBytes(StandardCharsets.UTF_8);
+        if (this.playground != null) {
+            all.add(this.playground);
         }
         this.keys = List.copyOf(all);
         if (keys.isEmpty()) {
@@ -115,6 +118,12 @@ public class ApiKeys {
             match |= MessageDigest.isEqual(key, bytes);
         }
         return match;
+    }
+
+    /** Whether the key is the playground key: the one the front's proxy adds to every /api call. */
+    public boolean isPlayground(String candidate) {
+        return playground != null && candidate != null
+                && MessageDigest.isEqual(playground, candidate.getBytes(StandardCharsets.UTF_8));
     }
 
     /** First 5 characters + "***" + last 3; only "***" for keys of 8 characters or fewer. */

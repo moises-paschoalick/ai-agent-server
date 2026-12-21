@@ -82,7 +82,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 
 1. **Health and diagnostics**: Health check → Random joke (LLM check) → Joke on a topic (LLM check)
 2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
-3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → Delete thread
+3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → Get the playground key → Delete thread
 4. **Tools catalog**: List tools → Generate tool with AI → Generate assistant with AI → Create tool → Get tool → Update tool
 5. **Models (/v1)**: List models (v1)
 6. **Assistants (/v1)**: Create assistant → List assistants → Get assistant → Update assistant
@@ -171,7 +171,7 @@ Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same 
 
 ### 5.1 Authentication
 
-Every route except `GET /health` needs an API key (one of the server's `AGENT_API_KEYS`):
+Every route except `GET /health` needs an API key: one of the server's `AGENT_API_KEYS`, or the playground's own key, which the playground shows under **Configuration → API key**:
 
 ```
 Authorization: Bearer <your-api-key>
@@ -219,6 +219,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Chat (sync API) | `GET` | `/threads/summaries` | List thread summaries |
 | Chat (sync API) | `POST` | `/chat` | Send message |
 | Chat (sync API) | `GET` | `/playground/messages` | List playground messages |
+| Chat (sync API) | `GET` | `/playground/api-key` | Get the playground key |
 | Chat (sync API) | `POST` | `/chat` | Send message (streaming) |
 | Chat (sync API) | `POST` | `/tools/result` | Send tool result |
 | Chat (sync API) | `GET` | `/threads/{conversationId}/history` | Thread history |
@@ -724,7 +725,41 @@ curl -X GET "$BASE_URL/playground/messages?limit=50" \
 }
 ```
 
-### 8.6 Send message (streaming)
+### 8.6 Get the playground key
+
+`GET /playground/api-key` · requires `Authorization: Bearer`
+
+The key the playground's proxy adds to its calls, shown in the playground under Configuration → API key to be copied into curl, scripts and this page. Answered only to a request that carries that same key (the proxy); a key of `AGENT_API_KEYS` gets 404. `Cache-Control: no-store`.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/playground/api-key" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "key": "pg_6dX0...Qk3"
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "Only the playground reads its key.",
+    "code": "not_found"
+  }
+}
+```
+
+### 8.7 Send message (streaming)
 
 `POST /chat` · requires `Authorization: Bearer`
 
@@ -776,7 +811,7 @@ event: message
 data: {"type":"message","content":"Hi, how are you?","metadata":{"latency_ms":1083,"ttft_ms":1004,"total_tokens":851,"model":"gpt-5.4-mini-2026-03-17"}}
 ```
 
-### 8.7 Send tool result
+### 8.8 Send tool result
 
 `POST /tools/result` · requires `Authorization: Bearer`
 
@@ -856,7 +891,7 @@ curl -X POST "$BASE_URL/tools/result" \
 }
 ```
 
-### 8.8 Thread history
+### 8.9 Thread history
 
 `GET /threads/{conversationId}/history` · requires `Authorization: Bearer`
 
@@ -911,7 +946,7 @@ In Postman this request saves `{{media_id}}`.
 }
 ```
 
-### 8.9 Stop answer
+### 8.10 Stop answer
 
 `POST /threads/{conversationId}/stop` · requires `Authorization: Bearer`
 
@@ -952,7 +987,7 @@ curl -X POST "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/stop" \
 }
 ```
 
-### 8.10 Get media
+### 8.11 Get media
 
 `GET /media/{mediaId}` · requires `Authorization: Bearer`
 
@@ -988,7 +1023,7 @@ The file's bytes, with `Content-Type` `image/png` (or the type of the stored fil
 }
 ```
 
-### 8.11 Delete thread
+### 8.12 Delete thread
 
 `DELETE /threads/{conversationId}` · requires `Authorization: Bearer`
 

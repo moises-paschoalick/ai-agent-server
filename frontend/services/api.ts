@@ -1,5 +1,6 @@
 // Every call goes to /api on this origin; the proxy (Vite in dev, nginx in the container)
-// forwards it to the backend and adds the API key, which never reaches the browser.
+// forwards it to the backend and adds the playground key. The browser only sees that key when
+// the settings show it to be copied (getPlaygroundKey).
 import { readSse } from './sse';
 import type {
   AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, FlowConnection, FlowConnectionTest,
@@ -265,6 +266,9 @@ export const apiService = {
     if (before) query.set('before', before);
     return request<PlaygroundMessagePage>(`/playground/messages?${query}`);
   },
+
+  /** The key the proxy adds, to call the API from curl, scripts and the API docs. */
+  getPlaygroundKey: () => request<{ key: string }>('/playground/api-key'),
 
   listChannelMessages: (id: string, after?: string) =>
     request<ChannelMessagePage>(
