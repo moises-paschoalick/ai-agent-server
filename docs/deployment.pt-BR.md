@@ -128,7 +128,7 @@ O banco não tem porta publicada: só o container na mesma rede o acessa.
 
 ### Seu próprio servidor PostgreSQL
 
-O Agent Server precisa de um banco só dele. Ele usa apenas o schema `public` desse banco, então não mexe em nenhum outro banco do servidor. Como superusuário no seu servidor:
+O mais simples é um banco só dele: o Agent Server usa o schema `public` desse banco e não mexe em nenhum outro banco do servidor. Para dividir um banco com outros sistemas, dê a ele um schema: veja [Um banco compartilhado](#um-banco-compartilhado-um-schema-para-o-agent-server). Como superusuário no seu servidor:
 
 ```sql
 CREATE USER agent WITH PASSWORD '<senha forte>';
@@ -147,6 +147,31 @@ Depois, inicie o container com:
 - **Rede:** o container precisa alcançar a porta do servidor. Mantenha o banco privado, porque ele guarda conversas e prompts.
 - **Permissões:** ser dono do banco basta, já que o Flyway cria e altera as tabelas na subida.
 - **Banco fora do ar:** o servidor não sobe; se ele já estiver rodando, as rotas que precisam do banco respondem 503, e `GET /health` continua no ar.
+
+### Um banco compartilhado: um schema para o Agent Server
+
+Para manter um banco só, como o da empresa, o Agent Server ganha um schema próprio. Ele não cria o schema: o DBA cria, uma vez, e depois não é preciso superusuário nem extensão.
+
+```sql
+CREATE ROLE agent_user LOGIN PASSWORD '<senha forte>';
+CREATE SCHEMA agent AUTHORIZATION agent_user;
+```
+
+Depois, aponte o `DATABASE_URL` para o schema com `currentSchema`:
+
+```bash
+-e AGENT_STORE=postgres \
+-e DATABASE_URL='postgresql://agent_user:<senha>@db.example.com:5432/empresa?currentSchema=agent&sslmode=require' \
+-e AGENT_SECRETS_KEY='<32 bytes em base64: openssl rand -base64 32>'
+```
+
+- **Todas as tabelas vão para `agent`**, inclusive o histórico do Flyway (`agent.flyway_schema_history`). Os outros schemas não são lidos nem alterados, então as tabelas da empresa podem ter os mesmos nomes das do Agent Server (`messages`, `tools`, `runs`...).
+- **Sem `currentSchema`** o servidor não sobe: o Flyway encontra as tabelas da empresa no `public` e para com `Found non-empty schema(s) "public" but no schema history table`, antes de criar qualquer coisa.
+- **Um schema que não existe** também impede a subida, com `permission denied for database`: o Flyway tenta criá-lo e o usuário não pode.
+- **O `agent_user` não precisa de permissão no `public`** nem em outro schema.
+- **`AGENT_SECRETS_KEY`:** os dados ficam no banco, mas a chave que cifra os tokens dos bots, os segredos das conexões dos fluxos e as chaves de provedor salvas no playground é um arquivo do container (`secrets.key`). Defina-a, para que um container novo continue lendo esses dados. Defina também `AGENT_API_KEY` quando o playground rodar como outro serviço.
+
+Testado com o PostgreSQL 16: uma tabela da empresa `public.messages` ficou intacta enquanto as 15 tabelas do Agent Server foram criadas em `agent`.
 
 ---
 

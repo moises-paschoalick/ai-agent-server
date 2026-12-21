@@ -126,7 +126,7 @@ The database has no published port: only the container on the same network reach
 
 ### Your own PostgreSQL server
 
-Agent Server needs a database of its own. It only uses the `public` schema of that database, so it doesn't touch any other database on the server. As a superuser on your server:
+The simplest is a database of its own: Agent Server then uses its `public` schema and touches no other database on the server. To share one database with other systems, give it a schema instead: see [A shared database](#a-shared-database-one-schema-for-agent-server). As a superuser on your server:
 
 ```sql
 CREATE USER agent WITH PASSWORD '<strong password>';
@@ -145,6 +145,31 @@ Then start the container with:
 - **Network:** the container must reach the server's port. Keep the database private, because it holds conversations and prompts.
 - **Permissions:** the owner of the database is enough, since Flyway creates and changes the tables at startup.
 - **Database down:** the server does not start; while running, routes that need it answer 503 and `GET /health` stays up.
+
+### A shared database: one schema for Agent Server
+
+To keep one database, such as the company's, Agent Server gets a schema of its own. It does not create the schema: the DBA does, once, and no superuser or extension is needed afterwards.
+
+```sql
+CREATE ROLE agent_user LOGIN PASSWORD '<strong password>';
+CREATE SCHEMA agent AUTHORIZATION agent_user;
+```
+
+Then point `DATABASE_URL` at the schema with `currentSchema`:
+
+```bash
+-e AGENT_STORE=postgres \
+-e DATABASE_URL='postgresql://agent_user:<password>@db.example.com:5432/company?currentSchema=agent&sslmode=require' \
+-e AGENT_SECRETS_KEY='<32 bytes in base64: openssl rand -base64 32>'
+```
+
+- **Every table goes to `agent`**, the Flyway history included (`agent.flyway_schema_history`). The other schemas are not read nor changed, so the company's tables can have the same names as Agent Server's (`messages`, `tools`, `runs`...).
+- **Without `currentSchema`** the server does not start: Flyway finds the company's tables in `public` and stops with `Found non-empty schema(s) "public" but no schema history table`, before creating anything.
+- **A schema that does not exist** also stops the start, with `permission denied for database`: Flyway tries to create it and the user may not.
+- **`agent_user` needs no rights on `public`** nor on any other schema.
+- **`AGENT_SECRETS_KEY`:** the data is in the database, but the key that encrypts the bot tokens, the flow connection secrets and the provider keys saved in the playground is a file in the container (`secrets.key`). Set it, so a new container still reads them. Set `AGENT_API_KEY` too when the playground runs as another service.
+
+Tested with PostgreSQL 16: a company table `public.messages` stayed untouched while the 15 tables of Agent Server were created in `agent`.
 
 ---
 
