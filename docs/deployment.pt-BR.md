@@ -38,8 +38,8 @@ O playground fica em `http://localhost:8080`, e a API, no mesmo endereço.
 
 | Caminho | Vai para | Autenticação |
 | --- | --- | --- |
-| `/` (páginas) | playground | basic auth, quando `FRONTEND_USER` e `FRONTEND_PASSWORD` estão definidas |
-| `/api/*` | backend, chamado pelo playground | basic auth; o nginx acrescenta a chave do playground |
+| `/` (páginas) | playground | página de login, quando `FRONTEND_USER` e `FRONTEND_PASSWORD` estão definidas |
+| `/api/*` | backend, chamado pelo playground | sessão do login; o nginx acrescenta a chave do playground |
 | `/v1/*` | backend (API compatível com a OpenAI) | o `Authorization: Bearer <chave>` do cliente |
 | qualquer pedido com `Authorization: Bearer ...` (`/chat`, `/tools`, `/audit/events`...) | backend, sem alteração | a chave do cliente |
 | `/health` | backend | aberta |
@@ -57,7 +57,7 @@ Todas as variáveis do backend que estão no [guia de configuração](guide/conf
 | `BACKEND_PORT` | `8081` | porta interna do backend; mude só se ela coincidir com `PORT` |
 | `AGENT_API_KEYS` | (vazio) | chaves dos **clientes externos** (SDK, n8n, Node-RED), separadas por vírgula; texto aleatório de pelo menos 24 caracteres (`openssl rand -hex 24`). O playground não precisa de uma |
 | `AGENT_API_KEY` | gerada a cada subida | chave que o proxy do playground usa; é acrescentada automaticamente às chaves aceitas e nunca sai do container |
-| `FRONTEND_USER` / `FRONTEND_PASSWORD` | (vazio) | basic auth no playground. **Defina as duas antes de expor o container**: quem abre o playground pode ler, alterar e apagar todos os assistants |
+| `FRONTEND_USER` / `FRONTEND_PASSWORD` | (vazio) | página de login do playground. **Defina as duas antes de expor o container**: quem abre o playground pode ler, alterar e apagar todos os assistants |
 | `AGENT_DATA_DIR` | `/data` | onde `assistants.json`, `tools.json`, `channels.json` e a `secrets.key` gerada são salvos. Faça backup da pasta inteira: a chave vai junto dos tokens cifrados dos bots |
 | `AGENT_SECRETS_KEY` | gerada em `/data/secrets.key` com o primeiro canal | chave dos tokens dos bots do Telegram. Defina-a (com o conteúdo de `secrets.key`) quando `/data` não persiste, ou para mantê-la fora dos backups |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=60` | opções da JVM; o resto da memória fica para o nginx e o sistema operacional |
@@ -170,7 +170,7 @@ Um template da Railway com dois serviços dá uma instalação funcionando em um
 | --- | --- | --- |
 | `OPENAI_API_KEY` | pedida no deploy | ou a chave de outro provedor (`OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`...) com `AGENT_LLM_DEFAULT` |
 | `AGENT_LLM_DEFAULT` | `openai:gpt-5.4-mini` | modelo padrão, `provedor:modelo` |
-| `FRONTEND_USER` | `admin` | autenticação básica no playground |
+| `FRONTEND_USER` | `admin` | usuário da página de login do playground |
 | `FRONTEND_PASSWORD` | `${{secret(24)}}` | gerada; aparece nas variáveis do serviço |
 | `AGENT_API_KEYS` | `${{secret(48)}}` | chave dos programas que chamam a API (SDK, n8n, Node-RED) |
 | `AGENT_STORE` | `postgres` | |

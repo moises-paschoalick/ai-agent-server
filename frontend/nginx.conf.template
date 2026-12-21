@@ -4,17 +4,20 @@ server {
     listen ${PORT};
     server_name _;
 
-    # Basic auth when FRONTEND_USER and FRONTEND_PASSWORD are set (written by 15-basic-auth.sh)
-    include /etc/nginx/auth.conf;
+    # Login page when FRONTEND_USER and FRONTEND_PASSWORD are set (written by 15-login.sh): each page and /api
+    # call first asks the backend whether the session cookie is valid; without it, pages go to /login.html
+    include /etc/nginx/login.conf;
+    # Redirects keep the browser's host and port (behind Docker or a platform, nginx's own port differs)
+    absolute_redirect off;
 
     # The container's own DNS servers (Docker, Railway...), asked again when an answer is older than this
     resolver ${NGINX_LOCAL_RESOLVERS} valid=5s;
 
     root /usr/share/nginx/html;
 
-    # Container healthcheck: always open, even with basic auth on; tells nothing about the backend
+    # Container healthcheck: always open, even with the login on; tells nothing about the backend
     location = /healthz {
-        auth_basic off;
+        auth_request off;
         access_log off;
         default_type text/plain;
         return 200 "ok";
@@ -24,7 +27,48 @@ server {
         try_files $uri /index.html;
     }
 
+    # The login page and the call that signs in stay open
+    location = /login.html {
+        auth_request off;
+    }
+
+    location = /api/playground/login {
+        auth_request off;
+        set $backend ${BACKEND_URL};
+        proxy_pass $backend/playground/login;
+        proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+        # The browser's Origin is this proxy's own address; the backend's CORS list is for other sites
+        proxy_set_header Origin "";
+        proxy_set_header X-Login-Required "1";
+        proxy_set_header Host $proxy_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # Asked by auth_request: 200 with a valid session, 401 without
+    location = /_session {
+        internal;
+        set $backend ${BACKEND_URL};
+        proxy_pass $backend/playground/session;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+        proxy_set_header Origin "";
+        proxy_set_header X-Login-Required "1";
+        proxy_set_header Host $proxy_host;
+    }
+
+    location @login {
+        return 302 /login.html;
+    }
+
+    location @login_api {
+        default_type application/json;
+        return 401 '{"error":{"message":"Sign in to the playground.","code":"login_required"}}';
+    }
+
     location /api/ {
+        # Without a session, /api answers 401 in JSON instead of the redirect of the pages
+        error_page 401 = @login_api;
         # In a variable, the address is resolved while running, so a recreated backend is found at its new IP.
         # nginx then no longer replaces the /api/ prefix, so the rewrite does. BACKEND_URL must have no path.
         set $backend ${BACKEND_URL};
@@ -32,8 +76,10 @@ server {
         proxy_pass $backend;
         # A /chat message with 4 images of 5 MB is about 27 MB in base64 (the nginx default is 1 MB)
         client_max_body_size 30m;
-        # Replaces whatever the browser sent, including its basic auth credentials
+        # Replaces whatever the browser sent
         proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+        # The browser's Origin is this proxy's own address; the backend's CORS list is for other sites
+        proxy_set_header Origin "";
         proxy_set_header Host $proxy_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         # Streamed answers (text/event-stream) must reach the browser piece by piece: no buffering,

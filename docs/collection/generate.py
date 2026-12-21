@@ -269,6 +269,12 @@ SCHEMAS = {
                           "message_count": INT, "last_activity_at": INT,
                           "contact": {"anyOf": [obj({"channel_id": STR, "id": STR, "name": STR}), {"type": "null"}],
                                       "description": "The channel contact talking in the thread now; null when none."}}),
+    "ProviderKey": obj({
+        "id": STR,
+        "source": {"type": "string", "enum": ["env", "stored", "none"],
+                   "description": "env: an environment variable (read only here); stored: saved from the playground, encrypted; none: no key."},
+        "masked_key": {"type": ["string", "null"], "description": "First 7 and last 4 characters; null without a key."},
+    }, ["id", "source", "masked_key"]),
     "PlaygroundMessage": obj({
         "run_id": STR, "thread_id": STR, "assistant_id": NSTR,
         "status": {**STR, "description": "Status of the run, as in `/v1` runs."},
@@ -728,6 +734,7 @@ PATH_VARS = {
     "connectionId": ("flow_connection_id", "Flow connection id (fconn_...)."),
     "schema": ("db_schema", "Schema name, as the catalog has it (e.g. public)."),
     "table": ("db_table", "Table or view name, as the catalog has it (case matters)."),
+    "providerId": ("provider_id", "LLM provider id: openai, anthropic, openrouter, gemini or xai."),
     "mediaId": ("media_id", "Media id (med_...), the last segment of a `/media/{id}` path of the history."),
 }
 PAGINATION = [
@@ -857,6 +864,48 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
                   "(the proxy); a key of `AGENT_API_KEYS` gets 404. `Cache-Control: no-store`.",
              responses=[ok(obj({"key": STR}, ["key"]), {"key": "pg_6dX0...Qk3"}),
                         e404x(err("Only the playground reads its key.", "not_found"))]),
+        dict(id="listProviderKeys", name="List provider keys", method="GET", path="/providers",
+             desc="The declared LLM providers and where each key comes from: `env` (an environment variable, read only), "
+                  "`stored` (saved here, encrypted) or `none`. The key is never answered whole: `masked_key` has only its "
+                  "first 7 and last 4 characters.",
+             responses=[ok(obj({"object": {"type": "string", "enum": ["list"]}, "data": {"type": "array", "items": S("ProviderKey")}}),
+                           {"object": "list", "data": [{"id": "openai", "source": "stored", "masked_key": "sk-proj…a1B2"},
+                                                       {"id": "anthropic", "source": "none", "masked_key": None}]})]),
+        dict(id="saveProviderKey", name="Save a provider key", method="PUT", path="/providers/{providerId}/key", var_defaults={"provider_id": "openai"},
+             desc="Saves the key of a provider, encrypted with the secrets key; it takes effect without a restart. Without "
+                  "`AGENT_LLM_DEFAULT`, the default model follows the keys. 409 when the key comes from an environment variable.",
+             body={"api_key": "sk-proj-..."},
+             body_schema=obj({"api_key": STR}, ["api_key"]),
+             responses=[ok(S("ProviderKey"), {"id": "openai", "source": "stored", "masked_key": "sk-proj…a1B2"}),
+                        e400(err("api_key must be the provider's key: 20 to 500 characters, without spaces.", "invalid_request")),
+                        e404x(err("No provider found with id 'nope'.", "not_found")),
+                        {"status": "409", "desc": "Set by an environment variable", "schema": S("Error"),
+                         "example": err("The key of 'openai' comes from an environment variable; change it there.", "conflict")}]),
+        dict(id="removeProviderKey", name="Remove a provider key", method="DELETE", path="/providers/{providerId}/key", var_defaults={"provider_id": "openai"},
+             desc="Removes the key saved for a provider; it stops being used at once.",
+             responses=[ok(S("ProviderKey"), {"id": "openai", "source": "none", "masked_key": None})]),
+        dict(id="getPlaygroundSession", name="Get the login session", method="GET", path="/playground/session",
+             desc="Whether the playground's login page is on (`FRONTEND_USER` and `FRONTEND_PASSWORD`) and who is signed in. "
+                  "The front's nginx asks it before each page and `/api` call, with the `agent_session` cookie: 200 lets "
+                  "the request through, 401 sends pages to `/login.html`. With the login off it answers "
+                  "`login_required: false`.",
+             responses=[ok(obj({"login_required": BOOL, "user": STR}, ["login_required"]), {"login_required": True, "user": "admin"}),
+                        {"status": "401", "desc": "No valid session", "schema": S("Error"),
+                         "example": err("Sign in to the playground.", "login_required")}]),
+        dict(id="playgroundLogin", name="Sign in to the playground", method="POST", path="/playground/login",
+             desc="Checks `FRONTEND_USER` and `FRONTEND_PASSWORD` and sets the `agent_session` cookie (HttpOnly, "
+                  "SameSite=Strict, Secure over HTTPS, 7 days; a restart of the server ends it). After 10 wrong "
+                  "attempts in 15 minutes from one address, that address gets 429.",
+             body={"username": "admin", "password": "..."},
+             body_schema=obj({"username": STR, "password": STR}, ["username", "password"]),
+             responses=[ok(obj({"login_required": BOOL, "user": STR}, ["login_required"]), {"login_required": True, "user": "admin"}),
+                        {"status": "401", "desc": "Wrong user or password", "schema": S("Error"),
+                         "example": err("Wrong user or password.", "invalid_credentials")},
+                        {"status": "429", "desc": "Too many wrong attempts", "schema": S("Error"),
+                         "example": err("Too many wrong attempts. Wait 15 minutes and try again.", "too_many_attempts")}]),
+        dict(id="playgroundLogout", name="Sign out of the playground", method="POST", path="/playground/logout",
+             desc="Clears the `agent_session` cookie in this browser.",
+             responses=[ok(obj({"signed_out": BOOL}, ["signed_out"]), {"signed_out": True})]),
         dict(id="chatStream", name="Send message (streaming)", method="POST", path="/chat",
              desc="Same as above with `\"stream\": true`: the answer is `text/event-stream`. Each `delta` event "
                   "carries a piece of text; the stream ends with exactly one `message`, `tool_call` or `error` "
@@ -1570,7 +1619,7 @@ POSTMAN_ORDER = [
     ("Health and diagnostics", ["health", "jokeGet", "jokePost"]),
     ("Settings", ["listModels", "listAudioModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
     ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "stopThread", "getMedia",
-                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "getPlaygroundKey", "deleteSyncThread"]),
+                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "getPlaygroundKey", "listProviderKeys", "saveProviderKey", "removeProviderKey", "getPlaygroundSession", "playgroundLogin", "playgroundLogout", "deleteSyncThread"]),
     ("Tools catalog", ["listTools", "generateTool", "generateAssistant", "createTool", "getTool", "updateTool"]),
     ("Models (/v1)", ["listModelsV1"]),
     ("Assistants (/v1)", ["createAssistant", "listAssistants", "getAssistant", "updateAssistant"]),

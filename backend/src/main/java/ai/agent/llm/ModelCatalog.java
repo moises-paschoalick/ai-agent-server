@@ -1,6 +1,8 @@
 package ai.agent.llm;
 
 import ai.agent.configuration.AgentLlmProperties;
+import ai.agent.llm.keys.LlmSettings;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
@@ -11,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Supplier;
 
 /**
  * Models offered to clients.
@@ -26,19 +29,32 @@ public class ModelCatalog {
 
     static final String ALIAS_OWNER = "alias";
 
-    private final AgentLlmProperties properties;
+    private final Supplier<AgentLlmProperties> settings;
     private final ProviderRegistry registry;
     private final ModelDiscovery discovery;
 
     public ModelCatalog(AgentLlmProperties properties, ProviderRegistry registry, ModelDiscovery discovery) {
-        this.properties = properties;
+        this(() -> properties, registry, discovery);
+    }
+
+    /** Follows the keys saved in the playground. */
+    @Autowired
+    public ModelCatalog(LlmSettings llm, ProviderRegistry registry, ModelDiscovery discovery) {
+        this(llm::current, registry, discovery);
+    }
+
+    private ModelCatalog(Supplier<AgentLlmProperties> settings, ProviderRegistry registry, ModelDiscovery discovery) {
+        this.settings = settings;
         this.registry = registry;
         this.discovery = discovery;
     }
 
     public List<String> models() {
+        AgentLlmProperties properties = settings.get();
         Set<String> models = new LinkedHashSet<>();
-        models.add(properties.defaultModel());
+        if (registry.hasDefault()) {
+            models.add(properties.defaultModel());
+        }
         models.addAll(new TreeMap<>(properties.aliases()).keySet());
         declared().forEach((id, provider) -> provider.models().forEach(model -> models.add(id + ":" + model)));
         return List.copyOf(models);
@@ -49,9 +65,12 @@ public class ModelCatalog {
         Map<String, DiscoveredModel> known = new HashMap<>();
         discovered.forEach((providerId, list) -> list.forEach(m -> known.put(providerId + ":" + m.name(), m)));
 
+        AgentLlmProperties properties = settings.get();
         Map<String, ModelEntry> entries = new LinkedHashMap<>();
-        String defaultModel = properties.defaultModel();
-        entries.put(defaultModel, entry(defaultModel, registry.defaultModel().providerId(), known.get(defaultModel), true));
+        if (registry.hasDefault()) {
+            String defaultModel = properties.defaultModel();
+            entries.put(defaultModel, entry(defaultModel, registry.defaultModel().providerId(), known.get(defaultModel), true));
+        }
         new TreeMap<>(properties.aliases()).forEach((name, alias) -> {
             DiscoveredModel target = known.get(alias.model());
             entries.putIfAbsent(name, new ModelEntry(name, ALIAS_OWNER, alias.model(),
@@ -78,7 +97,7 @@ public class ModelCatalog {
     /** Declared providers with an api-key, by id. */
     private Map<String, AgentLlmProperties.Provider> declared() {
         Map<String, AgentLlmProperties.Provider> active = new TreeMap<>();
-        properties.providers().forEach((id, provider) -> {
+        settings.get().providers().forEach((id, provider) -> {
             if (registry.isActive(id)) {
                 active.put(id, provider);
             }

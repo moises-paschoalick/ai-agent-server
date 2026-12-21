@@ -35,7 +35,9 @@ AGENT_API_KEYS=<at least 24 random characters>
 
 ### Providers
 
-A provider is active when its key is set; without a key it stays declared but inactive. The default provider must be active or the application does not start.
+A provider is active when its key is set; without a key it stays declared but inactive. With no key at all the server still starts: calls to a model answer 400 saying what to set, and the playground opens its settings.
+
+**Keys from the playground:** the menu in the top-left corner, **Settings → LLM providers**, takes the key of OpenAI, Anthropic and OpenRouter (the API, `GET /providers` and `PUT`/`DELETE /providers/{id}/key`, takes any declared provider). The key is encrypted with the secrets key (AES-GCM, like the bot tokens), kept in `provider-keys.json` in the data directory or in the `provider_keys` table with `AGENT_STORE=postgres`, and takes effect without a restart. It is never answered whole: only its first 7 and last 4 characters. A key set by an environment variable wins and is shown read only. Without `AGENT_LLM_DEFAULT`, the default model follows the keys: the recommended model of the first provider with one. Whoever can open the playground can change these keys: set `FRONTEND_USER` and `FRONTEND_PASSWORD` before exposing it.
 
 | Provider id | Type | Key variable | Base URL | Live-verified |
 | --- | --- | --- | --- | --- |

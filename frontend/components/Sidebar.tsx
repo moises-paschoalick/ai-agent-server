@@ -5,7 +5,6 @@ import { FlowToolInfo } from '../services/flows';
 import JsonEditor from './JsonEditor';
 import Modal from './Modal';
 import ToolGenerator from './ToolGenerator';
-import ApiKeyPanel from './ApiKeyPanel';
 import ModelSelect from './ModelSelect';
 import { ReadingModels } from '../services/files';
 import { audioOptions } from '../services/flow';
@@ -39,6 +38,8 @@ interface SidebarProps {
   onEditFlow?: (flowId: string) => void;
   /** Changes when the instructions of the selected assistant should open in the modal (from the assistant editor). */
   openInstructions?: number;
+  /** The app menu, in the top-left corner. */
+  menu?: React.ReactNode;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -59,6 +60,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   readingModels,
   onReadingModelsChange,
   flowTools = {},
+  menu,
   openInstructions = 0,
   onEditFlow,
 }) => {
@@ -215,7 +217,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     <div className="w-80 shrink-0 bg-[#171717] border-r border-[#2d2d2d] flex flex-col overflow-hidden">
       <div className="p-4 border-b border-[#2d2d2d] flex items-center justify-between">
         <div className="flex items-center space-x-2">
-          <Settings className="w-5 h-5 text-emerald-500" />
+          {menu ?? <Settings className="w-5 h-5 text-emerald-500" />}
           <h2 className="text-lg font-bold">Configuration</h2>
         </div>
         <button onClick={onClose} title="Close panel" className="p-1.5 rounded transition text-gray-400 hover:bg-[#2d2d2d]">
@@ -405,8 +407,6 @@ const Sidebar: React.FC<SidebarProps> = ({
             ))}
           </div>
         </section>
-
-        <ApiKeyPanel />
 
         {/* Tool Modal */}
         <Modal

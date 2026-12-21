@@ -36,8 +36,8 @@ The playground is at `http://localhost:8080`, and the API is on the same address
 
 | Path | Goes to | Authentication |
 | --- | --- | --- |
-| `/` (pages) | playground | basic auth, when `FRONTEND_USER` and `FRONTEND_PASSWORD` are set |
-| `/api/*` | backend, called by the playground | basic auth; nginx adds the playground's key |
+| `/` (pages) | playground | login page, when `FRONTEND_USER` and `FRONTEND_PASSWORD` are set |
+| `/api/*` | backend, called by the playground | login session; nginx adds the playground's key |
 | `/v1/*` | backend (OpenAI-compatible API) | the client's `Authorization: Bearer <key>` |
 | any request with `Authorization: Bearer ...` (`/chat`, `/tools`, `/audit/events`...) | backend, unchanged | the client's key |
 | `/health` | backend | open |
@@ -55,7 +55,7 @@ Every backend variable from the [configuration guide](guide/configuration.md#gen
 | `BACKEND_PORT` | `8081` | internal port of the backend; change it only if it clashes with `PORT` |
 | `AGENT_API_KEYS` | (empty) | keys for **external clients** (SDK, n8n, Node-RED), comma-separated; random text of at least 24 characters (`openssl rand -hex 24`). The playground does not need one |
 | `AGENT_API_KEY` | generated at each start | key the playground's proxy uses; it is added to the accepted keys automatically and never leaves the container |
-| `FRONTEND_USER` / `FRONTEND_PASSWORD` | (empty) | basic auth on the playground. **Set both before exposing the container**: anyone who opens the playground can read, change and delete every assistant |
+| `FRONTEND_USER` / `FRONTEND_PASSWORD` | (empty) | login page of the playground. **Set both before exposing the container**: anyone who opens the playground can read, change and delete every assistant |
 | `AGENT_DATA_DIR` | `/data` | where `assistants.json`, `tools.json`, `channels.json` and the generated `secrets.key` are saved. Back up the whole directory: the key goes with the encrypted bot tokens |
 | `AGENT_SECRETS_KEY` | generated in `/data/secrets.key` with the first channel | key of the Telegram bot tokens. Set it (with the content of `secrets.key`) when `/data` does not persist, or to keep it out of the backups |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=60` | JVM options; the rest of the memory is left to nginx and the OS |
@@ -168,7 +168,7 @@ A Railway template with two services gives a working install in one click: **Age
 | --- | --- | --- |
 | `OPENAI_API_KEY` | asked at deploy | or the key of another provider (`OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`...) with `AGENT_LLM_DEFAULT` |
 | `AGENT_LLM_DEFAULT` | `openai:gpt-5.4-mini` | default model, `provider:model` |
-| `FRONTEND_USER` | `admin` | basic auth on the playground |
+| `FRONTEND_USER` | `admin` | user of the playground's login page |
 | `FRONTEND_PASSWORD` | `${{secret(24)}}` | generated; shown in the service's variables |
 | `AGENT_API_KEYS` | `${{secret(48)}}` | key for programs that call the API (SDK, n8n, Node-RED) |
 | `AGENT_STORE` | `postgres` | |

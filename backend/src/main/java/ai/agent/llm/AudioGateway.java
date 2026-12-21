@@ -1,12 +1,15 @@
 package ai.agent.llm;
 
 import ai.agent.configuration.AgentLlmProperties;
+import ai.agent.llm.keys.LlmSettings;
+import org.springframework.beans.factory.annotation.Autowired;
 import ai.agent.errors.ValidationException;
 import ai.agent.llm.provider.OpenAiAudioModels;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /** Speech to text and text to speech with a "provider:model" of the {@value #PROVIDER} provider, the only one with audio for now. */
 @Component
@@ -20,12 +23,16 @@ public class AudioGateway {
     private static final Map<String, String> MIME_TYPES = Map.of("audio/opus", "audio/ogg", "application/ogg", "audio/ogg",
             "audio/mp3", "audio/mpeg", "audio/x-m4a", "audio/m4a", "audio/x-flac", "audio/flac");
 
-    private final AgentLlmProperties.Provider provider;
-    private final AgentLlmProperties properties;
+    private final Supplier<AgentLlmProperties> settings;
 
     public AudioGateway(AgentLlmProperties properties) {
-        this.properties = properties;
-        this.provider = properties.providers().get(PROVIDER);
+        this.settings = () -> properties;
+    }
+
+    /** Follows the keys saved in the playground. */
+    @Autowired
+    public AudioGateway(LlmSettings llm) {
+        this.settings = llm::current;
     }
 
     /** 400 naming {@code param} when the model cannot be used for audio. */
@@ -88,6 +95,7 @@ public class AudioGateway {
             throw new ValidationException(field + "audio needs a model of the '" + PROVIDER + "' provider, as " + prefix + "model, got '"
                     + model + "'", param);
         }
+        AgentLlmProperties.Provider provider = settings.get().providers().get(PROVIDER);
         if (provider == null || !provider.active()) {
             throw new ValidationException(field + "provider '" + PROVIDER + "' is not configured.", param);
         }
@@ -95,6 +103,8 @@ public class AudioGateway {
     }
 
     private ProviderSettings settings() {
+        AgentLlmProperties properties = settings.get();
+        AgentLlmProperties.Provider provider = properties.providers().get(PROVIDER);
         return new ProviderSettings(provider.apiKey(), provider.baseUrl(),
                 provider.timeout() != null ? provider.timeout() : properties.timeout(),
                 provider.maxRetries() != null ? provider.maxRetries() : properties.maxRetries(), null);

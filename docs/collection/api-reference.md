@@ -82,7 +82,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 
 1. **Health and diagnostics**: Health check → Random joke (LLM check) → Joke on a topic (LLM check)
 2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
-3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → Get the playground key → Delete thread
+3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → Get the playground key → List provider keys → Save a provider key → Remove a provider key → Get the login session → Sign in to the playground → Sign out of the playground → Delete thread
 4. **Tools catalog**: List tools → Generate tool with AI → Generate assistant with AI → Create tool → Get tool → Update tool
 5. **Models (/v1)**: List models (v1)
 6. **Assistants (/v1)**: Create assistant → List assistants → Get assistant → Update assistant
@@ -220,6 +220,12 @@ models each active provider publishes, discovered from its own API and cached fo
 | Chat (sync API) | `POST` | `/chat` | Send message |
 | Chat (sync API) | `GET` | `/playground/messages` | List playground messages |
 | Chat (sync API) | `GET` | `/playground/api-key` | Get the playground key |
+| Chat (sync API) | `GET` | `/providers` | List provider keys |
+| Chat (sync API) | `PUT` | `/providers/{providerId}/key` | Save a provider key |
+| Chat (sync API) | `DELETE` | `/providers/{providerId}/key` | Remove a provider key |
+| Chat (sync API) | `GET` | `/playground/session` | Get the login session |
+| Chat (sync API) | `POST` | `/playground/login` | Sign in to the playground |
+| Chat (sync API) | `POST` | `/playground/logout` | Sign out of the playground |
 | Chat (sync API) | `POST` | `/chat` | Send message (streaming) |
 | Chat (sync API) | `POST` | `/tools/result` | Send tool result |
 | Chat (sync API) | `GET` | `/threads/{conversationId}/history` | Thread history |
@@ -759,7 +765,263 @@ curl -X GET "$BASE_URL/playground/api-key" \
 }
 ```
 
-### 8.7 Send message (streaming)
+### 8.7 List provider keys
+
+`GET /providers` · requires `Authorization: Bearer`
+
+The declared LLM providers and where each key comes from: `env` (an environment variable, read only), `stored` (saved here, encrypted) or `none`. The key is never answered whole: `masked_key` has only its first 7 and last 4 characters.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/providers" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "openai",
+      "source": "stored",
+      "masked_key": "sk-proj…a1B2"
+    },
+    {
+      "id": "anthropic",
+      "source": "none",
+      "masked_key": null
+    }
+  ]
+}
+```
+
+### 8.8 Save a provider key
+
+`PUT /providers/{providerId}/key` · requires `Authorization: Bearer`
+
+Saves the key of a provider, encrypted with the secrets key; it takes effect without a restart. Without `AGENT_LLM_DEFAULT`, the default model follows the keys. 409 when the key comes from an environment variable.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `providerId` | `{{provider_id}}` | LLM provider id: openai, anthropic, openrouter, gemini or xai. |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `api_key` | string | yes |  |
+
+**Example request**
+
+```bash
+curl -X PUT "$BASE_URL/providers/openai/key" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "api_key": "sk-proj-..."
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "openai",
+  "source": "stored",
+  "masked_key": "sk-proj…a1B2"
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "api_key must be the provider's key: 20 to 500 characters, without spaces.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No provider found with id 'nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+`409` Set by an environment variable
+
+```json
+{
+  "error": {
+    "message": "The key of 'openai' comes from an environment variable; change it there.",
+    "code": "conflict"
+  }
+}
+```
+
+### 8.9 Remove a provider key
+
+`DELETE /providers/{providerId}/key` · requires `Authorization: Bearer`
+
+Removes the key saved for a provider; it stops being used at once.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `providerId` | `{{provider_id}}` | LLM provider id: openai, anthropic, openrouter, gemini or xai. |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/providers/openai/key" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "openai",
+  "source": "none",
+  "masked_key": null
+}
+```
+
+### 8.10 Get the login session
+
+`GET /playground/session` · requires `Authorization: Bearer`
+
+Whether the playground's login page is on (`FRONTEND_USER` and `FRONTEND_PASSWORD`) and who is signed in. The front's nginx asks it before each page and `/api` call, with the `agent_session` cookie: 200 lets the request through, 401 sends pages to `/login.html`. With the login off it answers `login_required: false`.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/playground/session" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "login_required": true,
+  "user": "admin"
+}
+```
+
+`401` No valid session
+
+```json
+{
+  "error": {
+    "message": "Sign in to the playground.",
+    "code": "login_required"
+  }
+}
+```
+
+### 8.11 Sign in to the playground
+
+`POST /playground/login` · requires `Authorization: Bearer`
+
+Checks `FRONTEND_USER` and `FRONTEND_PASSWORD` and sets the `agent_session` cookie (HttpOnly, SameSite=Strict, Secure over HTTPS, 7 days; a restart of the server ends it). After 10 wrong attempts in 15 minutes from one address, that address gets 429.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `username` | string | yes |  |
+| `password` | string | yes |  |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/playground/login" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "username": "admin",
+  "password": "..."
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "login_required": true,
+  "user": "admin"
+}
+```
+
+`401` Wrong user or password
+
+```json
+{
+  "error": {
+    "message": "Wrong user or password.",
+    "code": "invalid_credentials"
+  }
+}
+```
+
+`429` Too many wrong attempts
+
+```json
+{
+  "error": {
+    "message": "Too many wrong attempts. Wait 15 minutes and try again.",
+    "code": "too_many_attempts"
+  }
+}
+```
+
+### 8.12 Sign out of the playground
+
+`POST /playground/logout` · requires `Authorization: Bearer`
+
+Clears the `agent_session` cookie in this browser.
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/playground/logout" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "signed_out": true
+}
+```
+
+### 8.13 Send message (streaming)
 
 `POST /chat` · requires `Authorization: Bearer`
 
@@ -811,7 +1073,7 @@ event: message
 data: {"type":"message","content":"Hi, how are you?","metadata":{"latency_ms":1083,"ttft_ms":1004,"total_tokens":851,"model":"gpt-5.4-mini-2026-03-17"}}
 ```
 
-### 8.8 Send tool result
+### 8.14 Send tool result
 
 `POST /tools/result` · requires `Authorization: Bearer`
 
@@ -891,7 +1153,7 @@ curl -X POST "$BASE_URL/tools/result" \
 }
 ```
 
-### 8.9 Thread history
+### 8.15 Thread history
 
 `GET /threads/{conversationId}/history` · requires `Authorization: Bearer`
 
@@ -946,7 +1208,7 @@ In Postman this request saves `{{media_id}}`.
 }
 ```
 
-### 8.10 Stop answer
+### 8.16 Stop answer
 
 `POST /threads/{conversationId}/stop` · requires `Authorization: Bearer`
 
@@ -987,7 +1249,7 @@ curl -X POST "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/stop" \
 }
 ```
 
-### 8.11 Get media
+### 8.17 Get media
 
 `GET /media/{mediaId}` · requires `Authorization: Bearer`
 
@@ -1023,7 +1285,7 @@ The file's bytes, with `Content-Type` `image/png` (or the type of the stored fil
 }
 ```
 
-### 8.12 Delete thread
+### 8.18 Delete thread
 
 `DELETE /threads/{conversationId}` · requires `Authorization: Bearer`
 

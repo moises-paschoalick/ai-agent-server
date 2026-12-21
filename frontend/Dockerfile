@@ -18,11 +18,11 @@ ENV PORT=80 \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY docker/10-playground-key.envsh /docker-entrypoint.d/10-playground-key.envsh
-COPY docker/15-basic-auth.sh /docker-entrypoint.d/15-basic-auth.sh
+COPY docker/15-login.sh /docker-entrypoint.d/15-login.sh
 # Files checked out on Windows may have CRLF and no execute permission
 RUN sed -i 's/\r$//' /etc/nginx/templates/default.conf.template /docker-entrypoint.d/10-playground-key.envsh \
-        /docker-entrypoint.d/15-basic-auth.sh \
-    && chmod +x /docker-entrypoint.d/10-playground-key.envsh /docker-entrypoint.d/15-basic-auth.sh
+        /docker-entrypoint.d/15-login.sh \
+    && chmod +x /docker-entrypoint.d/10-playground-key.envsh /docker-entrypoint.d/15-login.sh
 COPY --from=build /app/dist /usr/share/nginx/html
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
     CMD wget -qO- "http://127.0.0.1:${PORT}/healthz" > /dev/null || exit 1

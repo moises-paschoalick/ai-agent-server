@@ -2,7 +2,10 @@ package ai.agent.llm;
 
 import ai.agent.configuration.AgentLlmProperties;
 import ai.agent.errors.ValidationException;
+import ai.agent.llm.keys.LlmSettings;
 import ai.agent.security.SecretMasker;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -12,25 +15,45 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Builds the providers declared in {@code agent.llm.providers} and validates the
- * configuration at startup: unknown type, bad default or alias stop the application.
+ * Builds the providers declared in {@code agent.llm.providers} and validates the configuration at startup: unknown
+ * type, bad default or alias stop the application. Without any key the server still starts, and calls to a model
+ * answer 400 until one is set. Built again when a key is saved or removed in the playground ({@link LlmSettings}).
  */
+@Slf4j
 @Component
 public class ProviderRegistry {
 
-    private final Map<String, String> declaredTypes = new HashMap<>();
-    private final Map<String, LlmProvider> active = new HashMap<>();
-    private final Map<String, ModelLister> listers = new HashMap<>();
-    private final ModelRef defaultModel;
-    private final Map<String, AgentLlmProperties.Alias> aliases;
+    static final String NO_PROVIDER = "No LLM provider is configured. Add a key in the playground (Settings → Providers) "
+            + "or set one of OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY or XAI_API_KEY.";
+
+    private final Map<String, LlmProviderFactory> byType;
+    private volatile State state;
 
     /** "provider:model" split at the first ':'. */
     public record ModelRef(String providerId, String modelName) {}
 
-    public ProviderRegistry(AgentLlmProperties properties, List<LlmProviderFactory> factories) {
-        Map<String, LlmProviderFactory> byType = factories.stream()
-                .collect(Collectors.toMap(LlmProviderFactory::type, Function.identity()));
+    /** What one set of settings builds; replaced whole, so readers never see half of a change. */
+    private record State(Map<String, String> declaredTypes, Map<String, LlmProvider> active, Map<String, ModelLister> listers,
+                         ModelRef defaultModel, Map<String, AgentLlmProperties.Alias> aliases) {}
 
+    public ProviderRegistry(AgentLlmProperties properties, List<LlmProviderFactory> factories) {
+        this.byType = factories.stream().collect(Collectors.toMap(LlmProviderFactory::type, Function.identity()));
+        this.state = build(properties);
+    }
+
+    @Autowired
+    public ProviderRegistry(LlmSettings settings, List<LlmProviderFactory> factories) {
+        this(settings.current(), factories);
+        settings.onChange(() -> {
+            this.state = build(settings.current());
+            log.info("LLM providers with a key: {}", state.active().keySet());
+        });
+    }
+
+    private State build(AgentLlmProperties properties) {
+        Map<String, String> declaredTypes = new HashMap<>();
+        Map<String, LlmProvider> active = new HashMap<>();
+        Map<String, ModelLister> listers = new HashMap<>();
         properties.providers().forEach((id, provider) -> {
             LlmProviderFactory factory = byType.get(provider.type());
             if (factory == null) {
@@ -48,51 +71,65 @@ public class ProviderRegistry {
                 }
             }
         });
-
-        this.defaultModel = parseDefault(properties.defaultModel());
-        this.aliases = properties.aliases();
+        Map<String, AgentLlmProperties.Alias> aliases = properties.aliases();
         aliases.forEach((name, alias) -> {
-            ModelRef target = split(alias.model());
-            if (target == null || !declaredTypes.containsKey(target.providerId())) {
+            ModelRef target = split(declaredTypes, alias.model());
+            if (target == null) {
                 throw new IllegalStateException("Alias '" + name + "' must point to 'provider:model' with a declared provider, got '"
                         + alias.model() + "'");
             }
         });
+        ModelRef defaultModel = parseDefault(declaredTypes, active, properties.defaultModel());
+        return new State(Map.copyOf(declaredTypes), Map.copyOf(active), Map.copyOf(listers), defaultModel, aliases);
     }
 
     public boolean isDeclared(String providerId) {
-        return declaredTypes.containsKey(providerId);
+        return state.declaredTypes().containsKey(providerId);
     }
 
     /** Declared with an api-key. */
     public boolean isActive(String providerId) {
-        return active.containsKey(providerId);
+        return state.active().containsKey(providerId);
     }
 
     /** Active provider, or 400 when it is declared without a key. */
     public LlmProvider provider(String providerId) {
-        LlmProvider provider = active.get(providerId);
+        LlmProvider provider = state.active().get(providerId);
         if (provider == null) {
-            throw new ValidationException("Provider '" + providerId + "' is not configured.");
+            throw new ValidationException(state.active().isEmpty() ? NO_PROVIDER : "Provider '" + providerId + "' is not configured.");
         }
         return provider;
     }
 
     /** Model listers of the active providers whose discovery is on, by provider id. */
     public Map<String, ModelLister> modelListers() {
-        return Map.copyOf(listers);
+        return state.listers();
     }
 
+    /** The default model, or 400 when no provider has a key. */
     public ModelRef defaultModel() {
-        return defaultModel;
+        ModelRef ref = state.defaultModel();
+        if (ref == null) {
+            throw new ValidationException(NO_PROVIDER);
+        }
+        return ref;
+    }
+
+    /** Whether there is a default model, that is, some provider has a key. */
+    public boolean hasDefault() {
+        return state.defaultModel() != null;
     }
 
     public Map<String, AgentLlmProperties.Alias> aliases() {
-        return aliases;
+        return state.aliases();
     }
 
     /** Splits "provider:model" at the first ':' when the prefix is a declared provider; null otherwise. */
     public ModelRef split(String value) {
+        return split(state.declaredTypes(), value);
+    }
+
+    private static ModelRef split(Map<String, String> declaredTypes, String value) {
         if (value == null) {
             return null;
         }
@@ -101,20 +138,22 @@ public class ProviderRegistry {
             return null;
         }
         String prefix = value.substring(0, colon);
-        return isDeclared(prefix) ? new ModelRef(prefix, value.substring(colon + 1)) : null;
+        return declaredTypes.containsKey(prefix) ? new ModelRef(prefix, value.substring(colon + 1)) : null;
     }
 
-    private ModelRef parseDefault(String value) {
+    /** Null, with a warning, when no provider has a key or the default one has none yet. */
+    private static ModelRef parseDefault(Map<String, String> declaredTypes, Map<String, LlmProvider> active, String value) {
         if (value.isBlank()) {
-            throw new IllegalStateException("No LLM provider is configured: set the key of one of them (OPENAI_API_KEY, ANTHROPIC_API_KEY, "
-                    + "GEMINI_API_KEY, OPENROUTER_API_KEY or XAI_API_KEY), or AGENT_LLM_DEFAULT as 'provider:model'");
+            log.warn(NO_PROVIDER);
+            return null;
         }
-        ModelRef ref = split(value);
+        ModelRef ref = split(declaredTypes, value);
         if (ref == null) {
             throw new IllegalStateException("agent.llm.default must be 'provider:model' with a declared provider, got '" + value + "'");
         }
         if (!active.containsKey(ref.providerId())) {
-            throw new IllegalStateException("Default provider '" + ref.providerId() + "' has no api-key configured");
+            log.warn("Default provider '{}' has no api-key yet: calls without a model answer 400 until it has one", ref.providerId());
+            return null;
         }
         return ref;
     }

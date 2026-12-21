@@ -41,6 +41,11 @@ public record AgentLlmProperties(
         discovery = discovery == null ? Discovery.DEFAULTS : discovery;
     }
 
+    /** The same settings with other providers and default model: the keys saved from the playground are added this way. */
+    public AgentLlmProperties with(Map<String, Provider> otherProviders, String otherDefault) {
+        return new AgentLlmProperties(otherDefault, temperature, timeout, maxRetries, maxTokens, otherProviders, aliases, discovery);
+    }
+
     /** Whether the model list of this provider is fetched from its API (its own flag, else the global one). */
     public boolean discovers(String providerId) {
         Provider provider = providers.get(providerId);
@@ -64,6 +69,10 @@ public record AgentLlmProperties(
 
         public boolean active() {
             return apiKey != null && !apiKey.isBlank();
+        }
+
+        public Provider withApiKey(String key) {
+            return new Provider(type, key, baseUrl, timeout, maxRetries, maxTokens, models, discover);
         }
     }
 

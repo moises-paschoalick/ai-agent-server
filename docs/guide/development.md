@@ -82,7 +82,7 @@ frontend/
 ├── services/flow.ts       channel and message → nodes and edges of the flow (tested with Vitest)
 ├── services/mappers.ts    backend responses → UI types (tested with Vitest)
 ├── vite.config.ts         dev server and its /api proxy with the API key
-├── nginx.conf.template    container: static files + /api proxy (+ optional basic auth)
+├── nginx.conf.template    container: static files + /api proxy (+ optional login page)
 └── Dockerfile
 ```
 

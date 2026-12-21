@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, StreamError, apiService, statusMessage } from './api';
+import { ApiError, StreamError, apiService, isLoginRequired, statusMessage } from './api';
 
 function answer(status: number, body?: unknown) {
   return vi.fn().mockImplementation(async () => new Response(body === undefined ? '' : JSON.stringify(body), { status }));
@@ -264,5 +264,14 @@ describe('apiService', () => {
 
       expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal);
     });
+  });
+});
+
+describe('isLoginRequired', () => {
+  it('is the 401 of nginx when the session of the login page ended', () => {
+    expect(isLoginRequired(401, { error: { code: 'login_required' } })).toBe(true);
+    expect(isLoginRequired(401, { error: { code: 'invalid_api_key' } })).toBe(false);
+    expect(isLoginRequired(403, { error: { code: 'login_required' } })).toBe(false);
+    expect(isLoginRequired(401, undefined)).toBe(false);
   });
 });

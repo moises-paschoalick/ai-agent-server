@@ -41,7 +41,7 @@ npm run build       # dist/
 
 `BACKEND_URL` is only scheme, host and port, with no path and no trailing slash. The host is looked up in the container's DNS while nginx runs, so a backend recreated at another IP is found again without restarting the frontend. Names that exist only in `/etc/hosts` (`--add-host`) may not be found.
 
-With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, every page and `/api` need basic auth. Turn it on before exposing the frontend publicly: anyone who can open it can use the API through the proxy.
+With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, every page and `/api` need a sign-in on `/login.html`. The backend checks the password and the session, so give it the same two variables. Turn it on before exposing the frontend publicly: anyone who can open it can use the API through the proxy.
 
 ```bash
 docker build -t agent-server-frontend .

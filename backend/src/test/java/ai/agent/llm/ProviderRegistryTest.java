@@ -47,10 +47,10 @@ class ProviderRegistryTest {
     }
 
     @Test
-    void inactiveDefaultProviderFailsStartup() {
-        assertThatThrownBy(() -> registry(properties("off:m", Map.of("off", inactive("fake")), Map.of())))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("'off'");
+    void inactiveDefaultProviderStartsWithoutADefault() {
+        ProviderRegistry registry = registry(properties("off:m", Map.of("off", inactive("fake")), Map.of()));
+        assertThat(registry.hasDefault()).isFalse();
+        assertThatThrownBy(registry::defaultModel).isInstanceOf(ValidationException.class).hasMessageContaining("No LLM provider");
     }
 
     @Test

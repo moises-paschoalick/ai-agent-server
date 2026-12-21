@@ -2100,6 +2100,677 @@
           ]
         },
         {
+          "id": "989948c0-6a6a-5028-b106-990ee56f90f9",
+          "name": "List provider keys",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/providers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "providers"
+              ]
+            },
+            "description": "The declared LLM providers and where each key comes from: `env` (an environment variable, read only), `stored` (saved here, encrypted) or `none`. The key is never answered whole: `masked_key` has only its first 7 and last 4 characters."
+          },
+          "response": [
+            {
+              "id": "7a020433-14bd-5947-a6e5-aa9ce6902f8e",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/providers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "providers"
+                  ]
+                },
+                "description": "The declared LLM providers and where each key comes from: `env` (an environment variable, read only), `stored` (saved here, encrypted) or `none`. The key is never answered whole: `masked_key` has only its first 7 and last 4 characters."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"openai\",\n      \"source\": \"stored\",\n      \"masked_key\": \"sk-proj…a1B2\"\n    },\n    {\n      \"id\": \"anthropic\",\n      \"source\": \"none\",\n      \"masked_key\": null\n    }\n  ]\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "67810328-0402-5ac3-9cad-3c721a7552be",
+          "name": "Save a provider key",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/providers/{{provider_id}}/key",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "providers",
+                "{{provider_id}}",
+                "key"
+              ]
+            },
+            "description": "Saves the key of a provider, encrypted with the secrets key; it takes effect without a restart. Without `AGENT_LLM_DEFAULT`, the default model follows the keys. 409 when the key comes from an environment variable.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"api_key\": \"sk-proj-...\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "1c3229e4-bc52-5145-bd7f-92a8ec75f58d",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/providers/{{provider_id}}/key",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "providers",
+                    "{{provider_id}}",
+                    "key"
+                  ]
+                },
+                "description": "Saves the key of a provider, encrypted with the secrets key; it takes effect without a restart. Without `AGENT_LLM_DEFAULT`, the default model follows the keys. 409 when the key comes from an environment variable.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"api_key\": \"sk-proj-...\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"openai\",\n  \"source\": \"stored\",\n  \"masked_key\": \"sk-proj…a1B2\"\n}"
+            },
+            {
+              "id": "aeef7758-0a40-5ccb-ba90-1ca6b4861861",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/providers/{{provider_id}}/key",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "providers",
+                    "{{provider_id}}",
+                    "key"
+                  ]
+                },
+                "description": "Saves the key of a provider, encrypted with the secrets key; it takes effect without a restart. Without `AGENT_LLM_DEFAULT`, the default model follows the keys. 409 when the key comes from an environment variable.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"api_key\": \"sk-proj-...\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"api_key must be the provider's key: 20 to 500 characters, without spaces.\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            },
+            {
+              "id": "45879e50-57e0-5ffc-bfff-4e23f2de1fc2",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/providers/{{provider_id}}/key",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "providers",
+                    "{{provider_id}}",
+                    "key"
+                  ]
+                },
+                "description": "Saves the key of a provider, encrypted with the secrets key; it takes effect without a restart. Without `AGENT_LLM_DEFAULT`, the default model follows the keys. 409 when the key comes from an environment variable.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"api_key\": \"sk-proj-...\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No provider found with id 'nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            },
+            {
+              "id": "41b5a1b6-c7fb-5b09-96a8-b0f1aed391ca",
+              "name": "409 Set by an environment variable",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/providers/{{provider_id}}/key",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "providers",
+                    "{{provider_id}}",
+                    "key"
+                  ]
+                },
+                "description": "Saves the key of a provider, encrypted with the secrets key; it takes effect without a restart. Without `AGENT_LLM_DEFAULT`, the default model follows the keys. 409 when the key comes from an environment variable.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"api_key\": \"sk-proj-...\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"The key of 'openai' comes from an environment variable; change it there.\",\n    \"code\": \"conflict\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "d6ff47fc-7978-504b-b5b7-62d8bc70ef32",
+          "name": "Remove a provider key",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/providers/{{provider_id}}/key",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "providers",
+                "{{provider_id}}",
+                "key"
+              ]
+            },
+            "description": "Removes the key saved for a provider; it stops being used at once."
+          },
+          "response": [
+            {
+              "id": "fa14702d-4be7-5be7-82ea-d1fe994f3537",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/providers/{{provider_id}}/key",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "providers",
+                    "{{provider_id}}",
+                    "key"
+                  ]
+                },
+                "description": "Removes the key saved for a provider; it stops being used at once."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"openai\",\n  \"source\": \"none\",\n  \"masked_key\": null\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "c126b42f-08de-5c1b-b03d-f2d3b077006d",
+          "name": "Get the login session",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/playground/session",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "playground",
+                "session"
+              ]
+            },
+            "description": "Whether the playground's login page is on (`FRONTEND_USER` and `FRONTEND_PASSWORD`) and who is signed in. The front's nginx asks it before each page and `/api` call, with the `agent_session` cookie: 200 lets the request through, 401 sends pages to `/login.html`. With the login off it answers `login_required: false`."
+          },
+          "response": [
+            {
+              "id": "ee273185-e203-50ec-b824-b0e312c119b5",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/playground/session",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "playground",
+                    "session"
+                  ]
+                },
+                "description": "Whether the playground's login page is on (`FRONTEND_USER` and `FRONTEND_PASSWORD`) and who is signed in. The front's nginx asks it before each page and `/api` call, with the `agent_session` cookie: 200 lets the request through, 401 sends pages to `/login.html`. With the login off it answers `login_required: false`."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"login_required\": true,\n  \"user\": \"admin\"\n}"
+            },
+            {
+              "id": "93dfa7fb-9d6f-5f0b-8609-6e62c7ef6063",
+              "name": "401 No valid session",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/playground/session",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "playground",
+                    "session"
+                  ]
+                },
+                "description": "Whether the playground's login page is on (`FRONTEND_USER` and `FRONTEND_PASSWORD`) and who is signed in. The front's nginx asks it before each page and `/api` call, with the `agent_session` cookie: 200 lets the request through, 401 sends pages to `/login.html`. With the login off it answers `login_required: false`."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"Sign in to the playground.\",\n    \"code\": \"login_required\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "3f0ce13e-2655-5e73-9d1f-5d9fadba8074",
+          "name": "Sign in to the playground",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/playground/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "playground",
+                "login"
+              ]
+            },
+            "description": "Checks `FRONTEND_USER` and `FRONTEND_PASSWORD` and sets the `agent_session` cookie (HttpOnly, SameSite=Strict, Secure over HTTPS, 7 days; a restart of the server ends it). After 10 wrong attempts in 15 minutes from one address, that address gets 429.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"...\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "2bd8471f-85d4-561e-b3de-1f75c99a9547",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/playground/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "playground",
+                    "login"
+                  ]
+                },
+                "description": "Checks `FRONTEND_USER` and `FRONTEND_PASSWORD` and sets the `agent_session` cookie (HttpOnly, SameSite=Strict, Secure over HTTPS, 7 days; a restart of the server ends it). After 10 wrong attempts in 15 minutes from one address, that address gets 429.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"...\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"login_required\": true,\n  \"user\": \"admin\"\n}"
+            },
+            {
+              "id": "f6e51c0e-3969-5a51-b1ca-018b5719ef0b",
+              "name": "401 Wrong user or password",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/playground/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "playground",
+                    "login"
+                  ]
+                },
+                "description": "Checks `FRONTEND_USER` and `FRONTEND_PASSWORD` and sets the `agent_session` cookie (HttpOnly, SameSite=Strict, Secure over HTTPS, 7 days; a restart of the server ends it). After 10 wrong attempts in 15 minutes from one address, that address gets 429.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"...\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"Wrong user or password.\",\n    \"code\": \"invalid_credentials\"\n  }\n}"
+            },
+            {
+              "id": "e16b0705-0044-5009-850e-856a8ac77c9f",
+              "name": "429 Too many wrong attempts",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/playground/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "playground",
+                    "login"
+                  ]
+                },
+                "description": "Checks `FRONTEND_USER` and `FRONTEND_PASSWORD` and sets the `agent_session` cookie (HttpOnly, SameSite=Strict, Secure over HTTPS, 7 days; a restart of the server ends it). After 10 wrong attempts in 15 minutes from one address, that address gets 429.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"...\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"Too many wrong attempts. Wait 15 minutes and try again.\",\n    \"code\": \"too_many_attempts\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "0ff346c9-b85e-5f61-b36d-700476e634d9",
+          "name": "Sign out of the playground",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/playground/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "playground",
+                "logout"
+              ]
+            },
+            "description": "Clears the `agent_session` cookie in this browser."
+          },
+          "response": [
+            {
+              "id": "e4b9e029-d59b-5ea1-b44a-f0da774154de",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/playground/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "playground",
+                    "logout"
+                  ]
+                },
+                "description": "Clears the `agent_session` cookie in this browser."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"signed_out\": true\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "id": "a9bd8272-a10f-5a36-88d7-6888c10c2b31",
           "name": "Delete thread",
           "request": {
