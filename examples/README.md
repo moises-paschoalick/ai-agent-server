@@ -8,7 +8,7 @@ Agent Server client examples, one per language or tool. They use the server's tw
 
 | Folder | Contents |
 | --- | --- |
-| [`python/`](python/) | Python clients with the official OpenAI SDK: [`orders.py`](python/orders.py) and [`bookstore.py`](python/bookstore.py), step by step in the article [Testing an Assistants API clone with Python](../docs/blog/artigo-clone-assistants-api-python.md) (in Portuguese) |
+| [`python/`](python/) | Python clients with the official OpenAI SDK: [`orders.py`](python/orders.py) and [`bookstore.py`](python/bookstore.py), step by step in the article [Testing an Assistants API clone with Python](../docs/blog/clone-assistants-api-python.md) |
 | [`n8n-flows/`](n8n-flows/) | n8n flows to import |
 | [`node-red/`](node-red/) | Node-RED flows |
 | [`js/`](js/) | JavaScript clients (browser and Node) |
