@@ -69,7 +69,8 @@ public record ChannelMessage(
     }
 
     public enum Output {
-        PENDING, SENDING, SENT, NOTICE_SENT, FAILED;
+        /** NOTICE_SKIPPED: there was no answer and the channel does not tell the contact. */
+        PENDING, SENDING, SENT, NOTICE_SENT, NOTICE_SKIPPED, FAILED;
 
         public String json() {
             return name().toLowerCase();

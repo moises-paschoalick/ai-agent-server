@@ -36,7 +36,10 @@ public sealed interface RunOutcome {
     /** The model asked for client (dynamic) tools; system tools of the same turn were already executed. */
     record ToolCallsOutcome(List<ToolCall> pending, TokenUsage usage, int rounds) implements RunOutcome {}
 
-    /** Stopped before an answer, e.g. reason "max_tool_rounds"; {@code text} is the recorded notice. */
+    /**
+     * Ended without a whole answer: {@code text} is the recorded notice ("max_tool_rounds") or the answer cut by
+     * the token limit ("max_completion_tokens", "" when the model wrote nothing).
+     */
     record IncompleteOutcome(String reason, String text, TokenUsage usage, int rounds, String model, BigDecimal costUsd)
             implements RunOutcome {
 
@@ -48,6 +51,9 @@ public sealed interface RunOutcome {
     /** The model call failed; code is rate_limit_exceeded, timeout or server_error. */
     record FailedOutcome(String code, String message, TokenUsage usage) implements RunOutcome {}
 
-    /** Cancellation was requested; a response that arrived afterwards was discarded. */
-    record CancelledOutcome(TokenUsage usage) implements RunOutcome {}
+    /**
+     * Cancellation was requested; {@code text} is what the model had written of the answer, recorded as
+     * interrupted ("" when nothing). The usage leaves out the stopped call: the provider does not report it.
+     */
+    record CancelledOutcome(String text, TokenUsage usage, int rounds, String model, BigDecimal costUsd) implements RunOutcome {}
 }

@@ -20,8 +20,8 @@ How it works:
 - **Formatting:** bold, italic, code, headings, lists, quotes and links written in Markdown show as Telegram formatting; tables stay as text.
 - **Typing:** the contact sees "typing…" while the assistant answers; turn it off in **1. Message**.
 - **Audio, images and PDF:** off until you turn them on (see below).
-- **No answer** (run failed, cancelled or expired): the contact gets the failure text of the channel, never the technical error, which is on the screen.
-- **Cancel** stops a message waiting or running. **Retry** repeats only what failed: the delivery, or the run (only for the last message of the contact).
+- **No answer** (run failed, cancelled or expired): the contact gets the failure text of the channel, never the technical error, which is on the screen. Turn it off in **3. Output** to send nothing. An answer cut by the token limit is sent as it is.
+- **Stop** ends a message waiting or running: the model stops writing and the text so far is not sent. **Retry** repeats only what failed: the delivery, or the run (only for the last message of the contact).
 - **Run log:** clicking a message opens, in its row, what the run did: each model call (time, tokens) and the tools it asked for, with kind, time, arguments and result. A flow tool also shows the nodes it went through, with the input and output of each. While the run goes on, the log updates.
 - **Client tools:** the run waits in `requires_action` and the screen asks for the results, until `AGENT_RUN_EXPIRES`.
 - **Playground:** see [below](#playground).

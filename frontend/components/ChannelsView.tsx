@@ -293,7 +293,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
                 selectedId={messageId}
                 onSelect={setMessageId}
                 onLoadMore={loadMore}
-                onCancel={(m) => change(() => apiService.cancelChannelMessage(channel.id, m.id), 'Failed to cancel the message.')}
+                onCancel={(m) => change(() => apiService.cancelChannelMessage(channel.id, m.id), 'Failed to stop the message.')}
                 onRetry={(m) => change(() => apiService.retryChannelMessage(channel.id, m.id), 'Failed to try again.')}
                 onToolOutputs={sendToolOutputs}
                 onOpenThread={onOpenThread}

@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Message, MessageRole } from '../types';
 import { User, Bot, Wrench, ChevronRight, Copy, Check } from 'lucide-react';
-import { formatCost, formatTokens } from '../services/mappers';
+import { formatCost, formatTokens, incompleteLabel } from '../services/mappers';
 import MessageFiles from './MessageFiles';
 import Modal from './Modal';
 
@@ -85,6 +85,9 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, onToolSubmit, isDebu
                 <span className="inline-block w-2 h-4 ml-0.5 -mb-0.5 bg-emerald-500 animate-pulse" aria-label="writing" />
               )}
             </div>
+            {incompleteLabel(message.incompleteReason) && (
+              <p className={`${message.content ? 'mt-2' : ''} text-xs text-amber-400`}>{incompleteLabel(message.incompleteReason)}</p>
+            )}
             {message.error && (
               <p className="mt-2 text-xs text-red-400">{message.error}</p>
             )}
@@ -126,7 +129,9 @@ const MessageItem: React.FC<MessageItemProps> = ({ message, onToolSubmit, isDebu
             <span className="text-[10px] text-gray-500 font-medium">
               {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
-            {message.metadata?.total_tokens !== undefined && 'cost_usd' in message.metadata && (
+            {/* Nobody knows what a stopped call used, so 0 tokens would be wrong */}
+            {message.metadata?.total_tokens !== undefined && 'cost_usd' in message.metadata
+              && !(message.incompleteReason === 'run_cancelled' && !message.metadata.total_tokens) && (
               <span
                 className="text-[10px] text-gray-500 font-mono"
                 title={`${formatTokens(message.metadata.prompt_tokens ?? 0)} input + ${formatTokens(message.metadata.completion_tokens ?? 0)} output tokens; estimated at the model's public price`}

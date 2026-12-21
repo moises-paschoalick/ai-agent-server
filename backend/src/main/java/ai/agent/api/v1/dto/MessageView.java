@@ -12,8 +12,8 @@ import java.util.Map;
 
 /**
  * OpenAI "thread.message" object: a text part (when there is text) followed by one image_url part per
- * image, with its data URL (read from the media store, or inline for older messages); stored messages
- * are always complete.
+ * image, with its data URL (read from the media store, or inline for older messages); an answer
+ * that was stopped or cut is incomplete.
  */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record MessageView(
@@ -22,8 +22,8 @@ public record MessageView(
         long createdAt,
         String threadId,
         String status,
-        Object incompleteDetails,
-        long completedAt,
+        IncompleteDetails incompleteDetails,
+        Long completedAt,
         Long incompleteAt,
         String role,
         List<ContentPart> content,
@@ -46,12 +46,23 @@ public record MessageView(
         }
     }
 
+    /** run_cancelled or max_tokens: the name OpenAI gives in a message to what a run calls max_completion_tokens. */
+    public record IncompleteDetails(String reason) {
+
+        static IncompleteDetails of(String stored) {
+            return new IncompleteDetails(StoredMessage.MAX_TOKENS.equals(stored) ? "max_tokens" : stored);
+        }
+    }
+
     public record ImageUrl(String url, String detail) {}
 
     public record Text(String value, List<Object> annotations) {}
 
     public static MessageView of(StoredMessage m, MediaResolver media) {
-        return new MessageView(m.id(), "thread.message", m.createdAt(), m.threadId(), "completed", null, m.createdAt(), null,
+        boolean complete = m.incompleteReason() == null;
+        return new MessageView(m.id(), "thread.message", m.createdAt(), m.threadId(), complete ? "completed" : "incomplete",
+                complete ? null : IncompleteDetails.of(m.incompleteReason()), complete ? m.createdAt() : null,
+                complete ? null : m.createdAt(),
                 m.role().name().toLowerCase(),
                 content(m, media),
                 m.assistantId(), m.runId(), List.of(), m.metadata());

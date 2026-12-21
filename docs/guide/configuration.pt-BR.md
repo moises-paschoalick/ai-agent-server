@@ -91,8 +91,9 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | --- | --- | --- |
 | `AGENT_LLM_DEFAULT` | o modelo de chat [recomendado](#modelos-recomendados) do primeiro provedor com chave | modelo padrão (`provedor:modelo`) |
 | `AGENT_LLM_TEMPERATURE` | `0.3` | temperatura padrão (chamada > apelido > esta) |
-| `AGENT_LLM_TIMEOUT` | `60s` | tempo limite por chamada ao LLM (pode mudar por provedor) |
+| `AGENT_LLM_TIMEOUT` | `60s` | tempo limite por chamada ao LLM (pode mudar por provedor); numa conversa, a maior espera pelo próximo pedaço da resposta |
 | `AGENT_LLM_MAX_RETRIES` | `2` | novas tentativas do cliente (pode mudar por provedor) |
+| `AGENT_LLM_MAX_TOKENS` | `4096` | máximo de tokens em cada resposta de uma conversa (playground, `/v1` e canais), em todos os provedores, inclusive a Anthropic; uma resposta cortada termina a run como `incomplete` (`max_completion_tokens`). O raciocínio também conta: aumente se um modelo que raciocina der respostas cortadas ou vazias. `0` desliga o limite |
 | `AGENT_STORE` | `memory` | onde os dados ficam: `memory` (conversas e runs na memória, assistants e tools em `AGENT_DATA_DIR`) ou `postgres` (tudo no PostgreSQL, veja [Armazenamento](#armazenamento)) |
 | `DATABASE_URL` | (vazio) | PostgreSQL para `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (como a Railway fornece) ou `jdbc:postgresql://...`; a senha nunca vai para o log |
 | `AGENT_AUDIT_RETENTION` | `90d` | eventos de auditoria mais antigos que isso são apagados uma vez por dia |

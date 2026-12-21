@@ -261,8 +261,14 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
                 </Field>
               </div>
             )}
-            <Field label="Text when there is no answer" hint="Sent when the run fails, is cancelled or expires. Empty uses the default text.">
-              <textarea className={input} rows={2} maxLength={4096} value={form.failureText} onChange={(e) => set({ failureText: e.target.value })} />
+            <Toggle
+              label="Tell the contact when there is no answer"
+              hint="When the run fails, is stopped or expires. Off, the contact gets nothing."
+              checked={form.sendFailureText}
+              onChange={(sendFailureText) => set({ sendFailureText })}
+            />
+            <Field label="Text when there is no answer" hint="Empty uses the default text.">
+              <textarea className={`${input} disabled:opacity-50`} disabled={!form.sendFailureText} rows={2} maxLength={4096} value={form.failureText} onChange={(e) => set({ failureText: e.target.value })} />
             </Field>
           </>
         )}

@@ -17,7 +17,7 @@ class AudioGatewayTest {
     private final FakeOpenAiAudio api = new FakeOpenAiAudio();
 
     private AudioGateway gateway(String key) {
-        return new AudioGateway(new AgentLlmProperties("openai:x", 0.3, Duration.ofSeconds(5), 0, Map.of("openai",
+        return new AudioGateway(new AgentLlmProperties("openai:x", 0.3, Duration.ofSeconds(5), 0, 4096, Map.of("openai",
                 new AgentLlmProperties.Provider("openai-compatible", key, api.url(), null, null, null, null, null)), null, null));
     }
 

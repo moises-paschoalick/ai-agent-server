@@ -20,8 +20,8 @@ Como funciona:
 - **Formatação:** negrito, itálico, código, títulos, listas, citações e links escritos em Markdown aparecem com a formatação do Telegram; tabelas continuam como texto.
 - **Digitando:** o contato vê "digitando…" enquanto o assistant responde; desligue em **1. Message**.
 - **Áudio, imagens e PDF:** desligados até você ligar (veja abaixo).
-- **Sem resposta** (run com falha, cancelada ou expirada): o contato recebe o texto de falha do canal, nunca o erro técnico, que fica na tela.
-- **Cancel** interrompe uma mensagem em espera ou em execução. **Retry** repete só o que falhou: a entrega ou a run (só na última mensagem do contato).
+- **Sem resposta** (run com falha, cancelada ou expirada): o contato recebe o texto de falha do canal, nunca o erro técnico, que fica na tela. Desligue em **3. Output** para não enviar nada. Uma resposta cortada pelo limite de tokens é enviada como está.
+- **Stop** para uma mensagem em espera ou em execução: o modelo para de escrever e o texto já gerado não é enviado. **Retry** repete só o que falhou: a entrega ou a run (só na última mensagem do contato).
 - **Log da run:** clicar numa mensagem abre, na linha dela, o que a run fez: cada chamada ao modelo (tempo, tokens) e as tools que ela pediu, com tipo, tempo, argumentos e resultado. Uma tool de fluxo mostra também os nós por onde passou, com a entrada e a saída de cada um. Enquanto a run anda, o log se atualiza.
 - **Tools do cliente:** a run espera em `requires_action`, e a tela pede os resultados, até `AGENT_RUN_EXPIRES`.
 - **Playground:** veja [abaixo](#playground).

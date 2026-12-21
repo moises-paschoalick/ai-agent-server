@@ -15,6 +15,7 @@ Referência completa, com exemplos de pedidos e respostas (em inglês): [`docs/c
 | `GET` | `/threads` | lista os ids das conversas |
 | `GET` | `/threads/summaries` | todas as conversas, da atividade mais recente à mais antiga: `conversation_id`, `created_at`, `assistant_id` (o último assistant que respondeu), `title` (primeira mensagem do usuário, 80 caracteres), `message_count`, `last_activity_at`, `contact` (o contato do Telegram que a usa agora: `channel_id`, `id`, `name`; ou null) |
 | `GET` | `/threads/{id}/history` | mensagens de uma conversa (404 se não existir) |
+| `POST` | `/threads/{id}/stop` | para a resposta em andamento na conversa (veja [Parar uma resposta](#parar-uma-resposta)) |
 | `DELETE` | `/threads/{id}` | apaga → `{"message":"Thread deleted"}` (404 se não existir) |
 | `POST` | `/chat` | `{"conversation_id","prompt","assistant_id"?,"images"?,"files"?}` ([arquivos](#arquivos-no-chat)) → `message` ou `tool_call` (veja abaixo); 404 se a conversa ou o assistant não existir; 429/502/504 em erros do LLM |
 | `POST` | `/tools/result` | `{"conversation_id","tool_name","tool_output","tool_call_id"?}` → o próximo `tool_call` ou a resposta retomada |
@@ -73,10 +74,19 @@ curl -N -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/chat -H "C
 
 - **Erros antes do primeiro evento** são o JSON de sempre, com o status HTTP: corpo inválido (400), thread ou assistant inexistente (404), run ativa (400) e também um erro do modelo antes de qualquer texto (429, 502, 504). Nada é enviado até o primeiro evento.
 - **Erros depois dele** são um evento `error`, `{"code","message"}`, com os códigos acima (`timeout`, `rate_limit_exceeded`, `server_error`), e o stream termina.
-- Só a resposta completa é salva. Um cliente que se desconecta interrompe a geração, libera a thread para a próxima mensagem e não deixa resposta salva.
+- Um cliente que se desconecta para a geração e libera a thread para a próxima mensagem; o texto até ali é salvo como uma resposta parada (veja [abaixo](#parar-uma-resposta)).
 - Atrás de um proxy, desligue o buffer de respostas nessas rotas; o servidor envia `X-Accel-Buffering: no` e `Cache-Control: no-cache`, e o nginx do frontend já está configurado.
 - As runs do `/v1` não têm streaming (veja a [API `/v1`](assistants-api.pt-BR.md#diferenças-conhecidas-em-relação-à-openai)).
 - Exemplos de clientes (curl, JavaScript com `fetch`, Python) e os detalhes: [`docs/streaming-sse.md`](../streaming-sse.md).
+
+### Parar uma resposta
+
+`POST /threads/{id}/stop` para a resposta em andamento de um `/chat` ou `/tools/result`, com ou sem streaming. A rota responde na hora com `{"run_id","stopped"}`; `stopped` é `false` quando não havia o que parar.
+
+- **O pedido parado** termina com 200 e um `message`: o texto escrito até ali em `content` e `incomplete_reason` `run_cancelled`.
+- **O texto** fica no histórico com o mesmo `incomplete_reason`, mas o modelo não o recebe nas mensagens seguintes. Um cliente que fecha o stream tem o mesmo efeito.
+- **Limite de tokens:** uma resposta que chega a `AGENT_LLM_MAX_TOKENS` termina com `incomplete_reason` `max_completion_tokens`.
+- **Custos:** o provedor não informa os tokens de uma chamada parada, então Costs mostra menos do que foi gasto.
 
 Ciclo de uma tool do cliente:
 

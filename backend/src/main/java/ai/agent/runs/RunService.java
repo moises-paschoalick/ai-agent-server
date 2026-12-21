@@ -151,7 +151,11 @@ public class RunService {
     }
 
     public Run cancel(String threadId, String runId) {
-        get(threadId, runId);
+        Run found = get(threadId, runId);
+        if (PlaygroundRuns.isPlayground(found)) {
+            // Without the lock, which the chat holds while it answers
+            return playgroundRuns.stop(found).orElseThrow(() -> notCancellable(get(threadId, runId)));
+        }
         return locks.withLock(threadId, () -> {
             Run run = get(threadId, runId);
             Run next = switch (run.status()) {
@@ -160,15 +164,21 @@ public class RunService {
                     yield run.withStatus(RunStatus.CANCELLED).withCancelledAt(now()).withRequiredToolCalls(List.of());
                 }
                 case IN_PROGRESS -> {
-                    runs.cancelFlag(runId).set(true);
                     yield run.withStatus(RunStatus.CANCELLING);
                 }
                 case CANCELLING -> run;
-                default -> throw new ValidationException("Cannot cancel run with status '" + run.status().json() + "'.");
+                default -> throw notCancellable(run);
             };
             runs.save(next);
+            if (next.status() == RunStatus.CANCELLING) {
+                runs.cancelSignal(runId).cancel();
+            }
             return next;
         });
+    }
+
+    private static ValidationException notCancellable(Run run) {
+        return new ValidationException("Cannot cancel run with status '" + run.status().json() + "'.");
     }
 
     /** Moves runs waiting in requires_action past their expires_at to expired. */

@@ -9,6 +9,7 @@ import ai.agent.engine.FlowTools;
 import ai.agent.engine.RunConfig;
 import ai.agent.engine.RunContext;
 import ai.agent.engine.RunOutcome;
+import ai.agent.llm.CancelSignal;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.StoredMessage;
 import ai.agent.memory.ToolCall;
@@ -33,7 +34,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static ai.agent.support.StubChatModel.call;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class FlowToolsEngineTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final AtomicBoolean cancel = new AtomicBoolean();
+    private static volatile CancelSignal cancel = new CancelSignal();
     private static HttpServer api;
 
     @TempDir
@@ -59,7 +59,7 @@ class FlowToolsEngineTest {
         api = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         // The run is cancelled while the HTTP node waits for this answer
         api.createContext("/slow", ex -> {
-            cancel.set(true);
+            cancel.cancel();
             byte[] body = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().set("Content-Type", "application/json");
             ex.sendResponseHeaders(200, body.length);
@@ -130,7 +130,7 @@ class FlowToolsEngineTest {
     @BeforeEach
     void setUp() {
         model.reset();
-        cancel.set(false);
+        cancel = new CancelSignal();
         lookup();
         threadId = conversations.create();
         conversations.append(threadId, StoredMessage.user(threadId, "meu pedido A1?"));
@@ -141,7 +141,7 @@ class FlowToolsEngineTest {
         model.enqueueToolCalls(call("call_1", "consultar_pedido", "{\"id\":\"A1\"}"));
         model.enqueueText("Seu pedido foi enviado.");
 
-        RunOutcome outcome = runner.run(threadId, config("consultar_pedido"), new RunContext("run_flow_1", null, () -> false, 0));
+        RunOutcome outcome = runner.run(threadId, config("consultar_pedido"), new RunContext("run_flow_1", null, new CancelSignal(), 0));
 
         ToolSpecification offered = model.requests().getFirst().toolSpecifications().stream()
                 .filter(t -> t.name().equals("consultar_pedido")).findFirst().orElseThrow();
@@ -229,7 +229,7 @@ class FlowToolsEngineTest {
                 "[{\"source\":\"trigger\",\"target\":\"http\"},{\"source\":\"http\",\"target\":\"after\"},{\"source\":\"after\",\"target\":\"out\"}]");
         model.enqueueToolCalls(call("call_1", "pedido_lento", "{\"id\":\"A1\"}"));
 
-        RunOutcome outcome = runner.run(threadId, config("pedido_lento"), new RunContext("run_cancel", null, cancel::get, 0));
+        RunOutcome outcome = runner.run(threadId, config("pedido_lento"), new RunContext("run_cancel", null, cancel, 0));
 
         assertThat(outcome).isInstanceOf(RunOutcome.CancelledOutcome.class);
         assertThat(model.calls()).isEqualTo(1);

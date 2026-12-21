@@ -2,6 +2,7 @@ package ai.agent.engine;
 
 import ai.agent.llm.CallOptions;
 import ai.agent.llm.LlmGateway;
+import ai.agent.llm.CancelSignal;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.MessageImage;
 import ai.agent.memory.StoredMessage;
@@ -28,10 +29,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import java.time.Clock;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
 
 import static ai.agent.support.StubChatModel.call;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 @SpringBootTest
 class AgentRunnerTest {
@@ -267,7 +270,9 @@ class AgentRunnerTest {
 
     @Test
     void cancelBeforeTheCallDoesNotCallTheModel() {
-        RunOutcome outcome = runner.run(threadId, config, new RunContext(null, null, () -> true, 0));
+        CancelSignal cancelled = new CancelSignal();
+        cancelled.cancel();
+        RunOutcome outcome = runner.run(threadId, config, new RunContext(null, null, cancelled, 0));
 
         assertThat(outcome).isInstanceOf(RunOutcome.CancelledOutcome.class);
         assertThat(model.requests()).isEmpty();
@@ -275,10 +280,18 @@ class AgentRunnerTest {
 
     @Test
     void cancelDuringTheCallDiscardsTheAnswer() {
-        AtomicInteger checks = new AtomicInteger();
-        model.enqueueText("tarde demais");
+        CancelSignal cancel = new CancelSignal();
+        CountDownLatch never = new CountDownLatch(1);
+        model.enqueueBlockingText(never, "tarde demais");
+        Thread.ofVirtual().start(() -> {
+            await().until(() -> model.calls() == 1);
+            cancel.cancel();
+        });
 
-        RunOutcome outcome = runner.run(threadId, config, new RunContext(null, null, () -> checks.incrementAndGet() > 1, 0));
+        long start = System.nanoTime();
+        RunOutcome outcome = runner.run(threadId, config, new RunContext(null, null, cancel, 0));
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+        never.countDown();
 
         assertThat(outcome).isInstanceOf(RunOutcome.CancelledOutcome.class);
         assertThat(model.requests()).hasSize(1);

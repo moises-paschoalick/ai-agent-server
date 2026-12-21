@@ -5,6 +5,10 @@ import ai.agent.memory.StoredMessage;
 import ai.agent.runs.RunStore;
 import ai.agent.support.FakeTelegram;
 import ai.agent.support.StubChatModel;
+import ai.agent.support.StubStreamingChatModel;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.FinishReason;
 import com.jayway.jsonpath.JsonPath;
 import dev.langchain4j.exception.RateLimitException;
 import org.junit.jupiter.api.AfterAll;
@@ -67,6 +71,8 @@ class ChannelApiTest {
     private MockMvc mvc;
     @Autowired
     private StubChatModel model;
+    @Autowired
+    private StubStreamingChatModel streaming;
     @Autowired
     private ConversationStore conversations;
     @Autowired
@@ -547,6 +553,63 @@ class ChannelApiTest {
         awaitSteps(id, 0, "accepted/null/notice_sent");
         assertThat(sentTo("7")).containsExactly("falha");
         assertThat(this.<String>newest(id, "run.error")).contains("No assistant found");
+    }
+
+    @Test
+    void theFailureTextIsSentUnlessTurnedOff() throws Exception {
+        String id = connected("");
+        mvc.perform(get("/channels/{id}", id)).andExpect(jsonPath("$.send_failure_text").value(true));
+        postJson("/channels/{id}", "{\"send_failure_text\":\"no\"}", id).andExpect(status().isBadRequest());
+        postJson("/channels/{id}", "{\"send_failure_text\":false}", id).andExpect(status().isOk())
+                .andExpect(jsonPath("$.send_failure_text").value(false)).andExpect(jsonPath("$.failure_text").value("falha"));
+
+        model.enqueueFailure(new RateLimitException("slow down"));
+        telegram.text("7", "oi");
+        awaitSteps(id, 0, "accepted/failed/notice_skipped");
+        assertThat(sentTo("7")).isEmpty();
+        assertThat(this.<String>newest(id, "run.error")).isNotBlank();
+        assertThat(this.<Boolean>newest(id, "can_retry")).isTrue();
+
+        model.enqueueText("agora foi");
+        act(id, newest(id, "id"), "retry").andExpect(status().isOk());
+        awaitSteps(id, 0, "accepted/completed/sent");
+        assertThat(sentTo("7")).containsExactly("agora foi");
+    }
+
+    @Test
+    void theRefusalTextIsSentEvenWithTheFailureTextOff() throws Exception {
+        String id = connected(",\"required_group_id\":\"-1001\",\"send_failure_text\":false");
+        telegram.text("7", "oi");
+        awaitSteps(id, 0, "rejected/null/notice_sent");
+        assertThat(sentTo("7")).containsExactly("recusa");
+    }
+
+    @Test
+    void anAnswerCutByTheTokenLimitIsDelivered() throws Exception {
+        String id = connected("");
+        model.enqueue(ChatResponse.builder().aiMessage(AiMessage.from("Um texto que")).modelName("stub-model")
+                .finishReason(FinishReason.LENGTH).build());
+        telegram.text("7", "oi");
+        awaitSteps(id, 0, "accepted/incomplete/sent");
+        assertThat(sentTo("7")).containsExactly("Um texto que");
+        assertThat(this.<String>newest(id, "run.error")).isEqualTo("max_completion_tokens");
+    }
+
+    @Test
+    void aStoppedAnswerNeverReachesTheContact() throws Exception {
+        String id = connected("");
+        model.enqueueText("bla ".repeat(1000));
+        streaming.delayBetweenPieces(20);
+        telegram.text("7", "oi");
+        awaitSteps(id, 0, "accepted/in_progress/pending");
+        String thread = newest(id, "thread_id");
+        await().pollDelay(Duration.ofMillis(300)).until(() -> streaming.streams() == 1);
+
+        act(id, newest(id, "id"), "cancel").andExpect(status().isOk());
+
+        await().atMost(Duration.ofSeconds(2)).until(() -> steps(id, 0).equals("accepted/cancelled/notice_sent"));
+        assertThat(sentTo("7")).containsExactly("falha");
+        assertThat(conversations.messages(thread).getLast().interrupted()).isTrue();
     }
 
     // --- Cancelling ---

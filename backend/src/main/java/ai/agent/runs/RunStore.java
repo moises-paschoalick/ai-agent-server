@@ -1,8 +1,9 @@
 package ai.agent.runs;
 
+import ai.agent.llm.CancelSignal;
+
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Runs indexed by thread in creation order, in memory or in PostgreSQL ({@code agent.store.type}),
@@ -61,5 +62,6 @@ public interface RunStore {
         return result;
     }
 
-    AtomicBoolean cancelFlag(String runId);
+    /** The signal that stops this run, the same for whoever asks until the run ends. */
+    CancelSignal cancelSignal(String runId);
 }
