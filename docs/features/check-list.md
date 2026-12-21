@@ -501,6 +501,10 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 | [22](../prds/22-stop-a-run.md) | Parar uma resposta em andamento, no playground e nos canais | `stop-run` | 💡 ideia registrada |
 | [23](../prds/23-temperature-and-top-p.md) | Temperature e top P: avaliar, slider e limite | `sampling-controls` | 💡 ideia registrada |
 | [24](../prds/24-channels-polling.md) | Menos chamadas repetidas na tela Channels | `lighter-polling` | 💡 ideia registrada |
+| [25](../prds/25-channel-settings-in-editor.md) | Todas as configurações do canal visíveis no editor | `channel-settings-in-editor` | 💡 ideia registrada |
+| [26](../prds/26-model-picker-thinking-and-retired.md) | Seletor de modelos: raciocínio e aviso de modelo fora da lista | `model-picker-status` | 💡 ideia registrada |
+| [27](../prds/27-chat-markdown-and-formulas.md) | Markdown e fórmulas LaTeX no chat | `chat-formatting` | 💡 ideia registrada |
+| [28](../prds/28-debug-panel.md) | Painel de debug no chat: linha do tempo, pedido ao modelo, cópia do JSON e cURL | `debug-panel` | 💡 ideia registrada |
 | [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | ✅ arquivada em 2026-12-10 |
 
 ### Feito em 2026-12-10
