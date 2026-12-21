@@ -6,7 +6,7 @@
 <p align="center">Uma API para assistants, conversas e tools, compatível com a Assistants API da OpenAI.<br/>Já vem com playground web e bots do Telegram.</p>
 
 <p align="center">
-  <a href="https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml"><img src="https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/moises-paschoalick/ai-agent-server/actions/workflows/ci.yml"><img src="https://github.com/moises-paschoalick/ai-agent-server/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue?style=flat-square" alt="Licença Apache 2.0" /></a>
   <img src="https://img.shields.io/badge/Java-21-e76f00?style=flat-square" alt="Java 21" />
   <img src="https://img.shields.io/badge/Spring%20Boot-4.1-6db33f?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.1" />
