@@ -16,6 +16,9 @@ services:
     environment:
       # Same value as the frontend's, also when exported in the shell; empty = generated in the key volume
       AGENT_API_KEY: ${AGENT_API_KEY:-}
+      # The playground's login page: the backend checks the password and the session, the frontend asks it
+      FRONTEND_USER: ${FRONTEND_USER:-}
+      FRONTEND_PASSWORD: ${FRONTEND_PASSWORD:-}
       AGENT_PLAYGROUND_KEY_FILE: /app/playground-key/playground.key
       # "Try it" of the project's API docs reaches this local server; set it in .env to change, or empty for none
       AGENT_CORS_ALLOWED_ORIGINS: ${AGENT_CORS_ALLOWED_ORIGINS-https://moises-paschoalick.github.io}
@@ -54,7 +57,7 @@ services:
       BACKEND_URL: http://backend:8080
       # Added by the frontend's proxy, never sent to the browser; empty = the key the backend generated
       AGENT_API_KEY: ${AGENT_API_KEY:-}
-      # Optional basic auth for the whole frontend (set both to turn it on)
+      # Optional login page for the whole frontend (set both to turn it on; the backend gets the same values)
       FRONTEND_USER: ${FRONTEND_USER:-}
       FRONTEND_PASSWORD: ${FRONTEND_PASSWORD:-}
     ports:
