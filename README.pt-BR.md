@@ -193,7 +193,7 @@ Railway, PostgreSQL e escala: [Deploy](docs/deployment.pt-BR.md).
 | [Referência da API](docs/collection/) | arquivo OpenAPI e coleção do Postman (em inglês) |
 | [Deploy](docs/deployment.pt-BR.md) | imagem única, PostgreSQL, escala |
 | [Desenvolvimento](docs/guide/development.pt-BR.md) | tecnologias, testes, pacotes, roadmap |
-| [Exemplos](examples/) | clientes em Java, n8n e Node-RED |
+| [Exemplos](examples/README.pt-BR.md) | clientes em Python, Java, n8n e Node-RED |
 
 ## Licença
 
