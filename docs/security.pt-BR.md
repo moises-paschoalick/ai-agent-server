@@ -21,7 +21,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 ## Resumo
 
 - Toda rota do backend exige uma chave, exceto `GET /health` e `OPTIONS`.
-- **Quem abre o playground tem acesso total**, porque o proxy dele acrescenta a chave. Sem `FRONTEND_USER` e `FRONTEND_PASSWORD`, basta alcançar a porta.
+- **Quem abre o playground tem acesso total**, porque o proxy dele acrescenta a chave. O `docker compose` liga a página de login com **admin / admin** por padrão, uma senha que qualquer um adivinha; a imagem única e a Railway não têm padrão. Sem `FRONTEND_USER` e `FRONTEND_PASSWORD`, basta alcançar a porta.
 - Não há usuários nem níveis de acesso: qualquer chave pode fazer tudo.
 - Os bots do Telegram respondem qualquer pessoa, a menos que o canal exija um grupo.
 - Os tokens dos bots, os segredos das conexões dos fluxos e as chaves de provedor salvas no playground são cifrados. Conversas, prompts e arquivos não são.
@@ -30,7 +30,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 ## Antes de expor o servidor
 
-- [ ] Definir `FRONTEND_USER` e `FRONTEND_PASSWORD`, com uma senha longa e aleatória (`openssl rand -hex 12`). Isso vale também para a Railway: o domínio público dela abre o playground para a internet.
+- [ ] Definir `FRONTEND_USER` e `FRONTEND_PASSWORD`, com uma senha longa e aleatória (`openssl rand -hex 12`); no `docker compose`, trocar o admin / admin padrão. Isso vale também para a Railway: o domínio público dela abre o playground para a internet.
 - [ ] Usar HTTPS (a Railway já entrega; ou Caddy, nginx, Cloudflare). Sem ele, a senha e as chaves passam abertas pela rede.
 - [ ] Criar uma chave longa e aleatória para cada cliente em `AGENT_API_KEYS` (`openssl rand -hex 24`). O servidor não sobe com uma chave de menos de 24 caracteres.
 - [ ] Publicar só as portas necessárias. Se os clientes usam apenas o playground, o backend não precisa de endereço público.

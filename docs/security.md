@@ -32,7 +32,7 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 ## Summary
 
 - Every backend route requires a key, except `GET /health` and `OPTIONS`.
-- **Whoever opens the playground has full access**, because its proxy adds the key. Without `FRONTEND_USER` and `FRONTEND_PASSWORD`, reaching the port is enough.
+- **Whoever opens the playground has full access**, because its proxy adds the key. `docker compose` turns the login page on with **admin / admin** by default, a password anyone can guess; the single image and Railway have no default. Without `FRONTEND_USER` and `FRONTEND_PASSWORD`, reaching the port is enough.
 - There are no users or access levels: any key can do everything.
 - Telegram bots answer anyone, unless the channel requires a group.
 - Bot tokens, the secrets of flow connections and provider keys saved in the playground are encrypted. Conversations, prompts and files are not.
@@ -41,7 +41,7 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 
 ## Before exposing the server
 
-- [ ] Set `FRONTEND_USER` and `FRONTEND_PASSWORD`, with a long random password (`openssl rand -hex 12`). This applies to Railway too: its public domain opens the playground to the internet.
+- [ ] Set `FRONTEND_USER` and `FRONTEND_PASSWORD`, with a long random password (`openssl rand -hex 12`); with `docker compose`, replace the default admin / admin. This applies to Railway too: its public domain opens the playground to the internet.
 - [ ] Use HTTPS (Railway provides it; otherwise Caddy, nginx, Cloudflare). Without it, the password and the keys cross the network in clear text.
 - [ ] Create a long random key for each client in `AGENT_API_KEYS` (`openssl rand -hex 24`). The server refuses to start with a key shorter than 24 characters.
 - [ ] Publish only the ports you need. If clients only use the playground, the backend needs no public address.
