@@ -1,11 +1,13 @@
+<p align="right"><strong>ENG</strong> | <a href="README.pt-BR.md">PT</a></p>
+
 # Python
 
-Clientes do Agent Server em Python: o `/v1` com o SDK da OpenAI (`base_url` apontando para o servidor) e o contrato síncrono com `requests`, incluindo o streaming por SSE de [`docs/streaming-sse.md`](../../docs/streaming-sse.md).
+Agent Server clients in Python: `/v1` with the OpenAI SDK (`base_url` pointing at the server) and the synchronous contract with `requests`, including the SSE streaming from [`docs/streaming-sse.md`](../../docs/streaming-sse.md).
 
-| Arquivo | O que faz |
+| File | What it does |
 | --- | --- |
-| [`orders.py`](orders.py) | consulta o status de um pedido com a tool `get_order_status`, executada no próprio Python |
-| [`bookstore.py`](bookstore.py) | pergunta se um livro está em estoque e responde a tool `check_book_stock` com um valor fixo |
+| [`orders.py`](orders.py) | asks for an order's status with the `get_order_status` tool, run in Python itself |
+| [`bookstore.py`](bookstore.py) | asks whether a book is in stock and answers the `check_book_stock` tool with a fixed value |
 
 ```bash
 python3.10 -m venv .venv && source .venv/bin/activate
@@ -14,6 +16,6 @@ export OPENAI_API_KEY="<AGENT_API_KEY>"
 python orders.py "What is the status of order A-1001?"
 ```
 
-Funciona com `openai==3.74.1` (a mais recente testada com a Assistants API) e `openai==1.102.0`. Para não depender do PyPI, guarde os wheels da `1.102.0` em `packages/` (`pip download openai==1.102.0 -d packages`) e instale com `pip install --no-index --find-links packages openai==1.102.0`; a pasta não vai para o git.
+Works with `openai==3.74.1` (the latest version tested that still has the Assistants API) and `openai==1.102.0`. To avoid depending on PyPI, keep the `1.102.0` wheels in `packages/` (`pip download openai==1.102.0 -d packages`) and install with `pip install --no-index --find-links packages openai==1.102.0`; the folder is not committed to git.
 
-Troque `<ASSISTANT_ID>` no arquivo pelo id do assistant criado no Agent Server. O passo a passo, a configuração de cada assistant e o SQL dos bancos de exemplo estão no artigo [Testando um clone da Assistants API com Python](../../docs/blog/artigo-clone-assistants-api-python.md).
+Replace `<ASSISTANT_ID>` in the file with the id of the assistant created in the Agent Server. The step by step, the setup of each assistant and the SQL for the sample databases are in the article [Testing an Assistants API clone with Python](../../docs/blog/clone-assistants-api-python.md).

@@ -8,7 +8,7 @@ client = OpenAI(
     base_url="http://localhost:8080/v1",
     api_key=os.environ["OPENAI_API_KEY"],
 )
-ASSISTANT_ID = "<ASSISTANT_ID>"  # id do assistant criado no Agent Server
+ASSISTANT_ID = "<ASSISTANT_ID>"  # id of the assistant created in the Agent Server
 
 thread = client.beta.threads.create(
     messages=[{"role": "user", "content": "Do you have Clean Code in stock?"}]

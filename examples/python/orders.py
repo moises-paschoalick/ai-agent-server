@@ -7,7 +7,7 @@ client = OpenAI(
     base_url="http://localhost:8080/v1",
     api_key=os.environ["OPENAI_API_KEY"],
 )
-ASSISTANT_ID = "<ASSISTANT_ID>"  # id do assistant criado no Agent Server
+ASSISTANT_ID = "<ASSISTANT_ID>"  # id of the assistant created in the Agent Server
 
 ORDERS = {"A-1001": "shipped, arrives Friday",
           "A-1002": "waiting for payment"}

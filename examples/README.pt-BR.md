@@ -8,7 +8,7 @@ Exemplos de clientes do Agent Server, um por linguagem ou ferramenta. Eles usam 
 
 | Pasta | Conteúdo |
 | --- | --- |
-| [`python/`](python/) | clientes em Python com o SDK oficial da OpenAI: [`orders.py`](python/orders.py) e [`bookstore.py`](python/bookstore.py), com o passo a passo no artigo [Testando um clone da Assistants API com Python](../docs/blog/artigo-clone-assistants-api-python.md) |
+| [`python/`](python/) | clientes em Python com o SDK oficial da OpenAI: [`orders.py`](python/orders.py) e [`bookstore.py`](python/bookstore.py), com o passo a passo no artigo [Testando um clone da Assistants API com Python](../docs/blog/clone-assistants-api-python.pt-BR.md) |
 | [`n8n-flows/`](n8n-flows/) | flows do n8n para importar |
 | [`node-red/`](node-red/) | flows do Node-RED |
 | [`js/`](js/) | clientes em JavaScript (navegador e Node) |

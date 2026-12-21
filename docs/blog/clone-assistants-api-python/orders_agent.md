@@ -1,6 +1,6 @@
 # Assistant "Orders support"
 
-Configuração do assistant usado pelo [`orders.py`](../../../examples/python/orders.py) e pelo [artigo](../artigo-clone-assistants-api-python.md). Cada bloco abaixo pode ser copiado direto para o campo correspondente na tela do Agent Server.
+Configuração do assistant usado pelo [`orders.py`](../../../examples/python/orders.py) e pelo [artigo](../clone-assistants-api-python.pt-BR.md). Cada bloco abaixo pode ser copiado direto para o campo correspondente na tela do Agent Server.
 
 ## Name
 

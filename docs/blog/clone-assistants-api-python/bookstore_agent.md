@@ -1,6 +1,6 @@
 # Assistant "Bookstore Helper"
 
-Configuração do assistant de livraria usado pelo [`bookstore.py`](../../../examples/python/bookstore.py) e pelo [artigo](../artigo-clone-assistants-api-python.md), com o flow da tool que consulta pedidos e o SQL dos bancos de exemplo. Cada bloco abaixo pode ser copiado direto para o campo correspondente.
+Configuração do assistant de livraria usado pelo [`bookstore.py`](../../../examples/python/bookstore.py) e pelo [artigo](../clone-assistants-api-python.pt-BR.md), com o flow da tool que consulta pedidos e o SQL dos bancos de exemplo. Cada bloco abaixo pode ser copiado direto para o campo correspondente.
 
 ## Name
 
