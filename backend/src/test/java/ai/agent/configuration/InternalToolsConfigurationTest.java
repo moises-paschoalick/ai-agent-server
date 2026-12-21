@@ -5,7 +5,9 @@ import ai.agent.tools.internal.InternalToolExecutor;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import ai.agent.llm.keys.LlmSettings;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -14,6 +16,10 @@ class InternalToolsConfigurationTest {
     @Configuration
     @EnableConfigurationProperties(AgentLlmProperties.class)
     static class Llm {
+        @Bean
+        LlmSettings llmSettings(AgentLlmProperties properties) {
+            return LlmSettings.of(properties);
+        }
     }
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()

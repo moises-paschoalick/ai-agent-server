@@ -35,9 +35,9 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 - **Whoever opens the playground has full access**, because its proxy adds the key. Without `FRONTEND_USER` and `FRONTEND_PASSWORD`, reaching the port is enough.
 - There are no users or access levels: any key can do everything.
 - Telegram bots answer anyone, unless the channel requires a group.
-- Bot tokens and the secrets of flow connections are encrypted. Conversations, prompts and files are not.
+- Bot tokens, the secrets of flow connections and provider keys saved in the playground are encrypted. Conversations, prompts and files are not.
 - **Tool flows call APIs and databases from the server**, and any key can create flows. The HTTP node blocks internal addresses; set `AGENT_FLOWS_ENABLED=false` if you do not use flows.
-- The server has no HTTPS and no rate limiting of its own. Both are left to the proxy or the platform.
+- The server has no HTTPS and no rate limiting of its own, except for wrong passwords on the playground's login page. Both are left to the proxy or the platform.
 
 ## Before exposing the server
 
@@ -56,17 +56,18 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 
 | Variable | What it is for | Who knows it | If it leaks |
 | --- | --- | --- | --- |
-| `OPENAI_API_KEY` and the other providers' keys | calling the models | backend | spending on your account: revoke it at the provider |
+| `OPENAI_API_KEY` and the other providers' keys, or the ones saved in the playground's settings | calling the models | backend (saved ones encrypted) | spending on your account: revoke it at the provider |
 | `AGENT_API_KEYS` | external clients (SDK, n8n, Node-RED) | backend and clients | full API access: change the key and restart |
 | `AGENT_API_KEY` or `playground.key` | the playground's proxy | backend and proxy, never the browser | full API access: change the key (or delete `playground.key`) and restart both |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | opening the playground | proxy and people | full access through the playground: change it and restart |
-| `AGENT_SECRETS_KEY` or `secrets.key` | encrypting the bot tokens and the secrets of flow connections | backend | only useful together with the data: see below |
+| `AGENT_SECRETS_KEY` or `secrets.key` | encrypting the bot tokens, the secrets of flow connections and the provider keys saved in the playground | backend | only useful together with the data: see below |
 | `DATABASE_URL` | PostgreSQL | backend | read and write access to everything: change the database password |
 
 - **Playground key:** without `AGENT_API_KEY`, the backend generates it once in `playground.key`, in the data directory (in Compose, on a volume the frontend mounts read-only). **In the single image**, it is generated at every start. Frontend and backend in separate services, with no shared disk, need the same `AGENT_API_KEY` on both.
 - **Secrets key:** without `AGENT_SECRETS_KEY`, it is generated in `secrets.key` with the first channel. Generated files have `600` permissions, are ignored by Git, and their value never goes to the log.
 - **Rotating a client key without downtime:** add the new one to `AGENT_API_KEYS`, restart, update the client, remove the old one and restart again.
-- **Changing `AGENT_SECRETS_KEY`:** there is no rotation. With another key, each bot's token and each flow connection's secret have to be typed again.
+- **Provider keys saved in the playground** (Settings → LLM providers): encrypted with the secrets key, the provider id bound to the ciphertext. The API answers only the first 7 and last 4 characters, and the key is masked in the logs. Anyone who can open the playground can replace or remove them, so protect it with `FRONTEND_USER` and `FRONTEND_PASSWORD`.
+- **Changing `AGENT_SECRETS_KEY`:** there is no rotation. With another key, each bot's token, each flow connection's secret and each provider key saved in the playground have to be typed again.
 - **Leaked bot token:** create another one in @BotFather, disable the channel, save the new token and enable it.
 - **Never commit keys.** `.env` is ignored by Git and does not go into the images.
 
@@ -74,17 +75,18 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 
 ### API
 
-- **Authentication:** `Authorization: Bearer <key>`, compared in constant time against every key. Each key in `AGENT_API_KEYS` and `AGENT_API_KEY` needs at least 24 characters, or the server does not start; the error names the variable and the length, never the key. In the single image, a request with a bearer key skips the basic auth and goes to the backend, so a short key could be guessed from the internet. With none (no variable and no `playground.key` that can be written), the server starts and answers 401.
+- **Authentication:** `Authorization: Bearer <key>`, compared in constant time against every key. Each key in `AGENT_API_KEYS` and `AGENT_API_KEY` needs at least 24 characters, or the server does not start; the error names the variable and the length, never the key. In the single image, a request with a bearer key skips the login page and goes to the backend, so a short key could be guessed from the internet. With none (no variable and no `playground.key` that can be written), the server starts and answers 401.
 - **Stateless:** no session, no cookie.
-- **CORS:** no other origin is allowed.
+- **CORS:** only the origins in `AGENT_CORS_ALLOWED_ORIGINS` (empty by default; `docker compose` sets the project's API docs). The playground's proxy removes the browser's `Origin` before calling the backend: it is the browser's own origin, so the list never blocks the playground.
 - **Errors:** unexpected, model and database failures answer with generic messages, without a stack trace.
 
 ### Playground
 
 - **The key stays in the proxy** (Vite in development, nginx in the images). CI checks that it does not end up in the files sent to the browser.
-- **Optional basic auth** on the pages and on `/api`. The proxy replaces the browser's `Authorization`, so the password never reaches the backend.
+- **Optional login page** on the pages and on `/api` (`FRONTEND_USER` and `FRONTEND_PASSWORD`). nginx asks the backend (`GET /playground/session`, through `auth_request`) before each page and `/api` call; without a valid session, pages go to `/login.html` and `/api` answers 401. The backend compares user and password in constant time and answers with a session cookie: `HttpOnly`, `SameSite=Strict`, `Secure` over HTTPS, valid for 7 days, its expiry signed with HMAC-SHA256 under a key drawn at each start (a restart ends every session). After 10 wrong attempts in 15 minutes from one address, that address waits. Front and backend need the same two variables; a front with the login and a backend without it refuses everyone instead of letting them in.
+- **Settings menu** (top-left of the Configuration panel): the providers' keys, saved encrypted and shown only by their ends, and the playground's API key, hidden until asked. With the login on, it also signs out (`POST /playground/logout` expires the cookie).
 - **Message content** is rendered by React, without injecting raw HTML into the page.
-- **`npm run dev`** listens on `localhost` only. Other machines cannot reach the dev server, which has no basic auth and, in older Vite versions, let anyone who reached it read files of the machine. To test from a phone, `npm run dev -- --host`, on a network you trust.
+- **`npm run dev`** listens on `localhost` only. Other machines cannot reach the dev server, which has no login page and, in older Vite versions, let anyone who reached it read files of the machine. To test from a phone, `npm run dev -- --host`, on a network you trust.
 
 ### Stored secrets
 
@@ -431,7 +433,7 @@ Without a password, anyone on the same network who reaches the port can use the 
 | Audit and costs | `backend/src/main/java/ai/agent/audit/`, `backend/src/main/java/ai/agent/costs/` |
 | Telegram access | `channels/GroupAccess`, `channels/ChannelService` |
 | Tool flows | `flows/AddressGuard`, `flows/GuardedDnsResolver`, `flows/HttpRequestNode` (SSRF); `flows/PostgresNode`, `flows/ServerDatabase` (database); `flows/ExecutionSecrets` (masking); `flows/FlowConnectionService` (secrets) |
-| Proxy and basic auth | `frontend/nginx.conf.template`, `frontend/docker/15-basic-auth.sh`, `frontend/vite.config.ts`, `docker/single/` |
+| Proxy and login page | `frontend/nginx.conf.template`, `frontend/docker/15-login.sh`, `frontend/public/login.html`, `frontend/vite.config.ts`, `docker/single/`, `PlaygroundLogin`, `PlaygroundLoginController` |
 | Requirements | `openspec/specs/api-auth/spec.md`, `openspec/specs/audit-log/spec.md` |
 
 See also [Configuration](guide/configuration.md#authentication), [Deployment](deployment.md) and [Telegram channels](guide/telegram.md).

@@ -1,11 +1,14 @@
 package ai.agent.llm;
 
 import ai.agent.configuration.AgentLlmProperties;
+import ai.agent.llm.keys.LlmSettings;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * The models used when nobody chose one, per provider, so the key of a single provider is all the configuration needed.
@@ -33,19 +36,29 @@ public class RecommendedModels {
         BY_PROVIDER.put("xai", new Models("https://api.x.ai", "grok-4.7", "grok-4.7"));
     }
 
-    private final AgentLlmProperties properties;
+    private final Supplier<AgentLlmProperties> settings;
     private final ProviderRegistry registry;
 
     public RecommendedModels(AgentLlmProperties properties, ProviderRegistry registry) {
-        this.properties = properties;
+        this.settings = () -> properties;
+        this.registry = registry;
+    }
+
+    /** Follows the keys saved in the playground. */
+    @Autowired
+    public RecommendedModels(LlmSettings llm, ProviderRegistry registry) {
+        this.settings = llm::current;
         this.registry = registry;
     }
 
     /** "provider:model" that writes assistants and tools, of the default provider; empty when it has no recommendation. */
     public Optional<String> generation() {
+        if (!registry.hasDefault()) {
+            return Optional.empty();
+        }
         String id = registry.defaultModel().providerId();
         Models models = BY_PROVIDER.get(id);
-        return models != null && official(models, properties.providers().get(id)) ? Optional.of(id + ":" + models.generation()) : Optional.empty();
+        return models != null && official(models, settings.get().providers().get(id)) ? Optional.of(id + ":" + models.generation()) : Optional.empty();
     }
 
     /** "provider:model" of the first provider with a key; empty when none has one. */

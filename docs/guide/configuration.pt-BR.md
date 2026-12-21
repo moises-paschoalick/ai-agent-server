@@ -35,7 +35,9 @@ O [`.env.example`](../../.env.example) lista todas as variáveis aceitas.
 
 ### Provedores
 
-Um provedor fica ativo quando a chave dele está definida; sem chave, continua declarado, mas inativo. O provedor padrão precisa estar ativo, ou a aplicação não sobe.
+Um provedor fica ativo quando a chave dele está definida; sem chave, continua declarado, mas inativo. Sem nenhuma chave o servidor sobe mesmo assim: as chamadas a um modelo respondem 400 dizendo o que definir, e o playground abre as configurações.
+
+**Chaves pelo playground:** o menu do canto superior esquerdo, **Settings → LLM providers**, recebe a chave da OpenAI, da Anthropic e do OpenRouter (a API, `GET /providers` e `PUT`/`DELETE /providers/{id}/key`, aceita qualquer provedor declarado). A chave é cifrada com a chave dos segredos (AES-GCM, como os tokens dos bots), guardada em `provider-keys.json` no diretório de dados ou na tabela `provider_keys` com `AGENT_STORE=postgres`, e vale na hora, sem reiniciar. Ela nunca volta inteira: só os 7 primeiros e os 4 últimos caracteres. Uma chave definida por variável de ambiente prevalece e aparece só para leitura. Sem `AGENT_LLM_DEFAULT`, o modelo padrão acompanha as chaves: o recomendado do primeiro provedor que tiver uma. Quem abre o playground pode trocar essas chaves: defina `FRONTEND_USER` e `FRONTEND_PASSWORD` antes de expô-lo.
 
 | Id do provedor | Tipo | Variável da chave | URL base | Testado com chave real |
 | --- | --- | --- | --- | --- |

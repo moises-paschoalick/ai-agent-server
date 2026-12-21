@@ -1,6 +1,7 @@
 package ai.agent.llm;
 
 import ai.agent.configuration.AgentLlmProperties;
+import ai.agent.llm.keys.LlmSettings;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -31,7 +33,7 @@ public class ModelDiscovery {
 
     private static final String OPEN_ROUTER = "openrouter";
 
-    private final Map<String, ModelLister> listers;
+    private final Supplier<Map<String, ModelLister>> listers;
     private final AgentLlmProperties.Discovery settings;
     private final LongSupplier clock;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -45,9 +47,11 @@ public class ModelDiscovery {
         CompletableFuture<List<DiscoveredModel>> inFlight;
     }
 
+    /** Follows the providers with a key: a saved or removed key in the playground forgets the cached lists. */
     @Autowired
-    public ModelDiscovery(AgentLlmProperties properties, ProviderRegistry registry, OpenRouterReference reference) {
-        this(registry.modelListers(), properties.discovery(), System::currentTimeMillis, reference);
+    public ModelDiscovery(LlmSettings llm, ProviderRegistry registry, OpenRouterReference reference) {
+        this(registry::modelListers, llm.current().discovery(), System::currentTimeMillis, reference);
+        llm.onChange(entries::clear);
     }
 
     /** {@code clock} in milliseconds; without the OpenRouter reference. */
@@ -57,7 +61,12 @@ public class ModelDiscovery {
 
     ModelDiscovery(Map<String, ModelLister> listers, AgentLlmProperties.Discovery settings, LongSupplier clock,
                    OpenRouterReference reference) {
-        this.listers = new TreeMap<>(listers);
+        this(() -> listers, settings, clock, reference);
+    }
+
+    private ModelDiscovery(Supplier<Map<String, ModelLister>> listers, AgentLlmProperties.Discovery settings, LongSupplier clock,
+                           OpenRouterReference reference) {
+        this.listers = () -> new TreeMap<>(listers.get());
         this.settings = settings;
         this.clock = clock;
         this.reference = reference;
@@ -71,6 +80,7 @@ public class ModelDiscovery {
         Map<String, List<DiscoveredModel>> result = new TreeMap<>();
         Map<String, CompletableFuture<List<DiscoveredModel>>> waiting = new TreeMap<>();
         long now = clock.getAsLong();
+        Map<String, ModelLister> listers = this.listers.get();
         listers.forEach((id, lister) -> {
             Entry entry = entries.computeIfAbsent(id, k -> new Entry());
             synchronized (entry) {

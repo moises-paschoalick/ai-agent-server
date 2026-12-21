@@ -45,19 +45,20 @@
 
 ## Quick start
 
-You need Docker with Compose v2 and the key of one model provider (OpenAI by default).
+You need Docker with Compose v2 and the key of one model provider: OpenAI, Anthropic or OpenRouter.
 
 ```bash
-cp .env.example .env     # set OPENAI_API_KEY
 docker compose up --build
 ```
 
-That is all: the server generates the playground's key itself. For your own programs to call the API, add a key to `AGENT_API_KEYS` (at least 24 random characters: `openssl rand -hex 24`). The playground is open to anyone who reaches port 3000: before exposing it, set `FRONTEND_USER` and `FRONTEND_PASSWORD`.
+Open the playground: on the first run it asks for the provider's key (**Settings**, in the top-left menu) and keeps it encrypted on the server. You can also put it in `.env` (`cp .env.example .env`, then `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a key there wins. The server generates the playground's key itself. For your own programs to call the API, add a key to `AGENT_API_KEYS` (at least 24 random characters: `openssl rand -hex 24`). The playground is open to anyone who reaches port 3000: before exposing it, set `FRONTEND_USER` and `FRONTEND_PASSWORD`.
 
 | | |
 | --- | --- |
 | **Playground** | http://localhost:3000 |
 | **API** | http://localhost:8080 |
+
+With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, the playground opens on a login page. The menu in the top-left corner of the **Configuration** panel has **Settings** (the providers' keys and the playground's API key) and **Sign out**.
 
 <details>
 <summary>Run without Docker</summary>
@@ -174,7 +175,7 @@ docker run -p 8080:8080 -v agent-server-data:/data \
   agent-server
 ```
 
-- **Protect the playground:** set `FRONTEND_USER` and `FRONTEND_PASSWORD` before exposing it. Whoever opens it can read, change and delete every assistant.
+- **Protect the playground:** set `FRONTEND_USER` and `FRONTEND_PASSWORD` before exposing it: it then opens on a login page. Whoever opens it can read, change and delete every assistant, and replace the providers' keys.
 - **Keep the conversations:** use `AGENT_STORE=postgres`. With the default `memory`, a restart loses threads and runs.
 - **Run one instance only:** more replicas are not supported yet.
 

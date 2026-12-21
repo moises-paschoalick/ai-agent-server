@@ -8,6 +8,13 @@ import type {
   FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
 } from '../types';
 
+/** env: set by an environment variable (read only here); stored: saved from the settings; none: no key. */
+export interface ProviderKey {
+  id: string;
+  source: 'env' | 'stored' | 'none';
+  masked_key: string | null;
+}
+
 const BASE_URL = '/api';
 
 const dbTablePath = (connectionId: string, schema: string) =>
@@ -53,6 +60,11 @@ export function statusMessage(status: number): string {
   return `The backend answered HTTP ${status} without details.`;
 }
 
+/** nginx's answer when the login page is on and the session ended: the playground goes back to /login.html. */
+export function isLoginRequired(status: number, json: any): boolean {
+  return status === 401 && json?.error?.code === 'login_required';
+}
+
 async function readJson<T>(response: Response): Promise<T> {
   const text = await response.text();
   let json: any = undefined;
@@ -62,6 +74,7 @@ async function readJson<T>(response: Response): Promise<T> {
     json = undefined;
   }
   if (!response.ok) {
+    if (isLoginRequired(response.status, json)) window.location.assign('/login.html');
     throw new ApiError(response.status, json?.error?.message ?? statusMessage(response.status));
   }
   return json as T;
@@ -269,6 +282,22 @@ export const apiService = {
 
   /** The key the proxy adds, to call the API from curl, scripts and the API docs. */
   getPlaygroundKey: () => request<{ key: string }>('/playground/api-key'),
+
+  /** Whether the login page is on (FRONTEND_USER and FRONTEND_PASSWORD), and who is signed in. */
+  getSession: () => request<{ login_required: boolean; user?: string }>('/playground/session'),
+
+  /** Ends the session of the login page in this browser. */
+  logout: () => request<{ signed_out: boolean }>('/playground/logout', { method: 'POST' }),
+
+  /** API keys of the LLM providers: where each comes from, shown only by its ends. */
+  listProviderKeys: () => request<{ data: ProviderKey[] }>('/providers').then((r) => r.data),
+
+  /** Saves the key encrypted on the server; it takes effect without a restart. */
+  saveProviderKey: (id: string, apiKey: string) =>
+    request<ProviderKey>(`/providers/${encodeURIComponent(id)}/key`, { method: 'PUT', body: { api_key: apiKey } }),
+
+  removeProviderKey: (id: string) =>
+    request<ProviderKey>(`/providers/${encodeURIComponent(id)}/key`, { method: 'DELETE' }),
 
   listChannelMessages: (id: string, after?: string) =>
     request<ChannelMessagePage>(

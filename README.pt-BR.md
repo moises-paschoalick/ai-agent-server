@@ -45,19 +45,20 @@
 
 ## Início rápido
 
-Você precisa do Docker com Compose v2 e da chave de um provedor de modelos (OpenAI por padrão).
+Você precisa do Docker com Compose v2 e da chave de um provedor de modelos: OpenAI, Anthropic ou OpenRouter.
 
 ```bash
-cp .env.example .env     # preencha OPENAI_API_KEY
 docker compose up --build
 ```
 
-Só isso: o servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (pelo menos 24 caracteres aleatórios: `openssl rand -hex 24`). O playground fica aberto para quem alcançar a porta 3000: antes de expô-lo, defina `FRONTEND_USER` e `FRONTEND_PASSWORD`.
+Abra o playground: na primeira vez ele pede a chave do provedor (**Settings**, no menu do canto superior esquerdo) e a guarda cifrada no servidor. Você também pode colocá-la no `.env` (`cp .env.example .env`, depois `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a chave de lá prevalece. O servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (pelo menos 24 caracteres aleatórios: `openssl rand -hex 24`). O playground fica aberto para quem alcançar a porta 3000: antes de expô-lo, defina `FRONTEND_USER` e `FRONTEND_PASSWORD`.
 
 | | |
 | --- | --- |
 | **Playground** | http://localhost:3000 |
 | **API** | http://localhost:8080 |
+
+Com `FRONTEND_USER` e `FRONTEND_PASSWORD` definidos, o playground abre numa página de login. O menu no canto superior esquerdo do painel **Configuration** tem **Settings** (as chaves dos provedores e a chave de API do playground) e **Sign out**.
 
 <details>
 <summary>Rodar sem Docker</summary>
@@ -174,7 +175,7 @@ docker run -p 8080:8080 -v agent-server-data:/data \
   agent-server
 ```
 
-- **Proteja o playground:** defina `FRONTEND_USER` e `FRONTEND_PASSWORD` antes de expô-lo. Quem o abre pode ler, alterar e apagar todos os assistants.
+- **Proteja o playground:** defina `FRONTEND_USER` e `FRONTEND_PASSWORD` antes de expô-lo: ele passa a abrir numa página de login. Quem o abre pode ler, alterar e apagar todos os assistants, e trocar as chaves dos provedores.
 - **Guarde as conversas:** use `AGENT_STORE=postgres`. Com o padrão `memory`, reiniciar apaga threads e runs.
 - **Rode uma única instância:** ainda não há suporte a mais réplicas.
 

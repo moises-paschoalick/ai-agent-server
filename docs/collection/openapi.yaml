@@ -509,6 +509,247 @@ paths:
                   code: not_found
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /providers:
+    get:
+      tags:
+      - Chat (sync API)
+      operationId: listProviderKeys
+      summary: List provider keys
+      description: 'The declared LLM providers and where each key comes from: `env` (an environment variable, read only),
+        `stored` (saved here, encrypted) or `none`. The key is never answered whole: `masked_key` has only its first 7 and
+        last 4 characters.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProviderKey'
+              example:
+                object: list
+                data:
+                - id: openai
+                  source: stored
+                  masked_key: sk-proj…a1B2
+                - id: anthropic
+                  source: none
+                  masked_key: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /providers/{providerId}/key:
+    put:
+      tags:
+      - Chat (sync API)
+      operationId: saveProviderKey
+      summary: Save a provider key
+      description: Saves the key of a provider, encrypted with the secrets key; it takes effect without a restart. Without
+        `AGENT_LLM_DEFAULT`, the default model follows the keys. 409 when the key comes from an environment variable.
+      parameters:
+      - name: providerId
+        in: path
+        required: true
+        description: 'LLM provider id: openai, anthropic, openrouter, gemini or xai.'
+        schema:
+          type: string
+        example: openai
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                api_key:
+                  type: string
+              required:
+              - api_key
+            example:
+              api_key: sk-proj-...
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderKey'
+              example:
+                id: openai
+                source: stored
+                masked_key: sk-proj…a1B2
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: 'api_key must be the provider''s key: 20 to 500 characters, without spaces.'
+                  code: invalid_request
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No provider found with id 'nope'.
+                  code: not_found
+        '409':
+          description: Set by an environment variable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The key of 'openai' comes from an environment variable; change it there.
+                  code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - Chat (sync API)
+      operationId: removeProviderKey
+      summary: Remove a provider key
+      description: Removes the key saved for a provider; it stops being used at once.
+      parameters:
+      - name: providerId
+        in: path
+        required: true
+        description: 'LLM provider id: openai, anthropic, openrouter, gemini or xai.'
+        schema:
+          type: string
+        example: openai
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderKey'
+              example:
+                id: openai
+                source: none
+                masked_key: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /playground/session:
+    get:
+      tags:
+      - Chat (sync API)
+      operationId: getPlaygroundSession
+      summary: Get the login session
+      description: 'Whether the playground''s login page is on (`FRONTEND_USER` and `FRONTEND_PASSWORD`) and who is signed
+        in. The front''s nginx asks it before each page and `/api` call, with the `agent_session` cookie: 200 lets the request
+        through, 401 sends pages to `/login.html`. With the login off it answers `login_required: false`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  login_required:
+                    type: boolean
+                  user:
+                    type: string
+                required:
+                - login_required
+              example:
+                login_required: true
+                user: admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /playground/login:
+    post:
+      tags:
+      - Chat (sync API)
+      operationId: playgroundLogin
+      summary: Sign in to the playground
+      description: Checks `FRONTEND_USER` and `FRONTEND_PASSWORD` and sets the `agent_session` cookie (HttpOnly, SameSite=Strict,
+        Secure over HTTPS, 7 days; a restart of the server ends it). After 10 wrong attempts in 15 minutes from one address,
+        that address gets 429.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+              required:
+              - username
+              - password
+            example:
+              username: admin
+              password: '...'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  login_required:
+                    type: boolean
+                  user:
+                    type: string
+                required:
+                - login_required
+              example:
+                login_required: true
+                user: admin
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Too many wrong attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Too many wrong attempts. Wait 15 minutes and try again.
+                  code: too_many_attempts
+  /playground/logout:
+    post:
+      tags:
+      - Chat (sync API)
+      operationId: playgroundLogout
+      summary: Sign out of the playground
+      description: Clears the `agent_session` cookie in this browser.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  signed_out:
+                    type: boolean
+                required:
+                - signed_out
+              example:
+                signed_out: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /tools/result:
     post:
       tags:
@@ -5957,6 +6198,28 @@ components:
                 type: string
           - type: 'null'
           description: The channel contact talking in the thread now; null when none.
+    ProviderKey:
+      type: object
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+          enum:
+          - env
+          - stored
+          - none
+          description: 'env: an environment variable (read only here); stored: saved from the playground, encrypted; none:
+            no key.'
+        masked_key:
+          type:
+          - string
+          - 'null'
+          description: First 7 and last 4 characters; null without a key.
+      required:
+      - id
+      - source
+      - masked_key
     PlaygroundMessage:
       type: object
       properties:

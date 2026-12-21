@@ -1,6 +1,9 @@
 
 import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Sidebar from './components/Sidebar';
+import AppMenu from './components/AppMenu';
+import SettingsModal from './components/SettingsModal';
+import { anyProviderKey } from './components/ProvidersPanel';
 import ChatContainer from './components/ChatContainer';
 import Toast from './components/Toast';
 import NewChatNotice from './components/NewChatNotice';
@@ -174,27 +177,38 @@ const App: React.FC = () => {
     }
   }, []);
 
-  // Load models and tools independently: a failure in one does not hide the other
+  // Load models and tools independently: a failure in one does not hide the other.
+  // Loaded again when a provider key is saved or removed in the settings.
+  const loadModels = useCallback(async () => {
+    let models: ModelInfo[] = [];
+    try {
+      models = await apiService.listModels();
+    } catch (err) {
+      console.error("Failed to load models", err);
+    }
+    try {
+      const { model } = await apiService.getCurrentModel();
+      setAvailableModels(modelOptions(models, model));
+      setConfig(prev => ({ ...prev, model }));
+    } catch (err) {
+      setAvailableModels(models);
+      console.error("Failed to load current model", err);
+    }
+  }, []);
+
   useEffect(() => {
-    const loadModels = async () => {
-      let models: ModelInfo[] = [];
-      try {
-        models = await apiService.listModels();
-      } catch (err) {
-        console.error("Failed to load models", err);
-      }
-      try {
-        const { model } = await apiService.getCurrentModel();
-        setAvailableModels(modelOptions(models, model));
-        setConfig(prev => ({ ...prev, model }));
-      } catch (err) {
-        setAvailableModels(models);
-        console.error("Failed to load current model", err);
-      }
-    };
     loadModels();
     fetchTools();
-  }, [fetchTools]);
+  }, [loadModels, fetchTools]);
+
+  // The app menu: who signed in (login page on), and the settings, opened by itself while no provider has a key
+  const [sessionUser, setSessionUser] = useState<string | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  useEffect(() => {
+    apiService.getSession().then((s) => setSessionUser(s.login_required ? s.user ?? null : null), () => {});
+    apiService.listProviderKeys().then((keys) => { if (!anyProviderKey(keys)) setIsSettingsOpen(true); }, () => {});
+  }, []);
+  const appMenu = <AppMenu user={sessionUser} onOpenSettings={() => setIsSettingsOpen(true)} />;
 
   const handleSaveSystemPrompt = async (prompt: string) => {
     try {
@@ -678,6 +692,7 @@ const App: React.FC = () => {
         availableModels={availableModels}
         onModelChange={handleModelChange}
         onClose={() => setIsSidebarOpen(false)}
+        menu={appMenu}
       />
       </div>
 
@@ -758,6 +773,8 @@ const App: React.FC = () => {
           />
         </Suspense>
       )}
+
+      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} onProvidersChanged={loadModels} />
 
       {/* Error Toasts */}
       {error && <Toast message={error} onClose={() => setError(null)} />}

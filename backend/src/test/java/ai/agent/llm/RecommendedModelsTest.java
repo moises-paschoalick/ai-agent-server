@@ -64,8 +64,9 @@ class RecommendedModelsTest {
     }
 
     @Test
-    void withoutAnyKeyTheStartupErrorSaysWhatToSet() {
-        assertThatThrownBy(() -> registry(properties("openai:", OPENAI)))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("ANTHROPIC_API_KEY");
+    void withoutAnyKeyItStartsAndTheErrorSaysWhatToSet() {
+        ProviderRegistry registry = registry(properties("openai:", OPENAI));
+        assertThat(registry.hasDefault()).isFalse();
+        assertThatThrownBy(registry::defaultModel).hasMessageContaining("Settings → Providers").hasMessageContaining("ANTHROPIC_API_KEY");
     }
 }
