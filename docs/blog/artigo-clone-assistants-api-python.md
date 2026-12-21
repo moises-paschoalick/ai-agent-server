@@ -288,10 +288,10 @@ altera o comportamento da API nem remove a depreciação.
 
 Na pasta [`clone-assistants-api-python/`](clone-assistants-api-python/):
 
--   [`orders_agent.txt`](clone-assistants-api-python/orders_agent.txt):
+-   [`orders_agent.md`](clone-assistants-api-python/orders_agent.md):
     configuração do Assistant deste artigo (nome, modelo, instrução e
     ferramenta) e a saída do terminal.
--   [`bookstore_agent.txt`](clone-assistants-api-python/bookstore_agent.txt):
+-   [`bookstore_agent.md`](clone-assistants-api-python/bookstore_agent.md):
     configuração do Assistant de livraria usado pelo `bookstore.py`, o
     flow da tool que consulta pedidos no Postgres e o SQL que recria os
     bancos `bookstore` e `loja` com os dados de exemplo.

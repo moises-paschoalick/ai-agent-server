@@ -1,10 +1,32 @@
-Name: Bookstore Helper
-Model: openai:gpt-5.5-mini
-Description: Answers customers of my bookstore. Checks if a book is in stock by title or author, and passes anything else to the team.
+# Assistant "Bookstore Helper"
 
-Parallel tool calls: true
+Configuração do assistant de livraria usado pelo [`bookstore.py`](../../../examples/python/bookstore.py) e pelo [artigo](../artigo-clone-assistants-api-python.md), com o flow da tool que consulta pedidos e o SQL dos bancos de exemplo. Cada bloco abaixo pode ser copiado direto para o campo correspondente.
 
-System Instructions:
+## Name
+
+```text
+Bookstore Helper
+```
+
+## Model
+
+```text
+openai:gpt-5.5-mini
+```
+
+## Description
+
+```text
+Answers customers of my bookstore. Checks if a book is in stock by title or author, and passes anything else to the team.
+```
+
+## Parallel tool calls
+
+Ligado (`true`).
+
+## System Instructions
+
+```markdown
 # Who the assistant is and its tone
 You are **Bookstore Helper**, a friendly, concise bookstore customer assistant. Be polite, clear, and practical. Keep responses short unless the user asks for more detail.
 
@@ -43,9 +65,13 @@ Examples: complaints, refunds, order issues, store policies, special requests, o
 - Call every needed tool before answering.
 - Answer each part separately and clearly.
 - If one part is a stock check and another is unrelated, check stock first, then hand off the other part to the team.
+```
 
+## Tools
 
+Formato OpenAI, para colar em **Edit Assistant → Tools**: `check_book_stock` e `handoff_to_team`.
 
+```json
 [
   {
     "type": "function",
@@ -90,8 +116,13 @@ Examples: complaints, refunds, order issues, store policies, special requests, o
     }
   }
 ]
+```
 
-Flow da tool:
+## Flow da tool `consultar_pedido_loja`
+
+Exportação do flow "Pedido no banco da loja", para importar no editor de flows. Ele consulta a tabela `pedidos` do banco `loja` pela conexão "Loja (Postgres)".
+
+```json
 {
   "format": "agent-server.flow",
   "version": 1,
@@ -275,20 +306,27 @@ Flow da tool:
     }
   ]
 }
+```
 
+## Bancos usados pelas tools
 
-Bancos usados pelas tools (DDL e dados para recriar)
-=====================================================
+Dois bancos Postgres de exemplo, cada um com um usuário só de leitura:
 
-Dois bancos Postgres de exemplo:
-- `bookstore`: tabela `books`, lida pela tool check_book_stock (usuário só leitura `stock_reader`).
-- `loja`: tabela `pedidos`, lida pelo flow "Pedido no banco da loja" acima (usuário só leitura `leitor`).
-Troque `<SENHA>` antes de rodar. Crie cada banco, conecte nele e rode o bloco correspondente:
+| Banco | Tabela | Usado por | Usuário |
+| --- | --- | --- | --- |
+| `bookstore` | `books` | tool `check_book_stock` | `stock_reader` |
+| `loja` | `pedidos` | flow "Pedido no banco da loja" | `leitor` |
 
-  createdb bookstore && psql -d bookstore -f bookstore.sql
-  createdb loja      && psql -d loja      -f loja.sql
+Troque `<SENHA>` antes de rodar. Salve cada bloco no arquivo indicado e rode:
 
--- bookstore.sql ---------------------------------------------------------------
+```bash
+createdb bookstore && psql -d bookstore -f bookstore.sql
+createdb loja      && psql -d loja      -f loja.sql
+```
+
+### `bookstore.sql`
+
+```sql
 CREATE ROLE stock_reader LOGIN PASSWORD '<SENHA>';
 
 CREATE TABLE public.books (
@@ -308,8 +346,11 @@ INSERT INTO public.books (title, author, price, copies) VALUES
 
 GRANT USAGE ON SCHEMA public TO stock_reader;
 GRANT SELECT ON TABLE public.books TO stock_reader;
+```
 
--- loja.sql --------------------------------------------------------------------
+### `loja.sql`
+
+```sql
 CREATE ROLE leitor LOGIN PASSWORD '<SENHA>';
 
 CREATE TABLE public.pedidos (
@@ -327,3 +368,4 @@ INSERT INTO public.pedidos (id, cliente, status, total, criado_em) VALUES
 
 GRANT USAGE ON SCHEMA public TO leitor;
 GRANT SELECT ON TABLE public.pedidos TO leitor;
+```
