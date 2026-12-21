@@ -153,7 +153,7 @@ details.child .params{margin-top:8px}
   .doc{padding:28px 16px 24px}.side{padding:20px 16px 28px}.tag-head{padding:32px 16px 8px}.foot{padding:24px 16px}
 }
 .top .srv-url{width:220px}
-.top [hidden]{display:none}
+.top [hidden],.card [hidden]{display:none}
 @media (max-width:520px){ .top label.srv,.top .srv-url{display:none} .top input{width:120px} }
 </style>
 </head>
@@ -375,7 +375,21 @@ details.child .params{margin-top:8px}
     if (stream) py += ",\n    stream=True";
     py += ",\n)\n";
     py += stream ? "for line in res.iter_lines(decode_unicode=True):\n    print(line)" : "print(res.status_code, res.json())";
-    return { cURL: curl, JavaScript: js, Python: py };
+    // PowerShell: Invoke-RestMethod reads the JSON answer; a stream goes to curl.exe (Windows 10+), which prints
+    // each event as it comes, while Invoke-RestMethod would wait for the whole answer
+    const q = (v) => `'${v.replace(/'/g, "''")}'`;
+    let ps = json ? `$body = @'\n${json}\n'@\n` : "";
+    if (stream) {
+      ps += `$body | curl.exe -N -X ${m} ${q(url)} \``;
+      if (auth) ps += `\n  -H "Authorization: Bearer $env:AGENT_API_KEY" \``;
+      ps += `\n  -H "Content-Type: application/json" --data-binary "@-"`;
+    } else {
+      ps += `Invoke-RestMethod -Method ${m} -Uri ${q(url)}`;
+      if (auth) ps += ` \`\n  -Headers @{ Authorization = "Bearer $env:AGENT_API_KEY" }`;
+      if (json) ps += ` \`\n  -ContentType "application/json; charset=utf-8" -Body $body`;
+      ps += " |\n  ConvertTo-Json -Depth 20";
+    }
+    return { cURL: curl, PowerShell: ps, JavaScript: js, Python: py };
   }
   function toPy(v, ind) {
     const s = JSON.stringify(v, null, 4).replace(/\btrue\b/g, "True").replace(/\bfalse\b/g, "False").replace(/\bnull\b/g, "None");
@@ -435,7 +449,8 @@ details.child .params{margin-top:8px}
   function introSide(id) {
     if (id === "introduction") {
       return card("Base URLs", null, `<pre>${spec.servers.map((s) => `<span class="tk-c"># ${esc(s.description)}</span>\n${esc(s.url)}`).join("\n\n")}</pre>`) +
-        card("Quick start", null, `<pre>${esc(`export AGENT_API_KEY=...   # one of AGENT_API_KEYS
+        card("Quick start", '<span class="ex-tabs"><button class="tab on" data-qs="sh">Bash</button><button class="tab" data-qs="ps">PowerShell</button></span>', `<pre data-qs-body="sh">${esc(`# the playground's key (Configuration → API key) or one of AGENT_API_KEYS
+export AGENT_API_KEY=...
 
 # 1. create a conversation
 curl -X POST ${spec.servers[0].url}/threads \\
@@ -445,8 +460,19 @@ curl -X POST ${spec.servers[0].url}/threads \\
 curl -X POST ${spec.servers[0].url}/chat \\
   -H "Authorization: Bearer $AGENT_API_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"conversation_id":"thread_...","prompt":"Hello"}'`)}</pre>`) +
-        `<p style="color:#a3a3a3;font-size:13px;margin:0">Paste your key in the top bar to use <b style="color:#fff">Try it</b> on any endpoint. It is kept only in this browser tab.</p>`;
+  -d '{"conversation_id":"thread_...","prompt":"Hello"}'`)}</pre><pre data-qs-body="ps" hidden>${esc(`# valid only in this PowerShell window
+$env:AGENT_API_KEY = "..."
+
+# 1. create a conversation
+Invoke-RestMethod -Method POST -Uri '${spec.servers[0].url}/threads' \`
+  -Headers @{ Authorization = "Bearer $env:AGENT_API_KEY" }
+
+# 2. send a message
+Invoke-RestMethod -Method POST -Uri '${spec.servers[0].url}/chat' \`
+  -Headers @{ Authorization = "Bearer $env:AGENT_API_KEY" } \`
+  -ContentType "application/json; charset=utf-8" \`
+  -Body '{"conversation_id":"thread_...","prompt":"Hello"}'`)}</pre>`) +
+        `<p style="color:#a3a3a3;font-size:13px;margin:0">Paste your key in the top bar to use <b style="color:#fff">Try it</b> on any endpoint. It is kept only in this browser tab. Running the server yourself? Copy the key from the playground: <b style="color:#fff">Configuration → API key</b>.</p>`;
     }
     if (id === "authentication") return card("Header", null, `<pre>Authorization: Bearer &lt;your-api-key&gt;</pre>`) + card("401 response", null, `<pre>${hl(pretty({ error: { message: "Missing API key. Send Authorization: Bearer <key>.", code: "invalid_api_key" } }))}</pre>`);
     if (id === "errors") return card("Sync API error", null, `<pre>${hl(pretty({ error: { message: "No thread found with id 'thread_nope'.", code: "not_found" } }))}</pre>`) + card("/v1 error (OpenAI format)", null, `<pre>${hl(pretty({ error: { message: "model is required", type: "invalid_request_error", param: "model", code: "invalid_request" } }))}</pre>`);
@@ -475,7 +501,7 @@ curl -X POST ${spec.servers[0].url}/chat \\
     }).join("") + "</div>";
 
     // right side: request samples, try it, responses
-    const langs = ["cURL", "JavaScript", "Python"];
+    const langs = ["cURL", "PowerShell", "JavaScript", "Python"];
     const reqTabs = langs.map((l, i) => `<button class="tab${i === 0 ? " on" : ""}" data-lang="${l}">${l}</button>`).join("");
     const reqCard = card(`<span class="badge m-${o.method}">${o.method.toUpperCase()}</span><code>${esc(o.path)}</code>`, reqTabs,
       `<pre class="sample"></pre>`, `<button class="icon-btn copy" data-copy="sample">Copy</button>`);
@@ -527,7 +553,9 @@ curl -X POST ${spec.servers[0].url}/chat \\
     const code = samples(o, v)[lang];
     const pre = $(".sample", sec);
     pre.dataset.raw = code;
-    pre.innerHTML = lang === "cURL" ? esc(code).replace(/(-[XHdN])\b/g, '<span class="tk-k">$1</span>') : hl(code);
+    pre.innerHTML = lang === "cURL" ? esc(code).replace(/(-[XHdN])\b/g, '<span class="tk-k">$1</span>')
+      : lang === "PowerShell" ? esc(code).replace(/(^|\s)(-[A-Za-z]\w*)\b/g, '$1<span class="tk-k">$2</span>')
+      : hl(code);
   }
   function refreshAllSamples() { document.querySelectorAll("section.op").forEach(refreshSample); }
   function fillBody(sec) {
@@ -544,6 +572,13 @@ curl -X POST ${spec.servers[0].url}/chat \\
     });
   });
 
+  main.addEventListener("click", (e) => {
+    const t = e.target.closest("button[data-qs]");
+    if (!t) return;
+    const card = t.closest(".card");
+    card.querySelectorAll("[data-qs]").forEach((b) => b.classList.toggle("on", b === t));
+    card.querySelectorAll("[data-qs-body]").forEach((p) => (p.hidden = p.dataset.qsBody !== t.dataset.qs));
+  });
   main.addEventListener("click", async (e) => {
     const sec = e.target.closest("section.op");
     if (!sec) return;
@@ -658,7 +693,7 @@ curl -X POST ${spec.servers[0].url}/chat \\
       keyNote(sec);
     } catch (err) {
       show("Network", "The browser could not reach the API.", "p0");
-      pre.innerHTML = esc(`${err.message}\n\nCheck that the server is up at ${currentServer()}.\nThe usual cause is CORS: the server must allow this site's origin.\nSet it in the server's environment and restart it:\n\n  AGENT_CORS_ALLOWED_ORIGINS=${location.origin}\n\nOr copy the cURL sample on the left card and run it in a terminal.`);
+      pre.innerHTML = esc(`${err.message}\n\nCheck that the server is up at ${currentServer()}.\n\nThe usual cause is CORS: the server must allow this site's origin\n(only the origin, without a path). Set it in the server's environment\nand restart it:\n\n  AGENT_CORS_ALLOWED_ORIGINS=${location.origin}\n\nWith Docker Compose, recreate the container so it reads the change:\n  docker compose up -d --build backend\n\nServer on localhost: the browser may ask to let this site reach\ndevices on your local network. Allow it, then send again.\n\nOr copy the cURL or PowerShell sample and run it in a terminal.`);
     } finally {
       btn.disabled = false; btn.textContent = "Send request";
     }
