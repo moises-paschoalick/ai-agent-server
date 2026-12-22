@@ -9,10 +9,17 @@ Siga estas regras em todo commit deste repositório. Elas valem acima de qualque
 
 ## Mensagem
 
-- **Uma frase só**, no formato do histórico: `tipo: o que mudou`, em inglês, sem ponto final.
+- **Título de uma frase**, no formato do histórico: `tipo: o que mudou`, em inglês, sem ponto final, até uns 72 caracteres.
   - Tipos usados: `feat`, `fix`, `docs`, `chore`, `test`, `refactor`.
   - Exemplo: `docs: security page and v1 revision`.
-- **Corpo só quando a frase não basta**, e curto: até 3 linhas, separado da frase por uma linha em branco.
+- **Corpo sempre**, em inglês, separado do título por uma linha em branco: de 1 a 4 linhas (até uns 72 caracteres cada) com o **porquê** da mudança e o que o diff não mostra (o problema que resolve, uma decisão, um efeito que quem lê precisa saber). Não repetir o título nem listar os arquivos; o detalhe técnico e o plano de testes ficam no PR.
+  - Exemplo:
+    ```
+    fix: login attempt limit reads the client address past trusted proxies only
+
+    A client on a private network could dodge the limit by writing other
+    addresses in X-Forwarded-For. Only AGENT_TRUSTED_PROXIES are skipped now.
+    ```
 - **Sem `Co-Authored-By`** e sem nenhuma menção ao Claude ou ao Claude Code, nem no título nem no corpo.
 
 ## Antes de commitar
