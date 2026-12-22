@@ -19,7 +19,7 @@
 - [x] 3.1 Tipos e `apiService.listPlaygroundMessages`
 - [x] 3.2 `PlaygroundMessages`: filtro de assistant, linhas com a caixa violeta do input, status, chips das tools, resposta ou erro, `RunLog` ao expandir, polling visível e Load more
 - [x] 3.3 Item fixo **Playground** em violeta no topo da lista de `ChannelsView`, selecionável como um canal
-- [ ] 3.4 Vitest das funções puras (resumo das tools, rótulos) e conferência no navegador: mandar "busque o pedido A1002" no playground e ver a linha, as tools e o log em Channels
+- [x] 3.4 Vitest das funções puras (resumo das tools, rótulos) e conferência no navegador: mandar "busque o pedido A1002" no playground e ver a linha, as tools e o log em Channels
 
 ## 4. Documentação e verificação
 

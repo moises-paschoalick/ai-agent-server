@@ -57,4 +57,4 @@
 - [x] 9.1 Guia: uma seção "Visualizador de tabelas" e "Conectar ao Supabase" em `docs/guide/tool-flows.md` e `.pt-BR.md`, com o passo a passo do pooler, o `transaction_pooler` e o SQL de exemplo para criar um papel só de leitura. Verificar que os links e os nomes de campos batem com a API
 - [x] 9.2 `docs/security.md`: o visualizador na seção de fluxos (transação read-only, nomes do catálogo, pool separado com `DISCARD ALL`, banco do servidor recusado, sem SSRF para Postgres, o `db_query` sem dados) e o item no checklist. Verificar com a leitura da seção contra o design
 - [x] 9.3 Atualizar `docs/features/024-visualizador-de-tabelas.md` (status, RF-V06 e RF-V10 conforme o spec) e `docs/features/check-list.md`. Verificar que os links para a change resolvem
-- [ ] 9.4 Rodar a suíte completa do backend, `npm test`, `npm run typecheck`, `npm run build` e `openspec validate table-viewer --strict`. Verificar que tudo passa
+- [x] 9.4 Rodar a suíte completa do backend, `npm test`, `npm run typecheck`, `npm run build` e `openspec validate table-viewer --strict`. Verificar que tudo passa

@@ -531,20 +531,20 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 
 ### Ordem para fechar a versão
 
-1. [ ] Conferir na tela e arquivar as 7 changes abertas: `table-viewer` (22/31), `flow-tool-sync` (12/17), `run-log` (4/6), `playground-runs` (13/14), `parallel-tool-calls` (10/11), `assistant-onboarding` (13/14) e `model-ranking` (11/12)
+1. [ ] Conferir na tela e arquivar as 7 changes abertas. Arquivadas em 2026-12-22: `playground-runs`, `parallel-tool-calls`, `assistant-onboarding` e `model-ranking`. Faltam `table-viewer`, `flow-tool-sync` e `run-log`: o código está na `main` e falta a conferência no navegador
 2. [x] PRD 22: parar uma resposta em andamento
 3. [ ] PRD 21: criar tools no editor sem precisar de um canal
 4. [ ] PRD 17, só o seletor de propriedades
 5. [ ] PRD 23: avaliação de temperature e top P, slider e limite
 6. [ ] PRD 20: conexões Postgres e passo a passo do Supabase
 7. [ ] PRD 24, itens 1 e 2: menos chamadas na tela Channels
-8. [ ] PRDs 05, 06 e 09: chave do provedor pela tela, portas padrão e nomes das variáveis
+8. [ ] PRDs 05, 06 e 09: chave do provedor pela tela (feito no #64), portas padrão e nomes das variáveis
 
 Para a versão seguinte: PRD 18 (tools no GPT-5.6 e GPT-6; antecipar se esses modelos forem usados), o resto do 17 (IA nos editores), 19 (exportar e migrar) e 03 (imagens no chat).
 
 ### O que falta
 
-- [ ] `model-ranking` 5.3: conferir na tela as quatro ordens, a aba Text, a seção de gratuitos e o rodapé
+- [x] `model-ranking` 5.3: conferir na tela as quatro ordens, a aba Text, a seção de gratuitos e o rodapé
 - [x] Commitar a `model-ranking` (código, docs e coleção)
 - [ ] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI
 - [x] Abrir a `ai-finops` (PRD 11)
@@ -553,11 +553,31 @@ Para a versão seguinte: PRD 18 (tools no GPT-5.6 e GPT-6; antecipar se esses mo
 - [x] Modelos novos da Anthropic (Opus 4.7 em diante, Sonnet 5, Haiku 5.5, Fable) recusam `temperature` e `top_p` ("`temperature` is deprecated for this model"): o servidor não manda os dois para eles, `GET /v1/models` traz `supports_sampling: false` e o editor de assistant mostra um aviso; conferido com o Haiku 5.5
 - [x] CI: o teste do PDF lento falhava às vezes (`PdfReaderTest`); uma etapa que passa do limite conta como demorada mesmo que termine antes da espera
 - [ ] Aplicar a `clearer-env` (PRD 09)
-- [ ] Escrever as tarefas e aplicar `default-ports`, `provider-keys-in-ui` e `chat-image-reading`
+- [ ] Escrever as tarefas e aplicar `default-ports` e `chat-image-reading`
+- [x] `provider-keys-in-ui`: entregue no #64 (Settings, chaves cifradas, chave da variável de ambiente só de leitura, modelo padrão segue as chaves) e arquivada sem spec
 - [x] Enviar as branches e abrir os PRs para a `main` (#16 docs/v1-plan, #17 playground-polish, e o da zero-config-secrets)
 - [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave)
 - [ ] Testes com bot real do Telegram (019 a 022)
 - [ ] Notas da Anthropic: alguns modelos (Opus 4.x, Sonnet 4.6) ainda vêm sem IQ, porque a OpenRouter não informa
+
+### Backlog (conferência de 2026-12-22)
+
+**Prioridade (decidido em 2026-12-22):** os dois primeiros itens, a versão em execução e as chamadas da API em Channels, porque sem eles fica difícil testar e depurar na máquina da empresa. Os demais vêm depois.
+
+- [ ] **Prioridade 1:** mostrar a versão que está rodando. Hoje nem a tela nem a API dizem qual é: só o log do backend (`Starting AgentServerApplication v...`). Versão e commit no menu do playground (junto de "Signed in as"), em `GET /health` ou numa rota `/version`, e nos labels da imagem Docker; o build pega a versão do `build.gradle`/`package.json` e o commit por `ARG` no Docker, porque o contexto do build não leva o `.git`. Conferir também se front e back estão na mesma versão
+- [ ] **Prioridade 2:** Channels: ver as chamadas que vieram pela API. Hoje só aparecem os canais (Telegram) e o Playground. As runs do `/v1` (`POST .../runs`) não têm `metadata.source` e não aparecem em lugar nenhum; e um `POST /chat` de um programa cliente é gravado como `source: playground` (`ChatService` → `PlaygroundRuns.start`) e aparece misturado como "Playground input". Proposta: gravar a origem de cada run (playground, api `/chat`, api `/v1`, canal) e qual chave chamou (o hash, como a auditoria já guarda em `api_key_hash`), e uma aba **API** em Channels com a mesma linha e o mesmo `RunLog` do Playground
+- [ ] Aviso de instructions salvas mais didático (`NewChatNotice`): primeiro o que fazer (abrir um chat novo para ver o efeito), depois o porquê (a conversa antiga puxa o estilo de antes) e, por último, o caso dos canais
+- [ ] Ao criar um assistant com a conversa de outro aberta, um aviso que oferece começar uma conversa com o novo, em vez de deixar o usuário procurar **New thread** no menu
+- [ ] Channels, linha do playground expandida: chips das tools e ícones alinhados à esquerda; hoje a coluna da direita (`text-right`, `justify-end`) quebra com nomes longos
+- [ ] Botão de copiar o log de cada run (`RunLog`), em texto legível: modelo, chamadas com tokens, argumentos e resultado das tools
+- [ ] `RunLog`: "The answer was sent to the contact (step 3)" não faz sentido numa run do playground
+- [ ] Tool de exemplo `get_order_status`: a descrição usa `A-1001` e o teste do playground usa `A1002`; alinhar o exemplo e o roteiro
+- [ ] Settings: conferir a chave no provedor antes de salvar e mostrar o motivo da recusa (estava na proposta `provider-keys-in-ui`)
+- [ ] Spec `provider-keys`: o #64 não escreveu a spec das rotas `/providers` e da tela Settings
+- [ ] Specs `sync-api` e `v1-threads-messages` com avisos do `openspec validate --strict` (requisitos com mais de 500 caracteres)
+- [ ] Editor de tool: permitir renomear uma tool existente (hoje o campo Name fica desativado em `Sidebar.tsx` e é preciso remover e criar de novo). No assistant, trocar pelo nome antigo; a tool de fluxo continua sendo renomeada no Tool (input) do fluxo, e o nome novo não pode repetir outro do assistant nem de um fluxo
+- [ ] Editor de tool: colar a definição inteira (`{"type":"function","function":{...}}` ou `{name, description, parameters}`) e preencher Name, Description e Parameters de uma vez; hoje o campo aceita só o JSON Schema de `parameters`
+- [ ] Menu de threads (`ThreadMenu`): mostrar o id curto de cada thread na listagem e um botão de copiar o id inteiro; hoje a busca aceita o id, mas ele só aparece no tooltip do título e no cabeçalho do **Thread History**, sem botão de copiar. O **Thread History** também fica escondido (ícone só no hover da linha): deixar mais fácil de achar, com o copiar no cabeçalho dele
 
 ---
 

@@ -23,4 +23,4 @@
 
 - [x] 5.1 Documentar `scores`, `scores_info`, `GET /models/audio` e `AGENT_MODEL_SCORES` na coleção e nos guias (inglês e português)
 - [x] 5.2 Rodar `./gradlew test`, `npm test` e `openspec validate model-ranking --strict`
-- [ ] 5.3 Com a OpenRouter real, conferir as notas e a popularidade, e um modelo da OpenAI direta com nota e preço; na tela, conferir as quatro ordens, a seção de gratuitos e o crédito
+- [x] 5.3 Com a OpenRouter real, conferir as notas e a popularidade, e um modelo da OpenAI direta com nota e preço; na tela, conferir as quatro ordens, a seção de gratuitos e o crédito

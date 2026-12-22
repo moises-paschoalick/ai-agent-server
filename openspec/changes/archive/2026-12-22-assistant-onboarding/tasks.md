@@ -24,4 +24,4 @@
 
 - [x] 4.1 Guia de assistants (en/pt): instructions só no System prompt e o onboarding; `generate.py` com `POST /assistants/generate` e regenerar a coleção.
 - [x] 4.2 Testes do backend da área, Vitest, typecheck, build e `openspec validate assistant-onboarding --strict`; reconstruir o compose (backend e frontend na 3001).
-- [ ] 4.3 Conferência no navegador (usuário): criar com **Generate**, tirar uma tool, criar; **Start blank**; editar sem instructions e **Edit instructions**; aviso ao salvar o System prompt com conversa aberta.
+- [x] 4.3 Conferência no navegador (usuário): criar com **Generate**, tirar uma tool, criar; **Start blank**; editar sem instructions e **Edit instructions**; aviso ao salvar o System prompt com conversa aberta.

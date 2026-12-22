@@ -11,4 +11,4 @@
 ## 3. Documentação e verificação
 
 - [x] 3.1 Coleção da API (`generate.py`) e guia de canais com o log. Verificar que o OpenAPI resolve
-- [ ] 3.2 Testes do backend da change, `npm test`, `npm run typecheck`, `npm run build`, `openspec validate run-log --strict`
+- [x] 3.2 Testes do backend da change, `npm test`, `npm run typecheck`, `npm run build`, `openspec validate run-log --strict`
