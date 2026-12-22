@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'ai.agent'
-version = '0.0.1-SNAPSHOT'
+version = '0.1.0'
 description = 'Agent Server: self-hosted agent runtime (Java, Spring Boot, LangChain4j)'
 
 java {

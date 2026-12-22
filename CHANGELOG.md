@@ -1,0 +1,62 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each entry points to its pull request,
+where the technical detail and the test plan are.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-22
+
+First release: an open-source agent server with an OpenAI Assistants-compatible API, a web playground,
+Telegram channels and tool flows, for any LLM provider.
+
+### Added
+
+- **Assistants API on `/v1`:** assistants, threads, messages, runs and run steps compatible with the OpenAI
+  Assistants API, so existing clients only change the address, the key and the `assistant_id`. Runs work by
+  polling, with `requires_action` and `submit_tool_outputs`.
+- **Sync API:** `POST /threads` and `POST /chat`, one request and one answer, with client tools returned as
+  `tool_call` and an optional `"stream": true` that sends the text as it is written.
+- **Any model:** OpenAI, Anthropic, Google Gemini, xAI Grok, OpenRouter and any OpenAI-compatible API, chosen as
+  `provider:model`, with aliases, model discovery, recommended models per provider and a model ranking.
+- **Tools:** client tools that your system runs (your credentials never go to the agent), system tools run by the
+  server (date and time, image generation), a tool generator, and parallel tool calls.
+- **Tool flows:** a visual editor where a tool becomes nodes the server runs itself (HTTP request, PostgreSQL,
+  Switch, Set), with saved connections, executions and import and export.
+- **Telegram channels:** connect a bot to an assistant from the playground, with a thread per contact, audio,
+  images, PDF and voice answers, and the message → run → output steps shown for each message.
+- **Files in the chat:** audio, images and PDF in the playground, the API and Telegram; the text of audio and PDF
+  stays in the conversation.
+- **Playground:** chat with streaming, assistants editor with onboarding, thread history, run log, database table
+  viewer, costs view with token usage and estimated prices.
+- **Login page** for the playground (`FRONTEND_USER` and `FRONTEND_PASSWORD`), with an HttpOnly session cookie and
+  a limit on wrong passwords. `docker compose` turns it on with admin / admin by default (#64, #66).
+- **Settings menu** with the OpenAI, Anthropic and OpenRouter keys, saved encrypted on the server and shown only
+  by their first and last characters, and the playground's API key. Without any key the server still starts and
+  the playground asks for one (#64).
+- **Storage:** in memory with files, or everything in PostgreSQL (`AGENT_STORE=postgres`), migrated by Flyway,
+  with an audit trail of model calls, tokens, latency and cost. A database shared with other systems works with a
+  schema of its own (`?currentSchema=`) (#70).
+- **Deployment:** a single image with the backend and the playground on one port, `docker compose` for local runs,
+  and a guide for Railway.
+- **Documentation:** guides in English and Portuguese, an OpenAPI spec, a Postman collection, an API reference
+  with a Try it console, and a GitHub Pages site.
+
+### Security
+
+- Every route but `/health` requires `Authorization: Bearer <key>`, compared in constant time; keys shorter than
+  24 characters stop the startup.
+- Bot tokens, flow connection secrets and provider keys are encrypted with AES-GCM (`AGENT_SECRETS_KEY`).
+- The HTTP node of tool flows blocks internal addresses unless allowed.
+- The login attempt limit reads the client address past trusted proxies only (`AGENT_TRUSTED_PROXIES`), so it
+  cannot be dodged by forging `X-Forwarded-For` (#67).
+
+### Fixed
+
+- The playground's proxy drops the browser's `Origin`, so the backend's CORS list no longer blocks it (#64).
+- Moving from files to PostgreSQL also imports the provider keys saved in the playground (#68).
+
+[Unreleased]: https://github.com/moises-paschoalick/ai-agent-server/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/moises-paschoalick/ai-agent-server/releases/tag/v0.1.0
