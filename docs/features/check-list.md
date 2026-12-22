@@ -571,6 +571,8 @@ Para a versão seguinte: PRD 18 (tools no GPT-5.6 e GPT-6; antecipar se esses mo
 - [ ] Settings: conferir a chave no provedor antes de salvar e mostrar o motivo da recusa (estava na proposta `provider-keys-in-ui`)
 - [ ] Spec `provider-keys`: o #64 não escreveu a spec das rotas `/providers` e da tela Settings
 - [ ] Specs `sync-api` e `v1-threads-messages` com avisos do `openspec validate --strict` (requisitos com mais de 500 caracteres)
+- [ ] Editor de tool: permitir renomear uma tool existente (hoje o campo Name fica desativado em `Sidebar.tsx` e é preciso remover e criar de novo). No assistant, trocar pelo nome antigo; a tool de fluxo continua sendo renomeada no Tool (input) do fluxo, e o nome novo não pode repetir outro do assistant nem de um fluxo
+- [ ] Editor de tool: colar a definição inteira (`{"type":"function","function":{...}}` ou `{name, description, parameters}`) e preencher Name, Description e Parameters de uma vez; hoje o campo aceita só o JSON Schema de `parameters`
 
 ---
 
