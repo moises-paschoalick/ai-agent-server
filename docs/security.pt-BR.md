@@ -21,7 +21,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 ## Resumo
 
 - Toda rota do backend exige uma chave, exceto `GET /health` e `OPTIONS`.
-- **Quem abre o playground tem acesso total**, porque o proxy dele acrescenta a chave. Sem `FRONTEND_USER` e `FRONTEND_PASSWORD`, basta alcançar a porta.
+- **Quem abre o playground tem acesso total**, porque o proxy dele acrescenta a chave. O `docker compose` liga a página de login com **admin / admin** por padrão, uma senha que qualquer um adivinha; a imagem única e a Railway não têm padrão. Sem `FRONTEND_USER` e `FRONTEND_PASSWORD`, basta alcançar a porta.
 - Não há usuários nem níveis de acesso: qualquer chave pode fazer tudo.
 - Os bots do Telegram respondem qualquer pessoa, a menos que o canal exija um grupo.
 - Os tokens dos bots, os segredos das conexões dos fluxos e as chaves de provedor salvas no playground são cifrados. Conversas, prompts e arquivos não são.
@@ -30,7 +30,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 ## Antes de expor o servidor
 
-- [ ] Definir `FRONTEND_USER` e `FRONTEND_PASSWORD`, com uma senha longa e aleatória (`openssl rand -hex 12`). Isso vale também para a Railway: o domínio público dela abre o playground para a internet.
+- [ ] Definir `FRONTEND_USER` e `FRONTEND_PASSWORD`, com uma senha longa e aleatória (`openssl rand -hex 12`); no `docker compose`, trocar o admin / admin padrão. Isso vale também para a Railway: o domínio público dela abre o playground para a internet.
 - [ ] Usar HTTPS (a Railway já entrega; ou Caddy, nginx, Cloudflare). Sem ele, a senha e as chaves passam abertas pela rede.
 - [ ] Criar uma chave longa e aleatória para cada cliente em `AGENT_API_KEYS` (`openssl rand -hex 24`). O servidor não sobe com uma chave de menos de 24 caracteres.
 - [ ] Publicar só as portas necessárias. Se os clientes usam apenas o playground, o backend não precisa de endereço público.
@@ -72,7 +72,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 ### Playground
 
 - **A chave fica no proxy** (Vite em desenvolvimento, nginx nas imagens). O CI confere que ela não entra nos arquivos enviados ao navegador.
-- **Página de login opcional** nas páginas e em `/api` (`FRONTEND_USER` e `FRONTEND_PASSWORD`). O nginx pergunta ao backend (`GET /playground/session`, via `auth_request`) antes de cada página e de cada chamada a `/api`; sem sessão válida, as páginas vão para `/login.html` e `/api` responde 401. O backend compara usuário e senha em tempo constante e responde com um cookie de sessão: `HttpOnly`, `SameSite=Strict`, `Secure` em HTTPS, válido por 7 dias, com a validade assinada em HMAC-SHA256 por uma chave sorteada a cada início (reiniciar encerra todas as sessões). Depois de 10 tentativas erradas em 15 minutos vindas de um endereço, esse endereço espera. Front e backend precisam das mesmas duas variáveis; um front com login e um backend sem ele recusam todo mundo em vez de deixar entrar.
+- **Página de login opcional** nas páginas e em `/api` (`FRONTEND_USER` e `FRONTEND_PASSWORD`). O nginx pergunta ao backend (`GET /playground/session`, via `auth_request`) antes de cada página e de cada chamada a `/api`; sem sessão válida, as páginas vão para `/login.html` e `/api` responde 401. O backend compara usuário e senha em tempo constante e responde com um cookie de sessão: `HttpOnly`, `SameSite=Strict`, `Secure` em HTTPS, válido por 7 dias, com a validade assinada em HMAC-SHA256 por uma chave sorteada a cada início (reiniciar encerra todas as sessões). Depois de 10 tentativas erradas em 15 minutos vindas de um endereço, esse endereço espera. O endereço é lido do `X-Forwarded-For` da direita para a esquerda, pulando só os proxies de `AGENT_TRUSTED_PROXIES` (padrão: loopback e `100.64.0.0/10`, de onde a borda da Railway repassa), então um cliente não escapa do limite escrevendo outros endereços no cabeçalho. Atrás de um proxy reverso da empresa, inclua o endereço dele (por exemplo `AGENT_TRUSTED_PROXIES=127.0.0.0/8,::1/128,100.64.0.0/10,10.0.0.2/32`), ou todo visitante conta como esse proxy. Front e backend precisam das mesmas duas variáveis; um front com login e um backend sem ele recusam todo mundo em vez de deixar entrar.
 - **Menu de configurações** (canto superior esquerdo do painel Configuration): as chaves dos provedores, guardadas cifradas e mostradas só pelas pontas, e a chave de API do playground, escondida até ser pedida. Com o login ligado, ele também encerra a sessão (`POST /playground/logout` expira o cookie).
 - **Conteúdo das mensagens:** é exibido pelo React, sem inserir HTML direto na página.
 - **`npm run dev`** escuta só em `localhost`. Outras máquinas não alcançam o servidor de desenvolvimento, que não tem página de login e, em versões antigas do Vite, deixava quem o alcançasse ler arquivos da máquina. Para testar de um celular, `npm run dev -- --host`, numa rede de confiança.

@@ -110,6 +110,20 @@ class PlaygroundLoginControllerTest {
         }
 
         @Test
+        void aClientOnAPrivateNetworkCannotDodgeTheLimitByForgingAddresses() throws Exception {
+            for (int i = 0; i < 10; i++) {
+                mvc.perform(post("/playground/login").header(HttpHeaders.AUTHORIZATION, AUTH)
+                                .header("X-Forwarded-For", "198.51.100." + i + ", 10.9.9.66")
+                                .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"admin\",\"password\":\"nope\"}"))
+                        .andExpect(status().isUnauthorized());
+            }
+            mvc.perform(post("/playground/login").header(HttpHeaders.AUTHORIZATION, AUTH)
+                            .header("X-Forwarded-For", "198.51.100.99, 10.9.9.66")
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"admin\",\"password\":\"s3cret-pass\"}"))
+                    .andExpect(status().isTooManyRequests());
+        }
+
+        @Test
         void needsTheApiKeyLikeAnyRoute() throws Exception {
             mvc.perform(post("/playground/login").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"username\":\"admin\",\"password\":\"s3cret-pass\"}"))
@@ -138,14 +152,5 @@ class PlaygroundLoginControllerTest {
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.error.code").value("login_not_configured"));
         }
-    }
-
-    @Test
-    void clientIsTheLastPublicForwardedAddress() {
-        MockHttpServletRequest r = new MockHttpServletRequest();
-        r.setRemoteAddr("172.18.0.3");
-        assertThat(PlaygroundLoginController.client(r)).isEqualTo("172.18.0.3");
-        r.addHeader("X-Forwarded-For", "1.1.1.1, 203.0.113.9, 100.64.0.5, 10.0.0.1");
-        assertThat(PlaygroundLoginController.client(r)).isEqualTo("203.0.113.9");
     }
 }

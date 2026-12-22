@@ -29,7 +29,7 @@ docker run -p 8080:8080 -e OPENAI_API_KEY=... -e FRONTEND_USER=admin -e FRONTEND
 **Separate images**, with Compose:
 
 ```bash
-docker compose up --build        # reads .env (only a provider key is needed); frontend on :3000, backend on :8080
+docker compose up --build        # reads .env if present; frontend on :3000 (login admin / admin), backend on :8080
 ```
 
 The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 25 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agent-server-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. Without `AGENT_API_KEY`, the backend generates the playground key in the `agent-server-playground-key` volume, which the frontend mounts read-only: the frontend never sees the backend's data nor the key of the Telegram tokens. With `--profile postgres`, a `postgres` service (pgvector image, `agent-server-pg` volume, no published port) starts too; set `AGENT_STORE=postgres` and `DATABASE_URL` to use it (see [Storage](configuration.md#storage)). `AGENT_PORT` and `FRONTEND_PORT` change the host ports.
