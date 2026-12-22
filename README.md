@@ -51,14 +51,14 @@ You need Docker with Compose v2 and the key of one model provider: OpenAI, Anthr
 docker compose up --build
 ```
 
-Open the playground: on the first run it asks for the provider's key (**Settings**, in the top-left menu) and keeps it encrypted on the server. You can also put it in `.env` (`cp .env.example .env`, then `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a key there wins. The server generates the playground's key itself. For your own programs to call the API, add a key to `AGENT_API_KEYS` (at least 24 random characters: `openssl rand -hex 24`). The playground is open to anyone who reaches port 3000: before exposing it, set `FRONTEND_USER` and `FRONTEND_PASSWORD`.
+Open the playground and sign in with **admin** / **admin**. On the first run it asks for the provider's key (**Settings**, in the menu of the Configuration panel) and keeps it encrypted on the server. You can also put it in `.env` (`cp .env.example .env`, then `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a key there wins. The server generates the playground's key itself. For your own programs to call the API, add a key to `AGENT_API_KEYS` (at least 24 random characters: `openssl rand -hex 24`). Before exposing port 3000, change `FRONTEND_PASSWORD` in `.env` (empty `FRONTEND_USER` and `FRONTEND_PASSWORD` turn the login off).
 
 | | |
 | --- | --- |
 | **Playground** | http://localhost:3000 |
 | **API** | http://localhost:8080 |
 
-With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, the playground opens on a login page. The menu in the top-left corner of the **Configuration** panel has **Settings** (the providers' keys and the playground's API key) and **Sign out**.
+The menu in the top-left corner of the **Configuration** panel has **Settings** (the providers' keys and the playground's API key) and **Sign out**.
 
 <details>
 <summary>Run without Docker</summary>
