@@ -562,6 +562,7 @@ Para a versão seguinte: PRD 18 (tools no GPT-5.6 e GPT-6; antecipar se esses mo
 
 ### Backlog (conferência de 2026-12-22)
 
+- [ ] **Importante:** mostrar a versão que está rodando. Hoje nem a tela nem a API dizem qual é: só o log do backend (`Starting AgentServerApplication v...`). Versão e commit no menu do playground (junto de "Signed in as"), em `GET /health` ou numa rota `/version`, e nos labels da imagem Docker; o build pega a versão do `build.gradle`/`package.json` e o commit por `ARG` no Docker, porque o contexto do build não leva o `.git`. Conferir também se front e back estão na mesma versão
 - [ ] Aviso de instructions salvas mais didático (`NewChatNotice`): primeiro o que fazer (abrir um chat novo para ver o efeito), depois o porquê (a conversa antiga puxa o estilo de antes) e, por último, o caso dos canais
 - [ ] Ao criar um assistant com a conversa de outro aberta, um aviso que oferece começar uma conversa com o novo, em vez de deixar o usuário procurar **New thread** no menu
 - [ ] Channels, linha do playground expandida: chips das tools e ícones alinhados à esquerda; hoje a coluna da direita (`text-right`, `justify-end`) quebra com nomes longos
