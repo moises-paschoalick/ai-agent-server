@@ -573,6 +573,7 @@ Para a versão seguinte: PRD 18 (tools no GPT-5.6 e GPT-6; antecipar se esses mo
 - [ ] Specs `sync-api` e `v1-threads-messages` com avisos do `openspec validate --strict` (requisitos com mais de 500 caracteres)
 - [ ] Editor de tool: permitir renomear uma tool existente (hoje o campo Name fica desativado em `Sidebar.tsx` e é preciso remover e criar de novo). No assistant, trocar pelo nome antigo; a tool de fluxo continua sendo renomeada no Tool (input) do fluxo, e o nome novo não pode repetir outro do assistant nem de um fluxo
 - [ ] Editor de tool: colar a definição inteira (`{"type":"function","function":{...}}` ou `{name, description, parameters}`) e preencher Name, Description e Parameters de uma vez; hoje o campo aceita só o JSON Schema de `parameters`
+- [ ] Menu de threads (`ThreadMenu`): mostrar o id curto de cada thread na listagem e um botão de copiar o id inteiro; hoje a busca aceita o id, mas ele só aparece no tooltip do título e no cabeçalho do **Thread History**, sem botão de copiar. O **Thread History** também fica escondido (ícone só no hover da linha): deixar mais fácil de achar, com o copiar no cabeçalho dele
 
 ---
 
