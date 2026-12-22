@@ -121,7 +121,7 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 
 ### Armazenamento
 
-Com o padrão `AGENT_STORE=memory`, conversas e runs ficam na memória (um restart as apaga), e assistants e tools são salvos em `AGENT_DATA_DIR`. Com `AGENT_STORE=postgres` e `DATABASE_URL`, **tudo** vai para o PostgreSQL: assistants, tools, threads, mensagens, runs e auditoria. Assim, um novo deploy mantém todas as conversas, e o backend não precisa de volume.
+Com o padrão `AGENT_STORE=memory`, conversas e runs ficam na memória (um restart as apaga), e assistants e tools são salvos em `AGENT_DATA_DIR`. Com `AGENT_STORE=postgres` e `DATABASE_URL`, **tudo** vai para o PostgreSQL: assistants, tools, threads, mensagens, runs e auditoria. Assim, um novo deploy mantém todas as conversas, e o backend não precisa de volume. As tabelas vão para o schema da conexão: `public`, ou o de `?currentSchema=` num banco dividido com outros sistemas ([deploy](../deployment.pt-BR.md#um-banco-compartilhado-um-schema-para-o-agent-server)).
 
 - **Tabelas:** são criadas pelas migrações do Flyway na subida (`backend/src/main/resources/db/migration`).
 - **Primeira subida em um banco vazio:** `assistants.json`, `tools.json`, os fluxos, as conexões deles e as chaves de provedor salvas no playground (`provider-keys.json`) de `AGENT_DATA_DIR` são importados com os mesmos ids, então o `assistant_id` dos flows existentes continua valendo. Sem `tools.json`, o catálogo começa com as tools de exemplo. Uma tabela que já tem linhas nunca recebe importação.

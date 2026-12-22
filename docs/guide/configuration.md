@@ -121,7 +121,7 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 
 ### Storage
 
-With the default `AGENT_STORE=memory`, conversations and runs live in memory (a restart loses them) and assistants and tools are saved in `AGENT_DATA_DIR`. With `AGENT_STORE=postgres` and `DATABASE_URL`, **everything** goes to PostgreSQL: assistants, tools, threads, messages, runs and the audit trail. A redeploy then keeps every conversation, and no volume is needed on the backend.
+With the default `AGENT_STORE=memory`, conversations and runs live in memory (a restart loses them) and assistants and tools are saved in `AGENT_DATA_DIR`. With `AGENT_STORE=postgres` and `DATABASE_URL`, **everything** goes to PostgreSQL: assistants, tools, threads, messages, runs and the audit trail. A redeploy then keeps every conversation, and no volume is needed on the backend. Tables go to the connection's schema: `public`, or the one in `?currentSchema=` for a database shared with other systems ([deployment](../deployment.md#a-shared-database-one-schema-for-agent-server)).
 
 - **Tables** are created by Flyway migrations at startup (`backend/src/main/resources/db/migration`).
 - **First start on an empty database:** `assistants.json`, `tools.json`, the flows, their connections and the provider keys saved in the playground (`provider-keys.json`) from `AGENT_DATA_DIR` are imported with the same ids, so the `assistant_id` of existing flows keeps working. Without `tools.json`, the catalog starts with the seed. A table that already has rows is never imported into.
