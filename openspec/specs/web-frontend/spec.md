@@ -133,26 +133,34 @@ A sidebar SHALL ter, no topo, um seletor (dropdown) com a opção "No assistant"
 - **THEN** a sidebar mostra o erro junto ao seletor de assistants e o chat continua enviando mensagens normalmente
 
 ### Requirement: Criação de assistant pelo front
-A ação criar SHALL abrir um editor vazio com nome, descrição, modelo (opções de `GET /v1/models`, no mesmo seletor com busca da sidebar), instructions, tools (lista no formato OpenAI, em JSON), metadata (JSON), `temperature` e `top_p`. Salvar envia `POST /v1/assistants`, e o assistant criado passa a ser o selecionado.
+A ação criar SHALL abrir o onboarding: nome, o que o assistant vai fazer, modelo (seletor com busca) e **More settings** fechado (metadata, `temperature`, `top_p`, **Parallel tool calls**). **Generate** mostra a revisão da proposta; **Create** envia `POST /v1/assistants` com esses campos e as instructions e tools da revisão, e seleciona o criado. **Start blank** cria sem instructions nem tools.
 
 #### Scenario: Criar
-- **WHEN** o usuário cria um assistant com nome "Weather", um modelo da lista e uma tool `get_weather`
-- **THEN** o front envia `POST /v1/assistants` com esses campos, fecha o editor e o seletor mostra "Weather" selecionado
+- **WHEN** o usuário preenche "Weather" e "diz o tempo de uma cidade", aciona **Generate** e depois **Create**
+- **THEN** o front envia `POST /v1/assistants` com as instructions e as tools da proposta, fecha o editor e o seletor mostra "Weather" selecionado
+
+#### Scenario: Começar em branco
+- **WHEN** o usuário preenche só o nome e aciona **Start blank**
+- **THEN** o front cria o assistant sem instructions e sem tools, sem chamar a geração
 
 #### Scenario: JSON inválido
-- **WHEN** o campo tools ou metadata não é JSON válido e o usuário tenta salvar
+- **WHEN** o metadata em **More settings** não é JSON válido e o usuário aciona **Create** ou **Start blank**
 - **THEN** nada é enviado ao backend e o editor indica o campo com erro
 
 #### Scenario: Erro de validação do backend
-- **WHEN** o backend responde 400 (por exemplo `Tool type 'file_search' is not supported.`)
+- **WHEN** o backend responde 400 ao criar
 - **THEN** o editor continua aberto, com o que foi digitado, e mostra a mensagem de `error.message`
 
 ### Requirement: Edição de assistant pelo front
-A ação editar SHALL abrir o editor com todos os campos do assistant selecionado, lidos de `GET /v1/assistants/{id}`, e o id com uma ação de copiar. Salvar envia `POST /v1/assistants/{id}` com os campos do editor; campos que o editor não mostra, como `response_format`, não são enviados e ficam como estavam.
+A ação editar SHALL abrir o editor com os campos do assistant selecionado, lidos de `GET /v1/assistants/{id}`, exceto as instructions, e o id com uma ação de copiar. Salvar envia `POST /v1/assistants/{id}` sem `instructions`; elas e os campos que o editor não mostra, como `response_format`, ficam como estavam. O editor tem a ação **Edit instructions**, que o fecha e abre o System prompt do assistant.
 
 #### Scenario: Editar instructions
-- **WHEN** o usuário muda as instructions de um assistant e salva
-- **THEN** o front envia `POST /v1/assistants/{id}`, e `GET /v1/assistants/{id}` passa a devolver as novas instructions com o mesmo id
+- **WHEN** o usuário quer mudar as instructions de um assistant
+- **THEN** o editor não tem esse campo, e salvar o editor envia `POST /v1/assistants/{id}` sem `instructions`, que continuam as mesmas
+
+#### Scenario: Ir para as instructions
+- **WHEN** o usuário aciona **Edit instructions** no editor
+- **THEN** o editor fecha e o System prompt abre com as instructions do assistant
 
 #### Scenario: Copiar o id
 - **WHEN** o usuário aciona copiar no editor
@@ -648,15 +656,19 @@ O editor de assistant SHALL oferecer `temperature` e `top_p` como listas de valo
 - **THEN** cada um dos dois campos tem um texto curto dizendo o que o parâmetro muda na resposta
 
 ### Requirement: Fechar o editor de assistant
-Cancel e o botão de fechar do editor de assistant SHALL fechar o editor sem pedir confirmação, descartando o que não foi salvo. A tecla Esc fecha o editor só quando nada foi alterado; com alterações, Esc não faz nada.
+Cancel e o botão de fechar do editor de assistant SHALL fechar o editor sem pedir confirmação, descartando o que não foi salvo, inclusive uma proposta gerada. A tecla Esc fecha o editor só quando nada foi alterado; com alterações ou com uma proposta na revisão, Esc não faz nada.
 
 #### Scenario: Cancelar com texto digitado
-- **WHEN** o usuário digita um nome no editor de criação e aciona Cancel
+- **WHEN** o usuário digita um nome no onboarding e aciona Cancel
 - **THEN** o editor fecha sem perguntar e nada é enviado ao backend
 
 #### Scenario: Esc com texto digitado
-- **WHEN** o usuário digita instructions no editor e aperta Esc
+- **WHEN** o usuário digita o que o assistant vai fazer no onboarding e aperta Esc
 - **THEN** o editor continua aberto, com o que foi digitado
+
+#### Scenario: Esc com proposta na revisão
+- **WHEN** o usuário gerou uma proposta e aperta Esc
+- **THEN** o editor continua aberto, com a proposta
 
 #### Scenario: Esc sem alterações
 - **WHEN** o editor está aberto sem alterações e o usuário aperta Esc
@@ -891,3 +903,85 @@ A etapa **3. Output** SHALL ter uma opção para enviar ou não o texto de falha
 #### Scenario: Desligar o aviso
 - **WHEN** o usuário desliga a opção e salva
 - **THEN** o campo do texto fica desativado, com o conteúdo mantido, e o nó mostra que o contato não recebe aviso
+
+### Requirement: Ordenação por custo-benefício, qualidade, popularidade e preço
+O seletor de modelo SHALL ter "Sort by" com "Best value" (padrão), "Quality", "Popular" e "Price". Em todas, os favoritos vêm primeiro e os modelos só de texto antes dos que também geram imagem. "Quality" ordena pela inteligência, da maior para a menor; "Best value" pela inteligência dividida pelo preço; "Popular" pela posição no top semanal; "Price" do mais barato ao mais caro. Os modelos sem a informação usada pela ordem vêm no fim do grupo. A escolha fica guardada no navegador.
+
+#### Scenario: Melhor custo-benefício
+- **WHEN** dois modelos têm a mesma inteligência e um custa metade do outro
+- **THEN** em "Best value" o mais barato vem antes
+
+#### Scenario: Sem nota
+- **WHEN** a ordem é "Quality" e um modelo não tem inteligência
+- **THEN** ele vem depois dos que têm, no seu grupo
+
+### Requirement: Gratuitos à parte
+Os modelos de preço zero SHALL ficar numa seção "Free (for testing)", fechada por padrão, depois dos pagos, com o aviso de que costumam ter limite de uso baixo e qualidade menor e de que alguns provedores podem usar as conversas.
+
+#### Scenario: Modelo gratuito
+- **WHEN** o provedor lista um modelo com preço de entrada e de saída zero
+- **THEN** ele aparece só na seção "Free (for testing)"
+
+### Requirement: Nota e crédito no seletor
+O card SHALL mostrar a inteligência, quando existe. Quando a listagem tiver `scores_info`, o rodapé do seletor SHALL creditar as fontes com link.
+
+#### Scenario: Crédito no rodapé
+- **WHEN** o seletor abre e a listagem tem `scores_info`
+- **THEN** o rodapé mostra "Scores: Artificial Analysis, via OpenRouter", com links
+
+### Requirement: Sugestões de áudio pela lista curada
+As sugestões de modelo de transcrição e de voz, no painel lateral e no canal, SHALL vir de `GET /models/audio`, com os recomendados primeiro e marcados; qualquer nome continua podendo ser digitado.
+
+#### Scenario: Recomendado primeiro
+- **WHEN** o usuário abre as sugestões de modelo de transcrição
+- **THEN** os recomendados aparecem primeiro, marcados
+
+### Requirement: Aba Text primeiro
+O seletor SHALL mostrar as abas na ordem **Text**, **Image**, **OCR** e **All**, e abrir em **Text**. **Text** SHALL reunir os modelos que respondem só em texto, aceitem ou não imagem na entrada; **All** inclui também os que geram imagem.
+
+#### Scenario: Modelo que lê imagem e responde em texto
+- **WHEN** o seletor abre com um modelo da Anthropic que aceita imagem na entrada
+- **THEN** o modelo aparece na aba Text, que já vem selecionada, e também na aba Image
+
+#### Scenario: Modelo que gera imagem
+- **WHEN** um modelo tem imagem na saída
+- **THEN** ele não aparece em Text e aparece em All
+
+### Requirement: Revisão da proposta de assistant
+A revisão SHALL mostrar as instructions geradas só para leitura, com a nota de que se editam no System prompt depois de criar, e as tools com nome, descrição e origem (nova, fluxo ou sistema), cada uma podendo ser tirada. **Back** volta ao onboarding com o que foi digitado; **Generate again** pede outra proposta. Erros da geração aparecem na tela, sem perder o digitado.
+
+#### Scenario: Tirar uma tool
+- **WHEN** o usuário tira uma tool na revisão e aciona **Create**
+- **THEN** o assistant é criado sem essa tool
+
+#### Scenario: Geração falha
+- **WHEN** a geração responde 502
+- **THEN** o onboarding mostra a mensagem do backend e mantém nome, descrição e modelo
+
+### Requirement: Aviso de conversa nova ao salvar instructions
+Ao salvar no System prompt instructions diferentes das do assistant selecionado, com uma conversa aberta, o front SHALL avisar que o modelo também segue a conversa e oferecer **New chat**, que abre uma conversa vazia. Sem conversa aberta, sem mudança no texto ou com "No assistant" selecionado, não há aviso.
+
+#### Scenario: Instructions trocadas com conversa aberta
+- **WHEN** há uma conversa aberta e o usuário salva instructions novas no System prompt do assistant
+- **THEN** o aviso aparece, e **New chat** abre uma conversa vazia com o mesmo assistant
+
+### Requirement: Chamadas paralelas no editor do assistant
+O editor do assistant SHALL ter a opção **Parallel tool calls**, ligada por padrão num assistant novo e com o valor do assistant na edição, explicando que ligada o modelo pode pedir várias tools numa resposta (menos chamadas ao modelo) e que se desliga para modelos que erram ao fazer isso. Salvar envia `parallel_tool_calls`.
+
+#### Scenario: Desligar no editor
+- **WHEN** o usuário desliga **Parallel tool calls** e salva
+- **THEN** o front envia `parallel_tool_calls` `false`, e ao reabrir o editor a opção aparece desligada
+
+### Requirement: Playground na tela de Channels
+A lista da tela **Channels** SHALL ter, no topo e separado dos canais, um item fixo **Playground** em violeta, que mostra os envios do playground, mais recentes primeiro, com filtro por assistant (todos, cada um, sem assistant) e **Load more**. Cada envio é uma linha com uma caixa violeta com o input (e quantas imagens e arquivos), o assistant, a hora, o status da run, as tools chamadas com as falhas em vermelho (ou "no tools") e o começo da resposta ou o erro.
+
+#### Scenario: Ver se a tool funcionou
+- **WHEN** o usuário manda "busque o pedido A1002" no playground e depois abre **Channels** › **Playground**
+- **THEN** a linha mostra a caixa violeta com a mensagem, o status `completed` e `consultar_pedido`; ao clicar, o log mostra os argumentos, o resultado e os nós do fluxo
+
+### Requirement: Log da run do playground
+Clicar numa linha do Playground SHALL expandir o log da run, o mesmo das mensagens dos canais. A lista se atualiza enquanto está aberta e a aba do navegador está visível. Uma run em `requires_action` mostra que espera o resultado da tool no playground; a tela não envia o resultado.
+
+#### Scenario: Tool que falhou
+- **WHEN** uma tool de fluxo devolve erro numa mensagem do playground
+- **THEN** a linha mostra a contagem de falhas em vermelho, e o log mostra a tool com o erro

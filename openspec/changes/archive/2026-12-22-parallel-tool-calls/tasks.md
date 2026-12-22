@@ -19,7 +19,7 @@
 ## 4. Tela
 
 - [x] 4.1 Tipo do assistant e `AssistantEditor` com **Parallel tool calls** (ligada num novo, valor do assistant na edição, sempre enviada)
-- [ ] 4.2 Conferência no navegador: desligar, salvar, reabrir
+- [x] 4.2 Conferência no navegador: desligar, salvar, reabrir
 
 ## 5. Documentação e verificação
 
