@@ -31,6 +31,11 @@ public class InMemoryProviderKeyStore implements ProviderKeyStore {
         return result;
     }
 
+    /** Each key with when it was saved, for the import into PostgreSQL. */
+    public synchronized Map<String, Entry> entries() {
+        return new TreeMap<>(keys);
+    }
+
     @Override
     public synchronized void save(String providerId, String encryptedKey, long updatedAt) {
         keys.put(providerId, new Entry(encryptedKey, updatedAt));

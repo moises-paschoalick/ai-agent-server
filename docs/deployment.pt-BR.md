@@ -83,7 +83,7 @@ Com `AGENT_STORE=postgres` e `DATABASE_URL`, **tudo** vai para o PostgreSQL: ass
 
 `DATABASE_URL` aceita `postgresql://user:password@host:port/db` ou `jdbc:postgresql://...`. Os parâmetros da URL são repassados ao driver JDBC, por exemplo `?sslmode=require` em bancos gerenciados. A senha nunca vai para o log.
 
-**De `/data` para o PostgreSQL:** na primeira subida com um banco vazio, `assistants.json` e `tools.json` de `AGENT_DATA_DIR` são importados com os mesmos ids, então o `assistant_id` dos clientes existentes continua valendo. Mantenha o volume `/data` montado nessa primeira subida. Depois disso, `/data` não é mais usado.
+**De `/data` para o PostgreSQL:** na primeira subida com um banco vazio, `assistants.json`, `tools.json`, os fluxos, as conexões deles e as chaves de provedor salvas no playground de `AGENT_DATA_DIR` são importados com os mesmos ids, então o `assistant_id` dos clientes existentes continua valendo. Mantenha o volume `/data` montado nessa primeira subida. Os segredos e as chaves de provedor vêm ainda cifrados: mantenha a mesma chave dos segredos (`secrets.key` em `/data`, ou `AGENT_SECRETS_KEY`). Depois disso, `/data` não é mais usado.
 
 ### PostgreSQL ao lado do container
 
