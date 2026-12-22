@@ -51,14 +51,14 @@ Você precisa do Docker com Compose v2 e da chave de um provedor de modelos: Ope
 docker compose up --build
 ```
 
-Abra o playground: na primeira vez ele pede a chave do provedor (**Settings**, no menu do canto superior esquerdo) e a guarda cifrada no servidor. Você também pode colocá-la no `.env` (`cp .env.example .env`, depois `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a chave de lá prevalece. O servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (pelo menos 24 caracteres aleatórios: `openssl rand -hex 24`). O playground fica aberto para quem alcançar a porta 3000: antes de expô-lo, defina `FRONTEND_USER` e `FRONTEND_PASSWORD`.
+Abra o playground e entre com **admin** / **admin**. Na primeira vez ele pede a chave do provedor (**Settings**, no menu do painel Configuration) e a guarda cifrada no servidor. Você também pode colocá-la no `.env` (`cp .env.example .env`, depois `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a chave de lá prevalece. O servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (pelo menos 24 caracteres aleatórios: `openssl rand -hex 24`). Antes de expor a porta 3000, troque `FRONTEND_PASSWORD` no `.env` (`FRONTEND_USER` e `FRONTEND_PASSWORD` vazios desligam o login).
 
 | | |
 | --- | --- |
 | **Playground** | http://localhost:3000 |
 | **API** | http://localhost:8080 |
 
-Com `FRONTEND_USER` e `FRONTEND_PASSWORD` definidos, o playground abre numa página de login. O menu no canto superior esquerdo do painel **Configuration** tem **Settings** (as chaves dos provedores e a chave de API do playground) e **Sign out**.
+O menu no canto superior esquerdo do painel **Configuration** tem **Settings** (as chaves dos provedores e a chave de API do playground) e **Sign out**.
 
 <details>
 <summary>Rodar sem Docker</summary>

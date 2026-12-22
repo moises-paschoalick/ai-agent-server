@@ -32,7 +32,7 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 ## Summary
 
 - Every backend route requires a key, except `GET /health` and `OPTIONS`.
-- **Whoever opens the playground has full access**, because its proxy adds the key. Without `FRONTEND_USER` and `FRONTEND_PASSWORD`, reaching the port is enough.
+- **Whoever opens the playground has full access**, because its proxy adds the key. `docker compose` turns the login page on with **admin / admin** by default, a password anyone can guess; the single image and Railway have no default. Without `FRONTEND_USER` and `FRONTEND_PASSWORD`, reaching the port is enough.
 - There are no users or access levels: any key can do everything.
 - Telegram bots answer anyone, unless the channel requires a group.
 - Bot tokens, the secrets of flow connections and provider keys saved in the playground are encrypted. Conversations, prompts and files are not.
@@ -41,7 +41,7 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 
 ## Before exposing the server
 
-- [ ] Set `FRONTEND_USER` and `FRONTEND_PASSWORD`, with a long random password (`openssl rand -hex 12`). This applies to Railway too: its public domain opens the playground to the internet.
+- [ ] Set `FRONTEND_USER` and `FRONTEND_PASSWORD`, with a long random password (`openssl rand -hex 12`); with `docker compose`, replace the default admin / admin. This applies to Railway too: its public domain opens the playground to the internet.
 - [ ] Use HTTPS (Railway provides it; otherwise Caddy, nginx, Cloudflare). Without it, the password and the keys cross the network in clear text.
 - [ ] Create a long random key for each client in `AGENT_API_KEYS` (`openssl rand -hex 24`). The server refuses to start with a key shorter than 24 characters.
 - [ ] Publish only the ports you need. If clients only use the playground, the backend needs no public address.
@@ -83,7 +83,7 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 ### Playground
 
 - **The key stays in the proxy** (Vite in development, nginx in the images). CI checks that it does not end up in the files sent to the browser.
-- **Optional login page** on the pages and on `/api` (`FRONTEND_USER` and `FRONTEND_PASSWORD`). nginx asks the backend (`GET /playground/session`, through `auth_request`) before each page and `/api` call; without a valid session, pages go to `/login.html` and `/api` answers 401. The backend compares user and password in constant time and answers with a session cookie: `HttpOnly`, `SameSite=Strict`, `Secure` over HTTPS, valid for 7 days, its expiry signed with HMAC-SHA256 under a key drawn at each start (a restart ends every session). After 10 wrong attempts in 15 minutes from one address, that address waits. Front and backend need the same two variables; a front with the login and a backend without it refuses everyone instead of letting them in.
+- **Optional login page** on the pages and on `/api` (`FRONTEND_USER` and `FRONTEND_PASSWORD`). nginx asks the backend (`GET /playground/session`, through `auth_request`) before each page and `/api` call; without a valid session, pages go to `/login.html` and `/api` answers 401. The backend compares user and password in constant time and answers with a session cookie: `HttpOnly`, `SameSite=Strict`, `Secure` over HTTPS, valid for 7 days, its expiry signed with HMAC-SHA256 under a key drawn at each start (a restart ends every session). After 10 wrong attempts in 15 minutes from one address, that address waits. The address is read from `X-Forwarded-For` from the right, skipping only the proxies in `AGENT_TRUSTED_PROXIES` (default: loopback and `100.64.0.0/10`, where Railway's edge forwards from), so a client cannot dodge the limit by writing other addresses in the header. Behind a company reverse proxy, add its address (e.g. `AGENT_TRUSTED_PROXIES=127.0.0.0/8,::1/128,100.64.0.0/10,10.0.0.2/32`), or every visitor counts as that proxy. Front and backend need the same two variables; a front with the login and a backend without it refuses everyone instead of letting them in.
 - **Settings menu** (top-left of the Configuration panel): the providers' keys, saved encrypted and shown only by their ends, and the playground's API key, hidden until asked. With the login on, it also signs out (`POST /playground/logout` expires the cookie).
 - **Message content** is rendered by React, without injecting raw HTML into the page.
 - **`npm run dev`** listens on `localhost` only. Other machines cannot reach the dev server, which has no login page and, in older Vite versions, let anyone who reached it read files of the machine. To test from a phone, `npm run dev -- --host`, on a network you trust.

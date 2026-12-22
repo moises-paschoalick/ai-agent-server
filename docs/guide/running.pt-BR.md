@@ -29,7 +29,7 @@ docker run -p 8080:8080 -e OPENAI_API_KEY=... -e FRONTEND_USER=admin -e FRONTEND
 **Imagens separadas**, com o Compose:
 
 ```bash
-docker compose up --build        # lê o .env (basta a chave de um provedor); frontend em :3000, backend em :8080
+docker compose up --build        # lê o .env, se houver; frontend em :3000 (login admin / admin), backend em :8080
 ```
 
 A imagem do backend (`backend/Dockerfile`) gera o jar e o executa em um JRE do Java 25 com um usuário que não é root, com healthcheck em `/health`. Ela lê as configurações só de variáveis de ambiente; `.env`, `data/` e `build/` nunca entram na imagem. Tools e assistants ficam no volume `agent-server-data` (`/app/data`), então sobrevivem a restarts; `docker compose down -v` os apaga. Sem `AGENT_API_KEY`, o backend gera a chave do playground no volume `agent-server-playground-key`, que o frontend monta só para leitura: o frontend nunca vê os dados do backend nem a chave dos tokens do Telegram. Com `--profile postgres`, sobe também um serviço `postgres` (imagem do pgvector, volume `agent-server-pg`, sem porta publicada); defina `AGENT_STORE=postgres` e `DATABASE_URL` para usá-lo (veja [Armazenamento](configuration.pt-BR.md#armazenamento)). `AGENT_PORT` e `FRONTEND_PORT` mudam as portas no host.

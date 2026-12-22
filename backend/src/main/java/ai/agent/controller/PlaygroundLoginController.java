@@ -2,6 +2,8 @@ package ai.agent.controller;
 
 import ai.agent.errors.ApiException;
 import ai.agent.security.PlaygroundLogin;
+import ai.agent.security.TrustedProxies;
+import org.springframework.beans.factory.annotation.Value;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.CacheControl;
@@ -16,8 +18,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -35,9 +35,12 @@ public class PlaygroundLoginController {
     static final String LOGIN_REQUIRED_HEADER = "X-Login-Required";
 
     private final PlaygroundLogin login;
+    private final TrustedProxies proxies;
 
-    public PlaygroundLoginController(PlaygroundLogin login) {
+    public PlaygroundLoginController(PlaygroundLogin login,
+                                     @Value("${agent.playground.trusted-proxies:" + TrustedProxies.DEFAULT + "}") String trustedProxies) {
         this.login = login;
+        this.proxies = new TrustedProxies(trustedProxies);
     }
 
     public record Credentials(String username, String password) {}
@@ -67,7 +70,7 @@ public class PlaygroundLoginController {
             requireNoFrontLogin(loginRequired);
             return noStore(HttpStatus.OK).body(Map.of("login_required", false));
         }
-        String client = client(request);
+        String client = proxies.client(request.getHeader("X-Forwarded-For"), request.getRemoteAddr());
         if (login.locked(client)) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "invalid_request_error", "too_many_attempts",
                     "Too many wrong attempts. Wait 15 minutes and try again.");
@@ -112,39 +115,5 @@ public class PlaygroundLoginController {
         boolean https = request.isSecure() || (proto != null && proto.split(",")[0].strip().equalsIgnoreCase("https"));
         return ResponseCookie.from(PlaygroundLogin.COOKIE, value)
                 .httpOnly(true).secure(https).sameSite("Strict").path("/").maxAge(maxAge).build();
-    }
-
-    /**
-     * Who is trying, for the failure limit: the last public address in X-Forwarded-For (the one the first proxy in
-     * front of us saw; earlier entries can be written by the client), else the address of the connection.
-     */
-    static String client(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null) {
-            String[] hops = forwarded.split(",");
-            for (int i = hops.length - 1; i >= 0; i--) {
-                String hop = hops[i].strip();
-                if (!hop.isEmpty() && !internal(hop)) {
-                    return hop;
-                }
-            }
-        }
-        return request.getRemoteAddr();
-    }
-
-    private static boolean internal(String address) {
-        if (!address.matches("[0-9a-fA-F:.]+")) {
-            return false; // not an address: keep it as the client's, it cannot be resolved here
-        }
-        try {
-            InetAddress a = InetAddress.getByName(address);
-            byte[] b = a.getAddress();
-            boolean sharedV4 = b.length == 4 && (b[0] & 0xff) == 100 && (b[1] & 0xc0) == 64; // 100.64.0.0/10
-            boolean uniqueLocalV6 = b.length == 16 && (b[0] & 0xfe) == 0xfc; // fc00::/7
-            return a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress() || a.isAnyLocalAddress()
-                    || sharedV4 || uniqueLocalV6;
-        } catch (UnknownHostException e) {
-            return false;
-        }
     }
 }

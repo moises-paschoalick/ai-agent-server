@@ -274,4 +274,29 @@ describe('isLoginRequired', () => {
     expect(isLoginRequired(403, { error: { code: 'login_required' } })).toBe(false);
     expect(isLoginRequired(401, undefined)).toBe(false);
   });
+  it('lists, saves and removes provider keys, sending the key only in the PUT body', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ object: 'list', data: [{ id: 'openai', source: 'none', masked_key: null }] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'openai', source: 'stored', masked_key: 'sk-test…WXYZ' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'openai', source: 'none', masked_key: null }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await apiService.listProviderKeys()).toEqual([{ id: 'openai', source: 'none', masked_key: null }]);
+    expect((await apiService.saveProviderKey('openai', 'sk-test-key')).masked_key).toBe('sk-test…WXYZ');
+    expect((await apiService.removeProviderKey('openai')).source).toBe('none');
+
+    expect(fetchMock.mock.calls.map(([url, init]) => [init.method, url])).toEqual([
+      ['GET', '/api/providers'],
+      ['PUT', '/api/providers/openai/key'],
+      ['DELETE', '/api/providers/openai/key'],
+    ]);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ api_key: 'sk-test-key' });
+    expect(fetchMock.mock.calls[1][0]).not.toContain('sk-test-key');
+  });
+
+  it('turns a key set by an environment variable into a conflict error with its message', async () => {
+    vi.stubGlobal('fetch', answer(409, { error: { message: "The key of 'openai' comes from an environment variable; change it there.", code: 'conflict' } }));
+
+    await expect(apiService.saveProviderKey('openai', 'sk-test-key')).rejects.toThrow(/environment variable/);
+  });
 });

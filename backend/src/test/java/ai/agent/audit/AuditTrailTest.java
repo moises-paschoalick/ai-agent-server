@@ -49,10 +49,11 @@ class AuditTrailTest {
     @Test
     void aConversationWithASystemToolLeavesCallsAndToolWithoutTheText() throws Exception {
         String thread = JsonPath.read(post("/threads", null), "$.conversation_id");
-        model.enqueueToolCalls(new TokenUsage(20, 5), call("call_1", "calculate", "{\"expression\":\"123*2\"}"));
-        model.enqueueText("O resultado é 246.", new TokenUsage(30, 8));
+        // long values: a short one like "123" can show up by chance in an id, a timestamp or a latency
+        model.enqueueToolCalls(new TokenUsage(20, 5), call("call_1", "calculate", "{\"expression\":\"48151623*7\"}"));
+        model.enqueueText("O resultado é 337061361.", new TokenUsage(30, 8));
 
-        post("/chat", "{\"conversation_id\":\"" + thread + "\",\"prompt\":\"meu CPF é 123, quanto é 123*2?\"}");
+        post("/chat", "{\"conversation_id\":\"" + thread + "\",\"prompt\":\"meu CPF é 52998224725, quanto é 48151623*7?\"}");
 
         // The message is a playground run: its status changes are recorded around the calls
         List<AuditEvent> all = events(thread);
@@ -76,7 +77,7 @@ class AuditTrailTest {
         assertThat(all).extracting(AuditEvent::apiKeyHash).containsOnly(AuditContext.hash(DefaultApiKeyMockMvc.TEST_API_KEY));
 
         String json = JsonMapper.builder().build().writeValueAsString(all);
-        assertThat(json).doesNotContain("123").doesNotContain("CPF").doesNotContain("246")
+        assertThat(json).doesNotContain("48151623").doesNotContain("52998224725").doesNotContain("CPF").doesNotContain("337061361")
                 .doesNotContain(DefaultApiKeyMockMvc.TEST_API_KEY);
     }
 
