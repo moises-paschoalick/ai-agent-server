@@ -3,7 +3,7 @@
 // the settings show it to be copied (getPlaygroundKey).
 import { readSse } from './sse';
 import type {
-  AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, ApiRunPage, FlowConnection, FlowConnectionTest,
+  AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, ApiRunPage, ApiCallList, FlowConnection, FlowConnectionTest,
   DbFilter, DbQueryResult, DbRows, DbStructure, DbTable, RunStep,
   FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
 } from '../types';
@@ -300,6 +300,9 @@ export const apiService = {
     if (before) query.set('before', before);
     return request<ApiRunPage>(`/api-runs?${query}`);
   },
+
+  /** What the program did around an API run, oldest first. */
+  listApiRunCalls: (runId: string) => request<ApiCallList>(`/api-runs/${encodeURIComponent(runId)}/calls`),
 
   /** The key the proxy adds, to call the API from curl, scripts and the API docs. */
   getPlaygroundKey: () => request<{ key: string }>('/playground/api-key'),

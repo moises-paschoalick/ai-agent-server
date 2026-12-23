@@ -84,7 +84,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 
 1. **Health and diagnostics**: Health check → Version → Random joke (LLM check) → Joke on a topic (LLM check)
 2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
-3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → List API runs → Get the playground key → List provider keys → Save a provider key → Remove a provider key → Get the login session → Sign in to the playground → Sign out of the playground → Delete thread
+3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → List API runs → List the calls of an API run → Get the playground key → List provider keys → Save a provider key → Remove a provider key → Get the login session → Sign in to the playground → Sign out of the playground → Delete thread
 4. **Tools catalog**: List tools → Generate tool with AI → Generate assistant with AI → Create tool → Get tool → Update tool
 5. **Models (/v1)**: List models (v1)
 6. **Assistants (/v1)**: Create assistant → List assistants → Get assistant → Update assistant
@@ -228,6 +228,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Agent Server API | Chat (sync API) | `POST` | `/chat` | Send message |
 | Agent Server API | Chat (sync API) | `GET` | `/playground/messages` | List playground messages |
 | Agent Server API | Chat (sync API) | `GET` | `/api-runs` | List API runs |
+| Agent Server API | Chat (sync API) | `GET` | `/api-runs/{runId}/calls` | List the calls of an API run |
 | Agent Server API | Chat (sync API) | `GET` | `/playground/api-key` | Get the playground key |
 | Agent Server API | Chat (sync API) | `GET` | `/providers` | List provider keys |
 | Agent Server API | Chat (sync API) | `PUT` | `/providers/{providerId}/key` | Save a provider key |
@@ -859,7 +860,92 @@ curl -X GET "$BASE_URL/api-runs?limit=50" \
 }
 ```
 
-### 8.7 Get the playground key
+### 8.7 List the calls of an API run
+
+`GET /api-runs/{runId}/calls` · requires `Authorization: Bearer`
+
+What the program did around one run of `GET /api-runs`, oldest first: its calls to the conversation routes with this run; those of the same thread without a run since the previous run of the thread (creating the thread, adding the messages); and the reads without a run right after it, until the next call that is not a read (reading the answer). Reads in a row of the same route, such as polling the run, come as one item with `count`; a group is written when the program makes another call on the thread, after 10 s without a read, or when the server stops. Never the bodies, the messages or the tool results. The calls of the playground screen are not recorded.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `runId` | `{{run_id}}` | Run id (run_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/api-runs/run_Po2cKgF1BotHLiThX1gkBi1w/calls" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "first_id": "2026-11-20T12:00:00Z",
+  "last_id": "2026-11-20T12:00:09Z",
+  "has_more": false,
+  "data": [
+    {
+      "at": "2026-11-20T12:00:00Z",
+      "method": "POST",
+      "route": "/v1/threads/{thread_id}/messages",
+      "status": 200,
+      "latency_ms": 12,
+      "count": 1,
+      "last_at": null,
+      "run_status": null
+    },
+    {
+      "at": "2026-11-20T12:00:01Z",
+      "method": "POST",
+      "route": "/v1/threads/{thread_id}/runs",
+      "status": 200,
+      "latency_ms": 20,
+      "count": 1,
+      "last_at": null,
+      "run_status": null
+    },
+    {
+      "at": "2026-11-20T12:00:01Z",
+      "method": "GET",
+      "route": "/v1/threads/{thread_id}/runs/{run_id}",
+      "status": 200,
+      "latency_ms": 4,
+      "count": 14,
+      "last_at": "2026-11-20T12:00:08Z",
+      "run_status": "requires_action"
+    },
+    {
+      "at": "2026-11-20T12:00:09Z",
+      "method": "POST",
+      "route": "/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs",
+      "status": 200,
+      "latency_ms": 15,
+      "count": 1,
+      "last_at": null,
+      "run_status": null
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No api run found with id 'run_x'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 8.8 Get the playground key
 
 `GET /playground/api-key` · requires `Authorization: Bearer`
 
@@ -893,7 +979,7 @@ curl -X GET "$BASE_URL/playground/api-key" \
 }
 ```
 
-### 8.8 List provider keys
+### 8.9 List provider keys
 
 `GET /providers` · requires `Authorization: Bearer`
 
@@ -928,7 +1014,7 @@ curl -X GET "$BASE_URL/providers" \
 }
 ```
 
-### 8.9 Save a provider key
+### 8.10 Save a provider key
 
 `PUT /providers/{providerId}/key` · requires `Authorization: Bearer`
 
@@ -1002,7 +1088,7 @@ curl -X PUT "$BASE_URL/providers/openai/key" \
 }
 ```
 
-### 8.10 Remove a provider key
+### 8.11 Remove a provider key
 
 `DELETE /providers/{providerId}/key` · requires `Authorization: Bearer`
 
@@ -1033,7 +1119,7 @@ curl -X DELETE "$BASE_URL/providers/openai/key" \
 }
 ```
 
-### 8.11 Get the login session
+### 8.12 Get the login session
 
 `GET /playground/session` · requires `Authorization: Bearer`
 
@@ -1068,7 +1154,7 @@ curl -X GET "$BASE_URL/playground/session" \
 }
 ```
 
-### 8.12 Sign in to the playground
+### 8.13 Sign in to the playground
 
 `POST /playground/login` · requires `Authorization: Bearer`
 
@@ -1126,7 +1212,7 @@ curl -X POST "$BASE_URL/playground/login" \
 }
 ```
 
-### 8.13 Sign out of the playground
+### 8.14 Sign out of the playground
 
 `POST /playground/logout` · requires `Authorization: Bearer`
 
@@ -1149,7 +1235,7 @@ curl -X POST "$BASE_URL/playground/logout" \
 }
 ```
 
-### 8.14 Send message (streaming)
+### 8.15 Send message (streaming)
 
 `POST /chat` · requires `Authorization: Bearer`
 
@@ -1201,7 +1287,7 @@ event: message
 data: {"type":"message","content":"Hi, how are you?","metadata":{"latency_ms":1083,"ttft_ms":1004,"total_tokens":851,"model":"gpt-5.4-mini-2026-03-17"}}
 ```
 
-### 8.15 Send tool result
+### 8.16 Send tool result
 
 `POST /tools/result` · requires `Authorization: Bearer`
 
@@ -1281,7 +1367,7 @@ curl -X POST "$BASE_URL/tools/result" \
 }
 ```
 
-### 8.16 Thread history
+### 8.17 Thread history
 
 `GET /threads/{conversationId}/history` · requires `Authorization: Bearer`
 
@@ -1336,7 +1422,7 @@ In Postman this request saves `{{media_id}}`.
 }
 ```
 
-### 8.17 Stop answer
+### 8.18 Stop answer
 
 `POST /threads/{conversationId}/stop` · requires `Authorization: Bearer`
 
@@ -1377,7 +1463,7 @@ curl -X POST "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/stop" \
 }
 ```
 
-### 8.18 Get media
+### 8.19 Get media
 
 `GET /media/{mediaId}` · requires `Authorization: Bearer`
 
@@ -1413,7 +1499,7 @@ The file's bytes, with `Content-Type` `image/png` (or the type of the stored fil
 }
 ```
 
-### 8.19 Delete thread
+### 8.20 Delete thread
 
 `DELETE /threads/{conversationId}` · requires `Authorization: Bearer`
 
@@ -5087,7 +5173,7 @@ Audit events with optional filters. Events never carry message text, tool argume
 | `thread_id` | string | Filter by thread. |
 | `run_id` | string | Filter by run. |
 | `assistant_id` | string | Filter by assistant. |
-| `type` | string | Filter by type, e.g. llm_call, tool_call, run_status, db_query. |
+| `type` | string | Filter by type, e.g. llm_call, tool_call, run_status, db_query, api_call (a program's call to a conversation route: method, route and status in `detail`, plus count, last_at and run_status for polls grouped). |
 | `since` | string | ISO-8601 instant, e.g. 2026-11-01T12:00:00Z. |
 | `limit` | integer | 1 to 500, default 50. |
 

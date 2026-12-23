@@ -30,6 +30,8 @@ export default defineConfig(({ mode }) => {
             proxy.on('proxyReq', (proxyReq) => {
               const key = playgroundKey(env, repoRoot);
               if (key) proxyReq.setHeader('Authorization', `Bearer ${key}`);
+              // The screen's own calls stay out of the calls of the API runs (as the nginx proxy does)
+              proxyReq.setHeader('X-Agent-Client', 'playground');
             });
             // Backend down: a 502 that says which address failed, instead of an empty 500
             proxy.on('error', (err, _req, res) => {

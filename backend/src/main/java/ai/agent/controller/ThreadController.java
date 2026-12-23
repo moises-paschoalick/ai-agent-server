@@ -1,6 +1,7 @@
 package ai.agent.controller;
 
 
+import ai.agent.audit.ApiCallScope;
 import ai.agent.channels.ChannelContact;
 import ai.agent.channels.ChannelStore;
 import ai.agent.memory.ConversationStore;
@@ -38,7 +39,9 @@ public class ThreadController {
     /** A thread belongs to no assistant: each /chat message says which one answers (as /v1 runs do). */
     @PostMapping
     public Map<String, String> createThread() {
-        return Map.of("conversation_id", conversations.create());
+        String id = conversations.create();
+        ApiCallScope.thread(id);
+        return Map.of("conversation_id", id);
     }
 
     @GetMapping

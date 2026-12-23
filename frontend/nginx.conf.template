@@ -37,6 +37,8 @@ server {
         set $backend ${BACKEND_URL};
         proxy_pass $backend/playground/login;
         proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+        # Marks the screen's own calls, which the backend leaves out of the calls of the API runs
+        proxy_set_header X-Agent-Client "playground";
         # The browser's Origin is this proxy's own address; the backend's CORS list is for other sites
         proxy_set_header Origin "";
         proxy_set_header X-Login-Required "1";
@@ -78,6 +80,8 @@ server {
         client_max_body_size 30m;
         # Replaces whatever the browser sent
         proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+        # Marks the screen's own calls, which the backend leaves out of the calls of the API runs
+        proxy_set_header X-Agent-Client "playground";
         # The browser's Origin is this proxy's own address; the backend's CORS list is for other sites
         proxy_set_header Origin "";
         proxy_set_header Host $proxy_host;

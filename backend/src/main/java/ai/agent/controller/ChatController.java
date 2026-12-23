@@ -1,5 +1,6 @@
 package ai.agent.controller;
 
+import ai.agent.audit.ApiCallScope;
 import ai.agent.dto.ChatPromptRequest;
 import ai.agent.dto.ChatReply;
 import ai.agent.errors.ValidationException;
@@ -29,6 +30,7 @@ public class ChatController {
     @PostMapping
     public ChatReply chat(@RequestBody ChatPromptRequest request, HttpServletResponse response) {
 
+        ApiCallScope.thread(request.conversationId());
         boolean hasImages = request.images() != null && !request.images().isEmpty();
         boolean hasFiles = request.files() != null && !request.files().isEmpty();
         if (request.conversationId() == null || (request.prompt() == null && !hasImages && !hasFiles)) {

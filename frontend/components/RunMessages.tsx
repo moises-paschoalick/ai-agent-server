@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ExternalLink, KeyRound, MessageSquare, Paperclip, Plug, Square, Wrench } from 'lucide-react';
-import { ApiRun, AssistantSummary, PlaygroundMessage } from '../types';
+import { ApiCall, ApiRun, AssistantSummary, PlaygroundMessage } from '../types';
 import { ApiError, apiService } from '../services/api';
 import {
-  KnownCaller, LoadedPlayground, appendPlayground, attachments, callerLabel, earlierLabel, earlierTexts, entryLabel, knownCallers, refreshPlayground, toolsLabel,
+  KnownCaller, LoadedPlayground, appendPlayground, attachments, callLine, callerLabel, earlierLabel, earlierTexts, entryLabel, knownCallers, refreshPlayground, toolsLabel,
 } from '../services/playground';
 import { incompleteLabel } from '../services/mappers';
 import { useVisiblePolling } from '../hooks/useVisiblePolling';
@@ -77,6 +77,55 @@ const EarlierMessages: React.FC<{ threadId: string; messageId: string; count: nu
         <li key={i} className="text-sm text-gray-300 whitespace-pre-wrap break-words">{text || <span className="text-gray-500">(no text)</span>}</li>
       ))}
     </ol>
+  );
+};
+
+const ACTIVE_RUN = ['queued', 'in_progress', 'requires_action', 'cancelling'];
+
+/**
+ * What the program did around the run, oldest first: read every 3 s while the run goes on; once it has ended, read now
+ * and again 12 s later, when the last group of polls has been written.
+ */
+const ApiCalls: React.FC<{ runId: string; runStatus: string }> = ({ runId, runStatus }) => {
+  const [calls, setCalls] = useState<ApiCall[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const active = ACTIVE_RUN.includes(runStatus);
+  useEffect(() => {
+    let live = true;
+    const read = () => apiService.listApiRunCalls(runId)
+      .then((list) => { if (live) { setCalls(list.data); setFailed(false); } })
+      .catch(() => { if (live) setFailed(true); });
+    read();
+    const interval = active ? setInterval(read, 3000) : undefined;
+    const later = active ? undefined : setTimeout(read, 12000);
+    return () => { live = false; clearInterval(interval); clearTimeout(later); };
+  }, [runId, active]);
+
+  return (
+    <div className="space-y-1">
+      <p className="text-[11px] uppercase tracking-wider text-gray-500">Calls</p>
+      {failed && !calls && <p className="text-xs text-gray-500">Could not read the calls.</p>}
+      {!failed && !calls && <p className="text-xs text-gray-500">Loading the calls…</p>}
+      {calls && calls.length === 0 && (
+        <p className="text-xs text-gray-500">No calls recorded: runs made before this version keep none.</p>
+      )}
+      {calls && calls.length > 0 && (
+        <ol className="border-l border-[#3d3d3d] pl-2 space-y-0.5">
+          {calls.map((call, i) => {
+            const line = callLine(call);
+            return (
+              <li key={`${call.at}-${i}`} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+                <span className="text-gray-500 tabular-nums">{new Date(call.at).toLocaleTimeString()}</span>
+                <span className="font-mono text-gray-300">{line.method}</span>
+                <span className="font-mono text-gray-200 break-all" title={call.route}>{line.route}</span>
+                <span className={`tabular-nums ${line.failed ? 'text-red-400' : 'text-gray-400'}`}>{line.status}</span>
+                {line.detail && <span className="text-gray-500">{line.detail}</span>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
   );
 };
 
@@ -282,6 +331,7 @@ const RunMessages: React.FC<RunMessagesProps> = ({ kind, assistants, onOpenThrea
                         <ExternalLink className="w-3.5 h-3.5" />Thread
                       </button>
                     </div>
+                    {kind === 'api' && <ApiCalls runId={m.run_id} runStatus={m.status} />}
                     <RunLog threadId={m.thread_id} runId={m.run_id} runStatus={m.status} />
                   </div>
                 )}

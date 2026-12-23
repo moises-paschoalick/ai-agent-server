@@ -1,5 +1,6 @@
 package ai.agent.runs;
 
+import ai.agent.audit.ApiCallScope;
 import ai.agent.audit.AuditContext;
 import ai.agent.memory.StoredMessage;
 
@@ -127,6 +128,7 @@ public class RunService {
             runs.save(next);
             return next;
         });
+        ApiCallScope.run(threadId, run.id());
         worker.schedule(run.id());
         return run;
     }

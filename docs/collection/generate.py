@@ -300,6 +300,15 @@ SCHEMAS = {
         "caller": {**STR, "description": "First 12 hex characters of the SHA-256 of the key that created the run, as in the audit trail. "
                                          "Never the key: compute it with `printf %s '<key>' | sha256sum | cut -c1-12`."},
         "playground_key": {**BOOL, "description": "Whether that key is the playground key (a script using the key shown under Configuration → API key)."}})]},
+    "ApiCall": obj({
+        "at": {"type": "string", "format": "date-time", "description": "When the call started; of a group, its first read."},
+        "method": STR,
+        "route": {**STR, "description": "The route's pattern, without its values, e.g. `/v1/threads/{thread_id}/runs/{run_id}`."},
+        "status": {**INT, "description": "HTTP status of the answer (of a group, the last one)."},
+        "latency_ms": {**INT, "nullable": True},
+        "count": {**INT, "description": "Reads in a row of the same route grouped here (a client polling the run); 1 for a single call."},
+        "last_at": {**NSTR, "description": "Of a group, when its last read was."},
+        "run_status": {**NSTR, "description": "Of a read of the run, the status it answered (of a group, the last)."}}),
     "MessageText": obj({"message": STR}),
     "ModelValue": obj({"model": STR}, ["model"]),
     "Model": obj({
@@ -461,7 +470,7 @@ SCHEMAS = {
     "Deleted": obj({"id": STR, "object": {**STR, "example": "thread.deleted"}, "deleted": BOOL}),
     "AuditEvent": obj({
         "id": INT, "at": {"type": "string", "format": "date-time"},
-        "type": {**STR, "description": "e.g. llm_call, tool_call, media_call, run_status, thread_created, assistant_created..."},
+        "type": {**STR, "description": "e.g. llm_call, tool_call, media_call, run_status, api_call, thread_created, assistant_created..."},
         "thread_id": NSTR, "run_id": NSTR, "assistant_id": NSTR,
         "api_key_hash": {**STR, "description": "Hash of the caller's key (never the key)."},
         "model": NSTR, "latency_ms": {**INT, "nullable": True}, "ttft_ms": {**INT, "nullable": True},
@@ -900,6 +909,20 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
                  "tools": {"count": 1, "failed": 0, "names": ["get_order_status"]},
                  "answer": None, "entry": "v1", "caller": "3f9a0c2b7d41", "playground_key": False}]}),
                         e400(err("No api run found with id 'run_x'.", "invalid_request"))]),
+        dict(id="listApiRunCalls", name="List the calls of an API run", method="GET", path="/api-runs/{runId}/calls",
+             desc="What the program did around one run of `GET /api-runs`, oldest first: its calls to the conversation "
+                  "routes with this run; those of the same thread without a run since the previous run of the thread "
+                  "(creating the thread, adding the messages); and the reads without a run right after it, until the next "
+                  "call that is not a read (reading the answer). Reads in a row of the same route, such as polling the run, "
+                  "come as one item with `count`; a group is written when the program makes another call on the thread, "
+                  "after 10 s without a read, or when the server stops. Never the bodies, the messages or the tool "
+                  "results. The calls of the playground screen are not recorded.",
+             responses=[ok(list_of("ApiCall"), {"object": "list", "first_id": "2026-11-20T12:00:00Z", "last_id": "2026-11-20T12:00:09Z", "has_more": False, "data": [
+                 {"at": "2026-11-20T12:00:00Z", "method": "POST", "route": "/v1/threads/{thread_id}/messages", "status": 200, "latency_ms": 12, "count": 1, "last_at": None, "run_status": None},
+                 {"at": "2026-11-20T12:00:01Z", "method": "POST", "route": "/v1/threads/{thread_id}/runs", "status": 200, "latency_ms": 20, "count": 1, "last_at": None, "run_status": None},
+                 {"at": "2026-11-20T12:00:01Z", "method": "GET", "route": "/v1/threads/{thread_id}/runs/{run_id}", "status": 200, "latency_ms": 4, "count": 14, "last_at": "2026-11-20T12:00:08Z", "run_status": "requires_action"},
+                 {"at": "2026-11-20T12:00:09Z", "method": "POST", "route": "/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs", "status": 200, "latency_ms": 15, "count": 1, "last_at": None, "run_status": None}]}),
+                        e404x(err("No api run found with id 'run_x'.", "not_found"))]),
         dict(id="getPlaygroundKey", name="Get the playground key", method="GET", path="/playground/api-key",
              desc="The key the playground's proxy adds to its calls, shown in the playground under Configuration → API key "
                   "to be copied into curl, scripts and this page. Answered only to a request that carries that same key "
@@ -1420,7 +1443,7 @@ to the server's own database is refused. The HTTP node only calls public address
                   "results, instructions or keys.",
              query=[("thread_id", "string", "Filter by thread.", None), ("run_id", "string", "Filter by run.", None),
                     ("assistant_id", "string", "Filter by assistant.", None),
-                    ("type", "string", "Filter by type, e.g. llm_call, tool_call, run_status, db_query.", None),
+                    ("type", "string", "Filter by type, e.g. llm_call, tool_call, run_status, db_query, api_call (a program's call to a conversation route: method, route and status in `detail`, plus count, last_at and run_status for polls grouped).", None),
                     ("since", "string", "ISO-8601 instant, e.g. 2026-11-01T12:00:00Z.", None),
                     ("limit", "integer", "1 to 500, default 50.", "50")],
              responses=[ok({"type": "array", "items": S("AuditEvent")}, [AUDIT_EVENT, DB_QUERY_EVENT]),
@@ -1681,7 +1704,7 @@ POSTMAN_ORDER = [
     ("Health and diagnostics", ["health", "version", "jokeGet", "jokePost"]),
     ("Settings", ["listModels", "listAudioModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
     ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "stopThread", "getMedia",
-                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "listApiRuns", "getPlaygroundKey", "listProviderKeys", "saveProviderKey", "removeProviderKey", "getPlaygroundSession", "playgroundLogin", "playgroundLogout", "deleteSyncThread"]),
+                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "listApiRuns", "listApiRunCalls", "getPlaygroundKey", "listProviderKeys", "saveProviderKey", "removeProviderKey", "getPlaygroundSession", "playgroundLogin", "playgroundLogout", "deleteSyncThread"]),
     ("Tools catalog", ["listTools", "generateTool", "generateAssistant", "createTool", "getTool", "updateTool"]),
     ("Models (/v1)", ["listModelsV1"]),
     ("Assistants (/v1)", ["createAssistant", "listAssistants", "getAssistant", "updateAssistant"]),

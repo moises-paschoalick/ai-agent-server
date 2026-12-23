@@ -61,3 +61,9 @@ printf %s "$KEY" | sha256sum | cut -c1-12
 
 The list ends in those 12 characters; the screen shows the last 6.
 
+### Calls
+
+Opening a row also shows **Calls**, above the log: what the program did around the run, oldest first, one line per call with its time, method, route (without the thread part), HTTP status (red from 400) and duration. It lists the calls with this run, those made on the thread since the previous run (creating the thread, adding the messages) and the reads right after it, until the next call that is not a read (reading the answer). So a run stuck in `requires_action` because the program never sent the result, or messages that went into another run, show up here. The reads of the run that an SDK repeats while it waits come as one line: "×14 · 7 s · last status requires_action". Such a group appears when the program makes another call on the thread, after 10 s without a read, or when the server stops; while the run goes on, the section is read again every 3 s.
+
+Only the calls to the conversation routes are recorded (`/v1/threads` and below, `/threads` and below, `POST /chat`, `POST /tools/result`), as `api_call` events of the [audit trail](configuration.md#audit-trail): never the bodies, the messages or the tool results. The playground's own calls are left out: its proxy marks them with the header `X-Agent-Client: playground`. A program that sends this header also stays out of this section, and nothing else changes for it. Runs made before this version show no calls.
+

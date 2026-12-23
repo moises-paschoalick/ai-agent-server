@@ -136,7 +136,7 @@ docker compose --profile postgres up --build
 
 #### Audit trail
 
-Every model call, tool call, run status change and change to assistants, tools and threads leaves an event, with `latency_ms` and tokens where they apply. Events never hold message text, tool arguments or results, instructions or keys: the caller is a 12-character hash of its API key. They outlive the thread they refer to and are deleted after `AGENT_AUDIT_RETENTION`. With `memory`, the last 1,000 events are kept in memory. This is where to look first when an answer is slow:
+Every model call, tool call, run status change and change to assistants, tools and threads leaves an event, with `latency_ms` and tokens where they apply. Events never hold message text, tool arguments or results, instructions or keys: the caller is a 12-character hash of its API key. They outlive the thread they refer to and are deleted after `AGENT_AUDIT_RETENTION`. A program's calls to the conversation routes are `api_call` events (method, route, HTTP status and time; reads in a row of the run grouped into one), shown under Channels › **API** › **Calls** ([guide](telegram.md#calls)). With `memory`, the last 1,000 events are kept in memory, all types together: the `api_call` events (about 4 to 8 per run of a program) leave room for fewer model calls, so `GET /usage/costs` covers a shorter period. PostgreSQL keeps them all until the retention. This is where to look first when an answer is slow:
 
 ```bash
 curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thread_id=$ID&type=llm_call"

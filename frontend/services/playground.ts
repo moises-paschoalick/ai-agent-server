@@ -1,4 +1,4 @@
-import type { ApiRun, PlaygroundMessage } from '../types';
+import type { ApiCall, ApiRun, PlaygroundMessage } from '../types';
 
 export interface LoadedPlayground<T extends PlaygroundMessage = PlaygroundMessage> {
   items: T[];
@@ -97,4 +97,34 @@ export function earlierTexts(olderFirstNewest: { role: string; content: { type: 
     texts.push(m.content.map((c) => c.text?.value ?? '').filter(Boolean).join('\n'));
   }
   return texts.reverse();
+}
+
+/** The route without the thread part, which every call of the run shares: /v1/threads/{thread_id}/runs → …/runs. */
+export function shortRoute(route: string): string {
+  return route.replace(/^(\/v1)?\/threads\/\{thread_id\}(?=\/)/, '…');
+}
+
+export interface CallLine {
+  method: string;
+  route: string;
+  status: string;
+  /** 400 and above. */
+  failed: boolean;
+  /** "12 ms", or for a group "×14 · 7 s · last status requires_action". */
+  detail: string;
+}
+
+/** What a row of the Calls section shows for one call or group. */
+export function callLine(call: ApiCall): CallLine {
+  const status = call.status == null ? '' : String(call.status);
+  const parts: string[] = [];
+  if (call.count > 1) {
+    const seconds = call.last_at ? Math.round((Date.parse(call.last_at) - Date.parse(call.at)) / 1000) : 0;
+    parts.push(`×${call.count}`, `${seconds} s`);
+    if (call.run_status) parts.push(`last status ${call.run_status}`);
+  } else {
+    if (call.latency_ms != null) parts.push(`${call.latency_ms} ms`);
+    if (call.run_status) parts.push(`status ${call.run_status}`);
+  }
+  return { method: call.method, route: shortRoute(call.route), status, failed: (call.status ?? 0) >= 400, detail: parts.join(' · ') };
 }

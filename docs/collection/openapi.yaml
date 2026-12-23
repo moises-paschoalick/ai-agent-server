@@ -641,6 +641,100 @@ paths:
                   code: invalid_request
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api-runs/{runId}/calls:
+    get:
+      tags:
+      - Chat (sync API)
+      operationId: listApiRunCalls
+      summary: List the calls of an API run
+      description: 'What the program did around one run of `GET /api-runs`, oldest first: its calls to the conversation routes
+        with this run; those of the same thread without a run since the previous run of the thread (creating the thread, adding
+        the messages); and the reads without a run right after it, until the next call that is not a read (reading the answer).
+        Reads in a row of the same route, such as polling the run, come as one item with `count`; a group is written when
+        the program makes another call on the thread, after 10 s without a read, or when the server stops. Never the bodies,
+        the messages or the tool results. The calls of the playground screen are not recorded.'
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        description: Run id (run_...).
+        schema:
+          type: string
+        example: run_Po2cKgF1BotHLiThX1gkBi1w
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApiCall'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                first_id: '2026-11-20T12:00:00Z'
+                last_id: '2026-11-20T12:00:09Z'
+                has_more: false
+                data:
+                - at: '2026-11-20T12:00:00Z'
+                  method: POST
+                  route: /v1/threads/{thread_id}/messages
+                  status: 200
+                  latency_ms: 12
+                  count: 1
+                  last_at: null
+                  run_status: null
+                - at: '2026-11-20T12:00:01Z'
+                  method: POST
+                  route: /v1/threads/{thread_id}/runs
+                  status: 200
+                  latency_ms: 20
+                  count: 1
+                  last_at: null
+                  run_status: null
+                - at: '2026-11-20T12:00:01Z'
+                  method: GET
+                  route: /v1/threads/{thread_id}/runs/{run_id}
+                  status: 200
+                  latency_ms: 4
+                  count: 14
+                  last_at: '2026-11-20T12:00:08Z'
+                  run_status: requires_action
+                - at: '2026-11-20T12:00:09Z'
+                  method: POST
+                  route: /v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs
+                  status: 200
+                  latency_ms: 15
+                  count: 1
+                  last_at: null
+                  run_status: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No api run found with id 'run_x'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /playground/api-key:
     get:
       tags:
@@ -4248,7 +4342,8 @@ paths:
       - name: type
         in: query
         required: false
-        description: Filter by type, e.g. llm_call, tool_call, run_status, db_query.
+        description: 'Filter by type, e.g. llm_call, tool_call, run_status, db_query, api_call (a program''s call to a conversation
+          route: method, route and status in `detail`, plus count, last_at and run_status for polls grouped).'
         schema:
           type: string
       - name: since
@@ -6487,6 +6582,35 @@ components:
           playground_key:
             type: boolean
             description: Whether that key is the playground key (a script using the key shown under Configuration → API key).
+    ApiCall:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: When the call started; of a group, its first read.
+        method:
+          type: string
+        route:
+          type: string
+          description: The route's pattern, without its values, e.g. `/v1/threads/{thread_id}/runs/{run_id}`.
+        status:
+          type: integer
+          description: HTTP status of the answer (of a group, the last one).
+        latency_ms:
+          type: integer
+          nullable: true
+        count:
+          type: integer
+          description: Reads in a row of the same route grouped here (a client polling the run); 1 for a single call.
+        last_at:
+          type: string
+          nullable: true
+          description: Of a group, when its last read was.
+        run_status:
+          type: string
+          nullable: true
+          description: Of a read of the run, the status it answered (of a group, the last).
     MessageText:
       type: object
       properties:
@@ -7287,7 +7411,7 @@ components:
           format: date-time
         type:
           type: string
-          description: e.g. llm_call, tool_call, media_call, run_status, thread_created, assistant_created...
+          description: e.g. llm_call, tool_call, media_call, run_status, api_call, thread_created, assistant_created...
         thread_id:
           type: string
           nullable: true
