@@ -74,12 +74,16 @@ Os eventos SHALL sobreviver à remoção da thread, do assistant ou da tool a qu
 
 ### Requirement: Tempo até o primeiro pedaço na auditoria
 Os eventos `llm_call` SHALL trazer `ttft_ms`:
-- numa chamada em streaming, é o tempo até o primeiro pedaço de texto;
-- numa chamada sem streaming, ou numa que só devolve tool calls, é igual à latência.
+- numa chamada que devolve texto, é o tempo até o primeiro pedaço dele, haja ou não alguém recebendo o streaming (uma run do `/v1`, um `/chat` sem `stream`);
+- numa chamada que só devolve tool calls, é igual à latência.
 
 #### Scenario: Chamada em streaming
 - **WHEN** uma mensagem do `/chat` com `stream: true` recebe resposta em texto
 - **THEN** o evento `llm_call` dessa chamada tem `ttft_ms` menor ou igual a `latency_ms`
+
+#### Scenario: Run do /v1
+- **WHEN** uma run do `/v1` recebe do modelo uma resposta em texto que chega aos pedaços
+- **THEN** o evento `llm_call` dessa chamada tem `ttft_ms` menor que `latency_ms`
 
 ### Requirement: Eventos de mídia dos canais
 Cada transcrição, leitura de imagem e geração de voz feita por um canal SHALL gerar um evento `media_call` com a operação, o modelo, a duração da chamada, o resultado e, se já existir, a thread. Quando o provedor informa o uso de tokens, o evento o traz. O evento não guarda a transcrição, o texto lido, a resposta nem o arquivo.

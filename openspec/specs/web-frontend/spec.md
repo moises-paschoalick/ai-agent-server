@@ -1037,11 +1037,15 @@ Quando uma run da lista **API** responde a mais de uma mensagem do usuário, a l
 - **THEN** a linha mostra a terceira mensagem e "+2 messages", e aberta mostra também a primeira e a segunda
 
 ### Requirement: Chamadas na run da API
-Ao abrir uma run em **Channels** › **API**, a tela SHALL mostrar, acima do log, uma seção **Calls** com as chamadas do programa em volta da run, mais antiga primeiro: hora, método, rota, status HTTP e duração; num grupo de consultas, quantas foram, por quanto tempo e o último status lido. A seção se atualiza com a lista enquanto a run não termina.
+Ao abrir uma run em **Channels** › **API**, a tela SHALL mostrar, acima do log, uma seção **Calls** em cascata: as chamadas do programa em volta da run, mais antiga primeiro, com hora, método, rota, status HTTP e duração em colunas fixas e uma barra na posição e no tamanho de cada chamada, num eixo de tempo comum com o lado do servidor; num grupo de consultas, quantas foram e o último status lido, com a barra do primeiro ao último `GET`. A seção se atualiza enquanto a run não termina.
 
 #### Scenario: Programa que não enviou o resultado
 - **WHEN** uma run está em `requires_action` e o programa só a consultou depois disso
-- **THEN** a seção mostra o grupo de consultas com o último status `requires_action` e nenhum envio de resultado depois dele
+- **THEN** a seção mostra o grupo de consultas com o último status `requires_action`, nenhum envio de resultado depois dele, e a tool do cliente como aguardando
+
+#### Scenario: Colunas alinhadas
+- **WHEN** a seção lista chamadas com rotas de tamanhos diferentes
+- **THEN** o status, a duração e o começo das barras ficam alinhados de uma linha para outra
 
 ### Requirement: Log da run na lista de mensagens
 Clicar numa mensagem da lista do canal que tem run SHALL expandir a linha com o log da run: o resumo (modelo, duração e tokens) e, em ordem, cada chamada ao modelo com as tools que pediu (nome, tipo, duração e estado). Clicar de novo recolhe o log.
@@ -1064,3 +1068,18 @@ Abrir uma tool no log SHALL mostrar os argumentos e o resultado. Uma tool que é
 #### Scenario: Mensagem sem run
 - **WHEN** o usuário clica numa mensagem recusada no passo 1, que não criou run
 - **THEN** a linha expande só com os detalhes de hoje, sem log
+
+### Requirement: Lado do servidor na cascata
+A seção **Calls** SHALL mostrar, na mesma sequência das chamadas do programa e por ordem de início, o que o servidor fez na run, cada linha marcada com o seu lado (`LLM`, `TOOL`): cada chamada ao modelo com a barra dividida em "até o primeiro token" e "resposta", e cada tool com a sua duração. A tool do cliente aparece como espera do programa, ou como aguardando enquanto ele não envia o resultado. Ao passar o mouse numa barra, a tela mostra os números dela.
+
+#### Scenario: Sequência por horário
+- **WHEN** o programa criou a run, o modelo começou a responder e o programa passou a consultar a run
+- **THEN** a linha do modelo aparece entre a criação da run e o grupo de consultas, na ordem em que cada um começou
+
+#### Scenario: Tool do cliente aguardando
+- **WHEN** a run está em `requires_action` e o programa não enviou o resultado
+- **THEN** a tool do cliente aparece como aguardando, com a barra crescendo até a hora atual
+
+#### Scenario: Modelo lento para começar
+- **WHEN** uma chamada ao modelo levou 2 s até o primeiro token e 0,5 s para o resto
+- **THEN** a barra dessa chamada mostra a parte até o primeiro token maior que a da resposta, e ao passar o mouse mostra os dois tempos
