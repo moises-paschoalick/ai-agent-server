@@ -277,6 +277,34 @@ export interface ApiCallList {
   data: ApiCall[];
 }
 
+/** What the server did in an API run: a call to the model or a tool. */
+export interface ApiRunServerItem {
+  kind: 'model' | 'tool';
+  /** When it began. */
+  start: string;
+  /** Of a client tool, until the program sent the result; null while waiting. */
+  latency_ms: number | null;
+  /** Of a model call, the time to its first piece of text. */
+  ttft_ms: number | null;
+  model: string | null;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  outcome: string | null;
+  name: string | null;
+  /** system, internal, flow, client or unknown. */
+  tool_kind: string | null;
+  waiting: boolean | null;
+}
+
+/** The calls of the program around an API run and what the server did in it, on one axis. */
+export interface ApiRunTimeline {
+  run_id: string;
+  start: string | null;
+  end: string | null;
+  calls: ApiCall[];
+  server: ApiRunServerItem[];
+}
+
 export interface ApiRunPage {
   data: ApiRun[];
   last_id: string | null;

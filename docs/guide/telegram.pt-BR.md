@@ -65,5 +65,12 @@ A lista termina nesses 12 caracteres; a tela mostra os 6 últimos.
 
 Abrir uma linha mostra também **Calls**, acima do log: o que o programa fez em volta da run, mais antigo primeiro, uma linha por chamada com a hora, o método, a rota (sem a parte da thread), o status HTTP (vermelho de 400 em diante) e a duração. Entram as chamadas com essa run, as feitas na thread desde a run anterior (a criação da thread, as mensagens adicionadas) e as leituras logo depois dela, até a próxima chamada que não é leitura (a leitura da resposta). Assim aparecem aqui uma run parada em `requires_action` porque o programa nunca enviou o resultado, ou mensagens que entraram em outra run. As consultas da run que um SDK repete enquanto espera viram uma linha só: "×14 · 7 s · last status requires_action". Esse grupo aparece quando o programa faz outra chamada na thread, depois de 10 s sem consulta ou quando o servidor desliga; enquanto a run anda, a seção é lida de novo a cada 3 s.
 
+A seção é uma cascata num eixo de tempo só, com uma barra por chamada na posição e no tamanho dela, para ver onde uma run lenta perdeu tempo. O que a run fez no servidor entra na mesma sequência, pela hora de início, marcado `LLM` ou `TOOL` na coluna do método:
+- cada chamada ao modelo, com a barra dividida no tempo até o primeiro token (mais clara) e no resto da resposta;
+- cada tool executada no servidor, com a duração;
+- uma tool executada pelo programa (`client`), tracejada do momento em que o modelo a pediu até o programa enviar o resultado, ou marcada "waiting for the program" enquanto ele não envia.
+
+Passe o mouse numa barra para ver os números (modelo, tokens, primeiro token, resposta). `GET /api-runs/{run_id}/timeline` devolve os mesmos dados. Uma run que perdeu os eventos da auditoria mostra só as chamadas, com "No server events kept".
+
 Só as chamadas às rotas de conversa são gravadas (`/v1/threads` e o que vem abaixo, `/threads` e o que vem abaixo, `POST /chat`, `POST /tools/result`), como eventos `api_call` da [auditoria](configuration.pt-BR.md#auditoria): nunca o corpo, as mensagens ou os resultados das tools. As chamadas da própria tela ficam de fora: o proxy dela as marca com o cabeçalho `X-Agent-Client: playground`. Um programa que mande esse cabeçalho também fica fora desta seção, sem outro efeito. Runs feitas antes desta versão não mostram chamadas.
 

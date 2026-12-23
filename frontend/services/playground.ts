@@ -1,4 +1,4 @@
-import type { ApiCall, ApiRun, PlaygroundMessage } from '../types';
+import type { ApiCall, ApiRun, ApiRunServerItem, ApiRunTimeline, PlaygroundMessage } from '../types';
 
 export interface LoadedPlayground<T extends PlaygroundMessage = PlaygroundMessage> {
   items: T[];
@@ -127,4 +127,116 @@ export function callLine(call: ApiCall): CallLine {
     if (call.run_status) parts.push(`status ${call.run_status}`);
   }
   return { method: call.method, route: shortRoute(call.route), status, failed: (call.status ?? 0) >= 400, detail: parts.join(' · ') };
+}
+
+/** "12 ms" under a second, else "2.5 s". */
+export function duration(ms: number): string {
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  const s = ms / 1000;
+  return `${s < 10 ? s.toFixed(1) : Math.round(s)} s`;
+}
+
+/** One row of the Calls waterfall: the columns, and the bar in percent of the axis. */
+export interface WaterfallRow {
+  side: 'program' | 'server';
+  /** call, group (of reads), model, tool (run on the server) or client (a tool the program runs). */
+  kind: 'call' | 'group' | 'model' | 'tool' | 'client';
+  start: string;
+  method: string;
+  label: string;
+  /** Shown after the label: the last status of a group, the kind of a tool. */
+  note: string;
+  status: string;
+  failed: boolean;
+  /** The duration column: "12 ms", "×7 · 3 s". */
+  duration: string;
+  left: number;
+  width: number;
+  /** Of a model call: the share of the bar until the first token, 0 to 1. */
+  firstToken: number | null;
+  /** A client tool whose result the program has not sent yet: the bar runs to now. */
+  waiting: boolean;
+  /** The numbers, for the bar's tooltip. */
+  title: string;
+}
+
+export interface Waterfall {
+  rows: WaterfallRow[];
+  /** The calls came, but no model call or tool of the run was kept. */
+  noServer: boolean;
+}
+
+const ms = (iso: string) => Date.parse(iso);
+
+/** When a call or group ended: a group at its last read; plus the duration. */
+function callEnd(call: ApiCall): number {
+  return ms(call.last_at ?? call.at) + (call.latency_ms ?? 0);
+}
+
+function serverEnd(item: ApiRunServerItem, now: number | null, axisEnd: number): number {
+  if (item.latency_ms != null) return ms(item.start) + item.latency_ms;
+  return item.waiting ? Math.max(now ?? axisEnd, ms(item.start)) : ms(item.start);
+}
+
+/**
+ * The Calls waterfall of an API run: the program's calls and what the server did, in one sequence by start, each with a
+ * bar on one axis from the first start to the last end. {@code now}, while the run goes on, stretches the axis so a tool waiting for
+ * the program grows.
+ */
+export function waterfall(timeline: ApiRunTimeline, now: number | null): Waterfall {
+  const starts = [...timeline.calls.map((c) => ms(c.at)), ...timeline.server.map((s) => ms(s.start))];
+  if (starts.length === 0) return { rows: [], noServer: false };
+  const t0 = Math.min(...starts);
+  let t1 = Math.max(...timeline.calls.map(callEnd), ...timeline.server.map((s) => serverEnd(s, null, t0)));
+  if (now != null) t1 = Math.max(t1, now);
+  const span = Math.max(t1 - t0, 1);
+  const bar = (from: number, to: number) => ({ left: ((from - t0) / span) * 100, width: (Math.max(to - from, 0) / span) * 100 });
+
+  const rows: WaterfallRow[] = timeline.calls.map((call) => {
+    const line = callLine(call);
+    const group = call.count > 1;
+    const seconds = group && call.last_at ? Math.round((ms(call.last_at) - ms(call.at)) / 1000) : 0;
+    const time = group ? `${call.count} reads over ${seconds} s` : call.latency_ms != null ? duration(call.latency_ms) : '';
+    return {
+      side: 'program', kind: group ? 'group' : 'call', start: call.at, method: line.method, label: line.route,
+      note: call.run_status ? (group ? `last status ${call.run_status}` : `status ${call.run_status}`) : '',
+      status: line.status, failed: line.failed,
+      duration: group ? `×${call.count} · ${seconds} s` : call.latency_ms != null ? duration(call.latency_ms) : '',
+      ...bar(ms(call.at), callEnd(call)), firstToken: null, waiting: false,
+      title: [`${line.method} ${call.route}`, `status ${line.status}`, time, call.run_status ? `run ${call.run_status}` : ''].filter(Boolean).join('\n'),
+    };
+  });
+
+  for (const item of timeline.server) {
+    const from = ms(item.start);
+    const to = serverEnd(item, now, t1);
+    if (item.kind === 'model') {
+      const total = item.latency_ms ?? 0;
+      // Equal to the duration when no text was streamed (an answer that only asks for tools): no split then
+      const ttft = item.ttft_ms != null && total > 0 && item.ttft_ms < total ? item.ttft_ms : null;
+      const tokens = item.prompt_tokens != null ? `${item.prompt_tokens} in / ${item.completion_tokens ?? 0} out` : '';
+      rows.push({
+        side: 'server', kind: 'model', start: item.start, method: 'LLM', label: 'Model', note: item.outcome === 'tool_call' ? 'asked for tools' : item.outcome ?? '',
+        status: '', failed: !!item.outcome && !['tool_call', 'message'].includes(item.outcome), duration: duration(total),
+        ...bar(from, to), firstToken: ttft != null ? ttft / total : null, waiting: false,
+        title: [item.model ?? 'Model', `total ${duration(total)}`, ttft != null ? `first token ${duration(ttft)}` : '',
+          ttft != null ? `answer ${duration(total - ttft)}` : 'no text streamed', tokens].filter(Boolean).join('\n'),
+      });
+    } else {
+      const client = item.tool_kind === 'client' || item.tool_kind === 'unknown';
+      const waiting = !!item.waiting;
+      const took = to - from;
+      rows.push({
+        side: 'server', kind: client ? 'client' : 'tool', start: item.start, method: 'TOOL', label: item.name ?? 'tool',
+        note: client ? (waiting ? 'waiting for the program' : 'run by the program') : item.tool_kind ?? '',
+        status: '', failed: false, duration: waiting ? `${duration(took)}…` : item.latency_ms != null ? duration(item.latency_ms) : '',
+        ...bar(from, to), firstToken: null, waiting,
+        title: [`${item.name} (${item.tool_kind})`, client ? (waiting ? `waiting for the result for ${duration(took)}` : `the program sent the result after ${duration(took)}`)
+          : item.latency_ms != null ? `took ${duration(item.latency_ms)}` : ''].filter(Boolean).join('\n'),
+      });
+    }
+  }
+  // One sequence by start, the program's calls and the server's work interleaved (a stable sort keeps ties in place)
+  rows.sort((a, b) => ms(a.start) - ms(b.start));
+  return { rows, noServer: timeline.calls.length > 0 && timeline.server.length === 0 };
 }

@@ -12,6 +12,7 @@ where the technical detail and the test plan are.
 - The playground's menu shows the running version and when it was built, and warns when the frontend and the backend are on different versions; `GET /version` answers the backend's, with an API key.
 - **API** in the Channels screen: the runs that programs created (`POST /chat` with a key of `AGENT_API_KEYS`, and every `/v1` run), with the same row, run log and **Stop** as the Playground, which API was called and the end of the hash of the key, filtered by key and assistant. `GET /api-runs` answers the same list. Every new run records its origin, its entry and the hash of the key that created it.
 - **Calls** in an API run: what the program did around it (creating the thread, adding messages, creating the run, polling it, sending tool results, reading the answer), with route, status and time, and the polls of the run grouped into one line. Recorded as `api_call` audit events, without bodies or message text; `GET /api-runs/{run_id}/calls` answers them. The playground's own calls stay out (its proxy sends `X-Agent-Client: playground`).
+- **Calls** as a waterfall: the program's calls and what the server did in the run (model calls split into the time to the first token and the answer, server tools, and the time the program took to send a client tool's result) as bars on one time axis. `GET /api-runs/{run_id}/timeline` returns it.
 
 ### Changed
 
@@ -19,6 +20,7 @@ where the technical detail and the test plan are.
 
 ### Fixed
 
+- The `ttft_ms` of a model call in the audit trail was equal to its duration in `/v1` runs and in `/chat` without `stream`: the first piece was only timed when someone received the stream. It is now timed on every call (the answer of `/chat` is unchanged).
 - The Playground list in Channels showed the `POST /chat` calls of programs as if they had been typed in the chat; it now lists only those made with the playground key.
 - A `/v1` run created with `metadata` `{"source":"playground"}` was treated as a playground run, which let it skip the rule of one active run per thread.
 

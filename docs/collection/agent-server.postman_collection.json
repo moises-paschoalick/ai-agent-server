@@ -2327,6 +2327,99 @@
           ]
         },
         {
+          "id": "0bff4271-6bd1-57c2-a34c-9d6e98e6e61c",
+          "name": "Get the timeline of an API run",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api-runs/{{run_id}}/timeline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api-runs",
+                "{{run_id}}",
+                "timeline"
+              ]
+            },
+            "description": "The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) and what the server did in it, on one axis in milliseconds: each call to the model with its start, the time to its first token, its duration, tokens and outcome, and each tool with its kind, start and duration. A client tool lasts from the model asking for it until the program sent its result (`submit_tool_outputs` or `/tools/result`); until then it is `waiting`. Taken from the audit trail: nothing is recorded for it."
+          },
+          "response": [
+            {
+              "id": "7053e322-505d-5c03-9f10-1c36e99808be",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs/{{run_id}}/timeline",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs",
+                    "{{run_id}}",
+                    "timeline"
+                  ]
+                },
+                "description": "The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) and what the server did in it, on one axis in milliseconds: each call to the model with its start, the time to its first token, its duration, tokens and outcome, and each tool with its kind, start and duration. A client tool lasts from the model asking for it until the program sent its result (`submit_tool_outputs` or `/tools/result`); until then it is `waiting`. Taken from the audit trail: nothing is recorded for it."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"api_run.timeline\",\n  \"run_id\": \"run_abc123\",\n  \"start\": \"2026-11-20T12:00:00Z\",\n  \"end\": \"2026-11-20T12:00:10.100Z\",\n  \"calls\": [\n    {\n      \"at\": \"2026-11-20T12:00:00Z\",\n      \"method\": \"POST\",\n      \"route\": \"/v1/threads/{thread_id}/runs\",\n      \"status\": 200,\n      \"latency_ms\": 20,\n      \"count\": 1,\n      \"last_at\": null,\n      \"run_status\": null\n    },\n    {\n      \"at\": \"2026-11-20T12:00:00.500Z\",\n      \"method\": \"GET\",\n      \"route\": \"/v1/threads/{thread_id}/runs/{run_id}\",\n      \"status\": 200,\n      \"latency_ms\": 4,\n      \"count\": 6,\n      \"last_at\": \"2026-11-20T12:00:03Z\",\n      \"run_status\": \"requires_action\"\n    },\n    {\n      \"at\": \"2026-11-20T12:00:06Z\",\n      \"method\": \"POST\",\n      \"route\": \"/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs\",\n      \"status\": 200,\n      \"latency_ms\": 15,\n      \"count\": 1,\n      \"last_at\": null,\n      \"run_status\": null\n    }\n  ],\n  \"server\": [\n    {\n      \"kind\": \"model\",\n      \"start\": \"2026-11-20T12:00:00.020Z\",\n      \"latency_ms\": 2500,\n      \"ttft_ms\": 800,\n      \"model\": \"openai:gpt-5.4-mini\",\n      \"prompt_tokens\": 653,\n      \"completion_tokens\": 22,\n      \"outcome\": \"tool_call\",\n      \"name\": null,\n      \"tool_kind\": null,\n      \"waiting\": null\n    },\n    {\n      \"kind\": \"tool\",\n      \"start\": \"2026-11-20T12:00:02.520Z\",\n      \"latency_ms\": 3480,\n      \"ttft_ms\": null,\n      \"model\": null,\n      \"prompt_tokens\": null,\n      \"completion_tokens\": null,\n      \"outcome\": null,\n      \"name\": \"get_order_status\",\n      \"tool_kind\": \"client\",\n      \"waiting\": false\n    },\n    {\n      \"kind\": \"model\",\n      \"start\": \"2026-11-20T12:00:06.020Z\",\n      \"latency_ms\": 1100,\n      \"ttft_ms\": 400,\n      \"model\": \"openai:gpt-5.4-mini\",\n      \"prompt_tokens\": 692,\n      \"completion_tokens\": 23,\n      \"outcome\": \"message\",\n      \"name\": null,\n      \"tool_kind\": null,\n      \"waiting\": null\n    }\n  ]\n}"
+            },
+            {
+              "id": "c85d44d8-5a0d-5d40-ab54-75be722b437c",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs/{{run_id}}/timeline",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs",
+                    "{{run_id}}",
+                    "timeline"
+                  ]
+                },
+                "description": "The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) and what the server did in it, on one axis in milliseconds: each call to the model with its start, the time to its first token, its duration, tokens and outcome, and each tool with its kind, start and duration. A client tool lasts from the model asking for it until the program sent its result (`submit_tool_outputs` or `/tools/result`); until then it is `waiting`. Taken from the audit trail: nothing is recorded for it."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No api run found with id 'run_x'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "id": "16bcb3e9-6565-5486-9a4e-8a7cbec4d9a2",
           "name": "Get the playground key",
           "request": {

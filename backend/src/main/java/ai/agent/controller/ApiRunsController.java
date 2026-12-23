@@ -78,8 +78,68 @@ public class ApiRunsController {
      */
     @GetMapping("/api-runs/{runId}/calls")
     public ListResponse<Call> calls(@PathVariable String runId) {
-        Run run = runs.find(runId).filter(r -> Run.ORIGIN_API.equals(r.origin()))
+        List<Call> data = callEvents(apiRun(runId)).stream().map(Call::of).toList();
+        String first = data.isEmpty() ? null : String.valueOf(data.getFirst().at());
+        String last = data.isEmpty() ? null : String.valueOf(data.getLast().at());
+        return new ListResponse<>("list", data, first, last, false);
+    }
+
+    /**
+     * What the server did in a run: a call to the model ({@code kind} model) or a tool ({@code kind} tool). {@code start}
+     * is when it began; a client tool lasts until the program sent its result, and is {@code waiting} until then.
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record ServerItem(String kind, Instant start, Long latencyMs, Long ttftMs, String model, Integer promptTokens,
+                             Integer completionTokens, String outcome, String name, String toolKind, Boolean waiting) {}
+
+    /** The calls of the program and what the server did in an API run, on one axis: {@code start} to {@code end}. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Timeline(String object, String runId, Instant start, Instant end, List<Call> calls, List<ServerItem> server) {}
+
+    /** Kinds of tool that the program runs: the run waits for its result. */
+    private static final java.util.Set<String> CLIENT_KINDS = java.util.Set.of("client", "unknown");
+
+    @GetMapping("/api-runs/{runId}/timeline")
+    public Timeline timeline(@PathVariable String runId) {
+        Run run = apiRun(runId);
+        List<AuditEvent> calls = callEvents(run);
+        List<AuditEvent> sends = calls.stream().filter(ApiRunsController::sendsResults).toList();
+        List<ServerItem> server = new ArrayList<>();
+        for (AuditEvent e : runEvents(run, AuditEvent.LLM_CALL)) {
+            server.add(new ServerItem("model", begin(e), e.latencyMs(), e.ttftMs(), e.model(), e.promptTokens(),
+                    e.completionTokens(), e.outcome(), null, null, null));
+        }
+        for (AuditEvent e : runEvents(run, AuditEvent.TOOL_CALL)) {
+            if (CLIENT_KINDS.contains(e.outcome())) {
+                Instant sent = sends.stream().map(AuditEvent::at).filter(at -> !at.isBefore(e.at())).findFirst().orElse(null);
+                server.add(new ServerItem("tool", e.at(), sent == null ? null : sent.toEpochMilli() - e.at().toEpochMilli(),
+                        null, null, null, null, null, e.toolName(), e.outcome(), sent == null));
+            } else {
+                server.add(new ServerItem("tool", begin(e), e.latencyMs(), null, null, null, null, null, e.toolName(),
+                        e.outcome(), false));
+            }
+        }
+        server.sort(Comparator.comparing(ServerItem::start));
+        Instant start = null;
+        Instant end = null;
+        for (AuditEvent e : calls) {
+            start = min(start, e.at());
+            end = max(end, callEnd(e));
+        }
+        for (ServerItem i : server) {
+            start = min(start, i.start());
+            end = max(end, i.latencyMs() == null ? i.start() : i.start().plusMillis(i.latencyMs()));
+        }
+        return new Timeline("api_run.timeline", run.id(), start, end, calls.stream().map(Call::of).toList(), server);
+    }
+
+    private Run apiRun(String runId) {
+        return runs.find(runId).filter(r -> Run.ORIGIN_API.equals(r.origin()))
                 .orElseThrow(() -> new NotFoundException("No api run found with id '" + runId + "'."));
+    }
+
+    /** The api_call events of {@code run}, oldest first, as {@link #window} picks them. */
+    private List<AuditEvent> callEvents(Run run) {
         List<AuditEvent> events = audit.query(new AuditQuery(run.threadId(), null, null, AuditEvent.API_CALL, null,
                 AuditQuery.MAX_LIMIT)).stream().sorted(Comparator.comparing(AuditEvent::at)).toList();
         List<Run> thread = runs.forThread(run.threadId()).stream() // created_at is in seconds: then by the calls
@@ -89,10 +149,39 @@ public class ApiRunsController {
         int index = thread.stream().map(Run::id).toList().indexOf(run.id());
         Run previous = index > 0 ? thread.get(index - 1) : null;
         Run next = index >= 0 && index < thread.size() - 1 ? thread.get(index + 1) : null;
-        List<Call> data = window(events, run, previous, next).stream().map(Call::of).toList();
-        String first = data.isEmpty() ? null : String.valueOf(data.getFirst().at());
-        String last = data.isEmpty() ? null : String.valueOf(data.getLast().at());
-        return new ListResponse<>("list", data, first, last, false);
+        return window(events, run, previous, next);
+    }
+
+    /** The events of {@code type} of the run, oldest first. */
+    private List<AuditEvent> runEvents(Run run, String type) {
+        return audit.query(new AuditQuery(run.threadId(), run.id(), null, type, null, AuditQuery.MAX_LIMIT)).stream()
+                .sorted(Comparator.comparing(AuditEvent::at)).toList();
+    }
+
+    /** A call that sends the result of client tools: submit_tool_outputs or /tools/result. */
+    private static boolean sendsResults(AuditEvent call) {
+        Object route = call.detail().get("route");
+        return route instanceof String r && (r.endsWith("/submit_tool_outputs") || r.equals("/tools/result"));
+    }
+
+    /** When an event recorded at its end began. */
+    private static Instant begin(AuditEvent event) {
+        return event.latencyMs() == null ? event.at() : event.at().minusMillis(event.latencyMs());
+    }
+
+    /** When a call ended: a group at its last read plus the latency. */
+    private static Instant callEnd(AuditEvent call) {
+        Object last = call.detail().get("last_at");
+        Instant from = last instanceof String l ? Instant.parse(l) : call.at();
+        return call.latencyMs() == null ? from : from.plusMillis(call.latencyMs());
+    }
+
+    private static Instant min(Instant a, Instant b) {
+        return a == null || b.isBefore(a) ? b : a;
+    }
+
+    private static Instant max(Instant a, Instant b) {
+        return a == null || b.isAfter(a) ? b : a;
     }
 
     /**

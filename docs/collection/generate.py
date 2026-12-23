@@ -309,6 +309,25 @@ SCHEMAS = {
         "count": {**INT, "description": "Reads in a row of the same route grouped here (a client polling the run); 1 for a single call."},
         "last_at": {**NSTR, "description": "Of a group, when its last read was."},
         "run_status": {**NSTR, "description": "Of a read of the run, the status it answered (of a group, the last)."}}),
+    "ApiRunServerItem": obj({
+        "kind": {"type": "string", "enum": ["model", "tool"]},
+        "start": {"type": "string", "format": "date-time", "description": "When it began."},
+        "latency_ms": {**INT, "nullable": True, "description": "How long it took; of a client tool, until the program sent the result (null while `waiting`)."},
+        "ttft_ms": {**INT, "nullable": True, "description": "Of a model call, the time to its first piece of text."},
+        "model": NSTR,
+        "prompt_tokens": {**INT, "nullable": True},
+        "completion_tokens": {**INT, "nullable": True},
+        "outcome": {**NSTR, "description": "Of a model call: `tool_call`, `message` or the error."},
+        "name": {**NSTR, "description": "Of a tool, its name."},
+        "tool_kind": {**NSTR, "description": "Of a tool: `system`, `internal`, `flow`, `client` or `unknown`."},
+        "waiting": {"type": "boolean", "nullable": True, "description": "Of a tool: true while the program has not sent its result."}}),
+    "ApiRunTimeline": obj({
+        "object": {"type": "string", "enum": ["api_run.timeline"]},
+        "run_id": STR,
+        "start": {"type": "string", "format": "date-time", "nullable": True, "description": "The earliest start of all items."},
+        "end": {"type": "string", "format": "date-time", "nullable": True, "description": "The latest end of all items."},
+        "calls": {"type": "array", "items": S("ApiCall"), "description": "The same as `GET /api-runs/{run_id}/calls`."},
+        "server": {"type": "array", "items": S("ApiRunServerItem"), "description": "What the server did in the run, by start."}}),
     "MessageText": obj({"message": STR}),
     "ModelValue": obj({"model": STR}, ["model"]),
     "Model": obj({
@@ -922,6 +941,23 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
                  {"at": "2026-11-20T12:00:01Z", "method": "POST", "route": "/v1/threads/{thread_id}/runs", "status": 200, "latency_ms": 20, "count": 1, "last_at": None, "run_status": None},
                  {"at": "2026-11-20T12:00:01Z", "method": "GET", "route": "/v1/threads/{thread_id}/runs/{run_id}", "status": 200, "latency_ms": 4, "count": 14, "last_at": "2026-11-20T12:00:08Z", "run_status": "requires_action"},
                  {"at": "2026-11-20T12:00:09Z", "method": "POST", "route": "/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs", "status": 200, "latency_ms": 15, "count": 1, "last_at": None, "run_status": None}]}),
+                        e404x(err("No api run found with id 'run_x'.", "not_found"))]),
+        dict(id="getApiRunTimeline", name="Get the timeline of an API run", method="GET", path="/api-runs/{runId}/timeline",
+             desc="The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) and what the server did "
+                  "in it, on one axis in milliseconds: each call to the model with its start, the time to its first token, "
+                  "its duration, tokens and outcome, and each tool with its kind, start and duration. A client tool lasts "
+                  "from the model asking for it until the program sent its result (`submit_tool_outputs` or `/tools/result`); "
+                  "until then it is `waiting`. Taken from the audit trail: nothing is recorded for it.",
+             responses=[ok(S("ApiRunTimeline"), {"object": "api_run.timeline", "run_id": "run_abc123",
+                 "start": "2026-11-20T12:00:00Z", "end": "2026-11-20T12:00:10.100Z",
+                 "calls": [
+                     {"at": "2026-11-20T12:00:00Z", "method": "POST", "route": "/v1/threads/{thread_id}/runs", "status": 200, "latency_ms": 20, "count": 1, "last_at": None, "run_status": None},
+                     {"at": "2026-11-20T12:00:00.500Z", "method": "GET", "route": "/v1/threads/{thread_id}/runs/{run_id}", "status": 200, "latency_ms": 4, "count": 6, "last_at": "2026-11-20T12:00:03Z", "run_status": "requires_action"},
+                     {"at": "2026-11-20T12:00:06Z", "method": "POST", "route": "/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs", "status": 200, "latency_ms": 15, "count": 1, "last_at": None, "run_status": None}],
+                 "server": [
+                     {"kind": "model", "start": "2026-11-20T12:00:00.020Z", "latency_ms": 2500, "ttft_ms": 800, "model": "openai:gpt-5.4-mini", "prompt_tokens": 653, "completion_tokens": 22, "outcome": "tool_call", "name": None, "tool_kind": None, "waiting": None},
+                     {"kind": "tool", "start": "2026-11-20T12:00:02.520Z", "latency_ms": 3480, "ttft_ms": None, "model": None, "prompt_tokens": None, "completion_tokens": None, "outcome": None, "name": "get_order_status", "tool_kind": "client", "waiting": False},
+                     {"kind": "model", "start": "2026-11-20T12:00:06.020Z", "latency_ms": 1100, "ttft_ms": 400, "model": "openai:gpt-5.4-mini", "prompt_tokens": 692, "completion_tokens": 23, "outcome": "message", "name": None, "tool_kind": None, "waiting": None}]}),
                         e404x(err("No api run found with id 'run_x'.", "not_found"))]),
         dict(id="getPlaygroundKey", name="Get the playground key", method="GET", path="/playground/api-key",
              desc="The key the playground's proxy adds to its calls, shown in the playground under Configuration → API key "
@@ -1704,7 +1740,7 @@ POSTMAN_ORDER = [
     ("Health and diagnostics", ["health", "version", "jokeGet", "jokePost"]),
     ("Settings", ["listModels", "listAudioModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
     ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "stopThread", "getMedia",
-                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "listApiRuns", "listApiRunCalls", "getPlaygroundKey", "listProviderKeys", "saveProviderKey", "removeProviderKey", "getPlaygroundSession", "playgroundLogin", "playgroundLogout", "deleteSyncThread"]),
+                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "listApiRuns", "listApiRunCalls", "getApiRunTimeline", "getPlaygroundKey", "listProviderKeys", "saveProviderKey", "removeProviderKey", "getPlaygroundSession", "playgroundLogin", "playgroundLogout", "deleteSyncThread"]),
     ("Tools catalog", ["listTools", "generateTool", "generateAssistant", "createTool", "getTool", "updateTool"]),
     ("Models (/v1)", ["listModelsV1"]),
     ("Assistants (/v1)", ["createAssistant", "listAssistants", "getAssistant", "updateAssistant"]),
