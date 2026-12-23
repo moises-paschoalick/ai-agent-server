@@ -568,7 +568,7 @@ Ordem para terminar tudo, com o esforço estimado (dias de trabalho, com revisã
 
 - [x] `model-ranking` 5.3: conferir na tela as quatro ordens, a aba Text, a seção de gratuitos e o rodapé
 - [x] Commitar a `model-ranking` (código, docs e coleção)
-- [ ] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI
+- [x] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI. Com saldo, conferido em 2026-12-23: transcrição (`gpt-4o-mini-transcribe`) e voz (`gpt-4o-mini-tts`) com sucesso no Telegram local; a demora vista no teste foi a tool do cliente (item do backlog)
 - [x] Abrir a `ai-finops` (PRD 11)
 - [x] Aplicar a `ai-finops`: custo gravado na hora da chamada; custo por mensagem, por thread e total; página Costs; `GET /usage/costs`
 - [x] Conferir a `ai-finops` na tela, commitar e arquivar
@@ -579,7 +579,7 @@ Ordem para terminar tudo, com o esforço estimado (dias de trabalho, com revisã
 - [ ] Escrever as tarefas e aplicar `chat-image-reading`
 - [x] `provider-keys-in-ui`: entregue no #64 (Settings, chaves cifradas, chave da variável de ambiente só de leitura, modelo padrão segue as chaves) e arquivada sem spec
 - [x] Enviar as branches e abrir os PRs para a `main` (#16 docs/v1-plan, #17 playground-polish, e o da zero-config-secrets)
-- [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave)
+- [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave), e também com Grok (`XAI_API_KEY`, provedor nativo) e DeepSeek (pela OpenRouter, `openrouter:deepseek/...`; não há provedor nativo)
 - [ ] Testes com bot real do Telegram (019 a 022)
 - [ ] Notas da Anthropic: alguns modelos (Opus 4.x, Sonnet 4.6) ainda vêm sem IQ, porque a OpenRouter não informa
 
