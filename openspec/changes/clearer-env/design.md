@@ -25,8 +25,12 @@
 
 ## Decisions
 
-- **O backend não lê variável de playground.** As chaves aceitas são `AGENT_API_KEYS` e, com a geração ligada, a do arquivo. Num deploy separado, a chave do front é uma entrada comum da lista. Isso elimina a variável de chave do backend e a dúvida sobre qual das duas valeria.
+- **O backend não aceita chave por variável de playground.** As chaves aceitas são `AGENT_API_KEYS` e, com a geração ligada, a do arquivo. Num deploy separado, a chave do front é uma entrada comum da lista.
   - Alternativa descartada: o front ler `AGENT_API_KEYS` e escolher uma. O container do front passaria a ter as chaves de todos os programas.
+- **`AGENT_PLAYGROUND_KEY` no backend só como rótulo** (decidido na implementação). Desde que a change foi escrita, o backend usa a chave do playground para saber que a chamada veio da tela: a origem das runs do `/chat` (**Channels** › **Playground** ou **API**) e o `GET /playground/api-key` do Settings. Sem saber qual entrada da lista é a do front, a imagem única e o deploy separado perderiam as duas coisas.
+  - Com a variável definida e presente em `AGENT_API_KEYS`, ela marca a chave do playground. Fora da lista, é ignorada com aviso, sem o valor. A variável nunca acrescenta uma chave aceita.
+  - Num deploy separado, o mesmo valor vai em `AGENT_PLAYGROUND_KEY` nos dois serviços e na lista do backend.
+  - Alternativa descartada: seguir sem o rótulo. As runs da tela apareceriam como da API e o Settings responderia 404.
 - **`AGENT_PLAYGROUND_KEY_GENERATE` com padrão pela forma de rodar.**
   - `application.properties`: `agent.playground-key.generate=${AGENT_PLAYGROUND_KEY_GENERATE:true}`.
   - `backend/Dockerfile` e o `Dockerfile` da raiz: `ENV AGENT_PLAYGROUND_KEY_GENERATE=false`.
@@ -37,7 +41,7 @@
 - **Arquivo antigo com a geração desligada:** é ignorado, não apagado. O log avisa uma vez, na subida, sem o valor. Apagar arquivos do usuário não é papel do servidor.
 - **Imagem única:**
   - o `entrypoint.sh` continua gerando a chave na memória e acrescentando-a a `AGENT_API_KEYS`;
-  - deixa de exportar `AGENT_API_KEY`;
+  - exporta a mesma chave como `AGENT_PLAYGROUND_KEY`, o rótulo, no lugar de `AGENT_API_KEY`;
   - o nginx recebe a chave pelo template, com o nome novo.
   - Com `GENERATE=false`, o backend não cria `/data/playground.key`.
 - **Compose:**
