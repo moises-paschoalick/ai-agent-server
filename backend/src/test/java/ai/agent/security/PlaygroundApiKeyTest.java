@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -18,12 +20,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** GET /playground/api-key shows the playground key only to a request that carries it (the front's proxy). */
 @SpringBootTest(properties = {
-        "agent.api-keys=" + PlaygroundApiKeyTest.CLIENT_KEY,
-        "agent.api-key=" + PlaygroundApiKeyTest.PLAYGROUND_KEY})
+        "agent.api-keys=" + PlaygroundApiKeyTest.CLIENT_KEY})
 class PlaygroundApiKeyTest {
 
     static final String CLIENT_KEY = "client-key-0123456789abcdefgh";
     static final String PLAYGROUND_KEY = "playground-key-0123456789abcdef";
+
+    @DynamicPropertySource
+    static void playgroundKey(DynamicPropertyRegistry registry) {
+        registry.add("agent.playground-key-file", () -> PlaygroundKeyFiles.write(PLAYGROUND_KEY));
+    }
 
     @Autowired
     private WebApplicationContext context;
