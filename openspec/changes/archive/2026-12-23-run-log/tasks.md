@@ -6,7 +6,7 @@
 ## 2. Frontend
 
 - [x] 2.1 Tipos e `apiService.listRunSteps`, com teste Vitest da URL e do `order`
-- [ ] 2.2 `RunLog` expandido na linha da mensagem: resumo (modelo, duração, tokens), chamadas ao modelo, tools com tipo, duração, estado, argumentos e resultado, passos dos nós de um fluxo com entrada e saída, atualização quando o status da run muda. Verificar com `npm run typecheck`, `npm test` e no navegador
+- [x] 2.2 `RunLog` expandido na linha da mensagem: resumo (modelo, duração, tokens), chamadas ao modelo, tools com tipo, duração, estado, argumentos e resultado, passos dos nós de um fluxo com entrada e saída, atualização quando o status da run muda. Verificar com `npm run typecheck`, `npm test` e no navegador
 
 ## 3. Documentação e verificação
 
