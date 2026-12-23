@@ -613,6 +613,7 @@ Ordem para terminar tudo, com o esforço estimado (dias de trabalho, com revisã
   - **Backend:** valida o PEM com X.509 do Java ao salvar e no **Test** (rota de rascunho incluída) e devolve o resumo; erros de verificação em palavras simples (CA errada, host diferente do certificado)
   - **Armazenamento:** junto da conexão, persistente: coluna nova em `flow_connections` (migração Flyway) ou campo no `flow-connections.json` no modo sem banco. Em texto, porque uma CA é pública (a senha continua no `SecretCipher`)
   - **Uso:** o PEM é escrito num arquivo de trabalho por conexão, numa pasta temporária do backend, e passado como `sslrootcert` ao driver; refeito quando falta, apagado ao trocar ou remover, com `pools.evict` como na edição. Cada conexão tem a sua CA
+- [ ] Chat, gravação de áudio: um mini gráfico do nível do microfone ao lado do contador enquanto grava, para mostrar que o áudio está chegando (microfone errado ou mudo aparece na hora, e não só depois da transcrição). Hoje `useRecorder` só conta os segundos; um `AnalyserNode` (Web Audio) no mesmo stream dá o nível, desenhado em barras ou numa onda pequena, sem gravar nada a mais
 
 ---
 
