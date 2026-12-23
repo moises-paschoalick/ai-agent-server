@@ -9,10 +9,10 @@ const files = (content: Record<string, string>) => (file: string) => {
 };
 
 describe('playgroundKey', () => {
-  it('uses AGENT_API_KEY without reading any file, even for another machine', () => {
+  it('uses AGENT_PLAYGROUND_KEY without reading any file, even for another machine', () => {
     const read = () => { throw new Error('must not read'); };
-    expect(playgroundKey({ AGENT_API_KEY: 'var-key' }, ROOT, read)).toBe('var-key');
-    expect(playgroundKey({ AGENT_API_KEY: 'var-key', BACKEND_URL: 'https://api.example.com' }, ROOT, read)).toBe('var-key');
+    expect(playgroundKey({ AGENT_PLAYGROUND_KEY: 'var-key' }, ROOT, read)).toBe('var-key');
+    expect(playgroundKey({ AGENT_PLAYGROUND_KEY: 'var-key', BACKEND_URL: 'https://api.example.com' }, ROOT, read)).toBe('var-key');
   });
 
   it('reads the key the local backend generated, trimmed', () => {

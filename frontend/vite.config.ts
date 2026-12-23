@@ -7,12 +7,15 @@ import { playgroundKey } from './proxy/playgroundKey';
 import pkg from './package.json';
 
 // The browser only talks to /api on this origin. The dev server proxies it to the backend and adds the
-// playground key there, so the key never reaches the browser. BACKEND_URL and AGENT_API_KEY come from the
+// playground key there, so the key never reaches the browser. BACKEND_URL and AGENT_PLAYGROUND_KEY come from the
 // environment or the monorepo's root .env; they are not VITE_* variables, so Vite never exposes them.
-// Without AGENT_API_KEY, a local backend's generated key is read at each request (see proxy/playgroundKey.ts).
+// Without AGENT_PLAYGROUND_KEY, a local backend's generated key is read at each request (see proxy/playgroundKey.ts).
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, path.resolve(__dirname, '..'), ''), ...process.env };
   const backendUrl = env.BACKEND_URL || 'http://localhost:8080';
+  if (env.AGENT_API_KEY) {
+    console.warn('AGENT_API_KEY is no longer read and was ignored: the playground key is now AGENT_PLAYGROUND_KEY');
+  }
   const repoRoot = path.resolve(__dirname, '..');
 
   return {

@@ -1,4 +1,4 @@
-# Rendered at container start (envsubst): PORT, BACKEND_URL, AGENT_API_KEY, NGINX_LOCAL_RESOLVERS.
+# Rendered at container start (envsubst): PORT, BACKEND_URL, AGENT_PLAYGROUND_KEY, NGINX_LOCAL_RESOLVERS.
 # The API key is added here, on the server side; the browser only ever calls /api on this origin.
 server {
     listen ${PORT};
@@ -36,7 +36,7 @@ server {
         auth_request off;
         set $backend ${BACKEND_URL};
         proxy_pass $backend/playground/login;
-        proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+        proxy_set_header Authorization "Bearer ${AGENT_PLAYGROUND_KEY}";
         # Marks the screen's own calls, which the backend leaves out of the calls of the API runs
         proxy_set_header X-Agent-Client "playground";
         # The browser's Origin is this proxy's own address; the backend's CORS list is for other sites
@@ -53,7 +53,7 @@ server {
         proxy_pass $backend/playground/session;
         proxy_pass_request_body off;
         proxy_set_header Content-Length "";
-        proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+        proxy_set_header Authorization "Bearer ${AGENT_PLAYGROUND_KEY}";
         proxy_set_header Origin "";
         proxy_set_header X-Login-Required "1";
         proxy_set_header Host $proxy_host;
@@ -79,7 +79,7 @@ server {
         # A /chat message with 4 images of 5 MB is about 27 MB in base64 (the nginx default is 1 MB)
         client_max_body_size 30m;
         # Replaces whatever the browser sent
-        proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+        proxy_set_header Authorization "Bearer ${AGENT_PLAYGROUND_KEY}";
         # Marks the screen's own calls, which the backend leaves out of the calls of the API runs
         proxy_set_header X-Agent-Client "playground";
         # The browser's Origin is this proxy's own address; the backend's CORS list is for other sites

@@ -60,7 +60,7 @@ export function statusMessage(status: number): string {
     return `The backend did not answer (HTTP ${status}). Check that it is running and that the playground can reach it.`;
   }
   if (status === 401 || status === 403) {
-    return `The backend refused the playground's API key (HTTP ${status}). Check AGENT_API_KEY against AGENT_API_KEYS.`;
+    return `The backend refused the playground's API key (HTTP ${status}). Check that AGENT_PLAYGROUND_KEY is one of AGENT_API_KEYS.`;
   }
   if (status === 404) return 'Not found on the backend (HTTP 404). The backend may be an older version.';
   return `The backend answered HTTP ${status} without details.`;

@@ -22,7 +22,7 @@ The app only calls `/api/...` on its own origin. The Vite dev server proxies `/a
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `BACKEND_URL` | `http://localhost:8080` | where the backend runs |
-| `AGENT_API_KEY` | (empty) | the playground key, sent as `Authorization: Bearer` by the proxy only. Empty = the key the backend generated, read at each request from `backend/data/playground.key` (only when `BACKEND_URL` is on this machine) |
+| `AGENT_PLAYGROUND_KEY` | (empty) | the playground key, sent as `Authorization: Bearer` by the proxy only; it must be one of the backend's `AGENT_API_KEYS`. Empty = the key the backend generated, read at each request from `backend/data/playground.key` (only when `BACKEND_URL` is on this machine) |
 | `AGENT_PLAYGROUND_KEY_FILE` | (empty) | another path for that file, relative to `backend/`; `AGENT_DATA_DIR` also moves it |
 
 They come from the environment or from the repository's root `.env`. Without any of them, frontend and backend work together on the same machine, started in any order. They are not `VITE_*` variables, so Vite never puts them in the browser bundle.
@@ -37,7 +37,7 @@ npm run build       # dist/
 
 ## Container
 
-`Dockerfile` builds the app and serves it with nginx (`nginx.conf.template`). nginx proxies `/api/` to `BACKEND_URL` with `AGENT_API_KEY`, and listens on `PORT` (default 80). Without `AGENT_API_KEY`, the container reads the key at start from `AGENT_PLAYGROUND_KEY_FILE` (default `/run/playground-key/playground.key`), a volume the backend writes and Compose mounts read-only here; without either, it logs a warning and `/api` gets the backend's 401. A backend that changes the key needs the frontend restarted.
+`Dockerfile` builds the app and serves it with nginx (`nginx.conf.template`). nginx proxies `/api/` to `BACKEND_URL` with `AGENT_PLAYGROUND_KEY` (one of the backend's `AGENT_API_KEYS`), and listens on `PORT` (default 80). Without it, the container reads the key at start from `AGENT_PLAYGROUND_KEY_FILE` (default `/run/playground-key/playground.key`), a volume the backend writes and Compose mounts read-only here; without either, it logs a warning and `/api` gets the backend's 401. A backend that changes the key needs the frontend restarted. `AGENT_API_KEY` from older setups is ignored, with a warning in the log.
 
 `BACKEND_URL` is only scheme, host and port, with no path and no trailing slash. The host is looked up in the container's DNS while nginx runs, so a backend recreated at another IP is found again without restarting the frontend. Names that exist only in `/etc/hosts` (`--add-host`) may not be found.
 
@@ -45,7 +45,7 @@ With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, every page and `/api` need a s
 
 ```bash
 docker build -t agent-server-frontend .
-docker run -p 3000:80 -e BACKEND_URL=http://host.docker.internal:8080 -e AGENT_API_KEY=... agent-server-frontend
+docker run -p 3000:80 -e BACKEND_URL=http://host.docker.internal:8080 -e AGENT_PLAYGROUND_KEY=... agent-server-frontend
 ```
 
 `host.docker.internal` is for Docker Desktop. On Linux, use the host's IP in the Docker network, usually `http://172.17.0.1:8080`.

@@ -10,10 +10,10 @@ RUN npm run build
 FROM nginx:1.31-alpine
 # nginx's entrypoint renders /etc/nginx/templates/*.template with these variables (envsubst);
 # NGINX_ENTRYPOINT_LOCAL_RESOLVERS makes it also give the container's DNS servers as NGINX_LOCAL_RESOLVERS
-# Without AGENT_API_KEY, the key the backend generated is read from AGENT_PLAYGROUND_KEY_FILE (a read-only volume)
+# Without AGENT_PLAYGROUND_KEY (one of the backend's AGENT_API_KEYS), the key the backend generated is read from AGENT_PLAYGROUND_KEY_FILE (a read-only volume)
 ENV PORT=80 \
     BACKEND_URL=http://backend:8080 \
-    AGENT_API_KEY= \
+    AGENT_PLAYGROUND_KEY= \
     AGENT_PLAYGROUND_KEY_FILE=/run/playground-key/playground.key \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
