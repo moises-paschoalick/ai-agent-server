@@ -4,6 +4,22 @@
 
 [← Voltar ao README](../../README.pt-BR.md)
 
+## Por que uma API síncrona
+
+A Assistants API da OpenAI não tem `/chat`: essa é uma API deste servidor. As rotas `/v1` copiam a OpenAI para que um código escrito para ela funcione trocando só o endereço e a chave; o `/chat` existe para todo o resto, que quer uma resposta e não um protocolo.
+
+| | `/chat` (API síncrona) | `/v1` (Assistants API) |
+| --- | --- | --- |
+| Chamadas por mensagem | 1 (`POST /chat`), ou 2 com uma tool do cliente (`POST /tools/result`) | 3 ou mais: adicionar a mensagem, criar a run, consultar o status até terminar, ler as mensagens |
+| A resposta | vem na resposta do pedido | lida depois em `GET /v1/threads/{id}/messages` |
+| Espera | o pedido fica aberto até a resposta; `"stream": true` manda o texto enquanto é escrito | consultas repetidas (`create_and_poll` no SDK); sem streaming |
+| Tool do cliente | a resposta é um `tool_call`; o resultado vai para `/tools/result` | a run vai para `requires_action`; manda `submit_tool_outputs` e consulta de novo |
+| Sem assistant | sim: o prompt, o modelo e o catálogo de tools globais do playground | não: `assistant_id` é obrigatório |
+| Arquivos e imagens | no pedido (`images`, e `files` com PDF e áudio) | imagens como partes `image_url` com data URL em base64; arquivos não (`attachments` é recusado) |
+| Quem usa | o próprio playground, n8n ou Make com um nó HTTP, um widget de chat, uma integração de WhatsApp ou ERP, `curl` | os SDKs da OpenAI, código e fluxos feitos para a OpenAI |
+
+As duas APIs trabalham sobre as mesmas conversas e assistants: `conversation_id` na API síncrona e `thread_id` no `/v1` são o mesmo id da mesma thread. Uma conversa começada pelo `/chat` pode continuar com uma run do `/v1` e vice-versa, e as duas viram runs no log. Use o `/chat` numa integração nova que só precisa de respostas; use o `/v1` para reaproveitar código ou fluxos feitos para a OpenAI.
+
 ## Rotas
 
 Referência completa, com exemplos de pedidos e respostas (em inglês): [`docs/collection/`](../collection/), com um arquivo OpenAPI (`openapi.yaml`, para Theneo, Swagger UI e ferramentas parecidas) e uma coleção do Postman que roda de ponta a ponta.
@@ -19,7 +35,8 @@ Referência completa, com exemplos de pedidos e respostas (em inglês): [`docs/c
 | `DELETE` | `/threads/{id}` | apaga → `{"message":"Thread deleted"}` (404 se não existir) |
 | `POST` | `/chat` | `{"conversation_id","prompt","assistant_id"?,"images"?,"files"?}` ([arquivos](#arquivos-no-chat)) → `message` ou `tool_call` (veja abaixo); 404 se a conversa ou o assistant não existir; 429/502/504 em erros do LLM |
 | `POST` | `/tools/result` | `{"conversation_id","tool_name","tool_output","tool_call_id"?}` → o próximo `tool_call` ou a resposta retomada |
-| `GET` | `/playground/messages` | as runs do `/chat`, mais recentes primeiro: input, status, tools chamadas (e quantas falharam), começo da resposta; `assistant_id` (ou `none`), `limit` (padrão 50, até 100), `before` |
+| `GET` | `/playground/messages` | as runs do `/chat` feitas com a chave do playground, mais recentes primeiro: input, status, tools chamadas (e quantas falharam), começo da resposta; `assistant_id` (ou `none`), `limit` (padrão 50, até 100), `before` |
+| `GET` | `/api-runs` | as runs de programas (`/chat` com uma chave de `AGENT_API_KEYS` e toda run do `/v1`), mais recentes primeiro: os mesmos campos, mais `entry` (`chat` ou `v1`), `caller` (o hash da chave) e `playground_key`; filtros `assistant_id`, `caller`, `limit`, `before` ([guia](telegram.pt-BR.md#api)) |
 | `GET` / `PUT` | `/system-prompt` | `{"system_prompt"}` usado pelo `/chat` sem `assistant_id` (na memória; `""` = nenhum) |
 | `GET` / `PUT` | `/model` | `{"model"}` usado pelo `/chat` sem `assistant_id` (na memória; `""` = `AGENT_LLM_DEFAULT`) |
 | `GET` | `/models` | modelos para escolher: o padrão, os apelidos e depois `AGENT_<PROVIDER>_MODELS` de cada provedor ativo (por exemplo, `["openai:gpt-5.4-mini","fast","openai:gpt-5.4"]`) |
@@ -133,7 +150,7 @@ Regras de `/tools/result`: sem `tool_output` ou `tool_name` → 400; `tool_name`
 
 `/threads/{id}/history` lista só as mensagens do usuário e as respostas em texto; as chamadas de tools ficam internas.
 
-**Toda mensagem é uma run.** Cada `/chat` aceito é gravado como uma run da thread com `metadata.source` `playground` (e `metadata.user_message_id`, a mensagem que a começou): `completed`, `incomplete`, `failed` (a resposta de erro é a mesma de antes), `cancelled` (o cliente de um streaming saiu) ou `requires_action` (tool do cliente), com o uso das chamadas ao modelo. O `/tools/result` continua a mesma run. Leia como qualquer run: `GET /v1/threads/{id}/runs` e `/v1/threads/{id}/runs/{run_id}/steps` (as tools, com argumentos, resultado, tipo e tempo). Uma run do playground nunca bloqueia a thread e não expira: um `/chat` novo, ou uma mensagem ou run do `/v1`, encerra como `cancelled` a que espera uma tool do cliente. A tela de Channels as lista em **Playground** ([guia](telegram.pt-BR.md#playground)).
+**Toda mensagem é uma run.** Cada `/chat` aceito é gravado como uma run da thread com `metadata.source` `playground` (e `metadata.user_message_id`, a mensagem que a começou): `completed`, `incomplete`, `failed` (a resposta de erro é a mesma de antes), `cancelled` (o cliente de um streaming saiu) ou `requires_action` (tool do cliente), com o uso das chamadas ao modelo. O `/tools/result` continua a mesma run. Leia como qualquer run: `GET /v1/threads/{id}/runs` e `/v1/threads/{id}/runs/{run_id}/steps` (as tools, com argumentos, resultado, tipo e tempo). Uma run do playground nunca bloqueia a thread e não expira: um `/chat` novo, ou uma mensagem ou run do `/v1`, encerra como `cancelled` a que espera uma tool do cliente. A run grava também o hash da chave que a enviou: a tela de Channels lista as da chave do playground em **Playground** ([guia](telegram.pt-BR.md#playground)) e as de outras chaves em **API** ([guia](telegram.pt-BR.md#api)). Toda run mantém `metadata.source` `playground`, qualquer que seja a chave.
 
 Como na OpenAI, uma thread não pertence a nenhum assistant: ela só guarda a conversa. Um `/chat` com `assistant_id` funciona como uma run do `/v1`: aquela mensagem usa o modelo, as instruções, as tools, a `temperature` e o `top_p` do assistant, lidos a cada chamada, no lugar do prompt global, do modelo global e do catálogo `/tools`, e a resposta é registrada com aquele `assistant_id`. O `/tools/result` continua com o assistant do turno que pediu a tool (404 se ele foi apagado nesse meio-tempo). As tools `function` do assistant são tools do cliente, como em uma run. Assistants diferentes podem responder na mesma thread; o modelo sempre recebe o histórico inteiro.
 

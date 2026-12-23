@@ -240,13 +240,28 @@ export interface PlaygroundMessage {
   last_error: { code: string; message: string } | null;
   incomplete_reason: string | null;
   /** null when the thread was deleted. */
-  input: { text: string; input_truncated?: boolean | null; images: number; files: number } | null;
+  input: { message_id?: string; text: string; input_truncated?: boolean | null; images: number; files: number; earlier_messages?: number } | null;
   tools: { count: number; failed: number; names: string[] };
   answer: string | null;
 }
 
 export interface PlaygroundMessagePage {
   data: PlaygroundMessage[];
+  last_id: string | null;
+  has_more: boolean;
+}
+
+/** A run that came from a program, through POST /chat or /v1: GET /api-runs. */
+export interface ApiRun extends PlaygroundMessage {
+  entry: 'chat' | 'v1';
+  /** First 12 hex characters of the SHA-256 of the key that created it. */
+  caller: string | null;
+  /** The key is the playground's (a script using the key shown under Configuration). */
+  playground_key: boolean;
+}
+
+export interface ApiRunPage {
+  data: ApiRun[];
   last_id: string | null;
   has_more: boolean;
 }

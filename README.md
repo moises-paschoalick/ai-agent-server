@@ -87,7 +87,7 @@ More in [Telegram channels](docs/guide/telegram.md).
 
 **Tool flows:** in **2. Run**, a flow turns a tool into nodes the server runs itself (HTTP request, Postgres, Switch, Set), so the model gets API and database data with no `requires_action`. See [Tool flows](docs/guide/tool-flows.md).
 
-**Run log and databases:** clicking a message of a channel shows what its run did: each model call, the tools with arguments and results, and the nodes of a flow. The **Databases** tab of **2. Run** shows the tables of the flows' Postgres connections (Supabase included), read only. Messages sent from the playground are listed under **Playground** in **Channels**, with the same log.
+**Run log and databases:** clicking a message of a channel shows what its run did: each model call, the tools with arguments and results, and the nodes of a flow. The **Databases** tab of **2. Run** shows the tables of the flows' Postgres connections (Supabase included), read only. Messages sent from the playground are listed under **Playground** in **Channels**, with the same log, and the calls of programs (`/chat` and `/v1`) under **API**, with the key of each.
 
 ## API
 

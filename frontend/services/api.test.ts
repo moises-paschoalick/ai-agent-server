@@ -21,6 +21,17 @@ describe('apiService', () => {
     expect(JSON.parse(init.body)).toEqual({ conversation_id: 'thread_1', prompt: 'hello' });
   });
 
+  it('lists the API runs with the assistant, the key and the cursor', async () => {
+    const fetchMock = answer(200, { data: [], last_id: null, has_more: false });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiService.listApiRuns();
+    await apiService.listApiRuns('asst_1', '3f9a0c2b7d41', 'run_9');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/api-runs?limit=50');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/api-runs?limit=50&assistant_id=asst_1&caller=3f9a0c2b7d41&before=run_9');
+  });
+
   it('sends the tool_call_id with the tool result when it is known', async () => {
     const fetchMock = answer(200, { type: 'message', content: 'ok' });
     vi.stubGlobal('fetch', fetchMock);

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -21,10 +22,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Each message of the playground (POST /chat) is a run, continued by /tools/result, that never blocks the thread. */
-@SpringBootTest
+/**
+ * Each message of the playground (POST /chat with the playground key) is a run, continued by /tools/result, that never
+ * blocks the thread.
+ */
+@SpringBootTest(properties = "agent.api-key=" + PlaygroundRunsTest.PLAYGROUND_KEY)
 @AutoConfigureMockMvc
 class PlaygroundRunsTest {
+
+    static final String PLAYGROUND_KEY = "playground-key-runs-0123456789ab";
 
     @Autowired
     private MockMvc mvc;
@@ -40,7 +46,7 @@ class PlaygroundRunsTest {
     }
 
     private ResultActions chat(String prompt) throws Exception {
-        return mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post("/chat").header(HttpHeaders.AUTHORIZATION, "Bearer " + PLAYGROUND_KEY).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"conversation_id\":\"" + threadId + "\",\"prompt\":\"" + prompt + "\"}"));
     }
 
@@ -139,6 +145,8 @@ class PlaygroundRunsTest {
         assertThat(JsonPath.<List<Integer>>read(list, oldest + ".tools.failed")).containsExactly(1);
         assertThat(JsonPath.<List<List<String>>>read(list, oldest + ".tools.names")).containsExactly(List.of("get_order_status"));
         assertThat(JsonPath.<List<Integer>>read(list, oldest + ".input.images")).containsExactly(0);
+        assertThat(JsonPath.<List<Integer>>read(list, newest + ".input.earlier_messages")).containsExactly(0);
+        assertThat(JsonPath.<List<Integer>>read(list, oldest + ".input.earlier_messages")).containsExactly(0);
     }
 
     @Test
@@ -171,5 +179,20 @@ class PlaygroundRunsTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<String>read(list, "$.data[0].input.text")).hasSize(2000);
         assertThat(JsonPath.<Boolean>read(list, "$.data[0].input.input_truncated")).isTrue();
+    }
+
+    @Test
+    void aProgramsChatIsNotInThePlaygroundList() throws Exception {
+        model.enqueueText("Olá, programa.");
+        // The default key of the tests is a client key (AGENT_API_KEYS)
+        mvc.perform(post("/chat").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"conversation_id\":\"" + threadId + "\",\"prompt\":\"vindo de um programa\"}")).andExpect(status().isOk());
+        model.enqueueText("Olá, tela.");
+        chat("vindo da tela").andExpect(status().isOk());
+
+        String list = mvc.perform(get("/playground/messages").param("limit", "100")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(list, "$.data[?(@.thread_id == '" + threadId + "')].input.text"))
+                .containsExactly("vindo da tela");
     }
 }

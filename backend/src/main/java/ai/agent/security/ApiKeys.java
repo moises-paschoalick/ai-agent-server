@@ -1,5 +1,7 @@
 package ai.agent.security;
 
+import ai.agent.audit.AuditContext;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +36,8 @@ public class ApiKeys {
     private final List<byte[]> keys;
     /** The playground key, or null; also in {@link #keys}. */
     private final byte[] playground;
+    /** {@link AuditContext#hash} of the playground key, or null. */
+    private final String playgroundHash;
 
     /** Only the keys of external clients, without a playground key. */
     public ApiKeys(String configured) {
@@ -58,6 +62,7 @@ public class ApiKeys {
         }
         List<byte[]> all = new ArrayList<>(clients.stream().map(k -> k.getBytes(StandardCharsets.UTF_8)).toList());
         this.playground = playground == null ? null : playground.getBytes(StandardCharsets.UTF_8);
+        this.playgroundHash = playground == null ? null : AuditContext.hash(playground);
         if (this.playground != null) {
             all.add(this.playground);
         }
@@ -124,6 +129,12 @@ public class ApiKeys {
     public boolean isPlayground(String candidate) {
         return playground != null && candidate != null
                 && MessageDigest.isEqual(playground, candidate.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Whether a caller hash ({@link AuditContext#hash}) is the playground key's: the run came from the screen. */
+    public boolean isPlaygroundCaller(String callerHash) {
+        return playgroundHash != null && callerHash != null
+                && MessageDigest.isEqual(playgroundHash.getBytes(StandardCharsets.UTF_8), callerHash.getBytes(StandardCharsets.UTF_8));
     }
 
     /** First 5 characters + "***" + last 3; only "***" for keys of 8 characters or fewer. */

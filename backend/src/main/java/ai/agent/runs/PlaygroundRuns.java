@@ -1,5 +1,8 @@
 package ai.agent.runs;
 
+import ai.agent.audit.AuditContext;
+import ai.agent.security.ApiKeys;
+
 import ai.agent.common.Ids;
 import ai.agent.assistants.AssistantTool;
 import ai.agent.engine.AgentRunner;
@@ -16,7 +19,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The runs of the playground (POST /chat and /tools/result): one per message, with {@code metadata.source} playground,
+ * The runs of POST /chat and /tools/result: one per message, with {@code metadata.source} playground and entry chat; the
+ * origin is playground for the playground key and api for a client's key. Recognised by the entry, which the client cannot
+ * set (the metadata only for runs stored before it),
  * stored like a /v1 run so its steps can be read. They never block a thread and never expire: a new message, or a /v1
  * message or run, closes one left waiting for client tools. Call these under the thread lock, except {@link #stop}.
  */
@@ -31,26 +36,38 @@ public class PlaygroundRuns {
     private final ConversationStore conversations;
     private final Clock clock;
     private final ThreadLocks locks;
+    private final ApiKeys keys;
 
-    public PlaygroundRuns(RunStore runs, ConversationStore conversations, Clock clock, ThreadLocks locks) {
+    public PlaygroundRuns(RunStore runs, ConversationStore conversations, Clock clock, ThreadLocks locks, ApiKeys keys) {
         this.locks = locks;
+        this.keys = keys;
         this.runs = runs;
         this.conversations = conversations;
         this.clock = clock;
     }
 
+    /** A run of POST /chat: by its entry, or by {@code metadata.source} for a run stored before the entry existed. */
     public static boolean isPlayground(Run run) {
+        if (run.entry() != null) {
+            return Run.ENTRY_CHAT.equals(run.entry());
+        }
         return SOURCE.equals(run.metadata().get(SOURCE_KEY));
+    }
+
+    /** The origin of a /chat run created now: playground for the playground key, else api. */
+    String originOf(String caller) {
+        return keys.isPlaygroundCaller(caller) ? Run.ORIGIN_PLAYGROUND : Run.ORIGIN_API;
     }
 
     /** A new run in progress for the message {@code userMessageId}. */
     public Run start(String threadId, String assistantId, String model, String instructions, List<AssistantTool> tools,
                      Double temperature, Double topP, boolean parallelToolCalls, String userMessageId) {
         long now = now();
+        String caller = AuditContext.caller();
         Run run = new Run(Ids.newId("run_"), threadId, assistantId, now, RunStatus.IN_PROGRESS, List.of(), null, null, now,
                 null, null, null, null, model, instructions, tools,
                 Map.of(SOURCE_KEY, SOURCE, USER_MESSAGE_KEY, userMessageId), null, temperature, topP,
-                StringNode.valueOf("auto"), parallelToolCalls);
+                StringNode.valueOf("auto"), parallelToolCalls, originOf(caller), Run.ENTRY_CHAT, caller, userMessageId);
         runs.save(run);
         return run;
     }

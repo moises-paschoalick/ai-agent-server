@@ -47,5 +47,17 @@ Como funciona:
 
 ## Playground
 
-O item **Playground**, em violeta no topo da lista de canais, mostra o que foi enviado no chat, mais recente primeiro, como um canal mostra as mensagens dele: cada mensagem é uma run com o mesmo assistant e as mesmas tools. Cada linha tem o input numa caixa violeta (com quantas imagens e arquivos vieram junto), o assistant, a hora, o status da run, o modelo, as tools chamadas (falhas em vermelho, ou "no tools") e o começo da resposta ou o erro. Clicar numa linha abre o log da run, com argumentos, resultado e tempo de cada tool e, num fluxo, os nós dele. Filtre por assistant no topo; a lista se atualiza enquanto está aberta. Uma run esperando uma tool do cliente avisa: envie o resultado no chat, não aqui. Serve para conferir se uma mensagem chamou as tools certas e se elas funcionaram.
+O item **Playground**, em violeta no topo da lista de canais, mostra o que foi enviado no chat, mais recente primeiro, como um canal mostra as mensagens dele: cada mensagem é uma run com o mesmo assistant e as mesmas tools. Cada linha tem o input numa caixa violeta (com quantas imagens e arquivos vieram junto), o assistant, a hora, o status da run, o modelo, as tools chamadas (falhas em vermelho, ou "no tools") e o começo da resposta ou o erro. Clicar numa linha abre o log da run, com argumentos, resultado e tempo de cada tool e, num fluxo, os nós dele. Filtre por assistant no topo; a lista se atualiza enquanto está aberta. Uma run esperando uma tool do cliente avisa: envie o resultado no chat, não aqui. Serve para conferir se uma mensagem chamou as tools certas e se elas funcionaram. Só o chat do playground fica aqui: um `POST /chat` que um programa faz com uma chave de `AGENT_API_KEYS` aparece em **API**. As mensagens enviadas antes de existir a lista **API** continuam aqui, inclusive as de programas, porque não gravavam a chave.
+
+## API
+
+O item **API**, em azul abaixo do **Playground**, mostra as runs que programas criaram, mais recente primeiro: todo `POST /chat` feito com uma chave de `AGENT_API_KEYS` e toda run do `/v1` (o SDK da OpenAI, n8n, Node-RED, qualquer cliente HTTP), qualquer que seja a chave. As linhas são as do **Playground**, com o mesmo log e o mesmo **Stop**, e cada uma diz também qual API foi chamada (`/chat` ou `/v1`) e qual chave: o final do hash dela, ou `playground key` para um script que usa a chave mostrada em **Configuration** › **API key**. Uma run do `/v1` responde a todas as mensagens do usuário adicionadas desde a última resposta: a linha mostra a última e, quando houve mais, quantas vieram antes ("+2 messages"); abrir a linha mostra essas mensagens acima da última. Filtre por chave e por assistant no topo. Uma run esperando uma tool do cliente espera o programa, que envia o resultado (`/tools/result` ou `submit_tool_outputs`). As runs do `/v1` criadas antes dessa lista não aparecem.
+
+A chave nunca aparece, só os 12 primeiros caracteres do SHA-256 dela, como na [auditoria](configuration.pt-BR.md#auditoria). Para saber qual programa é um hash, calcule o hash da chave dele:
+
+```bash
+printf %s "$KEY" | sha256sum | cut -c1-12
+```
+
+A lista termina nesses 12 caracteres; a tela mostra os 6 últimos.
 

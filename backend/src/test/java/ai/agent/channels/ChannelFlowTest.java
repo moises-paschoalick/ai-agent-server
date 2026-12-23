@@ -1,5 +1,8 @@
 package ai.agent.channels;
 
+import ai.agent.runs.Run;
+import ai.agent.runs.RunStore;
+
 import ai.agent.flows.FlowService;
 import ai.agent.flows.FlowViews;
 import ai.agent.support.FakeTelegram;
@@ -68,6 +71,8 @@ class ChannelFlowTest {
     private FlowService flows;
     @Autowired
     private ChannelStore store;
+    @Autowired
+    private RunStore runs;
 
     private String postJson(String path, String json, Object... vars) throws Exception {
         return mvc.perform(post(path, vars).contentType(MediaType.APPLICATION_JSON).content(json)).andExpect(status().isOk())
@@ -98,5 +103,12 @@ class ChannelFlowTest {
 
         await().atMost(Duration.ofSeconds(8)).untilAsserted(() -> assertThat(telegram.sent).extracting(FakeTelegram.Sent::text)
                 .contains("Seu pedido foi enviado."));
+
+        // A channel's run: origin channel, without a key, answering the contact's message
+        Run run = runs.all().stream().filter(r -> r.metadata().containsKey(ChannelProcessor.RUN_MESSAGE)).findFirst().orElseThrow();
+        assertThat(run.origin()).isEqualTo(Run.ORIGIN_CHANNEL);
+        assertThat(run.entry()).isEqualTo(Run.ENTRY_V1);
+        assertThat(run.caller()).isNull();
+        assertThat(run.userMessageId()).isNotNull();
     }
 }

@@ -53,8 +53,8 @@ public class AuditingRunStore implements RunStore {
     }
 
     @Override
-    public List<Run> bySource(String source, String assistantId, boolean withoutAssistant, String beforeRunId, int limit) {
-        return delegate.bySource(source, assistantId, withoutAssistant, beforeRunId, limit);
+    public List<Run> byOrigin(OriginQuery query) {
+        return delegate.byOrigin(query);
     }
 
     @Override
