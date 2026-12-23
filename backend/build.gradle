@@ -8,6 +8,11 @@ group = 'ai.agent'
 version = '0.1.0'
 description = 'Agent Server: self-hosted agent runtime (Java, Spring Boot, LangChain4j)'
 
+// META-INF/build-info.properties with the version and the build time, read by GET /version
+springBoot {
+	buildInfo()
+}
+
 java {
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(21)

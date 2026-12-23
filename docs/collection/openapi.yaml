@@ -61,7 +61,7 @@ security:
 - bearerAuth: []
 tags:
 - name: Health and diagnostics
-  description: 'Checks that need no data: liveness and a real model call.'
+  description: 'Checks that need no data: liveness, the running version and a real model call.'
 - name: Chat (sync API)
   description: |-
     One call per user message. Flow:
@@ -148,6 +148,34 @@ paths:
                     type: string
               example:
                 status: UP
+  /version:
+    get:
+      tags:
+      - Health and diagnostics
+      operationId: version
+      summary: Version
+      description: The version of the backend and when it was built (ISO 8601, UTC). Needs the API key, unlike the health
+        check, so a visitor cannot tell which version is installed. `built_at` is null when the build did not record it; `version`
+        is `dev` outside a Gradle build.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version:
+                    type: string
+                  built_at:
+                    type: string
+                    format: date-time
+                    nullable: true
+              example:
+                version: 0.1.0
+                built_at: '2026-12-22T18:40:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /ai/joke:
     get:
       tags:

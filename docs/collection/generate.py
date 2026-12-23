@@ -771,10 +771,16 @@ def e404(what, v1=False):
 
 
 FOLDERS = [
-    ("Health and diagnostics", "Checks that need no data: liveness and a real model call.", [
+    ("Health and diagnostics", "Checks that need no data: liveness, the running version and a real model call.", [
         dict(id="health", name="Health check", method="GET", path="/health", auth=False,
              desc="Liveness check of the backend. Open (no API key) and does not call the model.",
              responses=[ok(obj({"status": STR}), {"status": "UP"})]),
+        dict(id="version", name="Version", method="GET", path="/version",
+             desc="The version of the backend and when it was built (ISO 8601, UTC). Needs the API key, unlike the "
+                  "health check, so a visitor cannot tell which version is installed. `built_at` is null when the build "
+                  "did not record it; `version` is `dev` outside a Gradle build.",
+             responses=[ok(obj({"version": STR, "built_at": {**STR, "format": "date-time", "nullable": True}}),
+                           {"version": "0.1.0", "built_at": "2026-12-22T18:40:00Z"})]),
         dict(id="jokeGet", name="Random joke (LLM check)", method="GET", path="/ai/joke",
              desc="Asks the model for a joke on random terms: a quick end-to-end check of the provider. "
                   "Reports which model answered and the latency.",
@@ -1616,7 +1622,7 @@ def postman_item(ep):
 # Order of the Postman collection: runnable top to bottom with the Collection Runner (create, use,
 # then delete in Cleanup). The OpenAPI file keeps the reference order of FOLDERS.
 POSTMAN_ORDER = [
-    ("Health and diagnostics", ["health", "jokeGet", "jokePost"]),
+    ("Health and diagnostics", ["health", "version", "jokeGet", "jokePost"]),
     ("Settings", ["listModels", "listAudioModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
     ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "stopThread", "getMedia",
                          "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "getPlaygroundKey", "listProviderKeys", "saveProviderKey", "removeProviderKey", "getPlaygroundSession", "playgroundLogin", "playgroundLogout", "deleteSyncThread"]),
