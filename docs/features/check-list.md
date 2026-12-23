@@ -546,19 +546,18 @@ Para a versão seguinte: PRD 18 (tools no GPT-5.6 e GPT-6; antecipar se esses mo
 
 - [x] `model-ranking` 5.3: conferir na tela as quatro ordens, a aba Text, a seção de gratuitos e o rodapé
 - [x] Commitar a `model-ranking` (código, docs e coleção)
-- [ ] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI
+- [x] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI. Com saldo, conferido em 2026-12-23: transcrição (`gpt-4o-mini-transcribe`) e voz (`gpt-4o-mini-tts`) com sucesso no Telegram local; a demora vista no teste foi a tool do cliente (item do backlog)
 - [x] Abrir a `ai-finops` (PRD 11)
 - [x] Aplicar a `ai-finops`: custo gravado na hora da chamada; custo por mensagem, por thread e total; página Costs; `GET /usage/costs`
 - [x] Conferir a `ai-finops` na tela, commitar e arquivar
 - [x] Modelos novos da Anthropic (Opus 4.7 em diante, Sonnet 5, Haiku 5.5, Fable) recusam `temperature` e `top_p` ("`temperature` is deprecated for this model"): o servidor não manda os dois para eles, `GET /v1/models` traz `supports_sampling: false` e o editor de assistant mostra um aviso; conferido com o Haiku 5.5
 - [x] CI: o teste do PDF lento falhava às vezes (`PdfReaderTest`); uma etapa que passa do limite conta como demorada mesmo que termine antes da espera
-- [ ] Aplicar a `clearer-env` (PRD 09)
-- [ ] Escrever as tarefas e aplicar `default-ports` e `chat-image-reading`
+- [ ] **Prioridade:** aplicar a `clearer-env` (PRD 09)
+- [ ] **Prioridade:** escrever as tarefas e aplicar `default-ports` e `chat-image-reading`
 - [x] `provider-keys-in-ui`: entregue no #64 (Settings, chaves cifradas, chave da variável de ambiente só de leitura, modelo padrão segue as chaves) e arquivada sem spec
 - [x] Enviar as branches e abrir os PRs para a `main` (#16 docs/v1-plan, #17 playground-polish, e o da zero-config-secrets)
-- [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave)
+- [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave), e também com Grok (`XAI_API_KEY`, provedor nativo) e DeepSeek (pela OpenRouter, `openrouter:deepseek/...`; não há provedor nativo)
 - [ ] Testes com bot real do Telegram (019 a 022)
-- [ ] Notas da Anthropic: alguns modelos (Opus 4.x, Sonnet 4.6) ainda vêm sem IQ, porque a OpenRouter não informa
 
 ### Backlog (conferência de 2026-12-22)
 
@@ -585,6 +584,7 @@ Para a versão seguinte: PRD 18 (tools no GPT-5.6 e GPT-6; antecipar se esses mo
 - [ ] Channels: melhorar o visual da exibição dos canais e da run aberta (Telegram, Web, API): hierarquia das seções (entrada, resposta, **Calls**, log), espaçamentos e leitura das linhas; um botão de copiar o resultado (a resposta da run) ao lado dela; e o alinhamento dos botões do cabeçalho e das linhas, que hoje ficam desencontrados
 - [ ] Channels › **API** › **Calls**: tudo o que o programa chamou pela API na thread, não só o que fica em volta das runs (por exemplo um `GET …/messages` solto, ou uma thread que nunca teve run), numa linha do tempo da thread, junto do **Thread History**. A cascata por run (latência de cada chamada, modelo com o tempo até o primeiro token, tools e a espera da tool do cliente) já entrou na change `api-run-waterfall`
 - [ ] Canal com tool do cliente (bug visto em 2026-12-23 no Telegram local): o Bookstore Assistant tinha `get_order_status` (tool do cliente, do `tools.json`) e o fluxo `consultar_pedido_loja` para a mesma coisa. O modelo escolheu `get_order_status`, a run ficou em `requires_action` sem ninguém para enviar o resultado e só expirou após 600 s (`AGENT_RUN_EXPIRES`); as mensagens seguintes do contato ficaram `queued` atrás dela (o canal responde um contato por vez) e o contato recebeu só o aviso genérico de falha. Proposta (change `channel-client-tools`): (1) aviso no nó **2. Run** quando o assistant tem tools do cliente, que no canal esperam um programa; (2) opção no canal, ligada por padrão, de responder na hora a tool do cliente com um erro ("tool não disponível neste canal") para o modelo seguir com outra tool ou em texto, mantendo a espera para quem usa o **Resultado de tool** da tela ou um programa externo; (3) mais informação ao expandir a linha: que a run está esperando a tool (nome, argumentos, desde quando e quando expira) e, ao expirar, o motivo (hoje uma run `expired` não tem `last_error` e a linha não mostra nada), também nas mensagens `queued` presas atrás dela
+- [ ] Notas da Anthropic: alguns modelos (Opus 4.x, Sonnet 4.6) ainda vêm sem IQ, porque a OpenRouter não informa
 - [ ] Chat, gravação de áudio: um mini gráfico do nível do microfone ao lado do contador enquanto grava, para mostrar que o áudio está chegando (microfone errado ou mudo aparece na hora, e não só depois da transcrição). Hoje `useRecorder` só conta os segundos; um `AnalyserNode` (Web Audio) no mesmo stream dá o nível, desenhado em barras ou numa onda pequena, sem gravar nada a mais
 - [ ] Channels › **API** › **Calls**: clicar numa linha da cascata e ver a entrada e a resposta dela, sem gravar o corpo dos pedidos. O `POST …/messages` mostra o texto da mensagem; o `POST …/runs` mostra o assistant, o modelo e a resposta; o grupo de `GET` da run mostra os status lidos; o `submit_tool_outputs` mostra o resultado de cada tool; o `GET …/messages` mostra as mensagens lidas; `LLM` mostra tokens, TTFT e o que o modelo pediu ou respondeu; `TOOL` mostra argumentos e resultado. Tudo vem da thread, da run e dos passos (`/steps`). O único dado novo é o id do objeto criado em cada `POST` (`msg_…`, `run_…`), gravado no `api_call`. Junto, um botão **Copy curl** em cada linha, que monta o pedido com a rota real (ids da thread e da run) e o corpo reconstruído desses dados, com `Authorization: Bearer $AGENT_API_KEY` no lugar da chave: a chave nunca aparece. Depois, só se algum caso não for explicado assim (um 400, por exemplo), avaliar gravar o corpo com uma variável de depuração (`AGENT_AUDIT_BODIES`), com corte de tamanho, chaves mascaradas e retenção curta
 
