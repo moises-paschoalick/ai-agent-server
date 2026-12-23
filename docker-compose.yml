@@ -2,8 +2,8 @@
 #   frontend  http://localhost:3000   (playground; calls /api, proxied to the backend with the playground key)
 #   backend   http://localhost:8080   (sync API and OpenAI-compatible /v1)
 # Settings come from the root .env (see .env.example); only a provider key is needed. Tools, assistants and
-# channels survive restarts in the agent-server-data volume. Without AGENT_API_KEY, the backend generates the
-# playground key in the agent-server-playground-key volume, which the frontend reads (and nothing else of the backend).
+# channels survive restarts in the agent-server-data volume. The backend generates the playground key in the
+# agent-server-playground-key volume, which the frontend reads (and nothing else of the backend).
 # PostgreSQL (everything in the database, AGENT_STORE=postgres):  docker compose --profile postgres up -d
 #   with AGENT_STORE=postgres and DATABASE_URL=postgresql://agent:agent@postgres:5432/agent in .env
 services:
@@ -16,8 +16,8 @@ services:
       - path: .env
         required: false
     environment:
-      # Same value as the frontend's, also when exported in the shell; empty = generated in the key volume
-      AGENT_API_KEY: ${AGENT_API_KEY:-}
+      # The playground key, generated in the key volume (the backend image alone leaves it off)
+      AGENT_PLAYGROUND_KEY_GENERATE: "true"
       # The playground's login page: the backend checks the password and the session, the frontend asks it.
       # admin/admin unless set in .env; change it before exposing the port, or set both empty to turn it off
       FRONTEND_USER: ${FRONTEND_USER-admin}
@@ -60,8 +60,9 @@ services:
     pull_policy: build
     environment:
       BACKEND_URL: http://backend:8080
-      # Added by the frontend's proxy, never sent to the browser; empty = the key the backend generated
-      AGENT_API_KEY: ${AGENT_API_KEY:-}
+      # Always the key the backend generated, added by the frontend's proxy and never sent to the browser;
+      # empty here so a value in .env or in the shell does not reach it
+      AGENT_PLAYGROUND_KEY: ""
       # Login page for the whole frontend, same values as the backend's (admin/admin unless set in .env)
       FRONTEND_USER: ${FRONTEND_USER-admin}
       FRONTEND_PASSWORD: ${FRONTEND_PASSWORD-admin}

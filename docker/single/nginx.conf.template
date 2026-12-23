@@ -1,4 +1,4 @@
-# Rendered by entrypoint.sh (envsubst): PORT, BACKEND_PORT, AGENT_API_KEY.
+# Rendered by entrypoint.sh (envsubst): PORT, BACKEND_PORT, AGENT_PLAYGROUND_KEY.
 # Runs as a non-root user: pid, temp files and login.conf live in /tmp/nginx.
 worker_processes auto;
 pid /tmp/nginx/nginx.pid;
@@ -75,7 +75,7 @@ http {
         location = /api/playground/login {
             auth_request off;
             proxy_pass http://backend/playground/login;
-            proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+            proxy_set_header Authorization "Bearer ${AGENT_PLAYGROUND_KEY}";
             # The browser's Origin is this proxy's own address; the backend's CORS list is for other sites
             proxy_set_header Origin "";
             proxy_set_header X-Login-Required "1";
@@ -89,7 +89,7 @@ http {
             proxy_pass http://backend/playground/session;
             proxy_pass_request_body off;
             proxy_set_header Content-Length "";
-            proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+            proxy_set_header Authorization "Bearer ${AGENT_PLAYGROUND_KEY}";
             proxy_set_header Origin "";
             proxy_set_header X-Login-Required "1";
             proxy_set_header Connection "";
@@ -109,7 +109,7 @@ http {
             # Without a session, /api answers 401 in JSON instead of the redirect of the pages
             error_page 401 = @login_api;
             proxy_pass http://backend/;
-            proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+            proxy_set_header Authorization "Bearer ${AGENT_PLAYGROUND_KEY}";
             # The browser's Origin is this proxy's own address; the backend's CORS list is for other sites
             proxy_set_header Origin "";
             proxy_set_header Connection "";

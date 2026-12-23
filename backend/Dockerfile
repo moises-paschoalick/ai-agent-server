@@ -23,7 +23,9 @@ RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
 WORKDIR /app
 COPY --from=build --chown=app:app /workspace/app.jar app.jar
 USER app
-ENV AGENT_DATA_DIR=/app/data
+# In production the backend accepts only AGENT_API_KEYS; the compose turns the playground key back on
+ENV AGENT_DATA_DIR=/app/data \
+    AGENT_PLAYGROUND_KEY_GENERATE=false
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
     CMD curl -fs "http://localhost:${PORT:-8080}/health" || exit 1
