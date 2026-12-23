@@ -161,11 +161,13 @@ class AgentRunnerStreamTest {
         AuditEvent call = audit.query(new AuditQuery(streamed, null, null, AuditEvent.LLM_CALL, null, 10)).getFirst();
         assertThat(call.ttftMs()).isNotNull().isGreaterThanOrEqualTo(30L).isLessThan(call.latencyMs());
 
+        // Without a listener (a /v1 run) the model streams too, and the first piece is timed the same
         String plain = thread();
-        model.enqueueText("sem stream");
+        model.enqueueText("sem ouvinte aqui");
+        streaming.delayBetweenPieces(40);
         runner.run(plain, config, RunContext.sync());
         AuditEvent plainCall = audit.query(new AuditQuery(plain, null, null, AuditEvent.LLM_CALL, null, 10)).getFirst();
-        assertThat(plainCall.ttftMs()).isEqualTo(plainCall.latencyMs());
+        assertThat(plainCall.ttftMs()).isNotNull().isGreaterThanOrEqualTo(30L).isLessThan(plainCall.latencyMs());
     }
 
     @Test

@@ -19,6 +19,7 @@ where the technical detail and the test plan are.
 
 ### Fixed
 
+- The `ttft_ms` of a model call in the audit trail was equal to its duration in `/v1` runs and in `/chat` without `stream`: the first piece was only timed when someone received the stream. It is now timed on every call (the answer of `/chat` is unchanged).
 - The Playground list in Channels showed the `POST /chat` calls of programs as if they had been typed in the chat; it now lists only those made with the playground key.
 - A `/v1` run created with `metadata` `{"source":"playground"}` was treated as a playground run, which let it skip the rule of one active run per thread.
 
