@@ -735,6 +735,108 @@ paths:
                   code: not_found
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api-runs/{runId}/timeline:
+    get:
+      tags:
+      - Chat (sync API)
+      operationId: getApiRunTimeline
+      summary: Get the timeline of an API run
+      description: 'The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) and what the server did
+        in it, on one axis in milliseconds: each call to the model with its start, the time to its first token, its duration,
+        tokens and outcome, and each tool with its kind, start and duration. A client tool lasts from the model asking for
+        it until the program sent its result (`submit_tool_outputs` or `/tools/result`); until then it is `waiting`. Taken
+        from the audit trail: nothing is recorded for it.'
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        description: Run id (run_...).
+        schema:
+          type: string
+        example: run_Po2cKgF1BotHLiThX1gkBi1w
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiRunTimeline'
+              example:
+                object: api_run.timeline
+                run_id: run_abc123
+                start: '2026-11-20T12:00:00Z'
+                end: '2026-11-20T12:00:10.100Z'
+                calls:
+                - at: '2026-11-20T12:00:00Z'
+                  method: POST
+                  route: /v1/threads/{thread_id}/runs
+                  status: 200
+                  latency_ms: 20
+                  count: 1
+                  last_at: null
+                  run_status: null
+                - at: '2026-11-20T12:00:00.500Z'
+                  method: GET
+                  route: /v1/threads/{thread_id}/runs/{run_id}
+                  status: 200
+                  latency_ms: 4
+                  count: 6
+                  last_at: '2026-11-20T12:00:03Z'
+                  run_status: requires_action
+                - at: '2026-11-20T12:00:06Z'
+                  method: POST
+                  route: /v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs
+                  status: 200
+                  latency_ms: 15
+                  count: 1
+                  last_at: null
+                  run_status: null
+                server:
+                - kind: model
+                  start: '2026-11-20T12:00:00.020Z'
+                  latency_ms: 2500
+                  ttft_ms: 800
+                  model: openai:gpt-5.4-mini
+                  prompt_tokens: 653
+                  completion_tokens: 22
+                  outcome: tool_call
+                  name: null
+                  tool_kind: null
+                  waiting: null
+                - kind: tool
+                  start: '2026-11-20T12:00:02.520Z'
+                  latency_ms: 3480
+                  ttft_ms: null
+                  model: null
+                  prompt_tokens: null
+                  completion_tokens: null
+                  outcome: null
+                  name: get_order_status
+                  tool_kind: client
+                  waiting: false
+                - kind: model
+                  start: '2026-11-20T12:00:06.020Z'
+                  latency_ms: 1100
+                  ttft_ms: 400
+                  model: openai:gpt-5.4-mini
+                  prompt_tokens: 692
+                  completion_tokens: 23
+                  outcome: message
+                  name: null
+                  tool_kind: null
+                  waiting: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No api run found with id 'run_x'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /playground/api-key:
     get:
       tags:
@@ -6611,6 +6713,80 @@ components:
           type: string
           nullable: true
           description: Of a read of the run, the status it answered (of a group, the last).
+    ApiRunServerItem:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - model
+          - tool
+        start:
+          type: string
+          format: date-time
+          description: When it began.
+        latency_ms:
+          type: integer
+          nullable: true
+          description: How long it took; of a client tool, until the program sent the result (null while `waiting`).
+        ttft_ms:
+          type: integer
+          nullable: true
+          description: Of a model call, the time to its first piece of text.
+        model:
+          type: string
+          nullable: true
+        prompt_tokens:
+          type: integer
+          nullable: true
+        completion_tokens:
+          type: integer
+          nullable: true
+        outcome:
+          type: string
+          nullable: true
+          description: 'Of a model call: `tool_call`, `message` or the error.'
+        name:
+          type: string
+          nullable: true
+          description: Of a tool, its name.
+        tool_kind:
+          type: string
+          nullable: true
+          description: 'Of a tool: `system`, `internal`, `flow`, `client` or `unknown`.'
+        waiting:
+          type: boolean
+          nullable: true
+          description: 'Of a tool: true while the program has not sent its result.'
+    ApiRunTimeline:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+          - api_run.timeline
+        run_id:
+          type: string
+        start:
+          type: string
+          format: date-time
+          nullable: true
+          description: The earliest start of all items.
+        end:
+          type: string
+          format: date-time
+          nullable: true
+          description: The latest end of all items.
+        calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiCall'
+          description: The same as `GET /api-runs/{run_id}/calls`.
+        server:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiRunServerItem'
+          description: What the server did in the run, by start.
     MessageText:
       type: object
       properties:

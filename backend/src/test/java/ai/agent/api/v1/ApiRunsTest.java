@@ -220,5 +220,75 @@ class ApiRunsTest {
         mvc.perform(get("/api-runs/{r}/calls", runId)).andExpect(status().isNotFound());
         mvc.perform(get("/api-runs/{r}/calls", "run_nope")).andExpect(status().isNotFound());
         mvc.perform(get("/api-runs/{r}/calls", runId).header(HttpHeaders.AUTHORIZATION, "")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api-runs/{r}/timeline", runId)).andExpect(status().isNotFound());
+        mvc.perform(get("/api-runs/{r}/timeline", "run_nope")).andExpect(status().isNotFound());
+        mvc.perform(get("/api-runs/{r}/timeline", runId).header(HttpHeaders.AUTHORIZATION, "")).andExpect(status().isUnauthorized());
+    }
+
+    private String timeline(String runId) throws Exception {
+        recorder.flushAll();
+        return api.body(mvc.perform(get("/api-runs/{r}/timeline", runId)).andExpect(status().isOk()));
+    }
+
+    private static long millis(String instant) {
+        return java.time.Instant.parse(instant).toEpochMilli();
+    }
+
+    @Test
+    void theTimelineOfARunWithAServerToolHasTheModelCallsAndTheToolInOrder() throws Exception {
+        String withClock = JsonPath.read(api.body(api.postJson("/v1/assistants", """
+                {"model":"stub:stub-model","instructions":"Diga a hora.",
+                 "tools":[{"type":"function","function":{"name":"get_current_datetime"}}]}""").andExpect(status().isOk())), "$.id");
+        String threadId = api.thread();
+        model.enqueueToolCalls(call("c1", "get_current_datetime", "{}"));
+        model.enqueueText("São 10h.");
+        String runId = api.run(threadId, withClock);
+        api.awaitStatus(threadId, runId, "completed");
+
+        String body = timeline(runId);
+        assertThat(JsonPath.<String>read(body, "$.object")).isEqualTo("api_run.timeline");
+        assertThat(JsonPath.<List<String>>read(body, "$.server[*].kind")).containsExactly("model", "tool", "model");
+        assertThat(JsonPath.<String>read(body, "$.server[1].tool_kind")).isEqualTo("system");
+        assertThat(JsonPath.<String>read(body, "$.server[1].name")).isEqualTo("get_current_datetime");
+        List<Integer> latencies = JsonPath.read(body, "$.server[*].latency_ms");
+        assertThat(latencies).doesNotContainNull();
+        Integer ttft = JsonPath.read(body, "$.server[0].ttft_ms");
+        assertThat(ttft).isNotNull().isLessThanOrEqualTo(latencies.get(0));
+        List<String> starts = JsonPath.read(body, "$.server[*].start");
+        assertThat(millis(starts.get(1))).isGreaterThanOrEqualTo(millis(starts.get(0)) + latencies.get(0) - 1);
+        assertThat(JsonPath.<List<String>>read(body, "$.calls[*].route")).contains("/v1/threads/{thread_id}/runs");
+        assertThat(millis(JsonPath.read(body, "$.start"))).isLessThanOrEqualTo(millis(starts.get(0)));
+        assertThat(millis(JsonPath.read(body, "$.end"))).isGreaterThanOrEqualTo(millis(starts.get(2)) + latencies.get(2));
+    }
+
+    @Test
+    void aClientToolWaitsForTheProgramAndEndsWhenItSendsTheResults() throws Exception {
+        String threadId = api.thread();
+        model.enqueueToolCalls(call("c1", "get_order_status", "{\"order_id\":\"A-1001\"}"),
+                call("c2", "get_order_status", "{\"order_id\":\"A-1002\"}"));
+        String runId = api.run(threadId, assistantId);
+        api.awaitStatus(threadId, runId, "requires_action");
+
+        String waiting = timeline(runId);
+        assertThat(JsonPath.<List<String>>read(waiting, "$.server[?(@.kind == 'tool')].tool_kind")).containsExactly("client", "client");
+        assertThat(JsonPath.<List<Boolean>>read(waiting, "$.server[?(@.kind == 'tool')].waiting")).containsExactly(true, true);
+        assertThat(JsonPath.<List<Object>>read(waiting, "$.server[?(@.kind == 'tool')].latency_ms")).containsOnlyNulls();
+
+        Thread.sleep(30);
+        model.enqueueText("Enviados.");
+        api.postJson("/v1/threads/{t}/runs/{r}/submit_tool_outputs", """
+                {"tool_outputs":[{"tool_call_id":"c1","output":"enviado"},{"tool_call_id":"c2","output":"enviado"}]}""",
+                threadId, runId).andExpect(status().isOk());
+        api.awaitStatus(threadId, runId, "completed");
+
+        String sent = timeline(runId);
+        assertThat(JsonPath.<List<Boolean>>read(sent, "$.server[?(@.kind == 'tool')].waiting")).containsExactly(false, false);
+        List<Integer> waits = JsonPath.read(sent, "$.server[?(@.kind == 'tool')].latency_ms");
+        assertThat(waits).doesNotContainNull().allMatch(w -> w >= 30);
+        List<String> toolStarts = JsonPath.read(sent, "$.server[?(@.kind == 'tool')].start");
+        assertThat(millis(toolStarts.get(0)) + waits.get(0)).isEqualTo(millis(toolStarts.get(1)) + waits.get(1));
+        String submitted = JsonPath.<List<String>>read(sent,
+                "$.calls[?(@.route == '/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs')].at").get(0);
+        assertThat(millis(toolStarts.get(0)) + waits.get(0)).isEqualTo(millis(submitted));
     }
 }

@@ -41,6 +41,15 @@ describe('apiService', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/api-runs/run_9/calls');
   });
 
+  it('reads the timeline of an API run', async () => {
+    const fetchMock = answer(200, { run_id: 'run_9', start: null, end: null, calls: [], server: [] });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiService.getApiRunTimeline('run_9');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/api-runs/run_9/timeline');
+  });
+
   it('sends the tool_call_id with the tool result when it is known', async () => {
     const fetchMock = answer(200, { type: 'message', content: 'ok' });
     vi.stubGlobal('fetch', fetchMock);

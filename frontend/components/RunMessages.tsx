@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ExternalLink, KeyRound, MessageSquare, Paperclip, Plug, Square, Wrench } from 'lucide-react';
-import { ApiCall, ApiRun, AssistantSummary, PlaygroundMessage } from '../types';
+import { ApiRun, ApiRunTimeline, AssistantSummary, PlaygroundMessage } from '../types';
 import { ApiError, apiService } from '../services/api';
 import {
-  KnownCaller, LoadedPlayground, appendPlayground, attachments, callLine, callerLabel, earlierLabel, earlierTexts, entryLabel, knownCallers, refreshPlayground, toolsLabel,
+  KnownCaller, LoadedPlayground, appendPlayground, attachments, callerLabel, earlierLabel, earlierTexts, entryLabel, knownCallers, refreshPlayground, toolsLabel, waterfall, type WaterfallRow,
 } from '../services/playground';
 import { incompleteLabel } from '../services/mappers';
 import { useVisiblePolling } from '../hooks/useVisiblePolling';
@@ -83,17 +83,18 @@ const EarlierMessages: React.FC<{ threadId: string; messageId: string; count: nu
 const ACTIVE_RUN = ['queued', 'in_progress', 'requires_action', 'cancelling'];
 
 /**
- * What the program did around the run, oldest first: read every 3 s while the run goes on; once it has ended, read now
- * and again 12 s later, when the last group of polls has been written.
+ * What the program did around the run and what the server did in it, as a waterfall on one axis: read every 3 s while
+ * the run goes on; once it has ended, read now and again 12 s later, when the last group of polls has been written.
  */
 const ApiCalls: React.FC<{ runId: string; runStatus: string }> = ({ runId, runStatus }) => {
-  const [calls, setCalls] = useState<ApiCall[] | null>(null);
+  const [timeline, setTimeline] = useState<ApiRunTimeline | null>(null);
   const [failed, setFailed] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const active = ACTIVE_RUN.includes(runStatus);
   useEffect(() => {
     let live = true;
-    const read = () => apiService.listApiRunCalls(runId)
-      .then((list) => { if (live) { setCalls(list.data); setFailed(false); } })
+    const read = () => apiService.getApiRunTimeline(runId)
+      .then((t) => { if (live) { setTimeline(t); setNow(Date.now()); setFailed(false); } })
       .catch(() => { if (live) setFailed(true); });
     read();
     const interval = active ? setInterval(read, 3000) : undefined;
@@ -101,30 +102,52 @@ const ApiCalls: React.FC<{ runId: string; runStatus: string }> = ({ runId, runSt
     return () => { live = false; clearInterval(interval); clearTimeout(later); };
   }, [runId, active]);
 
+  const chart = timeline ? waterfall(timeline, active ? now : null) : null;
+  const grid = 'grid grid-cols-[5.5rem_2.75rem_minmax(0,17rem)_2.5rem_6.5rem_minmax(8rem,1fr)] items-center gap-x-2';
+  const barLook: Record<WaterfallRow['kind'], string> = {
+    call: 'bg-gray-400', group: 'bg-gray-500/70', model: 'bg-violet-400', tool: 'bg-amber-400',
+    client: 'border border-dashed border-sky-400 bg-sky-400/15',
+  };
+  const row = (r: WaterfallRow, i: number) => (
+    <li key={`${r.side}-${r.start}-${i}`} className={`${grid} text-xs py-px ${r.side === 'server' ? 'bg-white/[0.02]' : ''}`}>
+      <span className="text-gray-500 tabular-nums">{new Date(r.start).toLocaleTimeString()}</span>
+      <span className={`font-mono ${r.side === 'program' ? 'text-gray-300' : r.kind === 'model' ? 'text-[10px] text-violet-300' : 'text-[10px] text-amber-300'}`}>{r.method}</span>
+      <span className="flex min-w-0 items-baseline gap-1.5" title={r.title}>
+        <span className={`truncate ${r.side === 'program' ? 'font-mono text-gray-200' : 'text-gray-200'}`}>{r.label}</span>
+        {r.note && <span className={`shrink-0 text-[11px] ${r.waiting ? 'text-sky-300' : 'text-gray-500'}`}>{r.note}</span>}
+      </span>
+      <span className={`tabular-nums text-right ${r.failed ? 'text-red-400' : 'text-gray-400'}`}>{r.status}</span>
+      <span className="tabular-nums text-right text-gray-400">{r.duration}</span>
+      <span className="relative h-3 rounded-sm bg-[#1a1a1a]" title={r.title}>
+        <span className={`absolute inset-y-0.5 rounded-sm overflow-hidden ${r.failed ? 'bg-red-400' : barLook[r.kind]} ${r.waiting ? 'animate-pulse' : ''}`}
+              style={{ left: `${r.left}%`, width: `${r.width}%`, minWidth: '2px' }}>
+          {r.firstToken != null && <span className="absolute inset-y-0 left-0 bg-violet-200/70" style={{ width: `${r.firstToken * 100}%` }} />}
+        </span>
+      </span>
+    </li>
+  );
+  const hasServer = chart?.rows.some((r) => r.side === 'server') ?? false;
+
   return (
     <div className="space-y-1">
-      <p className="text-[11px] uppercase tracking-wider text-gray-500">Calls</p>
-      {failed && !calls && <p className="text-xs text-gray-500">Could not read the calls.</p>}
-      {!failed && !calls && <p className="text-xs text-gray-500">Loading the calls…</p>}
-      {calls && calls.length === 0 && (
+      <div className="flex items-center gap-3">
+        <p className="text-[11px] uppercase tracking-wider text-gray-500">Calls</p>
+        {hasServer && (
+          <span className="flex items-center gap-2 text-[10px] text-gray-500">
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2 rounded-sm bg-violet-200/70" />first token</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2 rounded-sm bg-violet-400" />answer</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2 rounded-sm bg-amber-400" />tool</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2 rounded-sm border border-dashed border-sky-400" />program running a tool</span>
+          </span>
+        )}
+      </div>
+      {failed && !timeline && <p className="text-xs text-gray-500">Could not read the calls.</p>}
+      {!failed && !timeline && <p className="text-xs text-gray-500">Loading the calls…</p>}
+      {chart && chart.rows.length === 0 && (
         <p className="text-xs text-gray-500">No calls recorded: runs made before this version keep none.</p>
       )}
-      {calls && calls.length > 0 && (
-        <ol className="border-l border-[#3d3d3d] pl-2 space-y-0.5">
-          {calls.map((call, i) => {
-            const line = callLine(call);
-            return (
-              <li key={`${call.at}-${i}`} className="flex flex-wrap items-baseline gap-x-2 text-xs">
-                <span className="text-gray-500 tabular-nums">{new Date(call.at).toLocaleTimeString()}</span>
-                <span className="font-mono text-gray-300">{line.method}</span>
-                <span className="font-mono text-gray-200 break-all" title={call.route}>{line.route}</span>
-                <span className={`tabular-nums ${line.failed ? 'text-red-400' : 'text-gray-400'}`}>{line.status}</span>
-                {line.detail && <span className="text-gray-500">{line.detail}</span>}
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      {chart && chart.rows.length > 0 && <ol className="border-l border-[#3d3d3d] pl-2">{chart.rows.map(row)}</ol>}
+      {chart?.noServer && <p className="text-xs text-gray-500">No server events kept for this run.</p>}
     </div>
   );
 };

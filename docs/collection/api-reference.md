@@ -84,7 +84,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 
 1. **Health and diagnostics**: Health check → Version → Random joke (LLM check) → Joke on a topic (LLM check)
 2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
-3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → List API runs → List the calls of an API run → Get the playground key → List provider keys → Save a provider key → Remove a provider key → Get the login session → Sign in to the playground → Sign out of the playground → Delete thread
+3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → List API runs → List the calls of an API run → Get the timeline of an API run → Get the playground key → List provider keys → Save a provider key → Remove a provider key → Get the login session → Sign in to the playground → Sign out of the playground → Delete thread
 4. **Tools catalog**: List tools → Generate tool with AI → Generate assistant with AI → Create tool → Get tool → Update tool
 5. **Models (/v1)**: List models (v1)
 6. **Assistants (/v1)**: Create assistant → List assistants → Get assistant → Update assistant
@@ -229,6 +229,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Agent Server API | Chat (sync API) | `GET` | `/playground/messages` | List playground messages |
 | Agent Server API | Chat (sync API) | `GET` | `/api-runs` | List API runs |
 | Agent Server API | Chat (sync API) | `GET` | `/api-runs/{runId}/calls` | List the calls of an API run |
+| Agent Server API | Chat (sync API) | `GET` | `/api-runs/{runId}/timeline` | Get the timeline of an API run |
 | Agent Server API | Chat (sync API) | `GET` | `/playground/api-key` | Get the playground key |
 | Agent Server API | Chat (sync API) | `GET` | `/providers` | List provider keys |
 | Agent Server API | Chat (sync API) | `PUT` | `/providers/{providerId}/key` | Save a provider key |
@@ -945,7 +946,123 @@ curl -X GET "$BASE_URL/api-runs/run_Po2cKgF1BotHLiThX1gkBi1w/calls" \
 }
 ```
 
-### 8.8 Get the playground key
+### 8.8 Get the timeline of an API run
+
+`GET /api-runs/{runId}/timeline` · requires `Authorization: Bearer`
+
+The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) and what the server did in it, on one axis in milliseconds: each call to the model with its start, the time to its first token, its duration, tokens and outcome, and each tool with its kind, start and duration. A client tool lasts from the model asking for it until the program sent its result (`submit_tool_outputs` or `/tools/result`); until then it is `waiting`. Taken from the audit trail: nothing is recorded for it.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `runId` | `{{run_id}}` | Run id (run_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/api-runs/run_Po2cKgF1BotHLiThX1gkBi1w/timeline" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "api_run.timeline",
+  "run_id": "run_abc123",
+  "start": "2026-11-20T12:00:00Z",
+  "end": "2026-11-20T12:00:10.100Z",
+  "calls": [
+    {
+      "at": "2026-11-20T12:00:00Z",
+      "method": "POST",
+      "route": "/v1/threads/{thread_id}/runs",
+      "status": 200,
+      "latency_ms": 20,
+      "count": 1,
+      "last_at": null,
+      "run_status": null
+    },
+    {
+      "at": "2026-11-20T12:00:00.500Z",
+      "method": "GET",
+      "route": "/v1/threads/{thread_id}/runs/{run_id}",
+      "status": 200,
+      "latency_ms": 4,
+      "count": 6,
+      "last_at": "2026-11-20T12:00:03Z",
+      "run_status": "requires_action"
+    },
+    {
+      "at": "2026-11-20T12:00:06Z",
+      "method": "POST",
+      "route": "/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs",
+      "status": 200,
+      "latency_ms": 15,
+      "count": 1,
+      "last_at": null,
+      "run_status": null
+    }
+  ],
+  "server": [
+    {
+      "kind": "model",
+      "start": "2026-11-20T12:00:00.020Z",
+      "latency_ms": 2500,
+      "ttft_ms": 800,
+      "model": "openai:gpt-5.4-mini",
+      "prompt_tokens": 653,
+      "completion_tokens": 22,
+      "outcome": "tool_call",
+      "name": null,
+      "tool_kind": null,
+      "waiting": null
+    },
+    {
+      "kind": "tool",
+      "start": "2026-11-20T12:00:02.520Z",
+      "latency_ms": 3480,
+      "ttft_ms": null,
+      "model": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "outcome": null,
+      "name": "get_order_status",
+      "tool_kind": "client",
+      "waiting": false
+    },
+    {
+      "kind": "model",
+      "start": "2026-11-20T12:00:06.020Z",
+      "latency_ms": 1100,
+      "ttft_ms": 400,
+      "model": "openai:gpt-5.4-mini",
+      "prompt_tokens": 692,
+      "completion_tokens": 23,
+      "outcome": "message",
+      "name": null,
+      "tool_kind": null,
+      "waiting": null
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No api run found with id 'run_x'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 8.9 Get the playground key
 
 `GET /playground/api-key` · requires `Authorization: Bearer`
 
@@ -979,7 +1096,7 @@ curl -X GET "$BASE_URL/playground/api-key" \
 }
 ```
 
-### 8.9 List provider keys
+### 8.10 List provider keys
 
 `GET /providers` · requires `Authorization: Bearer`
 
@@ -1014,7 +1131,7 @@ curl -X GET "$BASE_URL/providers" \
 }
 ```
 
-### 8.10 Save a provider key
+### 8.11 Save a provider key
 
 `PUT /providers/{providerId}/key` · requires `Authorization: Bearer`
 
@@ -1088,7 +1205,7 @@ curl -X PUT "$BASE_URL/providers/openai/key" \
 }
 ```
 
-### 8.11 Remove a provider key
+### 8.12 Remove a provider key
 
 `DELETE /providers/{providerId}/key` · requires `Authorization: Bearer`
 
@@ -1119,7 +1236,7 @@ curl -X DELETE "$BASE_URL/providers/openai/key" \
 }
 ```
 
-### 8.12 Get the login session
+### 8.13 Get the login session
 
 `GET /playground/session` · requires `Authorization: Bearer`
 
@@ -1154,7 +1271,7 @@ curl -X GET "$BASE_URL/playground/session" \
 }
 ```
 
-### 8.13 Sign in to the playground
+### 8.14 Sign in to the playground
 
 `POST /playground/login` · requires `Authorization: Bearer`
 
@@ -1212,7 +1329,7 @@ curl -X POST "$BASE_URL/playground/login" \
 }
 ```
 
-### 8.14 Sign out of the playground
+### 8.15 Sign out of the playground
 
 `POST /playground/logout` · requires `Authorization: Bearer`
 
@@ -1235,7 +1352,7 @@ curl -X POST "$BASE_URL/playground/logout" \
 }
 ```
 
-### 8.15 Send message (streaming)
+### 8.16 Send message (streaming)
 
 `POST /chat` · requires `Authorization: Bearer`
 
@@ -1287,7 +1404,7 @@ event: message
 data: {"type":"message","content":"Hi, how are you?","metadata":{"latency_ms":1083,"ttft_ms":1004,"total_tokens":851,"model":"gpt-5.4-mini-2026-03-17"}}
 ```
 
-### 8.16 Send tool result
+### 8.17 Send tool result
 
 `POST /tools/result` · requires `Authorization: Bearer`
 
@@ -1367,7 +1484,7 @@ curl -X POST "$BASE_URL/tools/result" \
 }
 ```
 
-### 8.17 Thread history
+### 8.18 Thread history
 
 `GET /threads/{conversationId}/history` · requires `Authorization: Bearer`
 
@@ -1422,7 +1539,7 @@ In Postman this request saves `{{media_id}}`.
 }
 ```
 
-### 8.18 Stop answer
+### 8.19 Stop answer
 
 `POST /threads/{conversationId}/stop` · requires `Authorization: Bearer`
 
@@ -1463,7 +1580,7 @@ curl -X POST "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/stop" \
 }
 ```
 
-### 8.19 Get media
+### 8.20 Get media
 
 `GET /media/{mediaId}` · requires `Authorization: Bearer`
 
@@ -1499,7 +1616,7 @@ The file's bytes, with `Content-Type` `image/png` (or the type of the stored fil
 }
 ```
 
-### 8.20 Delete thread
+### 8.21 Delete thread
 
 `DELETE /threads/{conversationId}` · requires `Authorization: Bearer`
 

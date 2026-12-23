@@ -65,5 +65,12 @@ The list ends in those 12 characters; the screen shows the last 6.
 
 Opening a row also shows **Calls**, above the log: what the program did around the run, oldest first, one line per call with its time, method, route (without the thread part), HTTP status (red from 400) and duration. It lists the calls with this run, those made on the thread since the previous run (creating the thread, adding the messages) and the reads right after it, until the next call that is not a read (reading the answer). So a run stuck in `requires_action` because the program never sent the result, or messages that went into another run, show up here. The reads of the run that an SDK repeats while it waits come as one line: "×14 · 7 s · last status requires_action". Such a group appears when the program makes another call on the thread, after 10 s without a read, or when the server stops; while the run goes on, the section is read again every 3 s.
 
+The section is a waterfall on one time axis, with a bar per call at its place and length, so you can see where a slow run lost its time. What the run did on the server comes in the same sequence, by start time, marked `LLM` or `TOOL` in the method column:
+- each call to the model, its bar split into the time to the first token (lighter) and the rest of the answer;
+- each tool run on the server, with its duration;
+- a tool run by the program (`client`), drawn dashed from the moment the model asked for it until the program sent the result, or marked "waiting for the program" while it has not.
+
+Hover a bar for its numbers (model, tokens, first token, answer). `GET /api-runs/{run_id}/timeline` returns the same data. A run whose audit events are gone shows only the calls, with "No server events kept".
+
 Only the calls to the conversation routes are recorded (`/v1/threads` and below, `/threads` and below, `POST /chat`, `POST /tools/result`), as `api_call` events of the [audit trail](configuration.md#audit-trail): never the bodies, the messages or the tool results. The playground's own calls are left out: its proxy marks them with the header `X-Agent-Client: playground`. A program that sends this header also stays out of this section, and nothing else changes for it. Runs made before this version show no calls.
 
