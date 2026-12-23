@@ -2234,6 +2234,99 @@
           ]
         },
         {
+          "id": "7fb1719a-fcc9-549a-b15f-3b86ad0ebeed",
+          "name": "List the calls of an API run",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api-runs/{{run_id}}/calls",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api-runs",
+                "{{run_id}}",
+                "calls"
+              ]
+            },
+            "description": "What the program did around one run of `GET /api-runs`, oldest first: its calls to the conversation routes with this run; those of the same thread without a run since the previous run of the thread (creating the thread, adding the messages); and the reads without a run right after it, until the next call that is not a read (reading the answer). Reads in a row of the same route, such as polling the run, come as one item with `count`; a group is written when the program makes another call on the thread, after 10 s without a read, or when the server stops. Never the bodies, the messages or the tool results. The calls of the playground screen are not recorded."
+          },
+          "response": [
+            {
+              "id": "1838b277-c262-5379-a6e7-7c9f6fb8a851",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs/{{run_id}}/calls",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs",
+                    "{{run_id}}",
+                    "calls"
+                  ]
+                },
+                "description": "What the program did around one run of `GET /api-runs`, oldest first: its calls to the conversation routes with this run; those of the same thread without a run since the previous run of the thread (creating the thread, adding the messages); and the reads without a run right after it, until the next call that is not a read (reading the answer). Reads in a row of the same route, such as polling the run, come as one item with `count`; a group is written when the program makes another call on the thread, after 10 s without a read, or when the server stops. Never the bodies, the messages or the tool results. The calls of the playground screen are not recorded."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"first_id\": \"2026-11-20T12:00:00Z\",\n  \"last_id\": \"2026-11-20T12:00:09Z\",\n  \"has_more\": false,\n  \"data\": [\n    {\n      \"at\": \"2026-11-20T12:00:00Z\",\n      \"method\": \"POST\",\n      \"route\": \"/v1/threads/{thread_id}/messages\",\n      \"status\": 200,\n      \"latency_ms\": 12,\n      \"count\": 1,\n      \"last_at\": null,\n      \"run_status\": null\n    },\n    {\n      \"at\": \"2026-11-20T12:00:01Z\",\n      \"method\": \"POST\",\n      \"route\": \"/v1/threads/{thread_id}/runs\",\n      \"status\": 200,\n      \"latency_ms\": 20,\n      \"count\": 1,\n      \"last_at\": null,\n      \"run_status\": null\n    },\n    {\n      \"at\": \"2026-11-20T12:00:01Z\",\n      \"method\": \"GET\",\n      \"route\": \"/v1/threads/{thread_id}/runs/{run_id}\",\n      \"status\": 200,\n      \"latency_ms\": 4,\n      \"count\": 14,\n      \"last_at\": \"2026-11-20T12:00:08Z\",\n      \"run_status\": \"requires_action\"\n    },\n    {\n      \"at\": \"2026-11-20T12:00:09Z\",\n      \"method\": \"POST\",\n      \"route\": \"/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs\",\n      \"status\": 200,\n      \"latency_ms\": 15,\n      \"count\": 1,\n      \"last_at\": null,\n      \"run_status\": null\n    }\n  ]\n}"
+            },
+            {
+              "id": "1edb71cc-4e71-524e-84b6-a34c65d01ba1",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs/{{run_id}}/calls",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs",
+                    "{{run_id}}",
+                    "calls"
+                  ]
+                },
+                "description": "What the program did around one run of `GET /api-runs`, oldest first: its calls to the conversation routes with this run; those of the same thread without a run since the previous run of the thread (creating the thread, adding the messages); and the reads without a run right after it, until the next call that is not a read (reading the answer). Reads in a row of the same route, such as polling the run, come as one item with `count`; a group is written when the program makes another call on the thread, after 10 s without a read, or when the server stops. Never the bodies, the messages or the tool results. The calls of the playground screen are not recorded."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No api run found with id 'run_x'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "id": "16bcb3e9-6565-5486-9a4e-8a7cbec4d9a2",
           "name": "Get the playground key",
           "request": {
@@ -7484,7 +7577,7 @@
                 {
                   "key": "type",
                   "value": "",
-                  "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query.",
+                  "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query, api_call (a program's call to a conversation route: method, route and status in `detail`, plus count, last_at and run_status for polls grouped).",
                   "disabled": true
                 },
                 {
@@ -7541,7 +7634,7 @@
                     {
                       "key": "type",
                       "value": "",
-                      "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query.",
+                      "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query, api_call (a program's call to a conversation route: method, route and status in `detail`, plus count, last_at and run_status for polls grouped).",
                       "disabled": true
                     },
                     {
@@ -7608,7 +7701,7 @@
                     {
                       "key": "type",
                       "value": "",
-                      "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query.",
+                      "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query, api_call (a program's call to a conversation route: method, route and status in `detail`, plus count, last_at and run_status for polls grouped).",
                       "disabled": true
                     },
                     {

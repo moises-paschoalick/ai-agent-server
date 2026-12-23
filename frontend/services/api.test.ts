@@ -32,6 +32,15 @@ describe('apiService', () => {
     expect(fetchMock.mock.calls[1][0]).toBe('/api/api-runs?limit=50&assistant_id=asst_1&caller=3f9a0c2b7d41&before=run_9');
   });
 
+  it('reads the calls of an API run', async () => {
+    const fetchMock = answer(200, { data: [] });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiService.listApiRunCalls('run_9');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/api-runs/run_9/calls');
+  });
+
   it('sends the tool_call_id with the tool result when it is known', async () => {
     const fetchMock = answer(200, { type: 'message', content: 'ok' });
     vi.stubGlobal('fetch', fetchMock);

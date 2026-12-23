@@ -11,6 +11,7 @@ where the technical detail and the test plan are.
 
 - The playground's menu shows the running version and when it was built, and warns when the frontend and the backend are on different versions; `GET /version` answers the backend's, with an API key.
 - **API** in the Channels screen: the runs that programs created (`POST /chat` with a key of `AGENT_API_KEYS`, and every `/v1` run), with the same row, run log and **Stop** as the Playground, which API was called and the end of the hash of the key, filtered by key and assistant. `GET /api-runs` answers the same list. Every new run records its origin, its entry and the hash of the key that created it.
+- **Calls** in an API run: what the program did around it (creating the thread, adding messages, creating the run, polling it, sending tool results, reading the answer), with route, status and time, and the polls of the run grouped into one line. Recorded as `api_call` audit events, without bodies or message text; `GET /api-runs/{run_id}/calls` answers them. The playground's own calls stay out (its proxy sends `X-Agent-Client: playground`).
 
 ### Changed
 

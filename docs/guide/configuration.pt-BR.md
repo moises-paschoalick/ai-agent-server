@@ -136,7 +136,7 @@ docker compose --profile postgres up --build
 
 #### Auditoria
 
-Cada chamada ao modelo, chamada de tool, mudança de status de run e alteração de assistants, tools e threads gera um evento, com `latency_ms` e tokens quando se aplicam. Os eventos nunca guardam texto de mensagem, argumentos ou resultados de tools, instruções ou chaves: quem chamou aparece como um hash de 12 caracteres da chave de API. Eles continuam existindo depois que a thread é apagada e são removidos após `AGENT_AUDIT_RETENTION`. Com `memory`, os últimos 1.000 eventos ficam na memória. É o primeiro lugar para olhar quando uma resposta demora:
+Cada chamada ao modelo, chamada de tool, mudança de status de run e alteração de assistants, tools e threads gera um evento, com `latency_ms` e tokens quando se aplicam. Os eventos nunca guardam texto de mensagem, argumentos ou resultados de tools, instruções ou chaves: quem chamou aparece como um hash de 12 caracteres da chave de API. Eles continuam existindo depois que a thread é apagada e são removidos após `AGENT_AUDIT_RETENTION`. As chamadas de um programa às rotas de conversa são eventos `api_call` (método, rota, status HTTP e hora; consultas seguidas da run agrupadas numa só), mostrados em Channels › **API** › **Calls** ([guia](telegram.pt-BR.md#calls)). Com `memory`, os últimos 1.000 eventos ficam na memória, todos os tipos juntos: os eventos `api_call` (cerca de 4 a 8 por run de um programa) deixam lugar para menos chamadas ao modelo, então o `GET /usage/costs` cobre um período mais curto. O PostgreSQL guarda todos até a retenção. É o primeiro lugar para olhar quando uma resposta demora:
 
 ```bash
 curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thread_id=$ID&type=llm_call"

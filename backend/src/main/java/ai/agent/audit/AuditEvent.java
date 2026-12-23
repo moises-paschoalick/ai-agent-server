@@ -43,6 +43,8 @@ public record AuditEvent(
     public static final String DB_QUERY = "db_query";
     public static final String RUN_STATUS = "run_status";
     public static final String THREAD_DELETED = "thread_deleted";
+    /** A program's call to a conversation route ({@code detail}: method, route, status; count, last_at, run_status). */
+    public static final String API_CALL = "api_call";
 
     /** Without cost (events other than {@code llm_call}, and those stored before costs existed). */
     public AuditEvent(Long id, Instant at, String type, String threadId, String runId, String assistantId,

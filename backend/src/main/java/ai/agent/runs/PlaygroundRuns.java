@@ -1,5 +1,6 @@
 package ai.agent.runs;
 
+import ai.agent.audit.ApiCallScope;
 import ai.agent.audit.AuditContext;
 import ai.agent.security.ApiKeys;
 
@@ -69,6 +70,7 @@ public class PlaygroundRuns {
                 Map.of(SOURCE_KEY, SOURCE, USER_MESSAGE_KEY, userMessageId), null, temperature, topP,
                 StringNode.valueOf("auto"), parallelToolCalls, originOf(caller), Run.ENTRY_CHAT, caller, userMessageId);
         runs.save(run);
+        ApiCallScope.run(threadId, run.id());
         return run;
     }
 

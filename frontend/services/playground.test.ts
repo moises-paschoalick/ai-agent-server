@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PlaygroundMessage } from '../types';
-import { appendPlayground, attachments, callerLabel, earlierLabel, earlierTexts, entryLabel, knownCallers, refreshPlayground, toolsLabel } from './playground';
+import type { ApiCall, PlaygroundMessage } from '../types';
+import { appendPlayground, attachments, callLine, callerLabel, earlierLabel, earlierTexts, entryLabel, knownCallers, refreshPlayground, shortRoute, toolsLabel } from './playground';
 
 const msg = (run_id: string, created_at: number, status = 'completed') =>
   ({ run_id, created_at, status, tools: { count: 0, failed: 0, names: [] } }) as unknown as PlaygroundMessage;
@@ -77,5 +77,27 @@ describe('earlier texts', () => {
       .toEqual(['primeira', 'segunda']);
     expect(earlierTexts([m('user', 'segunda'), m('user', 'primeira')], 1)).toEqual(['segunda']);
     expect(earlierTexts([], 2)).toEqual([]);
+  });
+});
+
+const apiCall = (over: Partial<ApiCall>): ApiCall => ({
+  at: '2026-12-23T10:00:00Z', method: 'POST', route: '/v1/threads/{thread_id}/messages', status: 200,
+  latency_ms: 12, count: 1, last_at: null, run_status: null, ...over,
+});
+
+describe('calls of an API run', () => {
+  it('shortens the thread part of the route', () => {
+    expect(shortRoute('/v1/threads/{thread_id}/runs/{run_id}')).toBe('…/runs/{run_id}');
+    expect(shortRoute('/threads/{thread_id}/stop')).toBe('…/stop');
+    expect(shortRoute('/v1/threads')).toBe('/v1/threads');
+    expect(shortRoute('/chat')).toBe('/chat');
+  });
+
+  it('shows a call with its time and a group with its count, span and last status', () => {
+    expect(callLine(apiCall({}))).toEqual({ method: 'POST', route: '…/messages', status: '200', failed: false, detail: '12 ms' });
+    const group = callLine(apiCall({ method: 'GET', route: '/v1/threads/{thread_id}/runs/{run_id}', count: 14,
+      last_at: '2026-12-23T10:00:07Z', run_status: 'requires_action' }));
+    expect(group.detail).toBe('×14 · 7 s · last status requires_action');
+    expect(callLine(apiCall({ status: 400 })).failed).toBe(true);
   });
 });

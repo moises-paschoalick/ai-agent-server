@@ -42,8 +42,11 @@ class AuditTrailTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     }
 
+    /** The thread's events oldest first, without the program's calls (ApiCallsTest covers those). */
     private List<AuditEvent> events(String threadId) {
-        return audit.query(new AuditQuery(threadId, null, null, null, null, AuditQuery.MAX_LIMIT)).reversed();
+        return audit.query(new AuditQuery(threadId, null, null, null, null, AuditQuery.MAX_LIMIT)).reversed().stream()
+                .filter(e -> !AuditEvent.API_CALL.equals(e.type()))
+                .toList();
     }
 
     @Test

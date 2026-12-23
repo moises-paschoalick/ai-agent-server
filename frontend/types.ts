@@ -260,6 +260,23 @@ export interface ApiRun extends PlaygroundMessage {
   playground_key: boolean;
 }
 
+/** One call of a program around an API run, or reads in a row of the same route grouped (count > 1). */
+export interface ApiCall {
+  at: string;
+  method: string;
+  /** The route's pattern, e.g. /v1/threads/{thread_id}/runs/{run_id}. */
+  route: string;
+  status: number | null;
+  latency_ms: number | null;
+  count: number;
+  last_at: string | null;
+  run_status: string | null;
+}
+
+export interface ApiCallList {
+  data: ApiCall[];
+}
+
 export interface ApiRunPage {
   data: ApiRun[];
   last_id: string | null;

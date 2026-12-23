@@ -1,5 +1,6 @@
 package ai.agent.api.v1;
 
+import ai.agent.audit.ApiCallRecorder;
 import ai.agent.audit.AuditContext;
 import ai.agent.support.DefaultApiKeyMockMvc;
 import ai.agent.support.StubChatModel;
@@ -33,6 +34,8 @@ class ApiRunsTest {
     private MockMvc mvc;
     @Autowired
     private StubChatModel model;
+    @Autowired
+    private ApiCallRecorder recorder;
 
     private RunsApi api;
     private String assistantId;
@@ -158,5 +161,64 @@ class ApiRunsTest {
         String earlier = api.body(mvc.perform(get("/v1/threads/{t}/messages", threadId).param("order", "desc").param("after", inputId)));
         assertThat(JsonPath.<List<String>>read(earlier, "$.data[0:2].content[0].text.value")).containsExactly("e o A-1002?", "status do pedido A-1001?");
         assertThat(JsonPath.<List<Integer>>read(list, item(list, next) + ".input.earlier_messages")).containsExactly(0);
+    }
+
+    private List<String> calls(String runId) throws Exception {
+        recorder.flushAll();
+        String body = api.body(mvc.perform(get("/api-runs/{r}/calls", runId)).andExpect(status().isOk()));
+        List<String> methods = JsonPath.read(body, "$.data[*].method");
+        List<String> routes = JsonPath.read(body, "$.data[*].route");
+        List<Integer> counts = JsonPath.read(body, "$.data[*].count");
+        return java.util.stream.IntStream.range(0, routes.size())
+                .mapToObj(i -> methods.get(i) + " " + routes.get(i) + (counts.get(i) > 1 ? " x" + counts.get(i) : ""))
+                .toList();
+    }
+
+    @Test
+    void theCallsOfARunComeInOrderAndThoseOfThePreviousRunStayOut() throws Exception {
+        String threadId = api.thread();
+        api.postJson("/v1/threads/{t}/messages", "{\"role\":\"user\",\"content\":\"segunda\"}", threadId).andExpect(status().isOk());
+        model.enqueueToolCalls(call("call_1", "get_order_status", "{\"order_id\":\"A-1001\"}"));
+        String first = api.run(threadId, assistantId);
+        api.runStatus(threadId, first);
+        api.awaitStatus(threadId, first, "requires_action");
+        model.enqueueText("Chega sexta.");
+        api.postJson("/v1/threads/{t}/runs/{r}/submit_tool_outputs",
+                "{\"tool_outputs\":[{\"tool_call_id\":\"call_1\",\"output\":\"enviado\"}]}", threadId, first)
+                .andExpect(status().isOk());
+
+        assertThat(calls(first)).startsWith("POST /v1/threads", "POST /v1/threads/{thread_id}/messages",
+                "POST /v1/threads/{thread_id}/runs").contains("POST /v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs");
+        List<String> firstCalls = calls(first);
+        assertThat(firstCalls.get(3)).startsWith("GET /v1/threads/{thread_id}/runs/{run_id} x");
+        assertThat(firstCalls.get(4)).isEqualTo("POST /v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs");
+
+        api.awaitStatus(threadId, first, "completed");
+        mvc.perform(get("/v1/threads/{t}/messages", threadId)).andExpect(status().isOk());
+        api.postJson("/v1/threads/{t}/messages", "{\"role\":\"user\",\"content\":\"terceira\"}", threadId).andExpect(status().isOk());
+        model.enqueueText("Ok.");
+        String second = api.run(threadId, assistantId);
+        api.awaitStatus(threadId, second, "completed");
+
+        assertThat(calls(first)).endsWith("GET /v1/threads/{thread_id}/messages")
+                .doesNotContain("POST /v1/threads/{thread_id}/messages x2");
+        assertThat(calls(first).stream().filter(c -> c.equals("POST /v1/threads/{thread_id}/messages"))).as(calls(first).toString()).hasSize(1);
+
+        List<String> secondCalls = calls(second);
+        assertThat(secondCalls).startsWith("POST /v1/threads/{thread_id}/messages", "POST /v1/threads/{thread_id}/runs");
+        assertThat(secondCalls).doesNotContain("GET /v1/threads/{thread_id}/messages", "POST /v1/threads", "POST /v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs");
+    }
+
+    @Test
+    void theCallsOfAPlaygroundRunAreNotFoundAndNeedTheKey() throws Exception {
+        String threadId = JsonPath.read(mvc.perform(post("/threads")).andReturn().getResponse().getContentAsString(), "$.conversation_id");
+        model.enqueueText("Olá.");
+        mvc.perform(post("/chat").header(HttpHeaders.AUTHORIZATION, "Bearer " + PLAYGROUND_KEY).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"conversation_id\":\"" + threadId + "\",\"prompt\":\"oi\"}")).andExpect(status().isOk());
+        String runId = JsonPath.read(api.body(mvc.perform(get("/v1/threads/{t}/runs", threadId))), "$.data[0].id");
+
+        mvc.perform(get("/api-runs/{r}/calls", runId)).andExpect(status().isNotFound());
+        mvc.perform(get("/api-runs/{r}/calls", "run_nope")).andExpect(status().isNotFound());
+        mvc.perform(get("/api-runs/{r}/calls", runId).header(HttpHeaders.AUTHORIZATION, "")).andExpect(status().isUnauthorized());
     }
 }
