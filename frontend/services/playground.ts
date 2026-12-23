@@ -1,15 +1,23 @@
-import type { PlaygroundMessage, PlaygroundMessagePage } from '../types';
+import type { ApiRun, PlaygroundMessage } from '../types';
 
-export interface LoadedPlayground {
-  items: PlaygroundMessage[];
+export interface LoadedPlayground<T extends PlaygroundMessage = PlaygroundMessage> {
+  items: T[];
   hasMore: boolean;
 }
+
+interface Page<T> {
+  data: T[];
+  last_id?: string | null;
+  has_more: boolean;
+}
+
+type WithCaller = { caller?: string | null; playground_key?: boolean };
 
 /**
  * The first page read again, with the older messages loaded by "Load more" kept below it: a poll brings new messages
  * and new states without losing what was scrolled to.
  */
-export function refreshPlayground(prev: LoadedPlayground, page: PlaygroundMessagePage): LoadedPlayground {
+export function refreshPlayground<T extends PlaygroundMessage>(prev: LoadedPlayground<T>, page: Page<T>): LoadedPlayground<T> {
   if (!page.has_more || page.data.length === 0) return { items: page.data, hasMore: page.has_more };
   const fresh = new Set(page.data.map((m) => m.run_id));
   const oldest = page.data[page.data.length - 1].created_at;
@@ -18,7 +26,7 @@ export function refreshPlayground(prev: LoadedPlayground, page: PlaygroundMessag
 }
 
 /** "Load more": the next page under what is there. */
-export function appendPlayground(prev: LoadedPlayground, page: PlaygroundMessagePage): LoadedPlayground {
+export function appendPlayground<T extends PlaygroundMessage>(prev: LoadedPlayground<T>, page: Page<T>): LoadedPlayground<T> {
   const known = new Set(prev.items.map((m) => m.run_id));
   return { items: [...prev.items, ...page.data.filter((m) => !known.has(m.run_id))], hasMore: page.has_more };
 }
@@ -38,4 +46,55 @@ export function toolsLabel(tools: PlaygroundMessage['tools']): string {
   if (!tools.count) return 'no tools';
   const base = `${tools.count} tool${tools.count > 1 ? 's' : ''}`;
   return tools.failed ? `${base} · ${tools.failed} failed` : base;
+}
+
+/** Which API the program called: "/chat" or "/v1". */
+export function entryLabel(entry: ApiRun['entry']): string {
+  return entry === 'chat' ? '/chat' : '/v1';
+}
+
+/** The key of a run in a few characters: "playground key", or the end of its hash ("…7d41c2"). */
+export function callerLabel(run: WithCaller): string {
+  if (run.playground_key) return 'playground key';
+  return run.caller ? `…${run.caller.slice(-6)}` : 'no key';
+}
+
+export interface KnownCaller {
+  caller: string;
+  label: string;
+}
+
+/**
+ * The keys to offer in the filter: those already offered, then the new ones of the loaded runs. Kept across filter
+ * changes, since a list filtered by one key only brings that key.
+ */
+export function knownCallers(prev: KnownCaller[], runs: WithCaller[]): KnownCaller[] {
+  const seen = new Set(prev.map((k) => k.caller));
+  const added: KnownCaller[] = [];
+  for (const run of runs) {
+    if (run.caller && !seen.has(run.caller)) {
+      seen.add(run.caller);
+      added.push({ caller: run.caller, label: callerLabel(run) });
+    }
+  }
+  return added.length ? [...prev, ...added] : prev;
+}
+
+/** The user messages before the input that the run also answered: "+2 messages", or null. */
+export function earlierLabel(input: PlaygroundMessage['input']): string | null {
+  const n = input?.earlier_messages ?? 0;
+  return n > 0 ? `+${n} message${n > 1 ? 's' : ''}` : null;
+}
+
+/**
+ * The texts of the user messages a run answered before its input, oldest first: from the messages older than the input
+ * (newest first), those of the user up to the previous answer, at most {@code count}.
+ */
+export function earlierTexts(olderFirstNewest: { role: string; content: { type: string; text?: { value: string } }[] }[], count: number): string[] {
+  const texts: string[] = [];
+  for (const m of olderFirstNewest) {
+    if (m.role !== 'user' || texts.length >= count) break;
+    texts.push(m.content.map((c) => c.text?.value ?? '').filter(Boolean).join('\n'));
+  }
+  return texts.reverse();
 }

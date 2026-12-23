@@ -32,32 +32,45 @@ public interface RunStore {
     }
 
     /**
-     * Runs whose {@code metadata.source} is {@code source}, newest first, at most {@code limit}: of one assistant, of
-     * none ({@code withoutAssistant}) or of any (both unset), older than the run {@code beforeRunId} when given.
+     * Which runs {@link #byOrigin} returns: those of {@code origin}, of one assistant, of none ({@code withoutAssistant})
+     * or of any (both unset), of one key ({@code caller}, its hash) or of any, older than {@code beforeRunId} when given,
+     * at most {@code limit}. The playground origin also takes the runs stored before the origin existed whose
+     * {@code metadata.source} is playground.
      */
-    default List<Run> bySource(String source, String assistantId, boolean withoutAssistant, String beforeRunId, int limit) {
-        return newestFirst(all().stream().sorted(java.util.Comparator.comparingLong(Run::createdAt)).toList(),
-                source, assistantId, withoutAssistant, beforeRunId, limit);
-    }
+    record OriginQuery(String origin, String assistantId, boolean withoutAssistant, String caller, String beforeRunId, int limit) {
 
-    /** {@code oldestFirst} filtered as {@link #bySource} says. */
-    static List<Run> newestFirst(List<Run> oldestFirst, String source, String assistantId, boolean withoutAssistant,
-                                 String beforeRunId, int limit) {
-        List<Run> result = new java.util.ArrayList<>();
-        boolean started = beforeRunId == null;
-        for (int i = oldestFirst.size() - 1; i >= 0 && result.size() < limit; i--) {
-            Run run = oldestFirst.get(i);
-            if (!started) {
-                started = run.id().equals(beforeRunId);
-                continue;
-            }
-            if (!source.equals(run.metadata().get("source"))) {
-                continue;
+        public boolean matches(Run run) {
+            boolean ofOrigin = run.origin() != null
+                    ? run.origin().equals(origin)
+                    : Run.ORIGIN_PLAYGROUND.equals(origin) && PlaygroundRuns.SOURCE.equals(run.metadata().get(PlaygroundRuns.SOURCE_KEY));
+            if (!ofOrigin) {
+                return false;
             }
             if (withoutAssistant ? run.assistantId() != null : assistantId != null && !assistantId.equals(run.assistantId())) {
+                return false;
+            }
+            return caller == null || caller.equals(run.caller());
+        }
+    }
+
+    /** The runs the query asks for, newest first. */
+    default List<Run> byOrigin(OriginQuery query) {
+        return newestFirst(all().stream().sorted(java.util.Comparator.comparingLong(Run::createdAt)).toList(), query);
+    }
+
+    /** {@code oldestFirst} filtered as the query says, newest first. */
+    static List<Run> newestFirst(List<Run> oldestFirst, OriginQuery query) {
+        List<Run> result = new java.util.ArrayList<>();
+        boolean started = query.beforeRunId() == null;
+        for (int i = oldestFirst.size() - 1; i >= 0 && result.size() < query.limit(); i--) {
+            Run run = oldestFirst.get(i);
+            if (!started) {
+                started = run.id().equals(query.beforeRunId());
                 continue;
             }
-            result.add(run);
+            if (query.matches(run)) {
+                result.add(run);
+            }
         }
         return result;
     }

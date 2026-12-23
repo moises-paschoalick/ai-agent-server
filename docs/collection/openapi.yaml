@@ -414,8 +414,9 @@ paths:
       - Chat (sync API)
       operationId: listPlaygroundMessages
       summary: List playground messages
-      description: 'The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how
-        many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.'
+      description: 'The runs of the playground (`POST /chat` with the playground key), newest first: the input, the status,
+        the tools called (how many failed) and the start of the answer. A `POST /chat` made with a key of `AGENT_API_KEYS`
+        is in `GET /api-runs`. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.'
       parameters:
       - name: assistant_id
         in: query
@@ -480,10 +481,12 @@ paths:
                   last_error: null
                   incomplete_reason: null
                   input:
+                    message_id: msg_abc123
                     text: Look up order A1002
                     input_truncated: null
                     images: 0
                     files: 0
+                    earlier_messages: 0
                   tools:
                     count: 1
                     failed: 0
@@ -499,6 +502,112 @@ paths:
               example:
                 error:
                   message: No playground run found with id 'run_x'.
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api-runs:
+    get:
+      tags:
+      - Chat (sync API)
+      operationId: listApiRuns
+      summary: List API runs
+      description: 'The runs that came from programs, newest first: every `/v1` run, whatever the key, and every `POST /chat`
+        made with a key of `AGENT_API_KEYS`. The same fields as `GET /playground/messages`, plus `entry`, `caller` (the hash
+        of the key) and `playground_key`. Runs stored before this list existed are not in it.'
+      parameters:
+      - name: assistant_id
+        in: query
+        required: false
+        description: One assistant; `none` for runs without one.
+        schema:
+          type: string
+      - name: caller
+        in: query
+        required: false
+        description: 'Only the runs of one key: its hash, as in `caller`.'
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100, default 50.
+        schema:
+          type: integer
+        example: 50
+      - name: before
+        in: query
+        required: false
+        description: 'Cursor: the last run_id of the previous page.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApiRun'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                first_id: run_Po2cKgF1BotHLiThX1gkBi1w
+                last_id: run_Po2cKgF1BotHLiThX1gkBi1w
+                has_more: false
+                data:
+                - run_id: run_Po2cKgF1BotHLiThX1gkBi1w
+                  thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                  assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                  status: requires_action
+                  model: openai:gpt-5.4-mini
+                  created_at: 1794524506
+                  completed_at: null
+                  usage:
+                    prompt_tokens: 410
+                    completion_tokens: 22
+                    total_tokens: 432
+                  last_error: null
+                  incomplete_reason: null
+                  input:
+                    message_id: msg_abc123
+                    text: Look up order A1002
+                    input_truncated: null
+                    images: 0
+                    files: 0
+                    earlier_messages: 0
+                  tools:
+                    count: 1
+                    failed: 0
+                    names:
+                    - get_order_status
+                  answer: null
+                  entry: v1
+                  caller: 3f9a0c2b7d41
+                  playground_key: false
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No api run found with id 'run_x'.
                   code: invalid_request
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -6295,6 +6404,9 @@ components:
           anyOf:
           - type: object
             properties:
+              message_id:
+                type: string
+                description: The user message; the earlier ones are in `GET /v1/threads/{thread_id}/messages?order=desc&after={message_id}`.
               text:
                 type: string
                 description: Up to 2000 characters.
@@ -6305,6 +6417,10 @@ components:
                 type: integer
               files:
                 type: integer
+              earlier_messages:
+                type: integer
+                description: User messages before this one that the run also answered (a `/v1` run after several messages);
+                  0 for `/chat`.
           - type: 'null'
           description: The user message that started the run; null when the thread was deleted.
         tools:
@@ -6323,6 +6439,24 @@ components:
           type: string
           nullable: true
           description: Start of the answer (up to 300 characters).
+    ApiRun:
+      allOf:
+      - $ref: '#/components/schemas/PlaygroundMessage'
+      - type: object
+        properties:
+          entry:
+            type: string
+            enum:
+            - chat
+            - v1
+            description: '`chat`: created by `POST /chat`; `v1`: by the `/v1` runs.'
+          caller:
+            type: string
+            description: 'First 12 hex characters of the SHA-256 of the key that created the run, as in the audit trail. Never
+              the key: compute it with `printf %s ''<key>'' | sha256sum | cut -c1-12`.'
+          playground_key:
+            type: boolean
+            description: Whether that key is the playground key (a script using the key shown under Configuration → API key).
     MessageText:
       type: object
       properties:

@@ -3,7 +3,7 @@
 // the settings show it to be copied (getPlaygroundKey).
 import { readSse } from './sse';
 import type {
-  AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, FlowConnection, FlowConnectionTest,
+  AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, ApiRunPage, FlowConnection, FlowConnectionTest,
   DbFilter, DbQueryResult, DbRows, DbStructure, DbTable, RunStep,
   FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
 } from '../types';
@@ -284,6 +284,21 @@ export const apiService = {
     if (assistantId) query.set('assistant_id', assistantId);
     if (before) query.set('before', before);
     return request<PlaygroundMessagePage>(`/playground/messages?${query}`);
+  },
+
+  /** Up to 20 messages older than `messageId`, newest first (the user messages a run answered along with it). */
+  listMessagesBefore: (threadId: string, messageId: string) =>
+    request<{ data: { id: string; role: string; content: { type: string; text?: { value: string } }[] }[] }>(
+      `/v1/threads/${encodeURIComponent(threadId)}/messages?order=desc&limit=20&after=${encodeURIComponent(messageId)}`,
+    ),
+
+  /** The runs of programs (POST /chat with a client's key, and /v1), newest first; `caller`: the hash of one key. */
+  listApiRuns: (assistantId?: string, caller?: string, before?: string) => {
+    const query = new URLSearchParams({ limit: '50' });
+    if (assistantId) query.set('assistant_id', assistantId);
+    if (caller) query.set('caller', caller);
+    if (before) query.set('before', before);
+    return request<ApiRunPage>(`/api-runs?${query}`);
   },
 
   /** The key the proxy adds, to call the API from curl, scripts and the API docs. */

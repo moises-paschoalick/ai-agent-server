@@ -359,7 +359,7 @@ public class ChannelProcessor implements DisposableBean {
         boolean stored = conversations.messages(m.threadId()).stream().anyMatch(s -> s.id().equals(m.userMessageId()));
         List<StoredMessage> text = stored ? List.of() : List.of(new StoredMessage(m.userMessageId(), m.threadId(), StoredMessage.Role.USER,
                 m.text(), List.of(), null, null, null, null, null, now(), Map.of(), List.of(), List.of(), null));
-        return runs.create(m.threadId(), new RunRequest(channel.assistantId(), null, null, null, null, null, null, null, null,
+        return runs.createForChannel(m.threadId(), new RunRequest(channel.assistantId(), null, null, null, null, null, null, null, null,
                 Map.of(RUN_MESSAGE, m.id(), RUN_ATTEMPT, String.valueOf(m.attempt())), text, false));
     }
 

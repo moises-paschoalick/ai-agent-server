@@ -47,5 +47,17 @@ How it works:
 
 ## Playground
 
-The **Playground** item, in violet at the top of the channel list, shows what was sent in the chat, newest first, as a channel shows its messages: each message is a run with the same assistant and the same tools. Each row has the input in a violet box (with how many images and files came along), the assistant, the time, the status of the run, the model, the tools it called (failures in red, or "no tools") and the start of the answer or the error. Clicking a row opens the run log, with the arguments, result and time of each tool and, for a flow, its nodes. Filter by assistant at the top; the list updates while it is open. A run waiting for a client tool says so: send the result in the chat, not here. Use it to check that a message called the right tools and that they worked.
+The **Playground** item, in violet at the top of the channel list, shows what was sent in the chat, newest first, as a channel shows its messages: each message is a run with the same assistant and the same tools. Each row has the input in a violet box (with how many images and files came along), the assistant, the time, the status of the run, the model, the tools it called (failures in red, or "no tools") and the start of the answer or the error. Clicking a row opens the run log, with the arguments, result and time of each tool and, for a flow, its nodes. Filter by assistant at the top; the list updates while it is open. A run waiting for a client tool says so: send the result in the chat, not here. Use it to check that a message called the right tools and that they worked. Only the chat of the playground goes here: a `POST /chat` that a program makes with a key of `AGENT_API_KEYS` is under **API**. Messages sent before the **API** list existed stay here, including those of programs, since they did not record the key.
+
+## API
+
+The **API** item, in blue below **Playground**, shows the runs that programs created, newest first: every `POST /chat` made with a key of `AGENT_API_KEYS`, and every `/v1` run (the OpenAI SDK, n8n, Node-RED, any HTTP client), whatever the key. The rows are those of **Playground**, with the same log and the same **Stop**, and each one also says which API was called (`/chat` or `/v1`) and which key: the end of its hash, or `playground key` for a script that uses the key shown under **Configuration** › **API key**. A `/v1` run answers every user message added since the last answer: the row shows the last one and, when there were more, how many came before ("+2 messages"); opening the row shows them above the last one. Filter by key and by assistant at the top. A run waiting for a client tool waits for the program, which sends the result (`/tools/result` or `submit_tool_outputs`). `/v1` runs created before this list existed are not listed.
+
+The key is never shown, only the first 12 characters of its SHA-256, as in the [audit trail](configuration.md#audit-trail). To know which program a hash is, compute the hash of its key:
+
+```bash
+printf %s "$KEY" | sha256sum | cut -c1-12
+```
+
+The list ends in those 12 characters; the screen shows the last 6.
 

@@ -1954,7 +1954,7 @@
                 }
               ]
             },
-            "description": "The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
+            "description": "The runs of the playground (`POST /chat` with the playground key), newest first: the input, the status, the tools called (how many failed) and the start of the answer. A `POST /chat` made with a key of `AGENT_API_KEYS` is in `GET /api-runs`. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
           },
           "response": [
             {
@@ -1993,7 +1993,7 @@
                     }
                   ]
                 },
-                "description": "The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
+                "description": "The runs of the playground (`POST /chat` with the playground key), newest first: the input, the status, the tools called (how many failed) and the start of the answer. A `POST /chat` made with a key of `AGENT_API_KEYS` is in `GET /api-runs`. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
               },
               "status": "OK",
               "code": 200,
@@ -2004,7 +2004,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"object\": \"list\",\n  \"first_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"last_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"has_more\": false,\n  \"data\": [\n    {\n      \"run_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n      \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n      \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n      \"status\": \"completed\",\n      \"model\": \"openai:gpt-5.4-mini\",\n      \"created_at\": 1794524506,\n      \"completed_at\": 1794524509,\n      \"usage\": {\n        \"prompt_tokens\": 410,\n        \"completion_tokens\": 38,\n        \"total_tokens\": 448\n      },\n      \"last_error\": null,\n      \"incomplete_reason\": null,\n      \"input\": {\n        \"text\": \"Look up order A1002\",\n        \"input_truncated\": null,\n        \"images\": 0,\n        \"files\": 0\n      },\n      \"tools\": {\n        \"count\": 1,\n        \"failed\": 0,\n        \"names\": [\n          \"get_order\"\n        ]\n      },\n      \"answer\": \"Order A1002 was shipped yesterday.\"\n    }\n  ]\n}"
+              "body": "{\n  \"object\": \"list\",\n  \"first_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"last_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"has_more\": false,\n  \"data\": [\n    {\n      \"run_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n      \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n      \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n      \"status\": \"completed\",\n      \"model\": \"openai:gpt-5.4-mini\",\n      \"created_at\": 1794524506,\n      \"completed_at\": 1794524509,\n      \"usage\": {\n        \"prompt_tokens\": 410,\n        \"completion_tokens\": 38,\n        \"total_tokens\": 448\n      },\n      \"last_error\": null,\n      \"incomplete_reason\": null,\n      \"input\": {\n        \"message_id\": \"msg_abc123\",\n        \"text\": \"Look up order A1002\",\n        \"input_truncated\": null,\n        \"images\": 0,\n        \"files\": 0,\n        \"earlier_messages\": 0\n      },\n      \"tools\": {\n        \"count\": 1,\n        \"failed\": 0,\n        \"names\": [\n          \"get_order\"\n        ]\n      },\n      \"answer\": \"Order A1002 was shipped yesterday.\"\n    }\n  ]\n}"
             },
             {
               "id": "5b931c55-9d1d-5cff-9d77-c33c3845a403",
@@ -2042,7 +2042,7 @@
                     }
                   ]
                 },
-                "description": "The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
+                "description": "The runs of the playground (`POST /chat` with the playground key), newest first: the input, the status, the tools called (how many failed) and the start of the answer. A `POST /chat` made with a key of `AGENT_API_KEYS` is in `GET /api-runs`. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
               },
               "status": "Bad Request",
               "code": 400,
@@ -2054,6 +2054,171 @@
                 }
               ],
               "body": "{\n  \"error\": {\n    \"message\": \"No playground run found with id 'run_x'.\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "72f93184-d5cf-542e-b051-32a640cd3b64",
+          "name": "List API runs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api-runs?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api-runs"
+              ],
+              "query": [
+                {
+                  "key": "assistant_id",
+                  "value": "",
+                  "description": "One assistant; `none` for runs without one.",
+                  "disabled": true
+                },
+                {
+                  "key": "caller",
+                  "value": "",
+                  "description": "Only the runs of one key: its hash, as in `caller`.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "1 to 100, default 50.",
+                  "disabled": false
+                },
+                {
+                  "key": "before",
+                  "value": "",
+                  "description": "Cursor: the last run_id of the previous page.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The runs that came from programs, newest first: every `/v1` run, whatever the key, and every `POST /chat` made with a key of `AGENT_API_KEYS`. The same fields as `GET /playground/messages`, plus `entry`, `caller` (the hash of the key) and `playground_key`. Runs stored before this list existed are not in it."
+          },
+          "response": [
+            {
+              "id": "01fd51c0-68f3-506f-9051-a8aa01acc9ee",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs?limit=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs"
+                  ],
+                  "query": [
+                    {
+                      "key": "assistant_id",
+                      "value": "",
+                      "description": "One assistant; `none` for runs without one.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "caller",
+                      "value": "",
+                      "description": "Only the runs of one key: its hash, as in `caller`.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "1 to 100, default 50.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "Cursor: the last run_id of the previous page.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The runs that came from programs, newest first: every `/v1` run, whatever the key, and every `POST /chat` made with a key of `AGENT_API_KEYS`. The same fields as `GET /playground/messages`, plus `entry`, `caller` (the hash of the key) and `playground_key`. Runs stored before this list existed are not in it."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"first_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"last_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"has_more\": false,\n  \"data\": [\n    {\n      \"run_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n      \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n      \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n      \"status\": \"requires_action\",\n      \"model\": \"openai:gpt-5.4-mini\",\n      \"created_at\": 1794524506,\n      \"completed_at\": null,\n      \"usage\": {\n        \"prompt_tokens\": 410,\n        \"completion_tokens\": 22,\n        \"total_tokens\": 432\n      },\n      \"last_error\": null,\n      \"incomplete_reason\": null,\n      \"input\": {\n        \"message_id\": \"msg_abc123\",\n        \"text\": \"Look up order A1002\",\n        \"input_truncated\": null,\n        \"images\": 0,\n        \"files\": 0,\n        \"earlier_messages\": 0\n      },\n      \"tools\": {\n        \"count\": 1,\n        \"failed\": 0,\n        \"names\": [\n          \"get_order_status\"\n        ]\n      },\n      \"answer\": null,\n      \"entry\": \"v1\",\n      \"caller\": \"3f9a0c2b7d41\",\n      \"playground_key\": false\n    }\n  ]\n}"
+            },
+            {
+              "id": "59aa7514-5bd3-5269-b603-36ae69a0c91b",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs?limit=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs"
+                  ],
+                  "query": [
+                    {
+                      "key": "assistant_id",
+                      "value": "",
+                      "description": "One assistant; `none` for runs without one.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "caller",
+                      "value": "",
+                      "description": "Only the runs of one key: its hash, as in `caller`.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "1 to 100, default 50.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "Cursor: the last run_id of the previous page.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The runs that came from programs, newest first: every `/v1` run, whatever the key, and every `POST /chat` made with a key of `AGENT_API_KEYS`. The same fields as `GET /playground/messages`, plus `entry`, `caller` (the hash of the key) and `playground_key`. Runs stored before this list existed are not in it."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No api run found with id 'run_x'.\",\n    \"code\": \"invalid_request\"\n  }\n}"
             }
           ],
           "event": [

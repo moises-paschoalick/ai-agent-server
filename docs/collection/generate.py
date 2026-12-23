@@ -282,12 +282,19 @@ SCHEMAS = {
         "usage": obj({"prompt_tokens": INT, "completion_tokens": INT, "total_tokens": INT}),
         "last_error": {"anyOf": [obj({"code": STR, "message": STR}), {"type": "null"}]},
         "incomplete_reason": NSTR,
-        "input": {"anyOf": [obj({"text": {**STR, "description": "Up to 2000 characters."},
-                                 "input_truncated": {"type": "boolean", "nullable": True}, "images": INT, "files": INT}),
+        "input": {"anyOf": [obj({"message_id": {**STR, "description": "The user message; the earlier ones are in `GET /v1/threads/{thread_id}/messages?order=desc&after={message_id}`."},
+                                 "text": {**STR, "description": "Up to 2000 characters."},
+                                 "input_truncated": {"type": "boolean", "nullable": True}, "images": INT, "files": INT,
+                                 "earlier_messages": {**INT, "description": "User messages before this one that the run also answered (a `/v1` run after several messages); 0 for `/chat`."}}),
                             {"type": "null"}], "description": "The user message that started the run; null when the thread was deleted."},
         "tools": obj({"count": INT, "failed": {**INT, "description": "Flows that ended in error, system tools that answered an error and tools never run."},
                       "names": {"type": "array", "items": STR}}),
         "answer": {**NSTR, "description": "Start of the answer (up to 300 characters)."}}),
+    "ApiRun": {"allOf": [S("PlaygroundMessage"), obj({
+        "entry": {"type": "string", "enum": ["chat", "v1"], "description": "`chat`: created by `POST /chat`; `v1`: by the `/v1` runs."},
+        "caller": {**STR, "description": "First 12 hex characters of the SHA-256 of the key that created the run, as in the audit trail. "
+                                         "Never the key: compute it with `printf %s '<key>' | sha256sum | cut -c1-12`."},
+        "playground_key": {**BOOL, "description": "Whether that key is the playground key (a script using the key shown under Configuration → API key)."}})]},
     "MessageText": obj({"message": STR}),
     "ModelValue": obj({"model": STR}, ["model"]),
     "Model": obj({
@@ -850,8 +857,9 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
                                "metadata": {"latency_ms": 1320, "ttft_ms": 1180, "total_tokens": 240, "model": "gpt-5.4-mini-2026-03-17"}})],
              save_tool_call=True),
         dict(id="listPlaygroundMessages", name="List playground messages", method="GET", path="/playground/messages",
-             desc="The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called "
-                  "(how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.",
+             desc="The runs of the playground (`POST /chat` with the playground key), newest first: the input, the status, the tools called "
+                  "(how many failed) and the start of the answer. A `POST /chat` made with a key of `AGENT_API_KEYS` is in "
+                  "`GET /api-runs`. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.",
              query=[("assistant_id", "string", "One assistant; `none` for messages without one.", None),
                     ("limit", "integer", "1 to 100, default 50.", "50"),
                     ("before", "string", "Cursor: the last run_id of the previous page.", None)],
@@ -860,10 +868,27 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
                  "model": "openai:gpt-5.4-mini", "created_at": T0, "completed_at": T0 + 3,
                  "usage": {"prompt_tokens": 410, "completion_tokens": 38, "total_tokens": 448},
                  "last_error": None, "incomplete_reason": None,
-                 "input": {"text": "Look up order A1002", "input_truncated": None, "images": 0, "files": 0},
+                 "input": {"message_id": "msg_abc123", "text": "Look up order A1002", "input_truncated": None, "images": 0, "files": 0, "earlier_messages": 0},
                  "tools": {"count": 1, "failed": 0, "names": ["get_order"]},
                  "answer": "Order A1002 was shipped yesterday."}]}),
                         e400(err("No playground run found with id 'run_x'.", "invalid_request"))]),
+        dict(id="listApiRuns", name="List API runs", method="GET", path="/api-runs",
+             desc="The runs that came from programs, newest first: every `/v1` run, whatever the key, and every `POST /chat` "
+                  "made with a key of `AGENT_API_KEYS`. The same fields as `GET /playground/messages`, plus `entry`, `caller` "
+                  "(the hash of the key) and `playground_key`. Runs stored before this list existed are not in it.",
+             query=[("assistant_id", "string", "One assistant; `none` for runs without one.", None),
+                    ("caller", "string", "Only the runs of one key: its hash, as in `caller`.", None),
+                    ("limit", "integer", "1 to 100, default 50.", "50"),
+                    ("before", "string", "Cursor: the last run_id of the previous page.", None)],
+             responses=[ok(list_of("ApiRun"), {"object": "list", "first_id": RUN_ID, "last_id": RUN_ID, "has_more": False, "data": [{
+                 "run_id": RUN_ID, "thread_id": THREAD_ID, "assistant_id": ASST_ID, "status": "requires_action",
+                 "model": "openai:gpt-5.4-mini", "created_at": T0, "completed_at": None,
+                 "usage": {"prompt_tokens": 410, "completion_tokens": 22, "total_tokens": 432},
+                 "last_error": None, "incomplete_reason": None,
+                 "input": {"message_id": "msg_abc123", "text": "Look up order A1002", "input_truncated": None, "images": 0, "files": 0, "earlier_messages": 0},
+                 "tools": {"count": 1, "failed": 0, "names": ["get_order_status"]},
+                 "answer": None, "entry": "v1", "caller": "3f9a0c2b7d41", "playground_key": False}]}),
+                        e400(err("No api run found with id 'run_x'.", "invalid_request"))]),
         dict(id="getPlaygroundKey", name="Get the playground key", method="GET", path="/playground/api-key",
              desc="The key the playground's proxy adds to its calls, shown in the playground under Configuration → API key "
                   "to be copied into curl, scripts and this page. Answered only to a request that carries that same key "
@@ -1415,6 +1440,7 @@ to the server's own database is refused. The HTTP node only calls public address
     ]),
 ]
 
+
 # Postman only: the Node-RED flows of the local E2E stack (docker compose -f docker-compose.e2e.yml).
 NODE_RED_FOLDER = ("Node-RED E2E flows (local)", """\
 Flows of the end-to-end suite, reachable while the E2E stack runs
@@ -1625,7 +1651,7 @@ POSTMAN_ORDER = [
     ("Health and diagnostics", ["health", "version", "jokeGet", "jokePost"]),
     ("Settings", ["listModels", "listAudioModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
     ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "stopThread", "getMedia",
-                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "getPlaygroundKey", "listProviderKeys", "saveProviderKey", "removeProviderKey", "getPlaygroundSession", "playgroundLogin", "playgroundLogout", "deleteSyncThread"]),
+                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "listApiRuns", "getPlaygroundKey", "listProviderKeys", "saveProviderKey", "removeProviderKey", "getPlaygroundSession", "playgroundLogin", "playgroundLogout", "deleteSyncThread"]),
     ("Tools catalog", ["listTools", "generateTool", "generateAssistant", "createTool", "getTool", "updateTool"]),
     ("Models (/v1)", ["listModelsV1"]),
     ("Assistants (/v1)", ["createAssistant", "listAssistants", "getAssistant", "updateAssistant"]),

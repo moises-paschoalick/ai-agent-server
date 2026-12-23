@@ -10,10 +10,16 @@ where the technical detail and the test plan are.
 ### Added
 
 - The playground's menu shows the running version and when it was built, and warns when the frontend and the backend are on different versions; `GET /version` answers the backend's, with an API key.
+- **API** in the Channels screen: the runs that programs created (`POST /chat` with a key of `AGENT_API_KEYS`, and every `/v1` run), with the same row, run log and **Stop** as the Playground, which API was called and the end of the hash of the key, filtered by key and assistant. `GET /api-runs` answers the same list. Every new run records its origin, its entry and the hash of the key that created it.
 
 ### Changed
 
 - `docker compose up` rebuilds the backend and frontend images every time, also without `--build`, so an updated checkout never runs on old images.
+
+### Fixed
+
+- The Playground list in Channels showed the `POST /chat` calls of programs as if they had been typed in the chat; it now lists only those made with the playground key.
+- A `/v1` run created with `metadata` `{"source":"playground"}` was treated as a playground run, which let it skip the rule of one active run per thread.
 
 ## [0.1.0] - 2026-12-22
 

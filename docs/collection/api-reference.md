@@ -82,7 +82,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 
 1. **Health and diagnostics**: Health check → Version → Random joke (LLM check) → Joke on a topic (LLM check)
 2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
-3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → Get the playground key → List provider keys → Save a provider key → Remove a provider key → Get the login session → Sign in to the playground → Sign out of the playground → Delete thread
+3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → List API runs → Get the playground key → List provider keys → Save a provider key → Remove a provider key → Get the login session → Sign in to the playground → Sign out of the playground → Delete thread
 4. **Tools catalog**: List tools → Generate tool with AI → Generate assistant with AI → Create tool → Get tool → Update tool
 5. **Models (/v1)**: List models (v1)
 6. **Assistants (/v1)**: Create assistant → List assistants → Get assistant → Update assistant
@@ -220,6 +220,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Chat (sync API) | `GET` | `/threads/summaries` | List thread summaries |
 | Chat (sync API) | `POST` | `/chat` | Send message |
 | Chat (sync API) | `GET` | `/playground/messages` | List playground messages |
+| Chat (sync API) | `GET` | `/api-runs` | List API runs |
 | Chat (sync API) | `GET` | `/playground/api-key` | Get the playground key |
 | Chat (sync API) | `GET` | `/providers` | List provider keys |
 | Chat (sync API) | `PUT` | `/providers/{providerId}/key` | Save a provider key |
@@ -683,7 +684,7 @@ In Postman this request saves `{{tool_call_id}}`.
 
 `GET /playground/messages` · requires `Authorization: Bearer`
 
-The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.
+The runs of the playground (`POST /chat` with the playground key), newest first: the input, the status, the tools called (how many failed) and the start of the answer. A `POST /chat` made with a key of `AGENT_API_KEYS` is in `GET /api-runs`. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.
 
 **Query parameters**
 
@@ -727,10 +728,12 @@ curl -X GET "$BASE_URL/playground/messages?limit=50" \
       "last_error": null,
       "incomplete_reason": null,
       "input": {
+        "message_id": "msg_abc123",
         "text": "Look up order A1002",
         "input_truncated": null,
         "images": 0,
-        "files": 0
+        "files": 0,
+        "earlier_messages": 0
       },
       "tools": {
         "count": 1,
@@ -756,7 +759,90 @@ curl -X GET "$BASE_URL/playground/messages?limit=50" \
 }
 ```
 
-### 8.6 Get the playground key
+### 8.6 List API runs
+
+`GET /api-runs` · requires `Authorization: Bearer`
+
+The runs that came from programs, newest first: every `/v1` run, whatever the key, and every `POST /chat` made with a key of `AGENT_API_KEYS`. The same fields as `GET /playground/messages`, plus `entry`, `caller` (the hash of the key) and `playground_key`. Runs stored before this list existed are not in it.
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `assistant_id` | string | One assistant; `none` for runs without one. |
+| `caller` | string | Only the runs of one key: its hash, as in `caller`. |
+| `limit` | integer | 1 to 100, default 50. |
+| `before` | string | Cursor: the last run_id of the previous page. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/api-runs?limit=50" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "first_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "last_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "has_more": false,
+  "data": [
+    {
+      "run_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+      "status": "requires_action",
+      "model": "openai:gpt-5.4-mini",
+      "created_at": 1794524506,
+      "completed_at": null,
+      "usage": {
+        "prompt_tokens": 410,
+        "completion_tokens": 22,
+        "total_tokens": 432
+      },
+      "last_error": null,
+      "incomplete_reason": null,
+      "input": {
+        "message_id": "msg_abc123",
+        "text": "Look up order A1002",
+        "input_truncated": null,
+        "images": 0,
+        "files": 0,
+        "earlier_messages": 0
+      },
+      "tools": {
+        "count": 1,
+        "failed": 0,
+        "names": [
+          "get_order_status"
+        ]
+      },
+      "answer": null,
+      "entry": "v1",
+      "caller": "3f9a0c2b7d41",
+      "playground_key": false
+    }
+  ]
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "No api run found with id 'run_x'.",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 8.7 Get the playground key
 
 `GET /playground/api-key` · requires `Authorization: Bearer`
 
@@ -790,7 +876,7 @@ curl -X GET "$BASE_URL/playground/api-key" \
 }
 ```
 
-### 8.7 List provider keys
+### 8.8 List provider keys
 
 `GET /providers` · requires `Authorization: Bearer`
 
@@ -825,7 +911,7 @@ curl -X GET "$BASE_URL/providers" \
 }
 ```
 
-### 8.8 Save a provider key
+### 8.9 Save a provider key
 
 `PUT /providers/{providerId}/key` · requires `Authorization: Bearer`
 
@@ -899,7 +985,7 @@ curl -X PUT "$BASE_URL/providers/openai/key" \
 }
 ```
 
-### 8.9 Remove a provider key
+### 8.10 Remove a provider key
 
 `DELETE /providers/{providerId}/key` · requires `Authorization: Bearer`
 
@@ -930,7 +1016,7 @@ curl -X DELETE "$BASE_URL/providers/openai/key" \
 }
 ```
 
-### 8.10 Get the login session
+### 8.11 Get the login session
 
 `GET /playground/session` · requires `Authorization: Bearer`
 
@@ -965,7 +1051,7 @@ curl -X GET "$BASE_URL/playground/session" \
 }
 ```
 
-### 8.11 Sign in to the playground
+### 8.12 Sign in to the playground
 
 `POST /playground/login` · requires `Authorization: Bearer`
 
@@ -1023,7 +1109,7 @@ curl -X POST "$BASE_URL/playground/login" \
 }
 ```
 
-### 8.12 Sign out of the playground
+### 8.13 Sign out of the playground
 
 `POST /playground/logout` · requires `Authorization: Bearer`
 
@@ -1046,7 +1132,7 @@ curl -X POST "$BASE_URL/playground/logout" \
 }
 ```
 
-### 8.13 Send message (streaming)
+### 8.14 Send message (streaming)
 
 `POST /chat` · requires `Authorization: Bearer`
 
@@ -1098,7 +1184,7 @@ event: message
 data: {"type":"message","content":"Hi, how are you?","metadata":{"latency_ms":1083,"ttft_ms":1004,"total_tokens":851,"model":"gpt-5.4-mini-2026-03-17"}}
 ```
 
-### 8.14 Send tool result
+### 8.15 Send tool result
 
 `POST /tools/result` · requires `Authorization: Bearer`
 
@@ -1178,7 +1264,7 @@ curl -X POST "$BASE_URL/tools/result" \
 }
 ```
 
-### 8.15 Thread history
+### 8.16 Thread history
 
 `GET /threads/{conversationId}/history` · requires `Authorization: Bearer`
 
@@ -1233,7 +1319,7 @@ In Postman this request saves `{{media_id}}`.
 }
 ```
 
-### 8.16 Stop answer
+### 8.17 Stop answer
 
 `POST /threads/{conversationId}/stop` · requires `Authorization: Bearer`
 
@@ -1274,7 +1360,7 @@ curl -X POST "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/stop" \
 }
 ```
 
-### 8.17 Get media
+### 8.18 Get media
 
 `GET /media/{mediaId}` · requires `Authorization: Bearer`
 
@@ -1310,7 +1396,7 @@ The file's bytes, with `Content-Type` `image/png` (or the type of the stored fil
 }
 ```
 
-### 8.18 Delete thread
+### 8.19 Delete thread
 
 `DELETE /threads/{conversationId}` · requires `Authorization: Bearer`
 
