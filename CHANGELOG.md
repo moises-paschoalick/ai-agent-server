@@ -7,6 +7,14 @@ where the technical detail and the test plan are.
 
 ## [Unreleased]
 
+### Added
+
+- The playground's menu shows the running version and when it was built, and warns when the frontend and the backend are on different versions; `GET /version` answers the backend's, with an API key.
+
+### Changed
+
+- `docker compose up` rebuilds the backend and frontend images every time, also without `--build`, so an updated checkout never runs on old images.
+
 ## [0.1.0] - 2026-12-22
 
 First release: an open-source agent server with an OpenAI Assistants-compatible API, a web playground,

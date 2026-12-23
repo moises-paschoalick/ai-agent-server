@@ -29,8 +29,10 @@ docker run -p 8080:8080 -e OPENAI_API_KEY=... -e FRONTEND_USER=admin -e FRONTEND
 **Separate images**, with Compose:
 
 ```bash
-docker compose up --build        # reads .env if present; frontend on :3000 (login admin / admin), backend on :8080
+docker compose up -d             # reads .env if present; frontend on :3000 (login admin / admin), backend on :8080
 ```
+
+Every `up` rebuilds the backend and frontend images (`pull_policy: build`), so after a `git pull` the containers never run the old code; with no change, the build comes from the cache in seconds.
 
 The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 25 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agent-server-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. Without `AGENT_API_KEY`, the backend generates the playground key in the `agent-server-playground-key` volume, which the frontend mounts read-only: the frontend never sees the backend's data nor the key of the Telegram tokens. With `--profile postgres`, a `postgres` service (pgvector image, `agent-server-pg` volume, no published port) starts too; set `AGENT_STORE=postgres` and `DATABASE_URL` to use it (see [Storage](configuration.md#storage)). `AGENT_PORT` and `FRONTEND_PORT` change the host ports.
 
@@ -42,6 +44,20 @@ Without Compose:
 docker build -t agent-server backend
 docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agent-server-data:/app/data agent-server
 ```
+
+### Which version is running
+
+- **Playground:** the menu in the top-left corner shows the version and when the frontend was built, in your time zone (`Agent Server v0.1.0`, `built 2026-12-22 15:40`). When the backend is on another version, the menu shows it too, highlighted: one of the two was not rebuilt.
+- **API:** `GET /version` answers the backend's version and build time (ISO 8601, UTC). It needs an API key, unlike `/health`:
+
+  ```bash
+  curl -H "Authorization: Bearer <key>" http://localhost:8080/version
+  # {"version":"0.1.0","built_at":"2026-12-22T18:40:00Z"}
+  ```
+
+- **Log:** the backend writes its version when it starts: `docker compose logs backend | grep "Starting AgentServer"`.
+
+The build time is the clock of the machine that built the image. The commit is not shown: the Docker builds do not get the `.git` folder.
 
 ### Integration with Node-RED
 
