@@ -57,7 +57,7 @@ Every backend variable from the [configuration guide](guide/configuration.md#gen
 | `PORT` | `8080` | public port (nginx); platforms such as Railway set it |
 | `BACKEND_PORT` | `8081` | internal port of the backend; change it only if it clashes with `PORT` |
 | `AGENT_API_KEYS` | (empty) | keys for **external clients** (SDK, n8n, Node-RED), comma-separated; random text of at least 24 characters (`openssl rand -hex 24`). The playground does not need one |
-| `AGENT_API_KEY` | generated at each start | key the playground's proxy uses; it is added to the accepted keys automatically and never leaves the container |
+| playground key | generated in memory at each start | key the playground's proxy uses; it is added to the accepted keys and marked as the playground's (`AGENT_PLAYGROUND_KEY`) automatically, is never written to `/data` and never leaves the container. `AGENT_API_KEY` from older setups is ignored with a warning |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | (empty) | login page of the playground. **Set both before exposing the container**: anyone who opens the playground can read, change and delete every assistant |
 | `AGENT_DATA_DIR` | `/data` | where `assistants.json`, `tools.json`, `channels.json` and the generated `secrets.key` are saved. Back up the whole directory: the key goes with the encrypted bot tokens |
 | `AGENT_SECRETS_KEY` | generated in `/data/secrets.key` with the first channel | key of the Telegram bot tokens. Set it (with the content of `secrets.key`) when `/data` does not persist, or to keep it out of the backups |
@@ -170,7 +170,7 @@ Then point `DATABASE_URL` at the schema with `currentSchema`:
 - **Without `currentSchema`** the server does not start: Flyway finds the company's tables in `public` and stops with `Found non-empty schema(s) "public" but no schema history table`, before creating anything.
 - **A schema that does not exist** also stops the start, with `permission denied for database`: Flyway tries to create it and the user may not.
 - **`agent_user` needs no rights on `public`** nor on any other schema.
-- **`AGENT_SECRETS_KEY`:** the data is in the database, but the key that encrypts the bot tokens, the flow connection secrets and the provider keys saved in the playground is a file in the container (`secrets.key`). Set it, so a new container still reads them. Set `AGENT_API_KEY` too when the playground runs as another service.
+- **`AGENT_SECRETS_KEY`:** the data is in the database, but the key that encrypts the bot tokens, the flow connection secrets and the provider keys saved in the playground is a file in the container (`secrets.key`). Set it, so a new container still reads them. When the playground runs as another service, it also needs a key of its own in `AGENT_API_KEYS` and `AGENT_PLAYGROUND_KEY` ([Two services](#two-services-the-api-alone-or-with-the-playground)).
 
 Tested with PostgreSQL 16: a company table `public.messages` stayed untouched while the 15 tables of Agent Server were created in `agent`.
 
@@ -187,6 +187,24 @@ Tested with PostgreSQL 16: a company table `public.messages` stayed untouched wh
 **With PostgreSQL:** add a PostgreSQL service and set `AGENT_STORE=postgres` and `DATABASE_URL=${{Postgres.DATABASE_URL}}` on the Agent Server service; then the volume is optional (only for the first import from `/data`). Without a volume, set `AGENT_SECRETS_KEY` (32 random bytes in base64, always the same) for Telegram channels: a key generated in the container is lost at each deploy, and every bot token would have to be typed again.
 
 Keep one replica (see below).
+
+### Two services: the API alone, or with the playground
+
+The backend image (`backend/Dockerfile`, root directory `backend`) accepts only `AGENT_API_KEYS`: `AGENT_PLAYGROUND_KEY_GENERATE` is `false` in it, so it never creates a key that no one asked for.
+
+**API only** (programs, no playground):
+
+- Backend: the provider key, `AGENT_API_KEYS` with one key per program, and the storage (`AGENT_STORE=postgres` and `DATABASE_URL`, or a volume at `/app/data`).
+- No `FRONTEND_USER` or `FRONTEND_PASSWORD`: there is no login page to protect.
+
+**API with the playground in another service** (`frontend/Dockerfile`, root directory `frontend`). Railway mounts a volume in one service only, so the frontend cannot read a key file of the backend: it gets the key by a variable.
+
+1. Create a key only for the playground (`openssl rand -hex 24`). Do not reuse a program's key: the two would mix in the audit trail, and revoking one would cut the other.
+2. Backend: add it to `AGENT_API_KEYS` (`AGENT_API_KEYS=<program key>,<playground key>`) and set `AGENT_PLAYGROUND_KEY=<playground key>`. On the backend this variable only marks which key of the list is the playground's, so its runs show under Channels › **Playground** and **Settings** can show the key; it adds no accepted key.
+3. Frontend: `AGENT_PLAYGROUND_KEY=<playground key>` and `BACKEND_URL` with the backend's private address (`http://<backend service>.railway.internal:8080`).
+4. Both: the same `FRONTEND_USER` and `FRONTEND_PASSWORD`, since the backend checks the login.
+
+**Moving an older deploy:** on the backend, add the old `AGENT_API_KEY` value to `AGENT_API_KEYS`, set it as `AGENT_PLAYGROUND_KEY` and remove `AGENT_API_KEY`; on the frontend, rename `AGENT_API_KEY` to `AGENT_PLAYGROUND_KEY`. Until then the playground gets 401, and both logs warn about the old name. Programs that call the API are not affected.
 
 ### Template (MVP)
 
@@ -226,7 +244,7 @@ Give the one instance more CPU and memory:
 
 ### Separating frontend and backend
 
-To put the playground on another host or domain, or to restart the backend without the playground, use the two images of [`docker-compose.yml`](../docker-compose.yml) (`backend/Dockerfile` and `frontend/Dockerfile`). The data is the same, so the switch only needs the same `/data` volume or the same `DATABASE_URL`.
+To put the playground on another host or domain, or to restart the backend without the playground, use the two images of [`docker-compose.yml`](../docker-compose.yml) (`backend/Dockerfile` and `frontend/Dockerfile`). The data is the same, so the switch only needs the same `/data` volume or the same `DATABASE_URL`, plus a key only for the playground in both services ([Two services](#two-services-the-api-alone-or-with-the-playground)).
 
 ### Horizontal: not supported yet
 

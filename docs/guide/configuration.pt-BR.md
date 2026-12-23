@@ -31,7 +31,7 @@ OPENROUTER_API_KEY=sk-or-...
 AGENT_API_KEYS=<pelo menos 24 caracteres aleatórios>
 ```
 
-O [`.env.example`](../../.env.example) lista todas as variáveis aceitas.
+O [`.env.example`](../../.env.example) traz só o que muda entre rodar local e em produção: as chaves dos provedores e, depois, `AGENT_API_KEYS`, o login do playground, o armazenamento, `AGENT_SECRETS_KEY` e o modelo padrão. As demais variáveis estão neste guia ([Configurações gerais](#configurações-gerais), [Outras configurações](#outras-configurações)) e funcionam do mesmo jeito no `.env`.
 
 ### Provedores
 
@@ -100,7 +100,7 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | `DATABASE_URL` | (vazio) | PostgreSQL para `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (como a Railway fornece) ou `jdbc:postgresql://...`; a senha nunca vai para o log |
 | `AGENT_AUDIT_RETENTION` | `90d` | eventos de auditoria mais antigos que isso são apagados uma vez por dia |
 | `AGENT_DATA_DIR` | `./data` | pasta de `tools.json`, `assistants.json` e `channels.json` e das chaves geradas `playground.key` e `secrets.key` (todos ignorados pelo git); com `postgres`, os arquivos JSON só são lidos na primeira importação. Um backup da pasta leva as chaves junto dos tokens cifrados |
-| `AGENT_SECRETS_KEY` | (vazio) | cifra os tokens dos bots do Telegram e os segredos das [conexões dos fluxos](tool-flows.pt-BR.md): 32 bytes em base64. Vazia = uma chave gerada com o primeiro [canal](telegram.pt-BR.md) em `secrets.key`, no diretório de dados |
+| `AGENT_SECRETS_KEY` | (vazio) | cifra os tokens dos bots do Telegram, os segredos das [conexões dos fluxos](tool-flows.pt-BR.md) e as chaves de provedor digitadas em **Settings** (veja [Chaves](#chaves)): 32 bytes em base64. Vazia = uma chave gerada com o primeiro [canal](telegram.pt-BR.md) em `secrets.key`, no diretório de dados |
 | `AGENT_CHANNELS_RETENTION` | `30d` | mensagens de canal encerradas há mais tempo que isso são apagadas uma vez por dia; as threads ficam |
 | `AGENT_FLOWS_ENABLED` | `true` | [fluxos de tools](tool-flows.pt-BR.md); `false` = `/flows` e `/flow-connections` respondem 404 e nenhum fluxo é oferecido ao modelo |
 | `AGENT_FLOWS_ALLOWED_HOSTS` | (vazio) | hosts que o nó HTTP de um fluxo pode chamar mesmo em endereços privados ou de loopback, separados por vírgula (nomes ou IPs exatos) |
@@ -116,6 +116,32 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | `AGENT_MODEL_SCORES` | `openrouter` | notas (inteligência, top semanal) e, quando o provedor não informa, o preço dos modelos servidos direto pela OpenAI, Anthropic, Gemini e xAI, a partir do mesmo modelo na lista pública da OpenRouter (sem chave); `off` = sem essa consulta |
 | `AGENT_RUN_EXPIRES` | `600s` | quanto tempo uma run do `/v1` pode esperar em `requires_action` antes de virar `expired` |
 | `AGENT_CHAT_SYSTEM_PROMPT` | (vazio) | prompt de sistema inicial do `/chat` (pode ser trocado com `PUT /system-prompt`) |
+
+### Outras configurações
+
+| Variável | Padrão | Para que serve |
+| --- | --- | --- |
+| `AGENT_LLM_DISCOVERY` | `true` | `GET /v1/models` também lista os modelos que cada provedor ativo publica; `false` = só os favoritos (`AGENT_<PROVEDOR>_MODELS`). Para um provedor só: `agent.llm.providers.<id>.discover=false` |
+| `AGENT_LLM_DISCOVERY_TTL` | `1h` | por quanto tempo a lista de modelos de um provedor é guardada |
+| `AGENT_LLM_DISCOVERY_FAILURE_TTL` | `1m` | quanto tempo uma listagem que falhou espera para ser tentada de novo |
+| `AGENT_LLM_DISCOVERY_TIMEOUT` | `5s` | espera máxima pela listagem de um provedor |
+| `AGENT_IMAGE_MODEL` | (vazio) | geração de imagens (tool `generate_image`), desligada quando vazia, por exemplo `openai:gpt-image-2`: cada imagem é uma chamada paga à OpenAI, com a chave da openai. Ligada, o `/chat` sem assistant pode gerar imagens, e um assistant do `/v1` só quando declara uma function chamada `generate_image` |
+| `AGENT_IMAGE_SIZE` | `1024x1024` | `1024x1024`, `1536x1024` ou `1024x1536` |
+| `AGENT_IMAGE_MAX_PER_MESSAGE` | `2` | imagens por mensagem do usuário |
+| `AGENT_IMAGE_TIMEOUT` | `120s` | espera máxima por uma imagem |
+| `AGENT_FLOWS_MAX_CONCURRENT` | `20` | execuções de [fluxos](tool-flows.pt-BR.md#limites) ao mesmo tempo; as seguintes esperam |
+| `AGENT_FLOWS_TIMEOUT` | `30s` | uma execução de fluxo |
+| `AGENT_FLOWS_MAX_STEPS` | `200` | nós executados numa execução |
+| `AGENT_FLOWS_MAX_MSG_BYTES` | `1MB` | mensagem passada entre os nós |
+| `AGENT_FLOWS_HTTP_MAX_BYTES` | `1MB` | resposta lida pelo nó HTTP |
+| `AGENT_FLOWS_HTTP_TIMEOUT` | `10s` | uma chamada do nó HTTP |
+| `AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT` | `5s` | um comando do nó Postgres |
+| `AGENT_FLOWS_POSTGRES_MAX_ROWS` | `1000` | linhas que o nó Postgres devolve |
+| `AGENT_TELEGRAM_API_URL` | `https://api.telegram.org` | endereço da Bot API, só para um servidor local da Bot API ou um falso em testes |
+| `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies cujo `X-Forwarded-For` vale quando a tela de login limita as senhas erradas (CIDR, separados por vírgula); acrescente o proxy reverso da empresa, senão todo visitante conta como esse proxy |
+| `AGENT_PLAYGROUND_KEY_FILE` | `playground.key` em `AGENT_DATA_DIR` | arquivo da [chave do playground](#chaves) gerada |
+| `BACKEND_URL` | `http://localhost:8080` | endereço do backend para o servidor de desenvolvimento do front (`npm run dev`) e a imagem dele; o `docker compose` define o seu |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `agent` | credenciais do serviço `postgres` do compose; troque fora do uso local |
 
 `LLM_API_KEY`, `AGENT_LLM_MODEL` e `AGENT_LLM_BASE_URL`, de configurações antigas, continuam funcionando. Variáveis de ambiente funcionam tanto quanto o `.env`. Nunca faça commit de chaves.
 
@@ -144,14 +170,28 @@ curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thre
 #   "latency_ms":2140,"prompt_tokens":812,"completion_tokens":64,"total_tokens":876,"outcome":"tool_call",...}]
 ```
 
+### Chaves
+
+| Chave | Quem usa | É gerada? | Quando definir |
+| --- | --- | --- | --- |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY` | o backend, para chamar o provedor | não; também pode ser digitada no playground (**Settings**), guardada cifrada com `AGENT_SECRETS_KEY` | ao menos uma, ou o playground pede |
+| `AGENT_API_KEYS` | os seus programas (`Authorization: Bearer`) e o playground quando roda num serviço separado | não | em produção, uma chave por programa; ao menos 24 caracteres (`openssl rand -hex 24`) |
+| chave do playground | o proxy do playground, que a acrescenta a toda chamada de `/api`; nunca chega ao navegador | sim: `playground.key` no diretório de dados, com `AGENT_PLAYGROUND_KEY_GENERATE` ligada | nunca, local ou no `docker compose`. Front e backend em serviços separados: uma chave só para o playground, em `AGENT_API_KEYS` e em `AGENT_PLAYGROUND_KEY` |
+| `AGENT_PLAYGROUND_KEY` | o front (servidor de desenvolvimento e imagem): a chave que ele envia. No backend, só marca qual das `AGENT_API_KEYS` é a do playground, para as runs dele aparecerem em Channels › **Playground** e o **Settings** mostrá-la; fora da lista, é ignorada com aviso | não | só com front e backend em serviços separados, com o mesmo valor nos dois e presente em `AGENT_API_KEYS` |
+| `AGENT_PLAYGROUND_KEY_GENERATE` | o backend | — | `true` (padrão) fora de container e no `docker compose`; `false` na imagem do backend e na imagem única, onde só valem as `AGENT_API_KEYS`. Defina `true` na imagem do backend com um front que lê o arquivo da chave de um volume em comum, como faz o compose |
+| `AGENT_SECRETS_KEY` | o backend: a chave de todos os segredos que ele guarda. Hoje, os tokens dos bots do Telegram, os segredos das [conexões dos fluxos](tool-flows.pt-BR.md) e as chaves de provedor digitadas em **Settings**; depois, os tokens de outros canais | sim: `secrets.key` no diretório de dados, com o primeiro segredo | quando o diretório de dados não persiste (por exemplo `AGENT_STORE=postgres` sem volume): copie o conteúdo de `secrets.key`. Com outra chave, todos os tokens e segredos precisam ser digitados de novo |
+| `FRONTEND_USER`, `FRONTEND_PASSWORD` | a tela de login do playground; o backend confere | o `docker compose` usa `admin`/`admin` | antes de expor o playground; mesmos valores no front e no backend quando são serviços separados. Vazias as duas, o login fica desligado |
+
+Nos exemplos de cliente (curl, a [coleção da API](../collection/README.md), [`examples/`](../../examples/README.pt-BR.md)), `API_KEY` é a chave que o programa envia: uma das `AGENT_API_KEYS`. O `AGENT_API_KEY` de instalações antigas deixou de ser lido: o backend e a imagem do front avisam no log, sem mostrar o valor.
+
 ### Autenticação
 
 Todas as rotas exigem `Authorization: Bearer <chave>`, com uma chave listada em `AGENT_API_KEYS` (separadas por vírgula e independentes das chaves dos provedores de LLM) ou a chave do playground. Só `GET /health` e o preflight de CORS (`OPTIONS`) são abertos.
 
-- **`AGENT_CORS_ALLOWED_ORIGINS`:** páginas de outras origens que podem chamar a API pelo navegador, como uma referência da API com console **Try it** (separadas por vírgula; aceita padrões: `https://voce.github.io,http://localhost:*`). Só a origem, sem caminho: `https://moises-paschoalick.github.io`, não `.../ai-agent-server/`. Vazia por padrão: aí o navegador recusa outras origens, e o playground (mesma origem) e os programas fora do navegador continuam funcionando. O `docker compose` e o `.env.example` já trazem a [documentação da API](https://moises-paschoalick.github.io/ai-agent-server/docs/) do projeto, para o **Try it** alcançar um servidor local; mude ou esvazie no `.env` e recrie o container (`docker compose up -d backend`). A chave continua indo em `Authorization`; o CORS só deixa o navegador enviá-la. Uma página da internet chamando `localhost` também pode precisar da permissão do navegador para acessar a rede local.
+- **`AGENT_CORS_ALLOWED_ORIGINS`:** páginas de outras origens que podem chamar a API pelo navegador, como uma referência da API com console **Try it** (separadas por vírgula; aceita padrões: `https://voce.github.io,http://localhost:*`). Só a origem, sem caminho: `https://moises-paschoalick.github.io`, não `.../ai-agent-server/`. Vazia por padrão: aí o navegador recusa outras origens, e o playground (mesma origem) e os programas fora do navegador continuam funcionando. O `docker compose` já traz por padrão a [documentação da API](https://moises-paschoalick.github.io/ai-agent-server/docs/) do projeto, para o **Try it** alcançar um servidor local; mude ou esvazie no `.env` e recrie o container (`docker compose up -d backend`). A chave continua indo em `Authorization`; o CORS só deixa o navegador enviá-la. Uma página da internet chamando `localhost` também pode precisar da permissão do navegador para acessar a rede local.
 
 - **`AGENT_API_KEYS`:** as chaves dos seus próprios programas. Qualquer texto aleatório de pelo menos 24 caracteres serve (o servidor não sobe com uma menor); `openssl rand -hex 24` é uma forma de criar uma.
-- **Chave do playground:** a que o proxy do playground envia. É `AGENT_API_KEY` ou, sem ela, uma chave que o backend gera uma vez em `playground.key`, no diretório de dados (`AGENT_PLAYGROUND_KEY_FILE` muda o arquivo), e o proxy lê. O servidor de desenvolvimento só a lê para um backend na mesma máquina, em `backend/data/` (uma IDE que roda o backend a partir da raiz do repositório grava em `data/`: defina `AGENT_PLAYGROUND_KEY_FILE` para os dois, ou `AGENT_API_KEY`). Front e backend em serviços separados, sem disco em comum, precisam de `AGENT_API_KEY` com o mesmo valor nos dois. O playground mostra a chave em **Configuration → API key**, para copiar no curl, em scripts ou na documentação da API: `GET /playground/api-key` só a devolve para quem já a envia, que é o caso do proxy, e responde 404 para uma chave de `AGENT_API_KEYS`. Quem abre o playground já usa a API por ele; proteja um playground público com `FRONTEND_USER` e `FRONTEND_PASSWORD`.
+- **Chave do playground:** a que o proxy do playground envia. Com `AGENT_PLAYGROUND_KEY_GENERATE` ligada (local e no `docker compose`), o backend a gera uma vez em `playground.key`, no diretório de dados (`AGENT_PLAYGROUND_KEY_FILE` muda o arquivo), e o proxy a lê. O servidor de desenvolvimento só a lê para um backend na mesma máquina, em `backend/data/` (uma IDE que roda o backend a partir da raiz do repositório grava em `data/`: defina `AGENT_PLAYGROUND_KEY_FILE` para os dois). Front e backend em serviços separados, sem disco em comum, usam uma chave só para o playground: em `AGENT_API_KEYS` e em `AGENT_PLAYGROUND_KEY` nos dois (veja [Chaves](#chaves)). O playground mostra a chave em **Configuration → API key**, para copiar no curl, em scripts ou na documentação da API: `GET /playground/api-key` só a devolve para quem já a envia, que é o caso do proxy, e responde 404 para outra chave de `AGENT_API_KEYS`. Quem abre o playground já usa a API por ele; proteja um playground público com `FRONTEND_USER` e `FRONTEND_PASSWORD`.
 
 ```bash
 export KEY=<uma chave de AGENT_API_KEYS>   # usada nos exemplos com curl
@@ -159,4 +199,4 @@ curl -s http://localhost:8080/health                                   # aberta:
 curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/tools    # protegida
 ```
 
-Sem uma chave válida, a resposta é 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (em `/v1/`, também com `type` e `param`); uma chave errada aparece mascarada (`sk-lo***xyz`). Com `AGENT_API_KEYS` vazia, só a chave do playground é aceita; sem nenhuma chave (nem variável, nem arquivo que possa ser gravado), o servidor sobe mesmo assim, registra um aviso no log e responde 401 em todas as rotas protegidas. A API não guarda estado: não há sessão, cookie nem token CSRF.
+Sem uma chave válida, a resposta é 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (em `/v1/`, também com `type` e `param`); uma chave errada aparece mascarada (`sk-lo***xyz`). Com `AGENT_API_KEYS` vazia, só a chave do playground gerada é aceita; sem nenhuma chave (geração desligada, ou um arquivo que não pode ser gravado), o servidor sobe mesmo assim, registra um aviso no log e responde 401 em todas as rotas protegidas. A API não guarda estado: não há sessão, cookie nem token CSRF.

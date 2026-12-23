@@ -42,7 +42,7 @@ All in `docs/collection/`:
 | `api-reference.md` | this file | reading, docs sites, onboarding |
 | `generate.py` | the single source of the four files above | editing |
 
-Never put a real API key in any of these files: requests use `{{apiKey}}` (Postman) or `$AGENT_API_KEY` (shell).
+Never put a real API key in any of these files: requests use `{{apiKey}}` (Postman) or `$API_KEY` (shell).
 
 ## 2. Postman
 
@@ -158,7 +158,7 @@ In the `curl` examples below, set:
 
 ```bash
 export BASE_URL=https://your-app.up.railway.app
-export AGENT_API_KEY=...        # one of the server's AGENT_API_KEYS
+export API_KEY=...        # one of the server's AGENT_API_KEYS
 export NODE_RED_URL=http://localhost:1880   # only for the Node-RED flows
 ```
 
@@ -356,7 +356,7 @@ The version of the backend and when it was built (ISO 8601, UTC). Needs the API 
 
 ```bash
 curl -X GET "$BASE_URL/version" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -386,7 +386,7 @@ Asks the model for a joke on random terms: a quick end-to-end check of the provi
 
 ```bash
 curl -X GET "$BASE_URL/ai/joke" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -427,7 +427,7 @@ Same as the GET, choosing the terms. Both fields are optional (up to 100 charact
 
 ```bash
 curl -X POST "$BASE_URL/ai/joke" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "adjective": "short",
@@ -490,7 +490,7 @@ Creates an empty conversation. A thread belongs to no assistant: each `/chat` me
 
 ```bash
 curl -X POST "$BASE_URL/threads" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 In Postman this request saves `{{conversation_id}}`.
@@ -515,7 +515,7 @@ Ids of every conversation (also the ones created through `/v1`).
 
 ```bash
 curl -X GET "$BASE_URL/threads" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -539,7 +539,7 @@ Conversations with title (start of the first user message), assistant, message c
 
 ```bash
 curl -X GET "$BASE_URL/threads/summaries" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -585,7 +585,7 @@ Sends the user's message and answers with the model's reply, or with a client to
 
 ```bash
 curl -X POST "$BASE_URL/chat" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "conversation_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
@@ -717,7 +717,7 @@ The runs of the playground (`POST /chat` with the playground key), newest first:
 
 ```bash
 curl -X GET "$BASE_URL/playground/messages?limit=50" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -797,7 +797,7 @@ The runs that came from programs, newest first: every `/v1` run, whatever the ke
 
 ```bash
 curl -X GET "$BASE_URL/api-runs?limit=50" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -877,7 +877,7 @@ What the program did around one run of `GET /api-runs`, oldest first: its calls 
 
 ```bash
 curl -X GET "$BASE_URL/api-runs/run_Po2cKgF1BotHLiThX1gkBi1w/calls" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -962,7 +962,7 @@ The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) a
 
 ```bash
 curl -X GET "$BASE_URL/api-runs/run_Po2cKgF1BotHLiThX1gkBi1w/timeline" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1072,7 +1072,7 @@ The key the playground's proxy adds to its calls, shown in the playground under 
 
 ```bash
 curl -X GET "$BASE_URL/playground/api-key" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1106,7 +1106,7 @@ The declared LLM providers and where each key comes from: `env` (an environment 
 
 ```bash
 curl -X GET "$BASE_URL/providers" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1153,7 +1153,7 @@ Saves the key of a provider, encrypted with the secrets key; it takes effect wit
 
 ```bash
 curl -X PUT "$BASE_URL/providers/openai/key" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "api_key": "sk-proj-..."
@@ -1221,7 +1221,7 @@ Removes the key saved for a provider; it stops being used at once.
 
 ```bash
 curl -X DELETE "$BASE_URL/providers/openai/key" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1246,7 +1246,7 @@ Whether the playground's login page is on (`FRONTEND_USER` and `FRONTEND_PASSWOR
 
 ```bash
 curl -X GET "$BASE_URL/playground/session" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1288,7 +1288,7 @@ Checks `FRONTEND_USER` and `FRONTEND_PASSWORD` and sets the `agent_session` cook
 
 ```bash
 curl -X POST "$BASE_URL/playground/login" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "username": "admin",
@@ -1339,7 +1339,7 @@ Clears the `agent_session` cookie in this browser.
 
 ```bash
 curl -X POST "$BASE_URL/playground/logout" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1377,7 +1377,7 @@ Same as above with `"stream": true`: the answer is `text/event-stream`. Each `de
 
 ```bash
 curl -N -X POST "$BASE_URL/chat" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "conversation_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
@@ -1424,7 +1424,7 @@ Sends the result of the client tool call returned by `/chat` and continues the a
 
 ```bash
 curl -X POST "$BASE_URL/tools/result" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "conversation_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
@@ -1500,7 +1500,7 @@ Visible messages of the conversation (user and assistant text), oldest first. `i
 
 ```bash
 curl -X GET "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/history" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 In Postman this request saves `{{media_id}}`.
@@ -1555,7 +1555,7 @@ Stops the answer being given to a `/chat` or `/tools/result` of the conversation
 
 ```bash
 curl -X POST "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/stop" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1596,7 +1596,7 @@ Bytes of a media file of a thread (an image, audio or PDF of a message), with it
 
 ```bash
 curl -X GET "$BASE_URL/media/med_4fGh7KlPq2RtVwXy9ZaBc3De" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1632,7 +1632,7 @@ Deletes the conversation and its messages.
 
 ```bash
 curl -X DELETE "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1670,7 +1670,7 @@ Models configured on the server: default model, aliases and `AGENT_<PROVIDER>_MO
 
 ```bash
 curl -X GET "$BASE_URL/models" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1694,7 +1694,7 @@ Curated transcription and speech models, recommended first, for the model fields
 
 ```bash
 curl -X GET "$BASE_URL/models/audio" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1730,7 +1730,7 @@ Model used by `/chat` without an assistant.
 
 ```bash
 curl -X GET "$BASE_URL/model" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1761,7 +1761,7 @@ Changes the model used by `/chat` without an assistant.
 
 ```bash
 curl -X PUT "$BASE_URL/model" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "model": "openai:gpt-5.4-mini"
@@ -1788,7 +1788,7 @@ System prompt used by `/chat` without an assistant (empty = none).
 
 ```bash
 curl -X GET "$BASE_URL/system-prompt" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1819,7 +1819,7 @@ Changes the system prompt used by `/chat` without an assistant.
 
 ```bash
 curl -X PUT "$BASE_URL/system-prompt" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "system_prompt": "You are a helpful assistant. Answer in Portuguese."
@@ -1854,7 +1854,7 @@ Every tool, dynamic and system.
 
 ```bash
 curl -X GET "$BASE_URL/tools" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1925,7 +1925,7 @@ One tool by name.
 
 ```bash
 curl -X GET "$BASE_URL/tools/get_weather" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1991,7 +1991,7 @@ Creates a dynamic tool. The name must be unique (`409` otherwise) and `parameter
 
 ```bash
 curl -X POST "$BASE_URL/tools" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "name": "get_loyalty_points",
@@ -2078,7 +2078,7 @@ Asks the model to draft a tool (name, description and JSON Schema) from a descri
 
 ```bash
 curl -X POST "$BASE_URL/tools/generate" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "description": "Returns the loyalty points balance of a customer by CPF"
@@ -2137,7 +2137,7 @@ Asks the model for the instructions and tools of a new assistant, from its name 
 
 ```bash
 curl -X POST "$BASE_URL/assistants/generate" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "name": "Store attendant",
@@ -2222,7 +2222,7 @@ Replaces description, parameters and strict of a dynamic tool. System tools and 
 
 ```bash
 curl -X PUT "$BASE_URL/tools/get_loyalty_points" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "description": "Returns the loyalty points balance of a customer by CPF",
@@ -2305,7 +2305,7 @@ Deletes a dynamic tool. System tools and flow tools cannot be deleted here (unpu
 
 ```bash
 curl -X DELETE "$BASE_URL/tools/get_loyalty_points" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -2379,7 +2379,7 @@ Checks the token with Telegram and creates the channel, inactive. One bot belong
 
 ```bash
 curl -X POST "$BASE_URL/channels" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "name": "Support",
@@ -2460,7 +2460,7 @@ Every channel, in creation order.
 
 ```bash
 curl -X GET "$BASE_URL/channels" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -2519,7 +2519,7 @@ One channel, with the state of its connection.
 
 ```bash
 curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -2607,7 +2607,7 @@ Changes only the fields sent. The token can only be changed while the channel is
 
 ```bash
 curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "failure_text": "Sorry, I could not answer now. Please try again."
@@ -2696,7 +2696,7 @@ Starts receiving messages. A bot with a webhook (another integration) is refused
 
 ```bash
 curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/activate" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "replace_webhook": false
@@ -2786,7 +2786,7 @@ Who wrote to the channel, the latest first, with the thread of each one.
 
 ```bash
 curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts?limit=20" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -2843,7 +2843,7 @@ Sets the thread of the contact's next messages; null starts a new one. The conta
 
 ```bash
 curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts/987654321" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "thread_id": null
@@ -2907,7 +2907,7 @@ Messages received, newest first, with the state of each step. Finished messages 
 
 ```bash
 curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages?limit=20" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -2987,7 +2987,7 @@ Cancels a message waiting or with an active run. The contact gets the failure te
 
 ```bash
 curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8PqLs5TzXv3KbRm9YcD7F/cancel" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -3059,7 +3059,7 @@ Repeats only what failed: the delivery, when the run completed; otherwise a new 
 
 ```bash
 curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8PqLs5TzXv3KbRm9YcD7F/retry" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -3130,7 +3130,7 @@ Stops receiving. Messages already received are still answered.
 
 ```bash
 curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/deactivate" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -3198,7 +3198,7 @@ Deletes the channel, its contacts and messages. The threads are kept.
 
 ```bash
 curl -X DELETE "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -3263,7 +3263,7 @@ Creates a draft. The whole graph is checked: node configs, wires to existing out
 
 ```bash
 curl -X POST "$BASE_URL/flows" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "name": "Order lookup",
@@ -3434,7 +3434,7 @@ Every flow, without nodes and edges.
 
 ```bash
 curl -X GET "$BASE_URL/flows" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -3513,7 +3513,7 @@ One flow with its draft graph.
 
 ```bash
 curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -3652,7 +3652,7 @@ Replaces the draft. The published version keeps running until the next publish.
 
 ```bash
 curl -X PUT "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "name": "Order lookup",
@@ -3844,7 +3844,7 @@ Runs the draft with these arguments and returns the execution with every step. K
 
 ```bash
 curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/test" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "arguments": {
@@ -3946,7 +3946,7 @@ Freezes the draft as the next version. Needs a Tool output reachable from the tr
 
 ```bash
 curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/publish" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -4087,7 +4087,7 @@ Executions of the flow, newest first, without steps: tests of the draft and call
 
 ```bash
 curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/executions?limit=50" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -4156,7 +4156,7 @@ One execution with its steps: the input and output of each node, cut at 64 KB, w
 
 ```bash
 curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/executions/fexec_rj1ZDSUVnTlOlVjBcqMOYn6i" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -4250,7 +4250,7 @@ Takes the flow out of the catalog. Its versions are kept, and a function declare
 
 ```bash
 curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/unpublish" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -4373,7 +4373,7 @@ Deletes the flow, published or not, with its executions. A function declared wit
 
 ```bash
 curl -X DELETE "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -4440,7 +4440,7 @@ Creates an `http` or `postgres` connection. Names are unique.
 
 ```bash
 curl -X POST "$BASE_URL/flow-connections" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "name": "Shop API",
@@ -4518,7 +4518,7 @@ Every connection, without secrets.
 
 ```bash
 curl -X GET "$BASE_URL/flow-connections" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -4590,7 +4590,7 @@ One connection, without its secret.
 
 ```bash
 curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -4670,7 +4670,7 @@ Replaces the connection. Without `secret` (or `password`), the current one is ke
 
 ```bash
 curl -X PUT "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "name": "Shop API",
@@ -4742,7 +4742,7 @@ HTTP: a `GET` on `path`, with the same address checks as the node. Postgres: `se
 
 ```bash
 curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/test" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "path": "/health"
@@ -4788,7 +4788,7 @@ Deletes a connection no flow uses, in the draft or in any version.
 
 ```bash
 curl -X DELETE "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -4845,7 +4845,7 @@ The schemas the connection's user can use, without `pg_catalog`, `information_sc
 
 ```bash
 curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -4908,7 +4908,7 @@ Tables, views and materialized views of the schema that the user can read.
 
 ```bash
 curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -4970,7 +4970,7 @@ Columns in table order, foreign keys and indexes.
 
 ```bash
 curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables/orders" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -5075,7 +5075,7 @@ A page of rows, ordered by `order_by` or the primary key, with simple filters. F
 
 ```bash
 curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables/orders/rows" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "limit": 50,
@@ -5173,7 +5173,7 @@ The exact number of rows, with the same filters as the rows. Slow on a big table
 
 ```bash
 curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables/orders/count" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "filters": [
@@ -5232,7 +5232,7 @@ One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW, cut at
 
 ```bash
 curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/query" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "sql": "select o.id, c.name from orders o join customers c on c.id = o.customer_id order by o.id desc limit 10"
@@ -5298,7 +5298,7 @@ Audit events with optional filters. Events never carry message text, tool argume
 
 ```bash
 curl -X GET "$BASE_URL/audit/events?limit=50" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -5389,7 +5389,7 @@ What the model calls cost (FinOps for AI): totals of a period and the same sums 
 
 ```bash
 curl -X GET "$BASE_URL/usage/costs" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -5480,7 +5480,7 @@ Favorites first (default model, aliases, declared models; `favorite: true`), the
 
 ```bash
 curl -X GET "$BASE_URL/v1/models" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -5617,7 +5617,7 @@ Creates an assistant. `model` is required; only `function` tools are kept. A `fu
 
 ```bash
 curl -X POST "$BASE_URL/v1/assistants" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "name": "Weather helper",
@@ -5749,7 +5749,7 @@ Assistants, newest first by default, with cursor pagination.
 
 ```bash
 curl -X GET "$BASE_URL/v1/assistants?limit=20&order=desc" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -5830,7 +5830,7 @@ One assistant.
 
 ```bash
 curl -X GET "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -5937,7 +5937,7 @@ Changes only the fields sent (OpenAI uses POST for updates). A `function` named 
 
 ```bash
 curl -X POST "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "instructions": "Use get_weather when asked about the weather. Answer in Portuguese."
@@ -6027,7 +6027,7 @@ Deletes the assistant.
 
 ```bash
 curl -X DELETE "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -6079,7 +6079,7 @@ Creates a thread, optionally with initial messages and metadata.
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "metadata": {
@@ -6141,7 +6141,7 @@ One thread.
 
 ```bash
 curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -6195,7 +6195,7 @@ Replaces the metadata (other fields are ignored).
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "metadata": {
@@ -6251,7 +6251,7 @@ Deletes the thread, its messages and runs.
 
 ```bash
 curl -X DELETE "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -6307,7 +6307,7 @@ Adds a message to the thread. `content` is a string or a list of parts: text, an
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "role": "user",
@@ -6400,7 +6400,7 @@ Messages of the thread, newest first by default.
 
 ```bash
 curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages?limit=20&order=desc" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 In Postman this request saves `{{message_id}}`.
@@ -6485,7 +6485,7 @@ One message.
 
 ```bash
 curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages/msg_5izGudaDxQEqVUiHeEYHMLqi" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -6583,7 +6583,7 @@ Starts a run on the thread. Answers right away with `status: queued`.
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs"
@@ -6728,7 +6728,7 @@ Creates a thread (messages, metadata) and starts a run in one call. Nothing is c
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/runs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
@@ -6851,7 +6851,7 @@ Runs of the thread, newest first by default.
 
 ```bash
 curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs?limit=20&order=desc" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -6951,7 +6951,7 @@ Current state of the run. In `requires_action`, `required_action.submit_tool_out
 
 ```bash
 curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 In Postman, the test script polls the run every 2 s (up to ~40 s) until it leaves `queued`/`in_progress`, then saves `tool_call_id` and `run_status`.
@@ -7148,7 +7148,7 @@ Answers the tool calls of a run in `requires_action`: one output per call, match
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/submit_tool_outputs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "tool_outputs": [
@@ -7269,7 +7269,7 @@ What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (n
 
 ```bash
 curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/steps?limit=20&order=desc" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -7357,7 +7357,7 @@ Cancels a run that has not finished.
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/cancel" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**

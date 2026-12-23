@@ -1904,7 +1904,7 @@ def md_curl(ep):
     stream = isinstance(body, dict) and body.get("stream") is True
     lines = [f"curl {'-N ' if stream else ''}-X {ep['method']} \"{url}\""]
     if ep.get("auth") is not False:
-        lines.append('-H "Authorization: Bearer $AGENT_API_KEY"')
+        lines.append('-H "Authorization: Bearer $API_KEY"')
     if body is not None:
         lines.append('-H "Content-Type: application/json"')
         lines.append("-d '" + json.dumps(openapi_value(body), indent=2, ensure_ascii=False).replace("'", "'\\''") + "'")
@@ -1986,7 +1986,7 @@ def build_markdown():
             "| `agent-server.postman_environment.json` | environment template: `baseUrl`, `apiKey` (empty), `nodeRedUrl` | Postman |",
             "| `api-reference.md` | this file | reading, docs sites, onboarding |",
             "| `generate.py` | the single source of the four files above | editing |",
-            "", "Never put a real API key in any of these files: requests use `{{apiKey}}` (Postman) or `$AGENT_API_KEY` (shell).",
+            "", "Never put a real API key in any of these files: requests use `{{apiKey}}` (Postman) or `$API_KEY` (shell).",
             "", "## 2. Postman", "", "### 2.1 Import", "",
             "1. **File → Import** and drop `agent-server.postman_collection.json` and `agent-server.postman_environment.json`.",
             "2. Select the **Agent Server** environment (top right).",
@@ -2044,7 +2044,7 @@ def build_markdown():
             "", "## 5. Overview of the API", "",
             "Base URLs:", "", f"- Production: `{PROD_URL}`", f"- Local: `{LOCAL_URL}`", "",
             "In the `curl` examples below, set:", "",
-            "```bash", f"export BASE_URL={PROD_URL}", "export AGENT_API_KEY=...        # one of the server's AGENT_API_KEYS",
+            "```bash", f"export BASE_URL={PROD_URL}", "export API_KEY=...        # one of the server's AGENT_API_KEYS",
             f"export NODE_RED_URL={NODE_RED_URL}   # only for the Node-RED flows", "```", ""]
     out += [line.replace("## ", "### 5.x ", 1) if line.startswith("## ") else line for line in INTRO.rstrip().split("\n")]
     out += ["", "## 6. Endpoints at a glance", "", "| API | Group | Method | Path | Name |", "| --- | --- | --- | --- | --- |"]

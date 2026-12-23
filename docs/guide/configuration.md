@@ -31,7 +31,7 @@ OPENROUTER_API_KEY=sk-or-...
 AGENT_API_KEYS=<at least 24 random characters>
 ```
 
-[`.env.example`](../../.env.example) lists every supported variable.
+[`.env.example`](../../.env.example) lists only what changes between a local run and production: the provider keys, then `AGENT_API_KEYS`, the playground login, the storage, `AGENT_SECRETS_KEY` and the default model. Every other variable is in this guide ([General settings](#general-settings), [Other settings](#other-settings)) and works the same in `.env`.
 
 ### Providers
 
@@ -100,7 +100,7 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | `DATABASE_URL` | (empty) | PostgreSQL for `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (as Railway gives it) or `jdbc:postgresql://...`; the password is never logged |
 | `AGENT_AUDIT_RETENTION` | `90d` | audit events older than this are deleted once a day |
 | `AGENT_DATA_DIR` | `./data` | directory of `tools.json`, `assistants.json` and `channels.json`, and of the generated keys `playground.key` and `secrets.key` (all git-ignored); with `postgres`, the JSON files are only read for the first import. A backup of the directory takes the keys with the encrypted tokens |
-| `AGENT_SECRETS_KEY` | (empty) | encrypts the Telegram bot tokens and the [flow connection](tool-flows.md) secrets: 32 bytes in base64. Empty = a key generated with the first [channel](telegram.md) in `secrets.key`, in the data directory |
+| `AGENT_SECRETS_KEY` | (empty) | encrypts the Telegram bot tokens, the [flow connection](tool-flows.md) secrets and the provider keys typed in **Settings** (see [Keys](#keys)): 32 bytes in base64. Empty = a key generated with the first [channel](telegram.md) in `secrets.key`, in the data directory |
 | `AGENT_CHANNELS_RETENTION` | `30d` | channel messages finished longer ago than this are deleted once a day; the threads stay |
 | `AGENT_FLOWS_ENABLED` | `true` | [tool flows](tool-flows.md); `false` = `/flows` and `/flow-connections` answer 404 and no flow is offered to the model |
 | `AGENT_FLOWS_ALLOWED_HOSTS` | (empty) | hosts the HTTP node of a flow may call even on private or loopback addresses, comma-separated (exact names or IPs) |
@@ -116,6 +116,32 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | `AGENT_MODEL_SCORES` | `openrouter` | scores (intelligence, weekly top) and, when the provider gives none, the price of the models served directly by OpenAI, Anthropic, Gemini and xAI, from the same model on OpenRouter's public model list (no key); `off` = no such call |
 | `AGENT_RUN_EXPIRES` | `600s` | how long a `/v1` run may wait in `requires_action` before it becomes `expired` |
 | `AGENT_CHAT_SYSTEM_PROMPT` | (empty) | initial system prompt of `/chat` (changeable with `PUT /system-prompt`) |
+
+### Other settings
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `AGENT_LLM_DISCOVERY` | `true` | `GET /v1/models` also lists the models each active provider publishes; `false` = only the favorites (`AGENT_<PROVIDER>_MODELS`). For one provider only: `agent.llm.providers.<id>.discover=false` |
+| `AGENT_LLM_DISCOVERY_TTL` | `1h` | how long a provider's model list is kept |
+| `AGENT_LLM_DISCOVERY_FAILURE_TTL` | `1m` | how long a failed listing waits before it is tried again |
+| `AGENT_LLM_DISCOVERY_TIMEOUT` | `5s` | longest wait for one provider's listing |
+| `AGENT_IMAGE_MODEL` | (empty) | image generation (`generate_image` tool), off when empty, e.g. `openai:gpt-image-2`: each image is a paid call to OpenAI with the openai key. On, `/chat` without an assistant can generate images, and a `/v1` assistant only when it declares a function named `generate_image` |
+| `AGENT_IMAGE_SIZE` | `1024x1024` | `1024x1024`, `1536x1024` or `1024x1536` |
+| `AGENT_IMAGE_MAX_PER_MESSAGE` | `2` | images per user message |
+| `AGENT_IMAGE_TIMEOUT` | `120s` | longest wait for one image |
+| `AGENT_FLOWS_MAX_CONCURRENT` | `20` | [flow](tool-flows.md#limits) executions at once; the next ones wait |
+| `AGENT_FLOWS_TIMEOUT` | `30s` | one flow execution |
+| `AGENT_FLOWS_MAX_STEPS` | `200` | nodes run in one execution |
+| `AGENT_FLOWS_MAX_MSG_BYTES` | `1MB` | message passed between nodes |
+| `AGENT_FLOWS_HTTP_MAX_BYTES` | `1MB` | response read by the HTTP node |
+| `AGENT_FLOWS_HTTP_TIMEOUT` | `10s` | one call of the HTTP node |
+| `AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT` | `5s` | one statement of the Postgres node |
+| `AGENT_FLOWS_POSTGRES_MAX_ROWS` | `1000` | rows the Postgres node returns |
+| `AGENT_TELEGRAM_API_URL` | `https://api.telegram.org` | Bot API address, only for a local Bot API server or a fake one in tests |
+| `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies whose `X-Forwarded-For` is believed when the login page limits wrong passwords (CIDR, comma-separated); add your company's reverse proxy, or every visitor counts as that proxy |
+| `AGENT_PLAYGROUND_KEY_FILE` | `playground.key` in `AGENT_DATA_DIR` | file of the generated [playground key](#keys) |
+| `BACKEND_URL` | `http://localhost:8080` | backend address for the frontend's dev server (`npm run dev`) and its image; `docker compose` sets its own |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `agent` | credentials of the compose `postgres` service; change them outside local use |
 
 `LLM_API_KEY`, `AGENT_LLM_MODEL` and `AGENT_LLM_BASE_URL` from older setups still work. Environment variables work as well as `.env`. Never commit keys.
 
@@ -144,14 +170,28 @@ curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thre
 #   "latency_ms":2140,"prompt_tokens":812,"completion_tokens":64,"total_tokens":876,"outcome":"tool_call",...}]
 ```
 
+### Keys
+
+| Key | Who uses it | Generated? | When to set it |
+| --- | --- | --- | --- |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `XAI_API_KEY` | the backend, to call the provider | no; can also be typed in the playground (**Settings**), kept encrypted with `AGENT_SECRETS_KEY` | at least one, or the playground asks for it |
+| `AGENT_API_KEYS` | your programs (`Authorization: Bearer`), and the playground when it runs as a separate service | no | in production, one key per program; at least 24 characters (`openssl rand -hex 24`) |
+| playground key | the playground's proxy, added to every `/api` call; never reaches the browser | yes: `playground.key` in the data directory, when `AGENT_PLAYGROUND_KEY_GENERATE` is on | never locally or with `docker compose`. Front and backend as separate services: a key only for the playground, in `AGENT_API_KEYS` and in `AGENT_PLAYGROUND_KEY` |
+| `AGENT_PLAYGROUND_KEY` | the frontend (dev server and image): the key it sends. On the backend it only marks which of `AGENT_API_KEYS` is the playground's, so its runs show under Channels › **Playground** and **Settings** can show it; outside the list it is ignored with a warning | no | only with front and backend as separate services, same value on both, and in `AGENT_API_KEYS` |
+| `AGENT_PLAYGROUND_KEY_GENERATE` | the backend | — | `true` (default) when run outside a container and in `docker compose`; `false` in the backend image and the single image, where only `AGENT_API_KEYS` are accepted. Set `true` for the backend image with a frontend that reads the key file from a shared volume, as the compose does |
+| `AGENT_SECRETS_KEY` | the backend: the key of every secret it keeps. Today the Telegram bot tokens, the [flow connection](tool-flows.md) secrets and the provider keys typed in **Settings**; later the tokens of other channels | yes: `secrets.key` in the data directory, with the first secret | when the data directory does not persist (e.g. `AGENT_STORE=postgres` without a volume): copy the content of `secrets.key`. With another key, every token and secret must be typed again |
+| `FRONTEND_USER`, `FRONTEND_PASSWORD` | the playground's login page; the backend checks them | `docker compose` uses `admin`/`admin` | before exposing the playground; same values on front and backend when they are separate services. Empty both to turn the login off |
+
+In client examples (curl, the [API collection](../collection/README.md), [`examples/`](../../examples/README.md)), `API_KEY` is the key the program sends: one of `AGENT_API_KEYS`. `AGENT_API_KEY` from older setups is no longer read: the backend and the frontend image log a warning, without the value.
+
 ### Authentication
 
 Every route requires `Authorization: Bearer <key>`, with a key listed in `AGENT_API_KEYS` (comma-separated; independent from the LLM provider keys) or the playground key. Only `GET /health` and CORS preflight (`OPTIONS`) are open.
 
-- **`AGENT_CORS_ALLOWED_ORIGINS`:** web pages on other origins that may call the API from the browser, such as an API reference with a **Try it** console (comma-separated; patterns work: `https://you.github.io,http://localhost:*`). Only the origin, without a path: `https://moises-paschoalick.github.io`, not `.../ai-agent-server/`. Empty by default: then browsers on other origins are refused, while the playground (same origin) and programs outside a browser work as before. `docker compose` and `.env.example` set it to the project's [API docs](https://moises-paschoalick.github.io/ai-agent-server/docs/), so **Try it** reaches a local server; change or empty it in `.env`, then recreate the container (`docker compose up -d backend`). The key still goes in `Authorization`; CORS only lets the browser send it. A page on the internet calling `localhost` may also need the browser's permission to reach the local network.
+- **`AGENT_CORS_ALLOWED_ORIGINS`:** web pages on other origins that may call the API from the browser, such as an API reference with a **Try it** console (comma-separated; patterns work: `https://you.github.io,http://localhost:*`). Only the origin, without a path: `https://moises-paschoalick.github.io`, not `.../ai-agent-server/`. Empty by default: then browsers on other origins are refused, while the playground (same origin) and programs outside a browser work as before. `docker compose` sets it by default to the project's [API docs](https://moises-paschoalick.github.io/ai-agent-server/docs/), so **Try it** reaches a local server; change or empty it in `.env`, then recreate the container (`docker compose up -d backend`). The key still goes in `Authorization`; CORS only lets the browser send it. A page on the internet calling `localhost` may also need the browser's permission to reach the local network.
 
 - **`AGENT_API_KEYS`:** the keys of your own programs. Any random text of at least 24 characters works (the server refuses to start with a shorter one); `openssl rand -hex 24` is one way to make one.
-- **Playground key:** the one the playground's proxy sends. It is `AGENT_API_KEY` or, without it, a key the backend generates once in `playground.key`, in the data directory (`AGENT_PLAYGROUND_KEY_FILE` changes the file), and the proxy reads. The dev server reads it only for a backend on the same machine, in `backend/data/` (an IDE that runs the backend from the repository root writes to `data/` instead: set `AGENT_PLAYGROUND_KEY_FILE` for both, or `AGENT_API_KEY`). Front and backend in separate services, without a shared disk, need `AGENT_API_KEY` with the same value on both. The playground shows it under **Configuration → API key**, to be copied into curl, scripts or the API docs: `GET /playground/api-key` answers it only to a request that carries it, which is what the proxy does, and 404 to a key of `AGENT_API_KEYS`. Whoever can open the playground can already use the API through it; protect a public one with `FRONTEND_USER` and `FRONTEND_PASSWORD`.
+- **Playground key:** the one the playground's proxy sends. With `AGENT_PLAYGROUND_KEY_GENERATE` on (locally and in `docker compose`), the backend generates it once in `playground.key`, in the data directory (`AGENT_PLAYGROUND_KEY_FILE` changes the file), and the proxy reads it. The dev server reads it only for a backend on the same machine, in `backend/data/` (an IDE that runs the backend from the repository root writes to `data/` instead: set `AGENT_PLAYGROUND_KEY_FILE` for both). Front and backend in separate services, without a shared disk, use a key only for the playground: in `AGENT_API_KEYS` and in `AGENT_PLAYGROUND_KEY` on both (see [Keys](#keys)). The playground shows it under **Configuration → API key**, to be copied into curl, scripts or the API docs: `GET /playground/api-key` answers it only to a request that carries it, which is what the proxy does, and 404 to another key of `AGENT_API_KEYS`. Whoever can open the playground can already use the API through it; protect a public one with `FRONTEND_USER` and `FRONTEND_PASSWORD`.
 
 ```bash
 export KEY=<a key from AGENT_API_KEYS>   # used by the curl examples below
@@ -159,4 +199,4 @@ curl -s http://localhost:8080/health                                   # open: {
 curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/tools    # protected
 ```
 
-Without a valid key the answer is 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (under `/v1/` also `type` and `param`); a wrong key is shown masked (`sk-lo***xyz`). With `AGENT_API_KEYS` empty only the playground key is accepted; with no key at all (no variable and a key file that cannot be written) the server still starts, logs a warning and answers 401 on every protected route. The API is stateless: no session, cookie or CSRF token.
+Without a valid key the answer is 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (under `/v1/` also `type` and `param`); a wrong key is shown masked (`sk-lo***xyz`). With `AGENT_API_KEYS` empty only the generated playground key is accepted; with no key at all (generation off, or a key file that cannot be written) the server still starts, logs a warning and answers 401 on every protected route. The API is stateless: no session, cookie or CSRF token.

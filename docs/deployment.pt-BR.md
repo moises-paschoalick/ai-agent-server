@@ -59,7 +59,7 @@ Todas as variáveis do backend que estão no [guia de configuração](guide/conf
 | `PORT` | `8080` | porta pública (nginx); plataformas como a Railway a definem |
 | `BACKEND_PORT` | `8081` | porta interna do backend; mude só se ela coincidir com `PORT` |
 | `AGENT_API_KEYS` | (vazio) | chaves dos **clientes externos** (SDK, n8n, Node-RED), separadas por vírgula; texto aleatório de pelo menos 24 caracteres (`openssl rand -hex 24`). O playground não precisa de uma |
-| `AGENT_API_KEY` | gerada a cada subida | chave que o proxy do playground usa; é acrescentada automaticamente às chaves aceitas e nunca sai do container |
+| chave do playground | gerada na memória a cada subida | chave que o proxy do playground usa; é acrescentada às chaves aceitas e marcada como a do playground (`AGENT_PLAYGROUND_KEY`) automaticamente, nunca é gravada em `/data` e nunca sai do container. O `AGENT_API_KEY` de instalações antigas é ignorado com aviso |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | (vazio) | página de login do playground. **Defina as duas antes de expor o container**: quem abre o playground pode ler, alterar e apagar todos os assistants |
 | `AGENT_DATA_DIR` | `/data` | onde `assistants.json`, `tools.json`, `channels.json` e a `secrets.key` gerada são salvos. Faça backup da pasta inteira: a chave vai junto dos tokens cifrados dos bots |
 | `AGENT_SECRETS_KEY` | gerada em `/data/secrets.key` com o primeiro canal | chave dos tokens dos bots do Telegram. Defina-a (com o conteúdo de `secrets.key`) quando `/data` não persiste, ou para mantê-la fora dos backups |
@@ -172,7 +172,7 @@ Depois, aponte o `DATABASE_URL` para o schema com `currentSchema`:
 - **Sem `currentSchema`** o servidor não sobe: o Flyway encontra as tabelas da empresa no `public` e para com `Found non-empty schema(s) "public" but no schema history table`, antes de criar qualquer coisa.
 - **Um schema que não existe** também impede a subida, com `permission denied for database`: o Flyway tenta criá-lo e o usuário não pode.
 - **O `agent_user` não precisa de permissão no `public`** nem em outro schema.
-- **`AGENT_SECRETS_KEY`:** os dados ficam no banco, mas a chave que cifra os tokens dos bots, os segredos das conexões dos fluxos e as chaves de provedor salvas no playground é um arquivo do container (`secrets.key`). Defina-a, para que um container novo continue lendo esses dados. Defina também `AGENT_API_KEY` quando o playground rodar como outro serviço.
+- **`AGENT_SECRETS_KEY`:** os dados ficam no banco, mas a chave que cifra os tokens dos bots, os segredos das conexões dos fluxos e as chaves de provedor salvas no playground é um arquivo do container (`secrets.key`). Defina-a, para que um container novo continue lendo esses dados. Quando o playground roda como outro serviço, ele também precisa de uma chave própria em `AGENT_API_KEYS` e em `AGENT_PLAYGROUND_KEY` ([Dois serviços](#dois-serviços-só-a-api-ou-com-o-playground)).
 
 Testado com o PostgreSQL 16: uma tabela da empresa `public.messages` ficou intacta enquanto as 15 tabelas do Agent Server foram criadas em `agent`.
 
@@ -189,6 +189,24 @@ Testado com o PostgreSQL 16: uma tabela da empresa `public.messages` ficou intac
 **Com PostgreSQL:** acrescente um serviço PostgreSQL e defina `AGENT_STORE=postgres` e `DATABASE_URL=${{Postgres.DATABASE_URL}}` no serviço do Agent Server; nesse caso, o volume é opcional (só para a primeira importação de `/data`). Sem volume, defina `AGENT_SECRETS_KEY` (32 bytes aleatórios em base64, sempre a mesma) para os canais do Telegram: uma chave gerada no container se perde a cada deploy, e todos os tokens de bot teriam de ser digitados de novo.
 
 Mantenha uma réplica (veja abaixo).
+
+### Dois serviços: só a API, ou com o playground
+
+A imagem do backend (`backend/Dockerfile`, root directory `backend`) aceita só as `AGENT_API_KEYS`: nela, `AGENT_PLAYGROUND_KEY_GENERATE` é `false`, então ela nunca cria uma chave que ninguém pediu.
+
+**Só a API** (programas, sem playground):
+
+- Backend: a chave do provedor, `AGENT_API_KEYS` com uma chave por programa e o armazenamento (`AGENT_STORE=postgres` e `DATABASE_URL`, ou um volume em `/app/data`).
+- Sem `FRONTEND_USER` nem `FRONTEND_PASSWORD`: não há tela de login para proteger.
+
+**API com o playground em outro serviço** (`frontend/Dockerfile`, root directory `frontend`). A Railway monta um volume em um serviço só, então o front não consegue ler um arquivo de chave do backend: ele recebe a chave por variável.
+
+1. Crie uma chave só para o playground (`openssl rand -hex 24`). Não reaproveite a chave de um programa: os dois se misturariam na auditoria, e revogar um derrubaria o outro.
+2. Backend: acrescente a chave a `AGENT_API_KEYS` (`AGENT_API_KEYS=<chave do programa>,<chave do playground>`) e defina `AGENT_PLAYGROUND_KEY=<chave do playground>`. No backend, essa variável só marca qual chave da lista é a do playground, para as runs dele aparecerem em Channels › **Playground** e o **Settings** mostrar a chave; ela não acrescenta nenhuma chave aceita.
+3. Front: `AGENT_PLAYGROUND_KEY=<chave do playground>` e `BACKEND_URL` com o endereço privado do backend (`http://<serviço do backend>.railway.internal:8080`).
+4. Nos dois: os mesmos `FRONTEND_USER` e `FRONTEND_PASSWORD`, porque o backend confere o login.
+
+**Migrar um deploy antigo:** no backend, acrescente o valor do antigo `AGENT_API_KEY` a `AGENT_API_KEYS`, defina-o como `AGENT_PLAYGROUND_KEY` e remova `AGENT_API_KEY`; no front, renomeie `AGENT_API_KEY` para `AGENT_PLAYGROUND_KEY`. Até lá, o playground recebe 401, e os dois logs avisam do nome antigo. Os programas que chamam a API não são afetados.
 
 ### Template (MVP)
 
@@ -228,7 +246,7 @@ Dê mais CPU e memória à instância:
 
 ### Separar frontend e backend
 
-Para pôr o playground em outro host ou domínio, ou para reiniciar o backend sem o playground, use as duas imagens do [`docker-compose.yml`](../docker-compose.yml) (`backend/Dockerfile` e `frontend/Dockerfile`). Os dados são os mesmos, então a troca só exige o mesmo volume `/data` ou a mesma `DATABASE_URL`.
+Para pôr o playground em outro host ou domínio, ou para reiniciar o backend sem o playground, use as duas imagens do [`docker-compose.yml`](../docker-compose.yml) (`backend/Dockerfile` e `frontend/Dockerfile`). Os dados são os mesmos, então a troca só exige o mesmo volume `/data` ou a mesma `DATABASE_URL`, mais uma chave só para o playground nos dois serviços ([Dois serviços](#dois-serviços-só-a-api-ou-com-o-playground)).
 
 ### Horizontal: ainda sem suporte
 

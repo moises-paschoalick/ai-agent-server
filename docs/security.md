@@ -58,12 +58,12 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 | --- | --- | --- | --- |
 | `OPENAI_API_KEY` and the other providers' keys, or the ones saved in the playground's settings | calling the models | backend (saved ones encrypted) | spending on your account: revoke it at the provider |
 | `AGENT_API_KEYS` | external clients (SDK, n8n, Node-RED) | backend and clients | full API access: change the key and restart |
-| `AGENT_API_KEY` or `playground.key` | the playground's proxy | backend and proxy, never the browser | full API access: change the key (or delete `playground.key`) and restart both |
+| `playground.key`, or `AGENT_PLAYGROUND_KEY` | the playground's proxy | backend and proxy, never the browser | full API access: delete `playground.key` (or change the key in `AGENT_API_KEYS` and `AGENT_PLAYGROUND_KEY`) and restart both |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | opening the playground | proxy and people | full access through the playground: change it and restart |
 | `AGENT_SECRETS_KEY` or `secrets.key` | encrypting the bot tokens, the secrets of flow connections and the provider keys saved in the playground | backend | only useful together with the data: see below |
 | `DATABASE_URL` | PostgreSQL | backend | read and write access to everything: change the database password |
 
-- **Playground key:** without `AGENT_API_KEY`, the backend generates it once in `playground.key`, in the data directory (in Compose, on a volume the frontend mounts read-only). **In the single image**, it is generated at every start. Frontend and backend in separate services, with no shared disk, need the same `AGENT_API_KEY` on both.
+- **Playground key:** with `AGENT_PLAYGROUND_KEY_GENERATE` on (locally and in Compose), the backend generates it once in `playground.key`, in the data directory (in Compose, on a volume the frontend mounts read-only). The backend image leaves it off, so a backend alone in production accepts only `AGENT_API_KEYS` and an old `playground.key` is ignored. **In the single image**, it is generated in memory at every start and never written to `/data`. Frontend and backend in separate services, with no shared disk, use a key only for the playground, in `AGENT_API_KEYS` and in `AGENT_PLAYGROUND_KEY` on both; on the backend, `AGENT_PLAYGROUND_KEY` only marks which key is the playground's and never adds one. `AGENT_API_KEY` from older setups is ignored, with a warning that does not show the value.
 - **Secrets key:** without `AGENT_SECRETS_KEY`, it is generated in `secrets.key` with the first channel. Generated files have `600` permissions, are ignored by Git, and their value never goes to the log.
 - **Rotating a client key without downtime:** add the new one to `AGENT_API_KEYS`, restart, update the client, remove the old one and restart again.
 - **Provider keys saved in the playground** (Settings → LLM providers): encrypted with the secrets key, the provider id bound to the ciphertext. The API answers only the first 7 and last 4 characters, and the key is masked in the logs. Anyone who can open the playground can replace or remove them, so protect it with `FRONTEND_USER` and `FRONTEND_PASSWORD`.
@@ -75,7 +75,7 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 
 ### API
 
-- **Authentication:** `Authorization: Bearer <key>`, compared in constant time against every key. Each key in `AGENT_API_KEYS` and `AGENT_API_KEY` needs at least 24 characters, or the server does not start; the error names the variable and the length, never the key. In the single image, a request with a bearer key skips the login page and goes to the backend, so a short key could be guessed from the internet. With none (no variable and no `playground.key` that can be written), the server starts and answers 401.
+- **Authentication:** `Authorization: Bearer <key>`, compared in constant time against every key. Each key in `AGENT_API_KEYS` needs at least 24 characters, or the server does not start; the error names the variable and the length, never the key. In the single image, a request with a bearer key skips the login page and goes to the backend, so a short key could be guessed from the internet. With none (`AGENT_API_KEYS` empty and no generated `playground.key`), the server starts and answers 401.
 - **Stateless:** no session, no cookie.
 - **CORS:** only the origins in `AGENT_CORS_ALLOWED_ORIGINS` (empty by default; `docker compose` sets the project's API docs). The playground's proxy removes the browser's `Origin` before calling the backend: it is the browser's own origin, so the list never blocks the playground.
 - **Errors:** unexpected, model and database failures answer with generic messages, without a stack trace.
