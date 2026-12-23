@@ -15,6 +15,12 @@ export interface ProviderKey {
   masked_key: string | null;
 }
 
+/** GET /version: "dev" outside a Gradle build, built_at null when the build did not record it. */
+export interface BackendVersion {
+  version: string;
+  built_at: string | null;
+}
+
 const BASE_URL = '/api';
 
 const dbTablePath = (connectionId: string, schema: string) =>
@@ -288,6 +294,9 @@ export const apiService = {
 
   /** Ends the session of the login page in this browser. */
   logout: () => request<{ signed_out: boolean }>('/playground/logout', { method: 'POST' }),
+
+  /** The backend's version and build time (ISO 8601, UTC, or null). */
+  getVersion: () => request<BackendVersion>('/version'),
 
   /** API keys of the LLM providers: where each comes from, shown only by its ends. */
   listProviderKeys: () => request<{ data: ProviderKey[] }>('/providers').then((r) => r.data),

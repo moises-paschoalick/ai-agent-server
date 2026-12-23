@@ -294,6 +294,15 @@ describe('isLoginRequired', () => {
     expect(fetchMock.mock.calls[1][0]).not.toContain('sk-test-key');
   });
 
+  it('reads the backend version', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ version: '0.1.0', built_at: '2026-12-22T18:40:00Z' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await apiService.getVersion()).toEqual({ version: '0.1.0', built_at: '2026-12-22T18:40:00Z' });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/version');
+  });
+
   it('turns a key set by an environment variable into a conflict error with its message', async () => {
     vi.stubGlobal('fetch', answer(409, { error: { message: "The key of 'openai' comes from an environment variable; change it there.", code: 'conflict' } }));
 
