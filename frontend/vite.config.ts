@@ -4,6 +4,7 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { playgroundKey } from './proxy/playgroundKey';
+import pkg from './package.json';
 
 // The browser only talks to /api on this origin. The dev server proxies it to the backend and adds the
 // playground key there, so the key never reaches the browser. BACKEND_URL and AGENT_API_KEY come from the
@@ -40,6 +41,11 @@ export default defineConfig(({ mode }) => {
           },
         },
       },
+    },
+    // The version and the build time, shown in the menu: a container still on an old build is easy to spot
+    define: {
+      __APP_VERSION__: JSON.stringify(pkg.version),
+      __APP_BUILT_AT__: JSON.stringify(new Date().toISOString()),
     },
     plugins: [react(), tailwindcss()],
     resolve: {

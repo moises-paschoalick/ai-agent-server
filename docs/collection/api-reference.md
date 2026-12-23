@@ -80,7 +80,7 @@ The test script of each create request saves the returned id, so the next reques
 
 The collection is ordered as a flow that runs top to bottom (the OpenAPI file keeps a by-resource order):
 
-1. **Health and diagnostics**: Health check → Random joke (LLM check) → Joke on a topic (LLM check)
+1. **Health and diagnostics**: Health check → Version → Random joke (LLM check) → Joke on a topic (LLM check)
 2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
 3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → Get the playground key → List provider keys → Save a provider key → Remove a provider key → Get the login session → Sign in to the playground → Sign out of the playground → Delete thread
 4. **Tools catalog**: List tools → Generate tool with AI → Generate assistant with AI → Create tool → Get tool → Update tool
@@ -212,6 +212,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Group | Method | Path | Name |
 | --- | --- | --- | --- |
 | Health and diagnostics | `GET` | `/health` | Health check |
+| Health and diagnostics | `GET` | `/version` | Version |
 | Health and diagnostics | `GET` | `/ai/joke` | Random joke (LLM check) |
 | Health and diagnostics | `POST` | `/ai/joke` | Joke on a topic (LLM check) |
 | Chat (sync API) | `POST` | `/threads` | Create thread |
@@ -307,7 +308,7 @@ models each active provider publishes, discovered from its own API and cached fo
 
 ## 7. Health and diagnostics
 
-Checks that need no data: liveness and a real model call.
+Checks that need no data: liveness, the running version and a real model call.
 
 ### 7.1 Health check
 
@@ -331,7 +332,31 @@ curl -X GET "$BASE_URL/health"
 }
 ```
 
-### 7.2 Random joke (LLM check)
+### 7.2 Version
+
+`GET /version` · requires `Authorization: Bearer`
+
+The version of the backend and when it was built (ISO 8601, UTC). Needs the API key, unlike the health check, so a visitor cannot tell which version is installed. `built_at` is null when the build did not record it; `version` is `dev` outside a Gradle build.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/version" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "version": "0.1.0",
+  "built_at": "2026-12-22T18:40:00Z"
+}
+```
+
+### 7.3 Random joke (LLM check)
 
 `GET /ai/joke` · requires `Authorization: Bearer`
 
@@ -365,7 +390,7 @@ curl -X GET "$BASE_URL/ai/joke" \
 }
 ```
 
-### 7.3 Joke on a topic (LLM check)
+### 7.4 Joke on a topic (LLM check)
 
 `POST /ai/joke` · requires `Authorization: Bearer`
 

@@ -43,9 +43,12 @@ O playground fica em `http://localhost:8080`, e a API, no mesmo endereço.
 | `/v1/*` | backend (API compatível com a OpenAI) | o `Authorization: Bearer <chave>` do cliente |
 | qualquer pedido com `Authorization: Bearer ...` (`/chat`, `/tools`, `/audit/events`...) | backend, sem alteração | a chave do cliente |
 | `/health` | backend | aberta |
+| `/version` | backend: versão e data do build | a chave do cliente |
 | `/healthz` | só o nginx | aberta |
 
 Assim, os clientes usam as mesmas URLs de um backend separado: `https://<host>/v1` para um SDK da OpenAI e `https://<host>/chat` para a API síncrona.
+
+Para conferir qual versão está no ar, abra o menu do playground (versão e data do build no rodapé) ou chame `GET /version` com uma chave. Veja [Qual versão está rodando](guide/running.pt-BR.md#qual-versão-está-rodando).
 
 ### Variáveis
 

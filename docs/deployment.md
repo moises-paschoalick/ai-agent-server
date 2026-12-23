@@ -41,9 +41,12 @@ The playground is at `http://localhost:8080`, and the API is on the same address
 | `/v1/*` | backend (OpenAI-compatible API) | the client's `Authorization: Bearer <key>` |
 | any request with `Authorization: Bearer ...` (`/chat`, `/tools`, `/audit/events`...) | backend, unchanged | the client's key |
 | `/health` | backend | open |
+| `/version` | backend: version and build time | the client's key |
 | `/healthz` | nginx only | open |
 
 So clients use the same URLs as on a standalone backend: `https://<host>/v1` for an OpenAI SDK, and `https://<host>/chat` for the sync API.
+
+To check which version is deployed, open the playground's menu (version and build time at the bottom) or call `GET /version` with a key. See [Which version is running](guide/running.md#which-version-is-running).
 
 ### Variables
 
