@@ -12,20 +12,22 @@ Everything about the API collections of this project in one file: what each file
 - [4. Keeping the files up to date](#4-keeping-the-files-up-to-date)
 - [5. Overview of the API](#5-overview-of-the-api)
 - [6. Endpoints at a glance](#6-endpoints-at-a-glance)
-- [7. Health and diagnostics](#7-health-and-diagnostics)
-- [8. Chat (sync API)](#8-chat-sync-api)
-- [9. Settings](#9-settings)
-- [10. Tools catalog](#10-tools-catalog)
-- [11. Models (/v1)](#11-models-v1)
-- [12. Assistants (/v1)](#12-assistants-v1)
-- [13. Threads (/v1)](#13-threads-v1)
-- [14. Messages (/v1)](#14-messages-v1)
-- [15. Runs (/v1)](#15-runs-v1)
-- [16. Channels](#16-channels)
-- [17. Tool flows](#17-tool-flows)
-- [18. Flow connections](#18-flow-connections)
-- [19. Table viewer](#19-table-viewer)
-- [20. Audit](#20-audit)
+- **[Agent Server API](#agent-server-api)**
+  - [7. Health and diagnostics](#7-health-and-diagnostics)
+  - [8. Chat (sync API)](#8-chat-sync-api)
+  - [9. Settings](#9-settings)
+  - [10. Tools catalog](#10-tools-catalog)
+  - [11. Channels](#11-channels)
+  - [12. Tool flows](#12-tool-flows)
+  - [13. Flow connections](#13-flow-connections)
+  - [14. Table viewer](#14-table-viewer)
+  - [15. Audit](#15-audit)
+- **[OpenAI Assistants API (/v1, legacy)](#openai-assistants-api-v1-legacy)**
+  - [16. Models (/v1)](#16-models-v1)
+  - [17. Assistants (/v1)](#17-assistants-v1)
+  - [18. Threads (/v1)](#18-threads-v1)
+  - [19. Messages (/v1)](#19-messages-v1)
+  - [20. Runs (/v1)](#20-runs-v1)
 - [21. Node-RED E2E flows (local)](#21-node-red-e2e-flows-local)
 
 ## 1. Files
@@ -129,7 +131,7 @@ Start the E2E stack with `docker compose -f docker-compose.e2e.yml up` (see `e2e
 ## 3. Theneo and the Try it console
 
 1. In Theneo, create a project → **Import API** → upload `openapi.yaml`, or point it at the raw file URL on GitHub so later imports pick up changes. The Postman collection also imports, but the OpenAPI file carries the schemas.
-2. Theneo builds one section per tag (Health and diagnostics, Chat, Settings, Tools catalog, Assistants, Threads, Messages, Runs, Audit), with descriptions, schemas and an example for each response code.
+2. Theneo builds one section per tag, with descriptions, schemas and an example for each response code. The tags come in two groups (`x-tagGroups`): **Agent Server API** and **OpenAI Assistants API (/v1, legacy)**.
 3. **Try it** offers the spec's two `servers` (production and `localhost:8080`) and asks for the bearer token (`bearerAuth`). Readers paste their own key; never save a key in the settings of a public doc.
 4. After changing a route, regenerate the files (section 4) and re-import or sync `openapi.yaml`.
 
@@ -160,14 +162,19 @@ export AGENT_API_KEY=...        # one of the server's AGENT_API_KEYS
 export NODE_RED_URL=http://localhost:1880   # only for the Node-RED flows
 ```
 
-Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations:
+Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations, in two
+parts of this reference:
 
-* **Sync API** (`/chat`, `/threads`, `/tools`...): one call per user message; the answer is either a
-  message or a **client tool call** that you execute and send back with `POST /tools/result`.
-  Optional streaming with server-sent events (`"stream": true`).
-* **OpenAI-compatible API** (`/v1`): assistants, threads, messages and runs with polling, in the format
-  of the OpenAI Assistants API. Function tools pause the run in `requires_action` until you call
-  `submit_tool_outputs`.
+* **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
+  message, where the answer is either a message or a **client tool call** that you execute and send back
+  with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
+  Telegram channels, tool flows and audit trail.
+* **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
+  format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
+  `requires_action` until you call `submit_tool_outputs`.
+
+`conversation_id` in the sync chat and `thread_id` in `/v1` are the same id: a conversation can go on in
+either API.
 
 ### 5.1 Authentication
 
@@ -209,103 +216,107 @@ models each active provider publishes, discovered from its own API and cached fo
 
 ## 6. Endpoints at a glance
 
-| Group | Method | Path | Name |
-| --- | --- | --- | --- |
-| Health and diagnostics | `GET` | `/health` | Health check |
-| Health and diagnostics | `GET` | `/version` | Version |
-| Health and diagnostics | `GET` | `/ai/joke` | Random joke (LLM check) |
-| Health and diagnostics | `POST` | `/ai/joke` | Joke on a topic (LLM check) |
-| Chat (sync API) | `POST` | `/threads` | Create thread |
-| Chat (sync API) | `GET` | `/threads` | List thread ids |
-| Chat (sync API) | `GET` | `/threads/summaries` | List thread summaries |
-| Chat (sync API) | `POST` | `/chat` | Send message |
-| Chat (sync API) | `GET` | `/playground/messages` | List playground messages |
-| Chat (sync API) | `GET` | `/api-runs` | List API runs |
-| Chat (sync API) | `GET` | `/playground/api-key` | Get the playground key |
-| Chat (sync API) | `GET` | `/providers` | List provider keys |
-| Chat (sync API) | `PUT` | `/providers/{providerId}/key` | Save a provider key |
-| Chat (sync API) | `DELETE` | `/providers/{providerId}/key` | Remove a provider key |
-| Chat (sync API) | `GET` | `/playground/session` | Get the login session |
-| Chat (sync API) | `POST` | `/playground/login` | Sign in to the playground |
-| Chat (sync API) | `POST` | `/playground/logout` | Sign out of the playground |
-| Chat (sync API) | `POST` | `/chat` | Send message (streaming) |
-| Chat (sync API) | `POST` | `/tools/result` | Send tool result |
-| Chat (sync API) | `GET` | `/threads/{conversationId}/history` | Thread history |
-| Chat (sync API) | `POST` | `/threads/{conversationId}/stop` | Stop answer |
-| Chat (sync API) | `GET` | `/media/{mediaId}` | Get media |
-| Chat (sync API) | `DELETE` | `/threads/{conversationId}` | Delete thread |
-| Settings | `GET` | `/models` | List models |
-| Settings | `GET` | `/models/audio` | List audio models |
-| Settings | `GET` | `/model` | Get global model |
-| Settings | `PUT` | `/model` | Set global model |
-| Settings | `GET` | `/system-prompt` | Get system prompt |
-| Settings | `PUT` | `/system-prompt` | Set system prompt |
-| Tools catalog | `GET` | `/tools` | List tools |
-| Tools catalog | `GET` | `/tools/{name}` | Get tool |
-| Tools catalog | `POST` | `/tools` | Create tool |
-| Tools catalog | `POST` | `/tools/generate` | Generate tool with AI |
-| Tools catalog | `POST` | `/assistants/generate` | Generate assistant with AI |
-| Tools catalog | `PUT` | `/tools/{name}` | Update tool |
-| Tools catalog | `DELETE` | `/tools/{name}` | Delete tool |
-| Models (/v1) | `GET` | `/v1/models` | List models (v1) |
-| Assistants (/v1) | `POST` | `/v1/assistants` | Create assistant |
-| Assistants (/v1) | `GET` | `/v1/assistants` | List assistants |
-| Assistants (/v1) | `GET` | `/v1/assistants/{assistantId}` | Get assistant |
-| Assistants (/v1) | `POST` | `/v1/assistants/{assistantId}` | Update assistant |
-| Assistants (/v1) | `DELETE` | `/v1/assistants/{assistantId}` | Delete assistant |
-| Threads (/v1) | `POST` | `/v1/threads` | Create thread |
-| Threads (/v1) | `GET` | `/v1/threads/{threadId}` | Get thread |
-| Threads (/v1) | `POST` | `/v1/threads/{threadId}` | Update thread |
-| Threads (/v1) | `DELETE` | `/v1/threads/{threadId}` | Delete thread |
-| Messages (/v1) | `POST` | `/v1/threads/{threadId}/messages` | Add message |
-| Messages (/v1) | `GET` | `/v1/threads/{threadId}/messages` | List messages |
-| Messages (/v1) | `GET` | `/v1/threads/{threadId}/messages/{messageId}` | Get message |
-| Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs` | Create run |
-| Runs (/v1) | `POST` | `/v1/threads/runs` | Create thread and run |
-| Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs` | List runs |
-| Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs/{runId}` | Get run (poll) |
-| Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/submit_tool_outputs` | Submit tool outputs |
-| Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs/{runId}/steps` | List run steps |
-| Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/cancel` | Cancel run |
-| Channels | `POST` | `/channels` | Create channel |
-| Channels | `GET` | `/channels` | List channels |
-| Channels | `GET` | `/channels/{channelId}` | Get channel |
-| Channels | `POST` | `/channels/{channelId}` | Update channel |
-| Channels | `POST` | `/channels/{channelId}/activate` | Activate channel |
-| Channels | `GET` | `/channels/{channelId}/contacts` | List channel contacts |
-| Channels | `POST` | `/channels/{channelId}/contacts/{contactId}` | Choose contact thread |
-| Channels | `GET` | `/channels/{channelId}/messages` | List channel messages |
-| Channels | `POST` | `/channels/{channelId}/messages/{channelMessageId}/cancel` | Cancel channel message |
-| Channels | `POST` | `/channels/{channelId}/messages/{channelMessageId}/retry` | Try channel message again |
-| Channels | `POST` | `/channels/{channelId}/deactivate` | Deactivate channel |
-| Channels | `DELETE` | `/channels/{channelId}` | Delete channel |
-| Tool flows | `POST` | `/flows` | Create flow |
-| Tool flows | `GET` | `/flows` | List flows |
-| Tool flows | `GET` | `/flows/{flowId}` | Get flow |
-| Tool flows | `PUT` | `/flows/{flowId}` | Update flow |
-| Tool flows | `POST` | `/flows/{flowId}/test` | Test flow |
-| Tool flows | `POST` | `/flows/{flowId}/publish` | Publish flow |
-| Tool flows | `GET` | `/flows/{flowId}/executions` | List flow executions |
-| Tool flows | `GET` | `/flows/{flowId}/executions/{executionId}` | Get flow execution |
-| Tool flows | `POST` | `/flows/{flowId}/unpublish` | Unpublish flow |
-| Tool flows | `DELETE` | `/flows/{flowId}` | Delete flow |
-| Flow connections | `POST` | `/flow-connections` | Create flow connection |
-| Flow connections | `GET` | `/flow-connections` | List flow connections |
-| Flow connections | `GET` | `/flow-connections/{connectionId}` | Get flow connection |
-| Flow connections | `PUT` | `/flow-connections/{connectionId}` | Update flow connection |
-| Flow connections | `POST` | `/flow-connections/{connectionId}/test` | Test flow connection |
-| Flow connections | `DELETE` | `/flow-connections/{connectionId}` | Delete flow connection |
-| Table viewer | `GET` | `/flow-connections/{connectionId}/schemas` | List schemas |
-| Table viewer | `GET` | `/flow-connections/{connectionId}/schemas/{schema}/tables` | List tables |
-| Table viewer | `GET` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}` | Get table structure |
-| Table viewer | `POST` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows` | List rows |
-| Table viewer | `POST` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count` | Count rows |
-| Table viewer | `POST` | `/flow-connections/{connectionId}/query` | Run a read statement |
-| Audit | `GET` | `/audit/events` | List audit events |
-| Audit | `GET` | `/usage/costs` | Usage costs |
-| Node-RED E2E flows (local) | `POST` | `/e2e/orders` | E2E orders flow |
-| Node-RED E2E flows (local) | `POST` | `/e2e/weather` | E2E weather flow |
-| Node-RED E2E flows (local) | `POST` | `/e2e/retry` | E2E retry flow |
+| API | Group | Method | Path | Name |
+| --- | --- | --- | --- | --- |
+| Agent Server API | Health and diagnostics | `GET` | `/health` | Health check |
+| Agent Server API | Health and diagnostics | `GET` | `/version` | Version |
+| Agent Server API | Health and diagnostics | `GET` | `/ai/joke` | Random joke (LLM check) |
+| Agent Server API | Health and diagnostics | `POST` | `/ai/joke` | Joke on a topic (LLM check) |
+| Agent Server API | Chat (sync API) | `POST` | `/threads` | Create thread |
+| Agent Server API | Chat (sync API) | `GET` | `/threads` | List thread ids |
+| Agent Server API | Chat (sync API) | `GET` | `/threads/summaries` | List thread summaries |
+| Agent Server API | Chat (sync API) | `POST` | `/chat` | Send message |
+| Agent Server API | Chat (sync API) | `GET` | `/playground/messages` | List playground messages |
+| Agent Server API | Chat (sync API) | `GET` | `/api-runs` | List API runs |
+| Agent Server API | Chat (sync API) | `GET` | `/playground/api-key` | Get the playground key |
+| Agent Server API | Chat (sync API) | `GET` | `/providers` | List provider keys |
+| Agent Server API | Chat (sync API) | `PUT` | `/providers/{providerId}/key` | Save a provider key |
+| Agent Server API | Chat (sync API) | `DELETE` | `/providers/{providerId}/key` | Remove a provider key |
+| Agent Server API | Chat (sync API) | `GET` | `/playground/session` | Get the login session |
+| Agent Server API | Chat (sync API) | `POST` | `/playground/login` | Sign in to the playground |
+| Agent Server API | Chat (sync API) | `POST` | `/playground/logout` | Sign out of the playground |
+| Agent Server API | Chat (sync API) | `POST` | `/chat` | Send message (streaming) |
+| Agent Server API | Chat (sync API) | `POST` | `/tools/result` | Send tool result |
+| Agent Server API | Chat (sync API) | `GET` | `/threads/{conversationId}/history` | Thread history |
+| Agent Server API | Chat (sync API) | `POST` | `/threads/{conversationId}/stop` | Stop answer |
+| Agent Server API | Chat (sync API) | `GET` | `/media/{mediaId}` | Get media |
+| Agent Server API | Chat (sync API) | `DELETE` | `/threads/{conversationId}` | Delete thread |
+| Agent Server API | Settings | `GET` | `/models` | List models |
+| Agent Server API | Settings | `GET` | `/models/audio` | List audio models |
+| Agent Server API | Settings | `GET` | `/model` | Get global model |
+| Agent Server API | Settings | `PUT` | `/model` | Set global model |
+| Agent Server API | Settings | `GET` | `/system-prompt` | Get system prompt |
+| Agent Server API | Settings | `PUT` | `/system-prompt` | Set system prompt |
+| Agent Server API | Tools catalog | `GET` | `/tools` | List tools |
+| Agent Server API | Tools catalog | `GET` | `/tools/{name}` | Get tool |
+| Agent Server API | Tools catalog | `POST` | `/tools` | Create tool |
+| Agent Server API | Tools catalog | `POST` | `/tools/generate` | Generate tool with AI |
+| Agent Server API | Tools catalog | `POST` | `/assistants/generate` | Generate assistant with AI |
+| Agent Server API | Tools catalog | `PUT` | `/tools/{name}` | Update tool |
+| Agent Server API | Tools catalog | `DELETE` | `/tools/{name}` | Delete tool |
+| Agent Server API | Channels | `POST` | `/channels` | Create channel |
+| Agent Server API | Channels | `GET` | `/channels` | List channels |
+| Agent Server API | Channels | `GET` | `/channels/{channelId}` | Get channel |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}` | Update channel |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}/activate` | Activate channel |
+| Agent Server API | Channels | `GET` | `/channels/{channelId}/contacts` | List channel contacts |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}/contacts/{contactId}` | Choose contact thread |
+| Agent Server API | Channels | `GET` | `/channels/{channelId}/messages` | List channel messages |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}/messages/{channelMessageId}/cancel` | Cancel channel message |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}/messages/{channelMessageId}/retry` | Try channel message again |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}/deactivate` | Deactivate channel |
+| Agent Server API | Channels | `DELETE` | `/channels/{channelId}` | Delete channel |
+| Agent Server API | Tool flows | `POST` | `/flows` | Create flow |
+| Agent Server API | Tool flows | `GET` | `/flows` | List flows |
+| Agent Server API | Tool flows | `GET` | `/flows/{flowId}` | Get flow |
+| Agent Server API | Tool flows | `PUT` | `/flows/{flowId}` | Update flow |
+| Agent Server API | Tool flows | `POST` | `/flows/{flowId}/test` | Test flow |
+| Agent Server API | Tool flows | `POST` | `/flows/{flowId}/publish` | Publish flow |
+| Agent Server API | Tool flows | `GET` | `/flows/{flowId}/executions` | List flow executions |
+| Agent Server API | Tool flows | `GET` | `/flows/{flowId}/executions/{executionId}` | Get flow execution |
+| Agent Server API | Tool flows | `POST` | `/flows/{flowId}/unpublish` | Unpublish flow |
+| Agent Server API | Tool flows | `DELETE` | `/flows/{flowId}` | Delete flow |
+| Agent Server API | Flow connections | `POST` | `/flow-connections` | Create flow connection |
+| Agent Server API | Flow connections | `GET` | `/flow-connections` | List flow connections |
+| Agent Server API | Flow connections | `GET` | `/flow-connections/{connectionId}` | Get flow connection |
+| Agent Server API | Flow connections | `PUT` | `/flow-connections/{connectionId}` | Update flow connection |
+| Agent Server API | Flow connections | `POST` | `/flow-connections/{connectionId}/test` | Test flow connection |
+| Agent Server API | Flow connections | `DELETE` | `/flow-connections/{connectionId}` | Delete flow connection |
+| Agent Server API | Table viewer | `GET` | `/flow-connections/{connectionId}/schemas` | List schemas |
+| Agent Server API | Table viewer | `GET` | `/flow-connections/{connectionId}/schemas/{schema}/tables` | List tables |
+| Agent Server API | Table viewer | `GET` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}` | Get table structure |
+| Agent Server API | Table viewer | `POST` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows` | List rows |
+| Agent Server API | Table viewer | `POST` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count` | Count rows |
+| Agent Server API | Table viewer | `POST` | `/flow-connections/{connectionId}/query` | Run a read statement |
+| Agent Server API | Audit | `GET` | `/audit/events` | List audit events |
+| Agent Server API | Audit | `GET` | `/usage/costs` | Usage costs |
+| OpenAI Assistants API (/v1, legacy) | Models (/v1) | `GET` | `/v1/models` | List models (v1) |
+| OpenAI Assistants API (/v1, legacy) | Assistants (/v1) | `POST` | `/v1/assistants` | Create assistant |
+| OpenAI Assistants API (/v1, legacy) | Assistants (/v1) | `GET` | `/v1/assistants` | List assistants |
+| OpenAI Assistants API (/v1, legacy) | Assistants (/v1) | `GET` | `/v1/assistants/{assistantId}` | Get assistant |
+| OpenAI Assistants API (/v1, legacy) | Assistants (/v1) | `POST` | `/v1/assistants/{assistantId}` | Update assistant |
+| OpenAI Assistants API (/v1, legacy) | Assistants (/v1) | `DELETE` | `/v1/assistants/{assistantId}` | Delete assistant |
+| OpenAI Assistants API (/v1, legacy) | Threads (/v1) | `POST` | `/v1/threads` | Create thread |
+| OpenAI Assistants API (/v1, legacy) | Threads (/v1) | `GET` | `/v1/threads/{threadId}` | Get thread |
+| OpenAI Assistants API (/v1, legacy) | Threads (/v1) | `POST` | `/v1/threads/{threadId}` | Update thread |
+| OpenAI Assistants API (/v1, legacy) | Threads (/v1) | `DELETE` | `/v1/threads/{threadId}` | Delete thread |
+| OpenAI Assistants API (/v1, legacy) | Messages (/v1) | `POST` | `/v1/threads/{threadId}/messages` | Add message |
+| OpenAI Assistants API (/v1, legacy) | Messages (/v1) | `GET` | `/v1/threads/{threadId}/messages` | List messages |
+| OpenAI Assistants API (/v1, legacy) | Messages (/v1) | `GET` | `/v1/threads/{threadId}/messages/{messageId}` | Get message |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs` | Create run |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `POST` | `/v1/threads/runs` | Create thread and run |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs` | List runs |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs/{runId}` | Get run (poll) |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/submit_tool_outputs` | Submit tool outputs |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs/{runId}/steps` | List run steps |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/cancel` | Cancel run |
+| Tests | Node-RED E2E flows (local) | `POST` | `/e2e/orders` | E2E orders flow |
+| Tests | Node-RED E2E flows (local) | `POST` | `/e2e/weather` | E2E weather flow |
+| Tests | Node-RED E2E flows (local) | `POST` | `/e2e/retry` | E2E retry flow |
+
+## Agent Server API
+
+Made for this server: the sync chat (one call, one answer), its settings and tools, the Telegram channels, the tool flows and their connections, and the audit trail. The playground uses these routes.
 
 ## 7. Health and diagnostics
 
@@ -450,7 +461,13 @@ curl -X POST "$BASE_URL/ai/joke" \
 
 ## 8. Chat (sync API)
 
-One call per user message. Flow:
+An API of this server, not of OpenAI: one call per user message and the answer in the response, for
+integrations that want an answer and not a protocol (a chat widget, n8n or Make with one HTTP node, a
+WhatsApp or ERP integration). The `/v1` routes copy the OpenAI Assistants API instead, for code made for it:
+add the message, create the run, poll it, read the messages. Both work on the same threads:
+`conversation_id` here is the same id as `thread_id` in `/v1`, so a conversation can go on in either.
+
+Flow:
 
 1. `POST /threads` creates a conversation and returns `conversation_id` (saved to `{{conversation_id}}`).
 2. `POST /chat` sends a message. The answer is either `type: message` or `type: tool_call`.
@@ -2120,1986 +2137,7 @@ curl -X DELETE "$BASE_URL/tools/get_loyalty_points" \
 }
 ```
 
-## 11. Models (/v1)
-
-Models a client can use in `model`, in the OpenAI format.
-
-### 11.1 List models (v1)
-
-`GET /v1/models` · requires `Authorization: Bearer`
-
-Favorites first (default model, aliases, declared models; `favorite: true`), then the chat models each active provider publishes, grouped by provider. A provider that fails or takes longer than `AGENT_LLM_DISCOVERY_TIMEOUT` contributes only its declared models.
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/v1/models" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "object": "list",
-  "data": [
-    {
-      "id": "openai:gpt-5.4-mini",
-      "object": "model",
-      "created": 1773700000,
-      "owned_by": "openai",
-      "display_name": null,
-      "context_window": null,
-      "favorite": true,
-      "input_modalities": [
-        "text",
-        "image"
-      ],
-      "output_modalities": null,
-      "supports_tools": null,
-      "pricing": null,
-      "scores": {
-        "intelligence": 48,
-        "popularity": 12
-      },
-      "supports_sampling": true
-    },
-    {
-      "id": "fast",
-      "object": "model",
-      "created": 0,
-      "owned_by": "alias",
-      "display_name": "openrouter:google/gemini-3-flash-preview",
-      "context_window": 1048576,
-      "favorite": true,
-      "input_modalities": [
-        "text",
-        "image",
-        "file"
-      ],
-      "output_modalities": [
-        "text"
-      ],
-      "supports_tools": true,
-      "pricing": {
-        "input": 0.5,
-        "output": 3
-      },
-      "scores": {
-        "intelligence": 60,
-        "popularity": 4
-      },
-      "supports_sampling": true
-    },
-    {
-      "id": "openrouter:google/gemini-3-flash-preview",
-      "object": "model",
-      "created": 1765000000,
-      "owned_by": "openrouter",
-      "display_name": "Google: Gemini 3 Flash Preview",
-      "context_window": 1048576,
-      "favorite": false,
-      "input_modalities": [
-        "text",
-        "image",
-        "file"
-      ],
-      "output_modalities": [
-        "text"
-      ],
-      "supports_tools": true,
-      "pricing": {
-        "input": 0.5,
-        "output": 3
-      },
-      "scores": {
-        "intelligence": 60,
-        "popularity": 4
-      },
-      "supports_sampling": true
-    }
-  ],
-  "scores_info": {
-    "sources": [
-      {
-        "name": "Artificial Analysis",
-        "url": "https://artificialanalysis.ai/"
-      },
-      {
-        "name": "OpenRouter",
-        "url": "https://openrouter.ai/models"
-      }
-    ]
-  }
-}
-```
-
-## 12. Assistants (/v1)
-
-Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.
-
-### 12.1 Create assistant
-
-`POST /v1/assistants` · requires `Authorization: Bearer`
-
-Creates an assistant. `model` is required; only `function` tools are kept. A `function` named like a tool flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `model` | string |  | Required on create. |
-| `name` | string, nullable |  |  |
-| `description` | string, nullable |  |  |
-| `instructions` | string, nullable |  |  |
-| `tools` | array of AssistantTool |  |  |
-| `tools[].type` | string | yes | One of: `function`. |
-| `tools[].function` | object | yes |  |
-| `tools[].function.name` | string | yes |  |
-| `tools[].function.description` | string |  |  |
-| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
-| `tools[].function.strict` | boolean, nullable |  |  |
-| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-| `temperature` | number, nullable |  |  |
-| `top_p` | number, nullable |  |  |
-| `response_format` | any |  | Kept as sent and ignored. |
-| `parallel_tool_calls` | boolean, nullable |  | Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object. |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/v1/assistants" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "name": "Weather helper",
-  "description": "Answers weather questions",
-  "model": "openai:gpt-5.4-mini",
-  "instructions": "Use get_weather when asked about the weather. Be brief.",
-  "tools": [
-    {
-      "type": "function",
-      "function": {
-        "name": "get_weather",
-        "description": "Get the current weather for a city",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "city": {
-              "type": "string",
-              "description": "City name, e.g. Campinas"
-            },
-            "unit": {
-              "type": "string",
-              "description": "Temperature unit",
-              "enum": [
-                "celsius",
-                "fahrenheit"
-              ]
-            }
-          },
-          "required": [
-            "city"
-          ]
-        },
-        "strict": null
-      }
-    }
-  ],
-  "metadata": {
-    "team": "docs"
-  },
-  "temperature": 0.3
-}'
-```
-
-In Postman this request saves `{{assistant_id}}`.
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "object": "assistant",
-  "created_at": 1794524506,
-  "name": "Weather helper",
-  "description": "Answers weather questions",
-  "model": "openai:gpt-5.4-mini",
-  "instructions": "Use get_weather when asked about the weather. Be brief.",
-  "tools": [
-    {
-      "type": "function",
-      "function": {
-        "name": "get_weather",
-        "description": "Get the current weather for a city",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "city": {
-              "type": "string",
-              "description": "City name, e.g. Campinas"
-            },
-            "unit": {
-              "type": "string",
-              "description": "Temperature unit",
-              "enum": [
-                "celsius",
-                "fahrenheit"
-              ]
-            }
-          },
-          "required": [
-            "city"
-          ]
-        },
-        "strict": null
-      }
-    }
-  ],
-  "tool_resources": {},
-  "metadata": {
-    "team": "docs"
-  },
-  "temperature": 0.3,
-  "top_p": null,
-  "response_format": null,
-  "parallel_tool_calls": true
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "model is required",
-    "type": "invalid_request_error",
-    "param": "model",
-    "code": "invalid_request"
-  }
-}
-```
-
-### 12.2 List assistants
-
-`GET /v1/assistants` · requires `Authorization: Bearer`
-
-Assistants, newest first by default, with cursor pagination.
-
-**Query parameters**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `limit` | integer | 1 to 100, default 20. |
-| `order` | string | desc (default) or asc, by creation time. |
-| `after` | string | Cursor: id to start after. |
-| `before` | string | Cursor: id to end before. |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/v1/assistants?limit=20&order=desc" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "object": "list",
-  "data": [
-    {
-      "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-      "object": "assistant",
-      "created_at": 1794524506,
-      "name": "Weather helper",
-      "description": "Answers weather questions",
-      "model": "openai:gpt-5.4-mini",
-      "instructions": "Use get_weather when asked about the weather. Be brief.",
-      "tools": [
-        {
-          "type": "function",
-          "function": {
-            "name": "get_weather",
-            "description": "Get the current weather for a city",
-            "parameters": {
-              "type": "object",
-              "properties": {
-                "city": {
-                  "type": "string",
-                  "description": "City name, e.g. Campinas"
-                },
-                "unit": {
-                  "type": "string",
-                  "description": "Temperature unit",
-                  "enum": [
-                    "celsius",
-                    "fahrenheit"
-                  ]
-                }
-              },
-              "required": [
-                "city"
-              ]
-            },
-            "strict": null
-          }
-        }
-      ],
-      "tool_resources": {},
-      "metadata": {
-        "team": "docs"
-      },
-      "temperature": 0.3,
-      "top_p": null,
-      "response_format": null,
-      "parallel_tool_calls": true
-    }
-  ],
-  "first_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "last_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "has_more": false
-}
-```
-
-### 12.3 Get assistant
-
-`GET /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
-
-One assistant.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `assistantId` | `{{assistant_id}}` | Assistant id (asst_...). |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "object": "assistant",
-  "created_at": 1794524506,
-  "name": "Weather helper",
-  "description": "Answers weather questions",
-  "model": "openai:gpt-5.4-mini",
-  "instructions": "Use get_weather when asked about the weather. Be brief.",
-  "tools": [
-    {
-      "type": "function",
-      "function": {
-        "name": "get_weather",
-        "description": "Get the current weather for a city",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "city": {
-              "type": "string",
-              "description": "City name, e.g. Campinas"
-            },
-            "unit": {
-              "type": "string",
-              "description": "Temperature unit",
-              "enum": [
-                "celsius",
-                "fahrenheit"
-              ]
-            }
-          },
-          "required": [
-            "city"
-          ]
-        },
-        "strict": null
-      }
-    }
-  ],
-  "tool_resources": {},
-  "metadata": {
-    "team": "docs"
-  },
-  "temperature": 0.3,
-  "top_p": null,
-  "response_format": null,
-  "parallel_tool_calls": true
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No assistant found with id 'assistant_nope'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "not_found"
-  }
-}
-```
-
-### 12.4 Update assistant
-
-`POST /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
-
-Changes only the fields sent (OpenAI uses POST for updates). A `function` named like a tool flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `assistantId` | `{{assistant_id}}` | Assistant id (asst_...). |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `model` | string |  | Required on create. |
-| `name` | string, nullable |  |  |
-| `description` | string, nullable |  |  |
-| `instructions` | string, nullable |  |  |
-| `tools` | array of AssistantTool |  |  |
-| `tools[].type` | string | yes | One of: `function`. |
-| `tools[].function` | object | yes |  |
-| `tools[].function.name` | string | yes |  |
-| `tools[].function.description` | string |  |  |
-| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
-| `tools[].function.strict` | boolean, nullable |  |  |
-| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-| `temperature` | number, nullable |  |  |
-| `top_p` | number, nullable |  |  |
-| `response_format` | any |  | Kept as sent and ignored. |
-| `parallel_tool_calls` | boolean, nullable |  | Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object. |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "instructions": "Use get_weather when asked about the weather. Answer in Portuguese."
-}'
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "object": "assistant",
-  "created_at": 1794524506,
-  "name": "Weather helper",
-  "description": "Answers weather questions",
-  "model": "openai:gpt-5.4-mini",
-  "instructions": "Use get_weather when asked about the weather. Answer in Portuguese.",
-  "tools": [
-    {
-      "type": "function",
-      "function": {
-        "name": "get_weather",
-        "description": "Get the current weather for a city",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "city": {
-              "type": "string",
-              "description": "City name, e.g. Campinas"
-            },
-            "unit": {
-              "type": "string",
-              "description": "Temperature unit",
-              "enum": [
-                "celsius",
-                "fahrenheit"
-              ]
-            }
-          },
-          "required": [
-            "city"
-          ]
-        },
-        "strict": null
-      }
-    }
-  ],
-  "tool_resources": {},
-  "metadata": {
-    "team": "docs"
-  },
-  "temperature": 0.3,
-  "top_p": null,
-  "response_format": null,
-  "parallel_tool_calls": true
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No assistant found with id 'assistant_nope'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "not_found"
-  }
-}
-```
-
-### 12.5 Delete assistant
-
-`DELETE /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
-
-Deletes the assistant.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `assistantId` | `{{assistant_id}}` | Assistant id (asst_...). |
-
-**Example request**
-
-```bash
-curl -X DELETE "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "object": "assistant.deleted",
-  "deleted": true
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No assistant found with id 'assistant_nope'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "not_found"
-  }
-}
-```
-
-## 13. Threads (/v1)
-
-Conversations in the OpenAI format; the same conversations as the sync API's `/threads`.
-
-### 13.1 Create thread
-
-`POST /v1/threads` · requires `Authorization: Bearer`
-
-Creates a thread, optionally with initial messages and metadata.
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `messages` | array of MessageInput |  |  |
-| `messages[].role` | string | yes | One of: `user`, `assistant`. |
-| `messages[].content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
-| `messages[].metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/v1/threads" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "metadata": {
-    "source": "docs"
-  },
-  "messages": [
-    {
-      "role": "user",
-      "content": "How is the weather in Campinas?"
-    }
-  ]
-}'
-```
-
-In Postman this request saves `{{thread_id}}`.
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "object": "thread",
-  "created_at": 1794524506,
-  "metadata": {
-    "source": "docs"
-  },
-  "tool_resources": {}
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "role must be 'user' or 'assistant'",
-    "type": "invalid_request_error",
-    "param": "role",
-    "code": "invalid_request"
-  }
-}
-```
-
-### 13.2 Get thread
-
-`GET /v1/threads/{threadId}` · requires `Authorization: Bearer`
-
-One thread.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "object": "thread",
-  "created_at": 1794524506,
-  "metadata": {
-    "source": "docs"
-  },
-  "tool_resources": {}
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No thread found with id 'thread_nope'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "not_found"
-  }
-}
-```
-
-### 13.3 Update thread
-
-`POST /v1/threads/{threadId}` · requires `Authorization: Bearer`
-
-Replaces the metadata (other fields are ignored).
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "metadata": {
-    "source": "docs",
-    "customer": "1234"
-  }
-}'
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "object": "thread",
-  "created_at": 1794524506,
-  "metadata": {
-    "source": "docs",
-    "customer": "1234"
-  },
-  "tool_resources": {}
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No thread found with id 'thread_nope'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "not_found"
-  }
-}
-```
-
-### 13.4 Delete thread
-
-`DELETE /v1/threads/{threadId}` · requires `Authorization: Bearer`
-
-Deletes the thread, its messages and runs.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-
-**Example request**
-
-```bash
-curl -X DELETE "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "object": "thread.deleted",
-  "deleted": true
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No thread found with id 'thread_nope'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "not_found"
-  }
-}
-```
-
-## 14. Messages (/v1)
-
-Visible messages of a thread (user and assistant text). Adding a message while a run is active answers `400`.
-
-### 14.1 Add message
-
-`POST /v1/threads/{threadId}/messages` · requires `Authorization: Bearer`
-
-Adds a message to the thread. `content` is a string or a list of parts: text, and in user messages `image_url` parts with base64 data URLs (shown back as `image_url` parts).
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `role` | string | yes | One of: `user`, `assistant`. |
-| `content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
-| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "role": "user",
-  "content": "Please answer in one short sentence."
-}'
-```
-
-In Postman this request saves `{{message_id}}`.
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "msg_Qz8YhN2wKc5TfR1pLm7XaB3d",
-  "object": "thread.message",
-  "created_at": 1794524506,
-  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "status": "completed",
-  "incomplete_details": null,
-  "completed_at": 1794524506,
-  "incomplete_at": null,
-  "role": "user",
-  "content": [
-    {
-      "type": "text",
-      "text": {
-        "value": "Please answer in one short sentence.",
-        "annotations": []
-      }
-    }
-  ],
-  "assistant_id": null,
-  "run_id": null,
-  "attachments": [],
-  "metadata": {}
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "content is required",
-    "type": "invalid_request_error",
-    "param": "content",
-    "code": "invalid_request"
-  }
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No thread found with id 'thread_nope'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "not_found"
-  }
-}
-```
-
-### 14.2 List messages
-
-`GET /v1/threads/{threadId}/messages` · requires `Authorization: Bearer`
-
-Messages of the thread, newest first by default.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-
-**Query parameters**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `limit` | integer | 1 to 100, default 20. |
-| `order` | string | desc (default) or asc, by creation time. |
-| `after` | string | Cursor: id to start after. |
-| `before` | string | Cursor: id to end before. |
-| `run_id` | string | Only the messages created by this run. |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages?limit=20&order=desc" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-In Postman this request saves `{{message_id}}`.
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "object": "list",
-  "data": [
-    {
-      "id": "msg_mWTbzza2ChzlLISCNJRb8Vrr",
-      "object": "thread.message",
-      "created_at": 1794524506,
-      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-      "status": "completed",
-      "incomplete_details": null,
-      "completed_at": 1794524506,
-      "incomplete_at": null,
-      "role": "user",
-      "content": [
-        {
-          "type": "text",
-          "text": {
-            "value": "How is the weather in Campinas?",
-            "annotations": []
-          }
-        }
-      ],
-      "assistant_id": null,
-      "run_id": null,
-      "attachments": [],
-      "metadata": {}
-    },
-    {
-      "id": "msg_5izGudaDxQEqVUiHeEYHMLqi",
-      "object": "thread.message",
-      "created_at": 1794524510,
-      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-      "status": "completed",
-      "incomplete_details": null,
-      "completed_at": 1794524510,
-      "incomplete_at": null,
-      "role": "assistant",
-      "content": [
-        {
-          "type": "text",
-          "text": {
-            "value": "It is **27°C and sunny** in Campinas.",
-            "annotations": []
-          }
-        }
-      ],
-      "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-      "run_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-      "attachments": [],
-      "metadata": {}
-    }
-  ],
-  "first_id": "msg_mWTbzza2ChzlLISCNJRb8Vrr",
-  "last_id": "msg_5izGudaDxQEqVUiHeEYHMLqi",
-  "has_more": false
-}
-```
-
-### 14.3 Get message
-
-`GET /v1/threads/{threadId}/messages/{messageId}` · requires `Authorization: Bearer`
-
-One message.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-| `messageId` | `{{message_id}}` | Message id (msg_...). |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages/msg_5izGudaDxQEqVUiHeEYHMLqi" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "msg_5izGudaDxQEqVUiHeEYHMLqi",
-  "object": "thread.message",
-  "created_at": 1794524510,
-  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "status": "completed",
-  "incomplete_details": null,
-  "completed_at": 1794524510,
-  "incomplete_at": null,
-  "role": "assistant",
-  "content": [
-    {
-      "type": "text",
-      "text": {
-        "value": "It is **27°C and sunny** in Campinas.",
-        "annotations": []
-      }
-    }
-  ],
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "run_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-  "attachments": [],
-  "metadata": {}
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No message found with id 'message_nope'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "not_found"
-  }
-}
-```
-
-## 15. Runs (/v1)
-
-A run makes the assistant answer the thread. It runs in the background: poll `GET .../runs/{run_id}`
-until a terminal status (`completed`, `failed`, `cancelled`, `incomplete`, `expired`).
-
-When the model calls a function tool the run stops in `requires_action`; send one output per call with
-`submit_tool_outputs` before `expires_at` (10 minutes by default) and keep polling. Streaming is not
-supported in `/v1`.
-
-### 15.1 Create run
-
-`POST /v1/threads/{threadId}/runs` · requires `Authorization: Bearer`
-
-Starts a run on the thread. Answers right away with `status: queued`.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `assistant_id` | string | yes | Required: the assistant that answers. |
-| `model` | string |  | Overrides the assistant's model. |
-| `instructions` | string |  | Replaces the assistant's instructions. |
-| `additional_instructions` | string |  | Appended to the instructions. |
-| `additional_messages` | array of MessageInput |  |  |
-| `additional_messages[].role` | string | yes | One of: `user`, `assistant`. |
-| `additional_messages[].content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
-| `additional_messages[].metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-| `tools` | array of AssistantTool |  | Replaces the assistant's tools. |
-| `tools[].type` | string | yes | One of: `function`. |
-| `tools[].function` | object | yes |  |
-| `tools[].function.name` | string | yes |  |
-| `tools[].function.description` | string |  |  |
-| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
-| `tools[].function.strict` | boolean, nullable |  |  |
-| `tool_choice` | any |  | auto \| none \| required \| {type:function,function:{name}} |
-| `parallel_tool_calls` | boolean |  | Default: the assistant's (on). Off asks for one tool per answer. |
-| `temperature` | number |  |  |
-| `top_p` | number |  |  |
-| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-| `stream` | boolean |  | Not supported: true answers 400. Poll the run instead. |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs"
-}'
-```
-
-In Postman this request saves `{{run_id}}`.
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-  "object": "thread.run",
-  "created_at": 1794524506,
-  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "status": "queued",
-  "required_action": null,
-  "last_error": null,
-  "expires_at": 1794525106,
-  "started_at": null,
-  "cancelled_at": null,
-  "failed_at": null,
-  "completed_at": null,
-  "incomplete_details": null,
-  "model": "openai:gpt-5.4-mini",
-  "instructions": "Use get_weather when asked about the weather. Be brief.",
-  "tools": [
-    {
-      "type": "function",
-      "function": {
-        "name": "get_weather",
-        "description": "Get the current weather for a city",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "city": {
-              "type": "string",
-              "description": "City name, e.g. Campinas"
-            },
-            "unit": {
-              "type": "string",
-              "description": "Temperature unit",
-              "enum": [
-                "celsius",
-                "fahrenheit"
-              ]
-            }
-          },
-          "required": [
-            "city"
-          ]
-        },
-        "strict": null
-      }
-    }
-  ],
-  "metadata": {},
-  "usage": null,
-  "temperature": null,
-  "top_p": null,
-  "max_prompt_tokens": null,
-  "max_completion_tokens": null,
-  "truncation_strategy": {
-    "type": "auto",
-    "last_messages": null
-  },
-  "response_format": "auto",
-  "tool_choice": "auto",
-  "parallel_tool_calls": true
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "Streaming is not supported.",
-    "type": "invalid_request_error",
-    "param": "stream",
-    "code": "invalid_request"
-  }
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No thread found with id 'thread_nope'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "not_found"
-  }
-}
-```
-
-### 15.2 Create thread and run
-
-`POST /v1/threads/runs` · requires `Authorization: Bearer`
-
-Creates a thread (messages, metadata) and starts a run in one call. Nothing is created when the run is invalid.
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `assistant_id` | string | yes | Required: the assistant that answers. |
-| `model` | string |  | Overrides the assistant's model. |
-| `instructions` | string |  | Replaces the assistant's instructions. |
-| `additional_instructions` | string |  | Appended to the instructions. |
-| `additional_messages` | array of MessageInput |  |  |
-| `additional_messages[].role` | string | yes | One of: `user`, `assistant`. |
-| `additional_messages[].content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
-| `additional_messages[].metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-| `tools` | array of AssistantTool |  | Replaces the assistant's tools. |
-| `tools[].type` | string | yes | One of: `function`. |
-| `tools[].function` | object | yes |  |
-| `tools[].function.name` | string | yes |  |
-| `tools[].function.description` | string |  |  |
-| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
-| `tools[].function.strict` | boolean, nullable |  |  |
-| `tool_choice` | any |  | auto \| none \| required \| {type:function,function:{name}} |
-| `parallel_tool_calls` | boolean |  | Default: the assistant's (on). Off asks for one tool per answer. |
-| `temperature` | number |  |  |
-| `top_p` | number |  |  |
-| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-| `stream` | boolean |  | Not supported: true answers 400. Poll the run instead. |
-| `thread` | object |  |  |
-| `thread.messages` | array of MessageInput |  |  |
-| `thread.messages[].role` | string | yes | One of: `user`, `assistant`. |
-| `thread.messages[].content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
-| `thread.messages[].metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-| `thread.metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/v1/threads/runs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "thread": {
-    "messages": [
-      {
-        "role": "user",
-        "content": "How is the weather in Campinas?"
-      }
-    ]
-  }
-}'
-```
-
-In Postman this request saves `{{run_id}}`, `{{thread_id}}`.
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-  "object": "thread.run",
-  "created_at": 1794524506,
-  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "status": "queued",
-  "required_action": null,
-  "last_error": null,
-  "expires_at": 1794525106,
-  "started_at": null,
-  "cancelled_at": null,
-  "failed_at": null,
-  "completed_at": null,
-  "incomplete_details": null,
-  "model": "openai:gpt-5.4-mini",
-  "instructions": "Use get_weather when asked about the weather. Be brief.",
-  "tools": [
-    {
-      "type": "function",
-      "function": {
-        "name": "get_weather",
-        "description": "Get the current weather for a city",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "city": {
-              "type": "string",
-              "description": "City name, e.g. Campinas"
-            },
-            "unit": {
-              "type": "string",
-              "description": "Temperature unit",
-              "enum": [
-                "celsius",
-                "fahrenheit"
-              ]
-            }
-          },
-          "required": [
-            "city"
-          ]
-        },
-        "strict": null
-      }
-    }
-  ],
-  "metadata": {},
-  "usage": null,
-  "temperature": null,
-  "top_p": null,
-  "max_prompt_tokens": null,
-  "max_completion_tokens": null,
-  "truncation_strategy": {
-    "type": "auto",
-    "last_messages": null
-  },
-  "response_format": "auto",
-  "tool_choice": "auto",
-  "parallel_tool_calls": true
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "assistant_id is required",
-    "type": "invalid_request_error",
-    "param": "assistant_id",
-    "code": "invalid_request"
-  }
-}
-```
-
-### 15.3 List runs
-
-`GET /v1/threads/{threadId}/runs` · requires `Authorization: Bearer`
-
-Runs of the thread, newest first by default.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-
-**Query parameters**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `limit` | integer | 1 to 100, default 20. |
-| `order` | string | desc (default) or asc, by creation time. |
-| `after` | string | Cursor: id to start after. |
-| `before` | string | Cursor: id to end before. |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs?limit=20&order=desc" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "object": "list",
-  "data": [
-    {
-      "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-      "object": "thread.run",
-      "created_at": 1794524506,
-      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-      "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-      "status": "completed",
-      "required_action": null,
-      "last_error": null,
-      "expires_at": 1794525106,
-      "started_at": 1794524506,
-      "cancelled_at": null,
-      "failed_at": null,
-      "completed_at": 1794524510,
-      "incomplete_details": null,
-      "model": "openai:gpt-5.4-mini",
-      "instructions": "Use get_weather when asked about the weather. Be brief.",
-      "tools": [
-        {
-          "type": "function",
-          "function": {
-            "name": "get_weather",
-            "description": "Get the current weather for a city",
-            "parameters": {
-              "type": "object",
-              "properties": {
-                "city": {
-                  "type": "string",
-                  "description": "City name, e.g. Campinas"
-                },
-                "unit": {
-                  "type": "string",
-                  "description": "Temperature unit",
-                  "enum": [
-                    "celsius",
-                    "fahrenheit"
-                  ]
-                }
-              },
-              "required": [
-                "city"
-              ]
-            },
-            "strict": null
-          }
-        }
-      ],
-      "metadata": {},
-      "usage": {
-        "prompt_tokens": 412,
-        "completion_tokens": 18,
-        "total_tokens": 430
-      },
-      "temperature": null,
-      "top_p": null,
-      "max_prompt_tokens": null,
-      "max_completion_tokens": null,
-      "truncation_strategy": {
-        "type": "auto",
-        "last_messages": null
-      },
-      "response_format": "auto",
-      "tool_choice": "auto",
-      "parallel_tool_calls": true
-    }
-  ],
-  "first_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-  "last_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-  "has_more": false
-}
-```
-
-### 15.4 Get run (poll)
-
-`GET /v1/threads/{threadId}/runs/{runId}` · requires `Authorization: Bearer`
-
-Current state of the run. In `requires_action`, `required_action.submit_tool_outputs.tool_calls` lists the calls to answer (the first id is saved to `{{tool_call_id}}`).
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-| `runId` | `{{run_id}}` | Run id (run_...). |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-In Postman, the test script polls the run every 2 s (up to ~40 s) until it leaves `queued`/`in_progress`, then saves `tool_call_id` and `run_status`.
-
-In Postman this request saves `{{tool_call_id}}`.
-
-**Responses**
-
-`200` requires_action (other states in the examples)
-
-```json
-{
-  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-  "object": "thread.run",
-  "created_at": 1794524506,
-  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "status": "requires_action",
-  "required_action": {
-    "type": "submit_tool_outputs",
-    "submit_tool_outputs": {
-      "tool_calls": [
-        {
-          "id": "call_SUpexq2oXWtvquUeqz0JkquK",
-          "type": "function",
-          "function": {
-            "name": "get_weather",
-            "arguments": "{\"city\":\"Campinas\"}"
-          }
-        }
-      ]
-    }
-  },
-  "last_error": null,
-  "expires_at": 1794525106,
-  "started_at": 1794524506,
-  "cancelled_at": null,
-  "failed_at": null,
-  "completed_at": null,
-  "incomplete_details": null,
-  "model": "openai:gpt-5.4-mini",
-  "instructions": "Use get_weather when asked about the weather. Be brief.",
-  "tools": [
-    {
-      "type": "function",
-      "function": {
-        "name": "get_weather",
-        "description": "Get the current weather for a city",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "city": {
-              "type": "string",
-              "description": "City name, e.g. Campinas"
-            },
-            "unit": {
-              "type": "string",
-              "description": "Temperature unit",
-              "enum": [
-                "celsius",
-                "fahrenheit"
-              ]
-            }
-          },
-          "required": [
-            "city"
-          ]
-        },
-        "strict": null
-      }
-    }
-  ],
-  "metadata": {},
-  "usage": null,
-  "temperature": null,
-  "top_p": null,
-  "max_prompt_tokens": null,
-  "max_completion_tokens": null,
-  "truncation_strategy": {
-    "type": "auto",
-    "last_messages": null
-  },
-  "response_format": "auto",
-  "tool_choice": "auto",
-  "parallel_tool_calls": true
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No run found with id 'run_nope'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "not_found"
-  }
-}
-```
-
-`200` Completed run
-
-```json
-{
-  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-  "object": "thread.run",
-  "created_at": 1794524506,
-  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "status": "completed",
-  "required_action": null,
-  "last_error": null,
-  "expires_at": 1794525106,
-  "started_at": 1794524506,
-  "cancelled_at": null,
-  "failed_at": null,
-  "completed_at": 1794524510,
-  "incomplete_details": null,
-  "model": "openai:gpt-5.4-mini",
-  "instructions": "Use get_weather when asked about the weather. Be brief.",
-  "tools": [
-    {
-      "type": "function",
-      "function": {
-        "name": "get_weather",
-        "description": "Get the current weather for a city",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "city": {
-              "type": "string",
-              "description": "City name, e.g. Campinas"
-            },
-            "unit": {
-              "type": "string",
-              "description": "Temperature unit",
-              "enum": [
-                "celsius",
-                "fahrenheit"
-              ]
-            }
-          },
-          "required": [
-            "city"
-          ]
-        },
-        "strict": null
-      }
-    }
-  ],
-  "metadata": {},
-  "usage": {
-    "prompt_tokens": 412,
-    "completion_tokens": 18,
-    "total_tokens": 430
-  },
-  "temperature": null,
-  "top_p": null,
-  "max_prompt_tokens": null,
-  "max_completion_tokens": null,
-  "truncation_strategy": {
-    "type": "auto",
-    "last_messages": null
-  },
-  "response_format": "auto",
-  "tool_choice": "auto",
-  "parallel_tool_calls": true
-}
-```
-
-### 15.5 Submit tool outputs
-
-`POST /v1/threads/{threadId}/runs/{runId}/submit_tool_outputs` · requires `Authorization: Bearer`
-
-Answers the tool calls of a run in `requires_action`: one output per call, matching ids. The run goes back to `queued`.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-| `runId` | `{{run_id}}` | Run id (run_...). |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `tool_outputs` | array of object | yes |  |
-| `tool_outputs[].tool_call_id` | string | yes |  |
-| `tool_outputs[].output` | string | yes | The tool's result (objects are sent as JSON text). |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/submit_tool_outputs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "tool_outputs": [
-    {
-      "tool_call_id": "call_SUpexq2oXWtvquUeqz0JkquK",
-      "output": "{\"temp_c\":27,\"condition\":\"sunny\"}"
-    }
-  ]
-}'
-```
-
-In Postman, the test script polls the run every 2 s (up to ~40 s) until it leaves `queued`/`in_progress`, then saves `tool_call_id` and `run_status`.
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-  "object": "thread.run",
-  "created_at": 1794524506,
-  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "status": "queued",
-  "required_action": null,
-  "last_error": null,
-  "expires_at": 1794525106,
-  "started_at": 1794524506,
-  "cancelled_at": null,
-  "failed_at": null,
-  "completed_at": null,
-  "incomplete_details": null,
-  "model": "openai:gpt-5.4-mini",
-  "instructions": "Use get_weather when asked about the weather. Be brief.",
-  "tools": [
-    {
-      "type": "function",
-      "function": {
-        "name": "get_weather",
-        "description": "Get the current weather for a city",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "city": {
-              "type": "string",
-              "description": "City name, e.g. Campinas"
-            },
-            "unit": {
-              "type": "string",
-              "description": "Temperature unit",
-              "enum": [
-                "celsius",
-                "fahrenheit"
-              ]
-            }
-          },
-          "required": [
-            "city"
-          ]
-        },
-        "strict": null
-      }
-    }
-  ],
-  "metadata": {},
-  "usage": null,
-  "temperature": null,
-  "top_p": null,
-  "max_prompt_tokens": null,
-  "max_completion_tokens": null,
-  "truncation_strategy": {
-    "type": "auto",
-    "last_messages": null
-  },
-  "response_format": "auto",
-  "tool_choice": "auto",
-  "parallel_tool_calls": true
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "Runs in status \"completed\" do not accept tool outputs.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "invalid_request"
-  }
-}
-```
-
-### 15.6 List run steps
-
-`GET /v1/threads/{threadId}/runs/{runId}/steps` · requires `Authorization: Bearer`
-
-What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output) and a `message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and the kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-| `runId` | `{{run_id}}` | Run id (run_...). |
-
-**Query parameters**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `limit` | integer | 1 to 100, default 20. |
-| `order` | string | desc (default) or asc, by creation time. |
-| `after` | string | Cursor: id to start after. |
-| `before` | string | Cursor: id to end before. |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/steps?limit=20&order=desc" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "object": "list",
-  "data": [
-    {
-      "id": "step_msg_2",
-      "object": "thread.run.step",
-      "created_at": 1794524506,
-      "run_id": "run_1",
-      "thread_id": "thread_1",
-      "assistant_id": "asst_1",
-      "type": "tool_calls",
-      "status": "completed",
-      "completed_at": 1794524506,
-      "step_details": {
-        "type": "tool_calls",
-        "tool_calls": [
-          {
-            "id": "call_1",
-            "type": "function",
-            "function": {
-              "name": "consultar_pedido",
-              "arguments": "{\"id\":\"A-1001\"}",
-              "output": "{\"status\":\"enviado\"}"
-            },
-            "kind": "flow",
-            "duration_ms": 95,
-            "flow_execution": {
-              "flow_id": "flow_1",
-              "id": "fexec_1",
-              "status": "success",
-              "duration_ms": 95
-            }
-          }
-        ]
-      },
-      "model": "openai:gpt-4.1-mini",
-      "usage": {
-        "prompt_tokens": 410,
-        "completion_tokens": 22,
-        "total_tokens": 432
-      },
-      "latency_ms": 820
-    }
-  ],
-  "first_id": "step_msg_2",
-  "last_id": "step_msg_2",
-  "has_more": false
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No run found with id 'run_nope'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "not_found"
-  }
-}
-```
-
-### 15.7 Cancel run
-
-`POST /v1/threads/{threadId}/runs/{runId}/cancel` · requires `Authorization: Bearer`
-
-Cancels a run that has not finished.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
-| `runId` | `{{run_id}}` | Run id (run_...). |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/cancel" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-  "object": "thread.run",
-  "created_at": 1794524506,
-  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "status": "cancelled",
-  "required_action": null,
-  "last_error": null,
-  "expires_at": 1794525106,
-  "started_at": 1794524506,
-  "cancelled_at": 1794524508,
-  "failed_at": null,
-  "completed_at": null,
-  "incomplete_details": null,
-  "model": "openai:gpt-5.4-mini",
-  "instructions": "Use get_weather when asked about the weather. Be brief.",
-  "tools": [
-    {
-      "type": "function",
-      "function": {
-        "name": "get_weather",
-        "description": "Get the current weather for a city",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "city": {
-              "type": "string",
-              "description": "City name, e.g. Campinas"
-            },
-            "unit": {
-              "type": "string",
-              "description": "Temperature unit",
-              "enum": [
-                "celsius",
-                "fahrenheit"
-              ]
-            }
-          },
-          "required": [
-            "city"
-          ]
-        },
-        "strict": null
-      }
-    }
-  ],
-  "metadata": {},
-  "usage": {
-    "prompt_tokens": 0,
-    "completion_tokens": 0,
-    "total_tokens": 0
-  },
-  "temperature": null,
-  "top_p": null,
-  "max_prompt_tokens": null,
-  "max_completion_tokens": null,
-  "truncation_strategy": {
-    "type": "auto",
-    "last_messages": null
-  },
-  "response_format": "auto",
-  "tool_choice": "auto",
-  "parallel_tool_calls": true
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "Cannot cancel run with status 'completed'.",
-    "type": "invalid_request_error",
-    "param": null,
-    "code": "invalid_request"
-  }
-}
-```
-
-## 16. Channels
+## 11. Channels
 
 A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
 when turned on, audio, images and PDF), runs the assistant
@@ -4108,7 +2146,7 @@ in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_
 it generates in the data directory. Every message shows its three steps:
 `message`, `run` and `output`.
 
-### 16.1 Create channel
+### 11.1 Create channel
 
 `POST /channels` · requires `Authorization: Bearer`
 
@@ -4209,7 +2247,7 @@ In Postman this request saves `{{channel_id}}`.
 }
 ```
 
-### 16.2 List channels
+### 11.2 List channels
 
 `GET /channels` · requires `Authorization: Bearer`
 
@@ -4262,7 +2300,7 @@ curl -X GET "$BASE_URL/channels" \
 ]
 ```
 
-### 16.3 Get channel
+### 11.3 Get channel
 
 `GET /channels/{channelId}` · requires `Authorization: Bearer`
 
@@ -4330,7 +2368,7 @@ curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
 }
 ```
 
-### 16.4 Update channel
+### 11.4 Update channel
 
 `POST /channels/{channelId}` · requires `Authorization: Bearer`
 
@@ -4433,7 +2471,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
 }
 ```
 
-### 16.5 Activate channel
+### 11.5 Activate channel
 
 `POST /channels/{channelId}/activate` · requires `Authorization: Bearer`
 
@@ -4522,7 +2560,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/activate" \
 }
 ```
 
-### 16.6 List channel contacts
+### 11.6 List channel contacts
 
 `GET /channels/{channelId}/contacts` · requires `Authorization: Bearer`
 
@@ -4579,7 +2617,7 @@ curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts?limit=20" 
 }
 ```
 
-### 16.7 Choose contact thread
+### 11.7 Choose contact thread
 
 `POST /channels/{channelId}/contacts/{contactId}` · requires `Authorization: Bearer`
 
@@ -4643,7 +2681,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts/987654321
 }
 ```
 
-### 16.8 List channel messages
+### 11.8 List channel messages
 
 `GET /channels/{channelId}/messages` · requires `Authorization: Bearer`
 
@@ -4729,7 +2767,7 @@ curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages?limit=20" 
 }
 ```
 
-### 16.9 Cancel channel message
+### 11.9 Cancel channel message
 
 `POST /channels/{channelId}/messages/{channelMessageId}/cancel` · requires `Authorization: Bearer`
 
@@ -4801,7 +2839,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8P
 }
 ```
 
-### 16.10 Try channel message again
+### 11.10 Try channel message again
 
 `POST /channels/{channelId}/messages/{channelMessageId}/retry` · requires `Authorization: Bearer`
 
@@ -4873,7 +2911,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8P
 }
 ```
 
-### 16.11 Deactivate channel
+### 11.11 Deactivate channel
 
 `POST /channels/{channelId}/deactivate` · requires `Authorization: Bearer`
 
@@ -4941,7 +2979,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/deactivate" \
 }
 ```
 
-### 16.12 Delete channel
+### 11.12 Delete channel
 
 `DELETE /channels/{channelId}` · requires `Authorization: Bearer`
 
@@ -4983,7 +3021,7 @@ curl -X DELETE "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
 }
 ```
 
-## 17. Tool flows
+## 12. Tool flows
 
 A tool flow is a tool the server runs itself: when the model calls it, the server runs its nodes (HTTP request,
 Postgres, Switch, Set, Tool output) and gives the result back to the model in the same run, with no
@@ -4991,7 +3029,7 @@ Postgres, Switch, Set, Tool output) and gives the result back to the model in th
 (`kind: "flow"`) and runs it for every assistant that declares a `function` with its name. Turned off with
 `AGENT_FLOWS_ENABLED=false`: every route then answers 404. Guide: `docs/guide/tool-flows.md`.
 
-### 17.1 Create flow
+### 12.1 Create flow
 
 `POST /flows` · requires `Authorization: Bearer`
 
@@ -5183,7 +3221,7 @@ In Postman this request saves `{{flow_id}}`.
 }
 ```
 
-### 17.2 List flows
+### 12.2 List flows
 
 `GET /flows` · requires `Authorization: Bearer`
 
@@ -5256,7 +3294,7 @@ curl -X GET "$BASE_URL/flows" \
 }
 ```
 
-### 17.3 Get flow
+### 12.3 Get flow
 
 `GET /flows/{flowId}` · requires `Authorization: Bearer`
 
@@ -5374,7 +3412,7 @@ curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
 }
 ```
 
-### 17.4 Update flow
+### 12.4 Update flow
 
 `PUT /flows/{flowId}` · requires `Authorization: Bearer`
 
@@ -5581,7 +3619,7 @@ curl -X PUT "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
 }
 ```
 
-### 17.5 Test flow
+### 12.5 Test flow
 
 `POST /flows/{flowId}/test` · requires `Authorization: Bearer`
 
@@ -5689,7 +3727,7 @@ In Postman this request saves `{{execution_id}}`.
 }
 ```
 
-### 17.6 Publish flow
+### 12.6 Publish flow
 
 `POST /flows/{flowId}/publish` · requires `Authorization: Bearer`
 
@@ -5823,7 +3861,7 @@ curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/publish" \
 }
 ```
 
-### 17.7 List flow executions
+### 12.7 List flow executions
 
 `GET /flows/{flowId}/executions` · requires `Authorization: Bearer`
 
@@ -5898,7 +3936,7 @@ curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/executions?limit=50" 
 }
 ```
 
-### 17.8 Get flow execution
+### 12.8 Get flow execution
 
 `GET /flows/{flowId}/executions/{executionId}` · requires `Authorization: Bearer`
 
@@ -5993,7 +4031,7 @@ curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/executions/fexec_rj1Z
 }
 ```
 
-### 17.9 Unpublish flow
+### 12.9 Unpublish flow
 
 `POST /flows/{flowId}/unpublish` · requires `Authorization: Bearer`
 
@@ -6116,7 +4154,7 @@ curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/unpublish" \
 }
 ```
 
-### 17.10 Delete flow
+### 12.10 Delete flow
 
 `DELETE /flows/{flowId}` · requires `Authorization: Bearer`
 
@@ -6158,14 +4196,14 @@ curl -X DELETE "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
 }
 ```
 
-## 18. Flow connections
+## 13. Flow connections
 
 The APIs and PostgreSQL databases that flows call. The secret (token, password or header value) is encrypted with
 `AGENT_SECRETS_KEY` (or `secrets.key`) and never returned: responses only say `secret_set`. A Postgres connection
 to the server's own database is refused. The HTTP node only calls public addresses, unless the host is in
 `AGENT_FLOWS_ALLOWED_HOSTS`.
 
-### 18.1 Create flow connection
+### 13.1 Create flow connection
 
 `POST /flow-connections` · requires `Authorization: Bearer`
 
@@ -6267,7 +4305,7 @@ In Postman this request saves `{{flow_connection_id}}`.
 }
 ```
 
-### 18.2 List flow connections
+### 13.2 List flow connections
 
 `GET /flow-connections` · requires `Authorization: Bearer`
 
@@ -6333,7 +4371,7 @@ curl -X GET "$BASE_URL/flow-connections" \
 }
 ```
 
-### 18.3 Get flow connection
+### 13.3 Get flow connection
 
 `GET /flow-connections/{connectionId}` · requires `Authorization: Bearer`
 
@@ -6389,7 +4427,7 @@ curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
 }
 ```
 
-### 18.4 Update flow connection
+### 13.4 Update flow connection
 
 `PUT /flow-connections/{connectionId}` · requires `Authorization: Bearer`
 
@@ -6479,7 +4517,7 @@ curl -X PUT "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
 }
 ```
 
-### 18.5 Test flow connection
+### 13.5 Test flow connection
 
 `POST /flow-connections/{connectionId}/test` · requires `Authorization: Bearer`
 
@@ -6531,7 +4569,7 @@ curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/test" \
 }
 ```
 
-### 18.6 Delete flow connection
+### 13.6 Delete flow connection
 
 `DELETE /flow-connections/{connectionId}` · requires `Authorization: Bearer`
 
@@ -6584,11 +4622,11 @@ curl -X DELETE "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
 }
 ```
 
-## 19. Table viewer
+## 14. Table viewer
 
 Read-only view of the tables of a `postgres` flow connection: catalog, rows, count and one read statement. Every query runs in a read-only transaction with the statement timeout, on a pool of its own; names come from the catalog, filter values go as parameters, and the server's own database is refused. Each read of data is audited as `db_query`, without the rows, the filter values or the SQL. Off (404) with `AGENT_FLOWS_ENABLED=false`.
 
-### 19.1 List schemas
+### 14.1 List schemas
 
 `GET /flow-connections/{connectionId}/schemas` · requires `Authorization: Bearer`
 
@@ -6650,7 +4688,7 @@ curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas" 
 }
 ```
 
-### 19.2 List tables
+### 14.2 List tables
 
 `GET /flow-connections/{connectionId}/schemas/{schema}/tables` · requires `Authorization: Bearer`
 
@@ -6711,7 +4749,7 @@ curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/p
 }
 ```
 
-### 19.3 Get table structure
+### 14.3 Get table structure
 
 `GET /flow-connections/{connectionId}/schemas/{schema}/tables/{table}` · requires `Authorization: Bearer`
 
@@ -6803,7 +4841,7 @@ curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/p
 }
 ```
 
-### 19.4 List rows
+### 14.4 List rows
 
 `POST /flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows` · requires `Authorization: Bearer`
 
@@ -6905,7 +4943,7 @@ curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/
 }
 ```
 
-### 19.5 Count rows
+### 14.5 Count rows
 
 `POST /flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count` · requires `Authorization: Bearer`
 
@@ -6968,7 +5006,7 @@ curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/
 }
 ```
 
-### 19.6 Run a read statement
+### 14.6 Run a read statement
 
 `POST /flow-connections/{connectionId}/query` · requires `Authorization: Bearer`
 
@@ -7032,11 +5070,11 @@ curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/query" \
 }
 ```
 
-## 20. Audit
+## 15. Audit
 
 Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
 
-### 20.1 List audit events
+### 15.1 List audit events
 
 `GET /audit/events` · requires `Authorization: Bearer`
 
@@ -7130,7 +5168,7 @@ curl -X GET "$BASE_URL/audit/events?limit=50" \
 }
 ```
 
-### 20.2 Usage costs
+### 15.2 Usage costs
 
 `GET /usage/costs` · requires `Authorization: Bearer`
 
@@ -7216,6 +5254,1989 @@ curl -X GET "$BASE_URL/usage/costs" \
 {
   "error": {
     "message": "since must not be after until",
+    "code": "invalid_request"
+  }
+}
+```
+
+## OpenAI Assistants API (/v1, legacy)
+
+A copy of the OpenAI Assistants API, so that code and flows written for it (the OpenAI SDKs, n8n, Node-RED) work by changing only the address and the key: assistants, threads, messages and runs with polling. Kept for compatibility; for a new integration, the sync chat is simpler.
+
+## 16. Models (/v1)
+
+Models a client can use in `model`, in the OpenAI format.
+
+### 16.1 List models (v1)
+
+`GET /v1/models` · requires `Authorization: Bearer`
+
+Favorites first (default model, aliases, declared models; `favorite: true`), then the chat models each active provider publishes, grouped by provider. A provider that fails or takes longer than `AGENT_LLM_DISCOVERY_TIMEOUT` contributes only its declared models.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/models" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "openai:gpt-5.4-mini",
+      "object": "model",
+      "created": 1773700000,
+      "owned_by": "openai",
+      "display_name": null,
+      "context_window": null,
+      "favorite": true,
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "output_modalities": null,
+      "supports_tools": null,
+      "pricing": null,
+      "scores": {
+        "intelligence": 48,
+        "popularity": 12
+      },
+      "supports_sampling": true
+    },
+    {
+      "id": "fast",
+      "object": "model",
+      "created": 0,
+      "owned_by": "alias",
+      "display_name": "openrouter:google/gemini-3-flash-preview",
+      "context_window": 1048576,
+      "favorite": true,
+      "input_modalities": [
+        "text",
+        "image",
+        "file"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_tools": true,
+      "pricing": {
+        "input": 0.5,
+        "output": 3
+      },
+      "scores": {
+        "intelligence": 60,
+        "popularity": 4
+      },
+      "supports_sampling": true
+    },
+    {
+      "id": "openrouter:google/gemini-3-flash-preview",
+      "object": "model",
+      "created": 1765000000,
+      "owned_by": "openrouter",
+      "display_name": "Google: Gemini 3 Flash Preview",
+      "context_window": 1048576,
+      "favorite": false,
+      "input_modalities": [
+        "text",
+        "image",
+        "file"
+      ],
+      "output_modalities": [
+        "text"
+      ],
+      "supports_tools": true,
+      "pricing": {
+        "input": 0.5,
+        "output": 3
+      },
+      "scores": {
+        "intelligence": 60,
+        "popularity": 4
+      },
+      "supports_sampling": true
+    }
+  ],
+  "scores_info": {
+    "sources": [
+      {
+        "name": "Artificial Analysis",
+        "url": "https://artificialanalysis.ai/"
+      },
+      {
+        "name": "OpenRouter",
+        "url": "https://openrouter.ai/models"
+      }
+    ]
+  }
+}
+```
+
+## 17. Assistants (/v1)
+
+Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.
+
+### 17.1 Create assistant
+
+`POST /v1/assistants` · requires `Authorization: Bearer`
+
+Creates an assistant. `model` is required; only `function` tools are kept. A `function` named like a tool flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `model` | string |  | Required on create. |
+| `name` | string, nullable |  |  |
+| `description` | string, nullable |  |  |
+| `instructions` | string, nullable |  |  |
+| `tools` | array of AssistantTool |  |  |
+| `tools[].type` | string | yes | One of: `function`. |
+| `tools[].function` | object | yes |  |
+| `tools[].function.name` | string | yes |  |
+| `tools[].function.description` | string |  |  |
+| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
+| `tools[].function.strict` | boolean, nullable |  |  |
+| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+| `temperature` | number, nullable |  |  |
+| `top_p` | number, nullable |  |  |
+| `response_format` | any |  | Kept as sent and ignored. |
+| `parallel_tool_calls` | boolean, nullable |  | Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/assistants" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Weather helper",
+  "description": "Answers weather questions",
+  "model": "openai:gpt-5.4-mini",
+  "instructions": "Use get_weather when asked about the weather. Be brief.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. Campinas"
+            },
+            "unit": {
+              "type": "string",
+              "description": "Temperature unit",
+              "enum": [
+                "celsius",
+                "fahrenheit"
+              ]
+            }
+          },
+          "required": [
+            "city"
+          ]
+        },
+        "strict": null
+      }
+    }
+  ],
+  "metadata": {
+    "team": "docs"
+  },
+  "temperature": 0.3
+}'
+```
+
+In Postman this request saves `{{assistant_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "object": "assistant",
+  "created_at": 1794524506,
+  "name": "Weather helper",
+  "description": "Answers weather questions",
+  "model": "openai:gpt-5.4-mini",
+  "instructions": "Use get_weather when asked about the weather. Be brief.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. Campinas"
+            },
+            "unit": {
+              "type": "string",
+              "description": "Temperature unit",
+              "enum": [
+                "celsius",
+                "fahrenheit"
+              ]
+            }
+          },
+          "required": [
+            "city"
+          ]
+        },
+        "strict": null
+      }
+    }
+  ],
+  "tool_resources": {},
+  "metadata": {
+    "team": "docs"
+  },
+  "temperature": 0.3,
+  "top_p": null,
+  "response_format": null,
+  "parallel_tool_calls": true
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "model is required",
+    "type": "invalid_request_error",
+    "param": "model",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 17.2 List assistants
+
+`GET /v1/assistants` · requires `Authorization: Bearer`
+
+Assistants, newest first by default, with cursor pagination.
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `limit` | integer | 1 to 100, default 20. |
+| `order` | string | desc (default) or asc, by creation time. |
+| `after` | string | Cursor: id to start after. |
+| `before` | string | Cursor: id to end before. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/assistants?limit=20&order=desc" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+      "object": "assistant",
+      "created_at": 1794524506,
+      "name": "Weather helper",
+      "description": "Answers weather questions",
+      "model": "openai:gpt-5.4-mini",
+      "instructions": "Use get_weather when asked about the weather. Be brief.",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "description": "Get the current weather for a city",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "City name, e.g. Campinas"
+                },
+                "unit": {
+                  "type": "string",
+                  "description": "Temperature unit",
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ]
+                }
+              },
+              "required": [
+                "city"
+              ]
+            },
+            "strict": null
+          }
+        }
+      ],
+      "tool_resources": {},
+      "metadata": {
+        "team": "docs"
+      },
+      "temperature": 0.3,
+      "top_p": null,
+      "response_format": null,
+      "parallel_tool_calls": true
+    }
+  ],
+  "first_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "last_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "has_more": false
+}
+```
+
+### 17.3 Get assistant
+
+`GET /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
+
+One assistant.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `assistantId` | `{{assistant_id}}` | Assistant id (asst_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "object": "assistant",
+  "created_at": 1794524506,
+  "name": "Weather helper",
+  "description": "Answers weather questions",
+  "model": "openai:gpt-5.4-mini",
+  "instructions": "Use get_weather when asked about the weather. Be brief.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. Campinas"
+            },
+            "unit": {
+              "type": "string",
+              "description": "Temperature unit",
+              "enum": [
+                "celsius",
+                "fahrenheit"
+              ]
+            }
+          },
+          "required": [
+            "city"
+          ]
+        },
+        "strict": null
+      }
+    }
+  ],
+  "tool_resources": {},
+  "metadata": {
+    "team": "docs"
+  },
+  "temperature": 0.3,
+  "top_p": null,
+  "response_format": null,
+  "parallel_tool_calls": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No assistant found with id 'assistant_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 17.4 Update assistant
+
+`POST /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
+
+Changes only the fields sent (OpenAI uses POST for updates). A `function` named like a tool flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `assistantId` | `{{assistant_id}}` | Assistant id (asst_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `model` | string |  | Required on create. |
+| `name` | string, nullable |  |  |
+| `description` | string, nullable |  |  |
+| `instructions` | string, nullable |  |  |
+| `tools` | array of AssistantTool |  |  |
+| `tools[].type` | string | yes | One of: `function`. |
+| `tools[].function` | object | yes |  |
+| `tools[].function.name` | string | yes |  |
+| `tools[].function.description` | string |  |  |
+| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
+| `tools[].function.strict` | boolean, nullable |  |  |
+| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+| `temperature` | number, nullable |  |  |
+| `top_p` | number, nullable |  |  |
+| `response_format` | any |  | Kept as sent and ignored. |
+| `parallel_tool_calls` | boolean, nullable |  | Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "instructions": "Use get_weather when asked about the weather. Answer in Portuguese."
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "object": "assistant",
+  "created_at": 1794524506,
+  "name": "Weather helper",
+  "description": "Answers weather questions",
+  "model": "openai:gpt-5.4-mini",
+  "instructions": "Use get_weather when asked about the weather. Answer in Portuguese.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. Campinas"
+            },
+            "unit": {
+              "type": "string",
+              "description": "Temperature unit",
+              "enum": [
+                "celsius",
+                "fahrenheit"
+              ]
+            }
+          },
+          "required": [
+            "city"
+          ]
+        },
+        "strict": null
+      }
+    }
+  ],
+  "tool_resources": {},
+  "metadata": {
+    "team": "docs"
+  },
+  "temperature": 0.3,
+  "top_p": null,
+  "response_format": null,
+  "parallel_tool_calls": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No assistant found with id 'assistant_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 17.5 Delete assistant
+
+`DELETE /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
+
+Deletes the assistant.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `assistantId` | `{{assistant_id}}` | Assistant id (asst_...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "object": "assistant.deleted",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No assistant found with id 'assistant_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+## 18. Threads (/v1)
+
+Conversations in the OpenAI format; the same conversations as the sync API's `/threads`.
+
+### 18.1 Create thread
+
+`POST /v1/threads` · requires `Authorization: Bearer`
+
+Creates a thread, optionally with initial messages and metadata.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `messages` | array of MessageInput |  |  |
+| `messages[].role` | string | yes | One of: `user`, `assistant`. |
+| `messages[].content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
+| `messages[].metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/threads" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "metadata": {
+    "source": "docs"
+  },
+  "messages": [
+    {
+      "role": "user",
+      "content": "How is the weather in Campinas?"
+    }
+  ]
+}'
+```
+
+In Postman this request saves `{{thread_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "object": "thread",
+  "created_at": 1794524506,
+  "metadata": {
+    "source": "docs"
+  },
+  "tool_resources": {}
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "role must be 'user' or 'assistant'",
+    "type": "invalid_request_error",
+    "param": "role",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 18.2 Get thread
+
+`GET /v1/threads/{threadId}` · requires `Authorization: Bearer`
+
+One thread.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "object": "thread",
+  "created_at": 1794524506,
+  "metadata": {
+    "source": "docs"
+  },
+  "tool_resources": {}
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No thread found with id 'thread_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 18.3 Update thread
+
+`POST /v1/threads/{threadId}` · requires `Authorization: Bearer`
+
+Replaces the metadata (other fields are ignored).
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "metadata": {
+    "source": "docs",
+    "customer": "1234"
+  }
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "object": "thread",
+  "created_at": 1794524506,
+  "metadata": {
+    "source": "docs",
+    "customer": "1234"
+  },
+  "tool_resources": {}
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No thread found with id 'thread_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 18.4 Delete thread
+
+`DELETE /v1/threads/{threadId}` · requires `Authorization: Bearer`
+
+Deletes the thread, its messages and runs.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "object": "thread.deleted",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No thread found with id 'thread_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+## 19. Messages (/v1)
+
+Visible messages of a thread (user and assistant text). Adding a message while a run is active answers `400`.
+
+### 19.1 Add message
+
+`POST /v1/threads/{threadId}/messages` · requires `Authorization: Bearer`
+
+Adds a message to the thread. `content` is a string or a list of parts: text, and in user messages `image_url` parts with base64 data URLs (shown back as `image_url` parts).
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `role` | string | yes | One of: `user`, `assistant`. |
+| `content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
+| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "role": "user",
+  "content": "Please answer in one short sentence."
+}'
+```
+
+In Postman this request saves `{{message_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "msg_Qz8YhN2wKc5TfR1pLm7XaB3d",
+  "object": "thread.message",
+  "created_at": 1794524506,
+  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "status": "completed",
+  "incomplete_details": null,
+  "completed_at": 1794524506,
+  "incomplete_at": null,
+  "role": "user",
+  "content": [
+    {
+      "type": "text",
+      "text": {
+        "value": "Please answer in one short sentence.",
+        "annotations": []
+      }
+    }
+  ],
+  "assistant_id": null,
+  "run_id": null,
+  "attachments": [],
+  "metadata": {}
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "content is required",
+    "type": "invalid_request_error",
+    "param": "content",
+    "code": "invalid_request"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No thread found with id 'thread_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 19.2 List messages
+
+`GET /v1/threads/{threadId}/messages` · requires `Authorization: Bearer`
+
+Messages of the thread, newest first by default.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `limit` | integer | 1 to 100, default 20. |
+| `order` | string | desc (default) or asc, by creation time. |
+| `after` | string | Cursor: id to start after. |
+| `before` | string | Cursor: id to end before. |
+| `run_id` | string | Only the messages created by this run. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages?limit=20&order=desc" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+In Postman this request saves `{{message_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "msg_mWTbzza2ChzlLISCNJRb8Vrr",
+      "object": "thread.message",
+      "created_at": 1794524506,
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "status": "completed",
+      "incomplete_details": null,
+      "completed_at": 1794524506,
+      "incomplete_at": null,
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": {
+            "value": "How is the weather in Campinas?",
+            "annotations": []
+          }
+        }
+      ],
+      "assistant_id": null,
+      "run_id": null,
+      "attachments": [],
+      "metadata": {}
+    },
+    {
+      "id": "msg_5izGudaDxQEqVUiHeEYHMLqi",
+      "object": "thread.message",
+      "created_at": 1794524510,
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "status": "completed",
+      "incomplete_details": null,
+      "completed_at": 1794524510,
+      "incomplete_at": null,
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": {
+            "value": "It is **27°C and sunny** in Campinas.",
+            "annotations": []
+          }
+        }
+      ],
+      "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+      "run_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+      "attachments": [],
+      "metadata": {}
+    }
+  ],
+  "first_id": "msg_mWTbzza2ChzlLISCNJRb8Vrr",
+  "last_id": "msg_5izGudaDxQEqVUiHeEYHMLqi",
+  "has_more": false
+}
+```
+
+### 19.3 Get message
+
+`GET /v1/threads/{threadId}/messages/{messageId}` · requires `Authorization: Bearer`
+
+One message.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+| `messageId` | `{{message_id}}` | Message id (msg_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages/msg_5izGudaDxQEqVUiHeEYHMLqi" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "msg_5izGudaDxQEqVUiHeEYHMLqi",
+  "object": "thread.message",
+  "created_at": 1794524510,
+  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "status": "completed",
+  "incomplete_details": null,
+  "completed_at": 1794524510,
+  "incomplete_at": null,
+  "role": "assistant",
+  "content": [
+    {
+      "type": "text",
+      "text": {
+        "value": "It is **27°C and sunny** in Campinas.",
+        "annotations": []
+      }
+    }
+  ],
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "run_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "attachments": [],
+  "metadata": {}
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No message found with id 'message_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+## 20. Runs (/v1)
+
+A run makes the assistant answer the thread. It runs in the background: poll `GET .../runs/{run_id}`
+until a terminal status (`completed`, `failed`, `cancelled`, `incomplete`, `expired`).
+
+When the model calls a function tool the run stops in `requires_action`; send one output per call with
+`submit_tool_outputs` before `expires_at` (10 minutes by default) and keep polling. Streaming is not
+supported in `/v1`.
+
+### 20.1 Create run
+
+`POST /v1/threads/{threadId}/runs` · requires `Authorization: Bearer`
+
+Starts a run on the thread. Answers right away with `status: queued`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `assistant_id` | string | yes | Required: the assistant that answers. |
+| `model` | string |  | Overrides the assistant's model. |
+| `instructions` | string |  | Replaces the assistant's instructions. |
+| `additional_instructions` | string |  | Appended to the instructions. |
+| `additional_messages` | array of MessageInput |  |  |
+| `additional_messages[].role` | string | yes | One of: `user`, `assistant`. |
+| `additional_messages[].content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
+| `additional_messages[].metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+| `tools` | array of AssistantTool |  | Replaces the assistant's tools. |
+| `tools[].type` | string | yes | One of: `function`. |
+| `tools[].function` | object | yes |  |
+| `tools[].function.name` | string | yes |  |
+| `tools[].function.description` | string |  |  |
+| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
+| `tools[].function.strict` | boolean, nullable |  |  |
+| `tool_choice` | any |  | auto \| none \| required \| {type:function,function:{name}} |
+| `parallel_tool_calls` | boolean |  | Default: the assistant's (on). Off asks for one tool per answer. |
+| `temperature` | number |  |  |
+| `top_p` | number |  |  |
+| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+| `stream` | boolean |  | Not supported: true answers 400. Poll the run instead. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs"
+}'
+```
+
+In Postman this request saves `{{run_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "object": "thread.run",
+  "created_at": 1794524506,
+  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "status": "queued",
+  "required_action": null,
+  "last_error": null,
+  "expires_at": 1794525106,
+  "started_at": null,
+  "cancelled_at": null,
+  "failed_at": null,
+  "completed_at": null,
+  "incomplete_details": null,
+  "model": "openai:gpt-5.4-mini",
+  "instructions": "Use get_weather when asked about the weather. Be brief.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. Campinas"
+            },
+            "unit": {
+              "type": "string",
+              "description": "Temperature unit",
+              "enum": [
+                "celsius",
+                "fahrenheit"
+              ]
+            }
+          },
+          "required": [
+            "city"
+          ]
+        },
+        "strict": null
+      }
+    }
+  ],
+  "metadata": {},
+  "usage": null,
+  "temperature": null,
+  "top_p": null,
+  "max_prompt_tokens": null,
+  "max_completion_tokens": null,
+  "truncation_strategy": {
+    "type": "auto",
+    "last_messages": null
+  },
+  "response_format": "auto",
+  "tool_choice": "auto",
+  "parallel_tool_calls": true
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Streaming is not supported.",
+    "type": "invalid_request_error",
+    "param": "stream",
+    "code": "invalid_request"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No thread found with id 'thread_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 20.2 Create thread and run
+
+`POST /v1/threads/runs` · requires `Authorization: Bearer`
+
+Creates a thread (messages, metadata) and starts a run in one call. Nothing is created when the run is invalid.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `assistant_id` | string | yes | Required: the assistant that answers. |
+| `model` | string |  | Overrides the assistant's model. |
+| `instructions` | string |  | Replaces the assistant's instructions. |
+| `additional_instructions` | string |  | Appended to the instructions. |
+| `additional_messages` | array of MessageInput |  |  |
+| `additional_messages[].role` | string | yes | One of: `user`, `assistant`. |
+| `additional_messages[].content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
+| `additional_messages[].metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+| `tools` | array of AssistantTool |  | Replaces the assistant's tools. |
+| `tools[].type` | string | yes | One of: `function`. |
+| `tools[].function` | object | yes |  |
+| `tools[].function.name` | string | yes |  |
+| `tools[].function.description` | string |  |  |
+| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
+| `tools[].function.strict` | boolean, nullable |  |  |
+| `tool_choice` | any |  | auto \| none \| required \| {type:function,function:{name}} |
+| `parallel_tool_calls` | boolean |  | Default: the assistant's (on). Off asks for one tool per answer. |
+| `temperature` | number |  |  |
+| `top_p` | number |  |  |
+| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+| `stream` | boolean |  | Not supported: true answers 400. Poll the run instead. |
+| `thread` | object |  |  |
+| `thread.messages` | array of MessageInput |  |  |
+| `thread.messages[].role` | string | yes | One of: `user`, `assistant`. |
+| `thread.messages[].content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
+| `thread.messages[].metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+| `thread.metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/threads/runs" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "thread": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "How is the weather in Campinas?"
+      }
+    ]
+  }
+}'
+```
+
+In Postman this request saves `{{run_id}}`, `{{thread_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "object": "thread.run",
+  "created_at": 1794524506,
+  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "status": "queued",
+  "required_action": null,
+  "last_error": null,
+  "expires_at": 1794525106,
+  "started_at": null,
+  "cancelled_at": null,
+  "failed_at": null,
+  "completed_at": null,
+  "incomplete_details": null,
+  "model": "openai:gpt-5.4-mini",
+  "instructions": "Use get_weather when asked about the weather. Be brief.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. Campinas"
+            },
+            "unit": {
+              "type": "string",
+              "description": "Temperature unit",
+              "enum": [
+                "celsius",
+                "fahrenheit"
+              ]
+            }
+          },
+          "required": [
+            "city"
+          ]
+        },
+        "strict": null
+      }
+    }
+  ],
+  "metadata": {},
+  "usage": null,
+  "temperature": null,
+  "top_p": null,
+  "max_prompt_tokens": null,
+  "max_completion_tokens": null,
+  "truncation_strategy": {
+    "type": "auto",
+    "last_messages": null
+  },
+  "response_format": "auto",
+  "tool_choice": "auto",
+  "parallel_tool_calls": true
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "assistant_id is required",
+    "type": "invalid_request_error",
+    "param": "assistant_id",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 20.3 List runs
+
+`GET /v1/threads/{threadId}/runs` · requires `Authorization: Bearer`
+
+Runs of the thread, newest first by default.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `limit` | integer | 1 to 100, default 20. |
+| `order` | string | desc (default) or asc, by creation time. |
+| `after` | string | Cursor: id to start after. |
+| `before` | string | Cursor: id to end before. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs?limit=20&order=desc" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+      "object": "thread.run",
+      "created_at": 1794524506,
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+      "status": "completed",
+      "required_action": null,
+      "last_error": null,
+      "expires_at": 1794525106,
+      "started_at": 1794524506,
+      "cancelled_at": null,
+      "failed_at": null,
+      "completed_at": 1794524510,
+      "incomplete_details": null,
+      "model": "openai:gpt-5.4-mini",
+      "instructions": "Use get_weather when asked about the weather. Be brief.",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "description": "Get the current weather for a city",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "City name, e.g. Campinas"
+                },
+                "unit": {
+                  "type": "string",
+                  "description": "Temperature unit",
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ]
+                }
+              },
+              "required": [
+                "city"
+              ]
+            },
+            "strict": null
+          }
+        }
+      ],
+      "metadata": {},
+      "usage": {
+        "prompt_tokens": 412,
+        "completion_tokens": 18,
+        "total_tokens": 430
+      },
+      "temperature": null,
+      "top_p": null,
+      "max_prompt_tokens": null,
+      "max_completion_tokens": null,
+      "truncation_strategy": {
+        "type": "auto",
+        "last_messages": null
+      },
+      "response_format": "auto",
+      "tool_choice": "auto",
+      "parallel_tool_calls": true
+    }
+  ],
+  "first_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "last_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "has_more": false
+}
+```
+
+### 20.4 Get run (poll)
+
+`GET /v1/threads/{threadId}/runs/{runId}` · requires `Authorization: Bearer`
+
+Current state of the run. In `requires_action`, `required_action.submit_tool_outputs.tool_calls` lists the calls to answer (the first id is saved to `{{tool_call_id}}`).
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+| `runId` | `{{run_id}}` | Run id (run_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+In Postman, the test script polls the run every 2 s (up to ~40 s) until it leaves `queued`/`in_progress`, then saves `tool_call_id` and `run_status`.
+
+In Postman this request saves `{{tool_call_id}}`.
+
+**Responses**
+
+`200` requires_action (other states in the examples)
+
+```json
+{
+  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "object": "thread.run",
+  "created_at": 1794524506,
+  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "status": "requires_action",
+  "required_action": {
+    "type": "submit_tool_outputs",
+    "submit_tool_outputs": {
+      "tool_calls": [
+        {
+          "id": "call_SUpexq2oXWtvquUeqz0JkquK",
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "arguments": "{\"city\":\"Campinas\"}"
+          }
+        }
+      ]
+    }
+  },
+  "last_error": null,
+  "expires_at": 1794525106,
+  "started_at": 1794524506,
+  "cancelled_at": null,
+  "failed_at": null,
+  "completed_at": null,
+  "incomplete_details": null,
+  "model": "openai:gpt-5.4-mini",
+  "instructions": "Use get_weather when asked about the weather. Be brief.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. Campinas"
+            },
+            "unit": {
+              "type": "string",
+              "description": "Temperature unit",
+              "enum": [
+                "celsius",
+                "fahrenheit"
+              ]
+            }
+          },
+          "required": [
+            "city"
+          ]
+        },
+        "strict": null
+      }
+    }
+  ],
+  "metadata": {},
+  "usage": null,
+  "temperature": null,
+  "top_p": null,
+  "max_prompt_tokens": null,
+  "max_completion_tokens": null,
+  "truncation_strategy": {
+    "type": "auto",
+    "last_messages": null
+  },
+  "response_format": "auto",
+  "tool_choice": "auto",
+  "parallel_tool_calls": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No run found with id 'run_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+`200` Completed run
+
+```json
+{
+  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "object": "thread.run",
+  "created_at": 1794524506,
+  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "status": "completed",
+  "required_action": null,
+  "last_error": null,
+  "expires_at": 1794525106,
+  "started_at": 1794524506,
+  "cancelled_at": null,
+  "failed_at": null,
+  "completed_at": 1794524510,
+  "incomplete_details": null,
+  "model": "openai:gpt-5.4-mini",
+  "instructions": "Use get_weather when asked about the weather. Be brief.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. Campinas"
+            },
+            "unit": {
+              "type": "string",
+              "description": "Temperature unit",
+              "enum": [
+                "celsius",
+                "fahrenheit"
+              ]
+            }
+          },
+          "required": [
+            "city"
+          ]
+        },
+        "strict": null
+      }
+    }
+  ],
+  "metadata": {},
+  "usage": {
+    "prompt_tokens": 412,
+    "completion_tokens": 18,
+    "total_tokens": 430
+  },
+  "temperature": null,
+  "top_p": null,
+  "max_prompt_tokens": null,
+  "max_completion_tokens": null,
+  "truncation_strategy": {
+    "type": "auto",
+    "last_messages": null
+  },
+  "response_format": "auto",
+  "tool_choice": "auto",
+  "parallel_tool_calls": true
+}
+```
+
+### 20.5 Submit tool outputs
+
+`POST /v1/threads/{threadId}/runs/{runId}/submit_tool_outputs` · requires `Authorization: Bearer`
+
+Answers the tool calls of a run in `requires_action`: one output per call, matching ids. The run goes back to `queued`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+| `runId` | `{{run_id}}` | Run id (run_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `tool_outputs` | array of object | yes |  |
+| `tool_outputs[].tool_call_id` | string | yes |  |
+| `tool_outputs[].output` | string | yes | The tool's result (objects are sent as JSON text). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/submit_tool_outputs" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "tool_outputs": [
+    {
+      "tool_call_id": "call_SUpexq2oXWtvquUeqz0JkquK",
+      "output": "{\"temp_c\":27,\"condition\":\"sunny\"}"
+    }
+  ]
+}'
+```
+
+In Postman, the test script polls the run every 2 s (up to ~40 s) until it leaves `queued`/`in_progress`, then saves `tool_call_id` and `run_status`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "object": "thread.run",
+  "created_at": 1794524506,
+  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "status": "queued",
+  "required_action": null,
+  "last_error": null,
+  "expires_at": 1794525106,
+  "started_at": 1794524506,
+  "cancelled_at": null,
+  "failed_at": null,
+  "completed_at": null,
+  "incomplete_details": null,
+  "model": "openai:gpt-5.4-mini",
+  "instructions": "Use get_weather when asked about the weather. Be brief.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. Campinas"
+            },
+            "unit": {
+              "type": "string",
+              "description": "Temperature unit",
+              "enum": [
+                "celsius",
+                "fahrenheit"
+              ]
+            }
+          },
+          "required": [
+            "city"
+          ]
+        },
+        "strict": null
+      }
+    }
+  ],
+  "metadata": {},
+  "usage": null,
+  "temperature": null,
+  "top_p": null,
+  "max_prompt_tokens": null,
+  "max_completion_tokens": null,
+  "truncation_strategy": {
+    "type": "auto",
+    "last_messages": null
+  },
+  "response_format": "auto",
+  "tool_choice": "auto",
+  "parallel_tool_calls": true
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Runs in status \"completed\" do not accept tool outputs.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "invalid_request"
+  }
+}
+```
+
+### 20.6 List run steps
+
+`GET /v1/threads/{threadId}/runs/{runId}/steps` · requires `Authorization: Bearer`
+
+What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output) and a `message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and the kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+| `runId` | `{{run_id}}` | Run id (run_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `limit` | integer | 1 to 100, default 20. |
+| `order` | string | desc (default) or asc, by creation time. |
+| `after` | string | Cursor: id to start after. |
+| `before` | string | Cursor: id to end before. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/steps?limit=20&order=desc" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "step_msg_2",
+      "object": "thread.run.step",
+      "created_at": 1794524506,
+      "run_id": "run_1",
+      "thread_id": "thread_1",
+      "assistant_id": "asst_1",
+      "type": "tool_calls",
+      "status": "completed",
+      "completed_at": 1794524506,
+      "step_details": {
+        "type": "tool_calls",
+        "tool_calls": [
+          {
+            "id": "call_1",
+            "type": "function",
+            "function": {
+              "name": "consultar_pedido",
+              "arguments": "{\"id\":\"A-1001\"}",
+              "output": "{\"status\":\"enviado\"}"
+            },
+            "kind": "flow",
+            "duration_ms": 95,
+            "flow_execution": {
+              "flow_id": "flow_1",
+              "id": "fexec_1",
+              "status": "success",
+              "duration_ms": 95
+            }
+          }
+        ]
+      },
+      "model": "openai:gpt-4.1-mini",
+      "usage": {
+        "prompt_tokens": 410,
+        "completion_tokens": 22,
+        "total_tokens": 432
+      },
+      "latency_ms": 820
+    }
+  ],
+  "first_id": "step_msg_2",
+  "last_id": "step_msg_2",
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No run found with id 'run_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 20.7 Cancel run
+
+`POST /v1/threads/{threadId}/runs/{runId}/cancel` · requires `Authorization: Bearer`
+
+Cancels a run that has not finished.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+| `runId` | `{{run_id}}` | Run id (run_...). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/cancel" \
+  -H "Authorization: Bearer $AGENT_API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "object": "thread.run",
+  "created_at": 1794524506,
+  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "status": "cancelled",
+  "required_action": null,
+  "last_error": null,
+  "expires_at": 1794525106,
+  "started_at": 1794524506,
+  "cancelled_at": 1794524508,
+  "failed_at": null,
+  "completed_at": null,
+  "incomplete_details": null,
+  "model": "openai:gpt-5.4-mini",
+  "instructions": "Use get_weather when asked about the weather. Be brief.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. Campinas"
+            },
+            "unit": {
+              "type": "string",
+              "description": "Temperature unit",
+              "enum": [
+                "celsius",
+                "fahrenheit"
+              ]
+            }
+          },
+          "required": [
+            "city"
+          ]
+        },
+        "strict": null
+      }
+    }
+  ],
+  "metadata": {},
+  "usage": {
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0
+  },
+  "temperature": null,
+  "top_p": null,
+  "max_prompt_tokens": null,
+  "max_completion_tokens": null,
+  "truncation_strategy": {
+    "type": "auto",
+    "last_messages": null
+  },
+  "response_format": "auto",
+  "tool_choice": "auto",
+  "parallel_tool_calls": true
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Cannot cancel run with status 'completed'.",
+    "type": "invalid_request_error",
+    "param": null,
     "code": "invalid_request"
   }
 }

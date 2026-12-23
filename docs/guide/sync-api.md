@@ -4,6 +4,22 @@
 
 [← Back to the README](../../README.md)
 
+## Why a sync API
+
+The OpenAI Assistants API has no `/chat`: it is an API of this server. The `/v1` routes copy OpenAI so that code written for it works by changing the address and the key; `/chat` exists for everyone else, who wants an answer and not a protocol.
+
+| | `/chat` (sync API) | `/v1` (Assistants API) |
+| --- | --- | --- |
+| Calls per message | 1 (`POST /chat`), or 2 with a client tool (`POST /tools/result`) | 3 or more: add the message, create the run, poll its status until it ends, read the messages |
+| The answer | comes in the response | read afterwards from `GET /v1/threads/{id}/messages` |
+| Waiting | the request stays open until the answer; `"stream": true` sends the text as it is written | polling (`create_and_poll` in the SDK); no streaming |
+| A client tool | the response is a `tool_call`; send the result to `/tools/result` | the run goes to `requires_action`; send `submit_tool_outputs` and poll again |
+| Without an assistant | yes: the global prompt, model and tool catalog of the playground | no: `assistant_id` is required |
+| Files and images | in the request (`images`, and `files` with PDF and audio) | images as `image_url` parts with a base64 data URL; no files (`attachments` is refused) |
+| Who uses it | the playground itself, n8n or Make with one HTTP node, a chat widget, a WhatsApp or ERP integration, `curl` | the OpenAI SDKs, code and flows written for OpenAI |
+
+Both APIs work on the same conversations and assistants: `conversation_id` in the sync API and `thread_id` in `/v1` are the same id of the same thread. A conversation started by `/chat` can go on with a `/v1` run and the other way round, and both are runs in the run log. Use `/chat` for a new integration that just needs answers; use `/v1` to reuse code or flows made for OpenAI.
+
 ## Endpoints
 
 Full reference with request and response examples: [`docs/collection/`](../collection/), with an OpenAPI file (`openapi.yaml`, for Theneo, Swagger UI and similar tools) and a Postman collection you can run end to end.

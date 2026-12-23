@@ -4,14 +4,19 @@ info:
   title: Agent Server API
   version: 1.0.0
   description: |
-    Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations:
+    Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations, in two
+    parts of this reference:
 
-    * **Sync API** (`/chat`, `/threads`, `/tools`...): one call per user message; the answer is either a
-      message or a **client tool call** that you execute and send back with `POST /tools/result`.
-      Optional streaming with server-sent events (`"stream": true`).
-    * **OpenAI-compatible API** (`/v1`): assistants, threads, messages and runs with polling, in the format
-      of the OpenAI Assistants API. Function tools pause the run in `requires_action` until you call
-      `submit_tool_outputs`.
+    * **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
+      message, where the answer is either a message or a **client tool call** that you execute and send back
+      with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
+      Telegram channels, tool flows and audit trail.
+    * **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
+      format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
+      `requires_action` until you call `submit_tool_outputs`.
+
+    `conversation_id` in the sync chat and `thread_id` in `/v1` are the same id: a conversation can go on in
+    either API.
 
     ## Authentication
 
@@ -64,7 +69,13 @@ tags:
   description: 'Checks that need no data: liveness, the running version and a real model call.'
 - name: Chat (sync API)
   description: |-
-    One call per user message. Flow:
+    An API of this server, not of OpenAI: one call per user message and the answer in the response, for
+    integrations that want an answer and not a protocol (a chat widget, n8n or Make with one HTTP node, a
+    WhatsApp or ERP integration). The `/v1` routes copy the OpenAI Assistants API instead, for code made for it:
+    add the message, create the run, poll it, read the messages. Both work on the same threads:
+    `conversation_id` here is the same id as `thread_id` in `/v1`, so a conversation can go on in either.
+
+    Flow:
 
     1. `POST /threads` creates a conversation and returns `conversation_id` (saved to `{{conversation_id}}`).
     2. `POST /chat` sends a message. The answer is either `type: message` or `type: tool_call`.
@@ -83,22 +94,6 @@ tags:
     changed. `parameters` is a JSON Schema of type `object`.
 
     > ⚠️ The catalog is global: create, update and delete affect every client.
-- name: Models (/v1)
-  description: Models a client can use in `model`, in the OpenAI format.
-- name: Assistants (/v1)
-  description: Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.
-- name: Threads (/v1)
-  description: Conversations in the OpenAI format; the same conversations as the sync API's `/threads`.
-- name: Messages (/v1)
-  description: Visible messages of a thread (user and assistant text). Adding a message while a run is active answers `400`.
-- name: Runs (/v1)
-  description: |-
-    A run makes the assistant answer the thread. It runs in the background: poll `GET .../runs/{run_id}`
-    until a terminal status (`completed`, `failed`, `cancelled`, `incomplete`, `expired`).
-
-    When the model calls a function tool the run stops in `requires_action`; send one output per call with
-    `submit_tool_outputs` before `expires_at` (10 minutes by default) and keep polling. Streaming is not
-    supported in `/v1`.
 - name: Channels
   description: |-
     A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
@@ -127,6 +122,41 @@ tags:
     without the rows, the filter values or the SQL. Off (404) with `AGENT_FLOWS_ENABLED=false`.'
 - name: Audit
   description: Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
+- name: Models (/v1)
+  description: Models a client can use in `model`, in the OpenAI format.
+- name: Assistants (/v1)
+  description: Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.
+- name: Threads (/v1)
+  description: Conversations in the OpenAI format; the same conversations as the sync API's `/threads`.
+- name: Messages (/v1)
+  description: Visible messages of a thread (user and assistant text). Adding a message while a run is active answers `400`.
+- name: Runs (/v1)
+  description: |-
+    A run makes the assistant answer the thread. It runs in the background: poll `GET .../runs/{run_id}`
+    until a terminal status (`completed`, `failed`, `cancelled`, `incomplete`, `expired`).
+
+    When the model calls a function tool the run stops in `requires_action`; send one output per call with
+    `submit_tool_outputs` before `expires_at` (10 minutes by default) and keep polling. Streaming is not
+    supported in `/v1`.
+x-tagGroups:
+- name: Agent Server API
+  tags:
+  - Health and diagnostics
+  - Chat (sync API)
+  - Settings
+  - Tools catalog
+  - Channels
+  - Tool flows
+  - Flow connections
+  - Table viewer
+  - Audit
+- name: OpenAI Assistants API (/v1, legacy)
+  tags:
+  - Models (/v1)
+  - Assistants (/v1)
+  - Threads (/v1)
+  - Messages (/v1)
+  - Runs (/v1)
 paths:
   /health:
     get:
@@ -1657,1665 +1687,6 @@ paths:
                 error:
                   message: 'The model did not return a valid assistant: instructions must be a non-empty string'
                   code: server_error
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/models:
-    get:
-      tags:
-      - Models (/v1)
-      operationId: listModelsV1
-      summary: List models (v1)
-      description: 'Favorites first (default model, aliases, declared models; `favorite: true`), then the chat models each
-        active provider publishes, grouped by provider. A provider that fails or takes longer than `AGENT_LLM_DISCOVERY_TIMEOUT`
-        contributes only its declared models.'
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ModelList'
-              example:
-                object: list
-                data:
-                - id: openai:gpt-5.4-mini
-                  object: model
-                  created: 1773700000
-                  owned_by: openai
-                  display_name: null
-                  context_window: null
-                  favorite: true
-                  input_modalities:
-                  - text
-                  - image
-                  output_modalities: null
-                  supports_tools: null
-                  pricing: null
-                  scores:
-                    intelligence: 48
-                    popularity: 12
-                  supports_sampling: true
-                - id: fast
-                  object: model
-                  created: 0
-                  owned_by: alias
-                  display_name: openrouter:google/gemini-3-flash-preview
-                  context_window: 1048576
-                  favorite: true
-                  input_modalities:
-                  - text
-                  - image
-                  - file
-                  output_modalities:
-                  - text
-                  supports_tools: true
-                  pricing:
-                    input: 0.5
-                    output: 3
-                  scores:
-                    intelligence: 60
-                    popularity: 4
-                  supports_sampling: true
-                - id: openrouter:google/gemini-3-flash-preview
-                  object: model
-                  created: 1765000000
-                  owned_by: openrouter
-                  display_name: 'Google: Gemini 3 Flash Preview'
-                  context_window: 1048576
-                  favorite: false
-                  input_modalities:
-                  - text
-                  - image
-                  - file
-                  output_modalities:
-                  - text
-                  supports_tools: true
-                  pricing:
-                    input: 0.5
-                    output: 3
-                  scores:
-                    intelligence: 60
-                    popularity: 4
-                  supports_sampling: true
-                scores_info:
-                  sources:
-                  - name: Artificial Analysis
-                    url: https://artificialanalysis.ai/
-                  - name: OpenRouter
-                    url: https://openrouter.ai/models
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/assistants:
-    post:
-      tags:
-      - Assistants (/v1)
-      operationId: createAssistant
-      summary: Create assistant
-      description: 'Creates an assistant. `model` is required; only `function` tools are kept. A `function` named like a tool
-        flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow''s description and parameters
-        instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows
-        off, functions are stored as sent.'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AssistantRequest'
-            example:
-              name: Weather helper
-              description: Answers weather questions
-              model: openai:gpt-5.4-mini
-              instructions: Use get_weather when asked about the weather. Be brief.
-              tools:
-              - type: function
-                function:
-                  name: get_weather
-                  description: Get the current weather for a city
-                  parameters:
-                    type: object
-                    properties:
-                      city:
-                        type: string
-                        description: City name, e.g. Campinas
-                      unit:
-                        type: string
-                        description: Temperature unit
-                        enum:
-                        - celsius
-                        - fahrenheit
-                    required:
-                    - city
-                  strict: null
-              metadata:
-                team: docs
-              temperature: 0.3
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Assistant'
-              example:
-                id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                object: assistant
-                created_at: 1794524506
-                name: Weather helper
-                description: Answers weather questions
-                model: openai:gpt-5.4-mini
-                instructions: Use get_weather when asked about the weather. Be brief.
-                tools:
-                - type: function
-                  function:
-                    name: get_weather
-                    description: Get the current weather for a city
-                    parameters:
-                      type: object
-                      properties:
-                        city:
-                          type: string
-                          description: City name, e.g. Campinas
-                        unit:
-                          type: string
-                          description: Temperature unit
-                          enum:
-                          - celsius
-                          - fahrenheit
-                      required:
-                      - city
-                    strict: null
-                tool_resources: {}
-                metadata:
-                  team: docs
-                temperature: 0.3
-                top_p: null
-                response_format: null
-                parallel_tool_calls: true
-        '400':
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: model is required
-                  type: invalid_request_error
-                  param: model
-                  code: invalid_request
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-    get:
-      tags:
-      - Assistants (/v1)
-      operationId: listAssistants
-      summary: List assistants
-      description: Assistants, newest first by default, with cursor pagination.
-      parameters:
-      - name: limit
-        in: query
-        required: false
-        description: 1 to 100, default 20.
-        schema:
-          type: integer
-        example: 20
-      - name: order
-        in: query
-        required: false
-        description: desc (default) or asc, by creation time.
-        schema:
-          type: string
-        example: desc
-      - name: after
-        in: query
-        required: false
-        description: 'Cursor: id to start after.'
-        schema:
-          type: string
-      - name: before
-        in: query
-        required: false
-        description: 'Cursor: id to end before.'
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  object:
-                    type: string
-                    enum:
-                    - list
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Assistant'
-                  first_id:
-                    type: string
-                    nullable: true
-                  last_id:
-                    type: string
-                    nullable: true
-                  has_more:
-                    type: boolean
-              example:
-                object: list
-                data:
-                - id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                  object: assistant
-                  created_at: 1794524506
-                  name: Weather helper
-                  description: Answers weather questions
-                  model: openai:gpt-5.4-mini
-                  instructions: Use get_weather when asked about the weather. Be brief.
-                  tools:
-                  - type: function
-                    function:
-                      name: get_weather
-                      description: Get the current weather for a city
-                      parameters:
-                        type: object
-                        properties:
-                          city:
-                            type: string
-                            description: City name, e.g. Campinas
-                          unit:
-                            type: string
-                            description: Temperature unit
-                            enum:
-                            - celsius
-                            - fahrenheit
-                        required:
-                        - city
-                      strict: null
-                  tool_resources: {}
-                  metadata:
-                    team: docs
-                  temperature: 0.3
-                  top_p: null
-                  response_format: null
-                  parallel_tool_calls: true
-                first_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                last_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                has_more: false
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/assistants/{assistantId}:
-    get:
-      tags:
-      - Assistants (/v1)
-      operationId: getAssistant
-      summary: Get assistant
-      description: One assistant.
-      parameters:
-      - name: assistantId
-        in: path
-        required: true
-        description: Assistant id (asst_...).
-        schema:
-          type: string
-        example: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Assistant'
-              example:
-                id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                object: assistant
-                created_at: 1794524506
-                name: Weather helper
-                description: Answers weather questions
-                model: openai:gpt-5.4-mini
-                instructions: Use get_weather when asked about the weather. Be brief.
-                tools:
-                - type: function
-                  function:
-                    name: get_weather
-                    description: Get the current weather for a city
-                    parameters:
-                      type: object
-                      properties:
-                        city:
-                          type: string
-                          description: City name, e.g. Campinas
-                        unit:
-                          type: string
-                          description: Temperature unit
-                          enum:
-                          - celsius
-                          - fahrenheit
-                      required:
-                      - city
-                    strict: null
-                tool_resources: {}
-                metadata:
-                  team: docs
-                temperature: 0.3
-                top_p: null
-                response_format: null
-                parallel_tool_calls: true
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: No assistant found with id 'assistant_nope'.
-                  type: invalid_request_error
-                  param: null
-                  code: not_found
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-    post:
-      tags:
-      - Assistants (/v1)
-      operationId: updateAssistant
-      summary: Update assistant
-      description: 'Changes only the fields sent (OpenAI uses POST for updates). A `function` named like a tool flow declares
-        that flow: `{"name": "<tool>"}` is enough, and the server stores the flow''s description and parameters instead of
-        the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions
-        are stored as sent.'
-      parameters:
-      - name: assistantId
-        in: path
-        required: true
-        description: Assistant id (asst_...).
-        schema:
-          type: string
-        example: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AssistantRequest'
-            example:
-              instructions: Use get_weather when asked about the weather. Answer in Portuguese.
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Assistant'
-              example:
-                id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                object: assistant
-                created_at: 1794524506
-                name: Weather helper
-                description: Answers weather questions
-                model: openai:gpt-5.4-mini
-                instructions: Use get_weather when asked about the weather. Answer in Portuguese.
-                tools:
-                - type: function
-                  function:
-                    name: get_weather
-                    description: Get the current weather for a city
-                    parameters:
-                      type: object
-                      properties:
-                        city:
-                          type: string
-                          description: City name, e.g. Campinas
-                        unit:
-                          type: string
-                          description: Temperature unit
-                          enum:
-                          - celsius
-                          - fahrenheit
-                      required:
-                      - city
-                    strict: null
-                tool_resources: {}
-                metadata:
-                  team: docs
-                temperature: 0.3
-                top_p: null
-                response_format: null
-                parallel_tool_calls: true
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: No assistant found with id 'assistant_nope'.
-                  type: invalid_request_error
-                  param: null
-                  code: not_found
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-    delete:
-      tags:
-      - Assistants (/v1)
-      operationId: deleteAssistant
-      summary: Delete assistant
-      description: Deletes the assistant.
-      parameters:
-      - name: assistantId
-        in: path
-        required: true
-        description: Assistant id (asst_...).
-        schema:
-          type: string
-        example: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Deleted'
-              example:
-                id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                object: assistant.deleted
-                deleted: true
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: No assistant found with id 'assistant_nope'.
-                  type: invalid_request_error
-                  param: null
-                  code: not_found
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/threads:
-    post:
-      tags:
-      - Threads (/v1)
-      operationId: createThread
-      summary: Create thread
-      description: Creates a thread, optionally with initial messages and metadata.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ThreadRequest'
-            example:
-              metadata:
-                source: docs
-              messages:
-              - role: user
-                content: How is the weather in Campinas?
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Thread'
-              example:
-                id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                object: thread
-                created_at: 1794524506
-                metadata:
-                  source: docs
-                tool_resources: {}
-        '400':
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: role must be 'user' or 'assistant'
-                  type: invalid_request_error
-                  param: role
-                  code: invalid_request
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/threads/{threadId}:
-    get:
-      tags:
-      - Threads (/v1)
-      operationId: getThread
-      summary: Get thread
-      description: One thread.
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Thread'
-              example:
-                id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                object: thread
-                created_at: 1794524506
-                metadata:
-                  source: docs
-                tool_resources: {}
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: No thread found with id 'thread_nope'.
-                  type: invalid_request_error
-                  param: null
-                  code: not_found
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-    post:
-      tags:
-      - Threads (/v1)
-      operationId: updateThread
-      summary: Update thread
-      description: Replaces the metadata (other fields are ignored).
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                metadata:
-                  type: object
-                  additionalProperties:
-                    type: string
-                  description: Up to 16 keys; keys up to 64 characters, values up to 512.
-            example:
-              metadata:
-                source: docs
-                customer: '1234'
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Thread'
-              example:
-                id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                object: thread
-                created_at: 1794524506
-                metadata:
-                  source: docs
-                  customer: '1234'
-                tool_resources: {}
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: No thread found with id 'thread_nope'.
-                  type: invalid_request_error
-                  param: null
-                  code: not_found
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-    delete:
-      tags:
-      - Threads (/v1)
-      operationId: deleteThread
-      summary: Delete thread
-      description: Deletes the thread, its messages and runs.
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Deleted'
-              example:
-                id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                object: thread.deleted
-                deleted: true
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: No thread found with id 'thread_nope'.
-                  type: invalid_request_error
-                  param: null
-                  code: not_found
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/threads/{threadId}/messages:
-    post:
-      tags:
-      - Messages (/v1)
-      operationId: createMessage
-      summary: Add message
-      description: 'Adds a message to the thread. `content` is a string or a list of parts: text, and in user messages `image_url`
-        parts with base64 data URLs (shown back as `image_url` parts).'
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MessageInput'
-            example:
-              role: user
-              content: Please answer in one short sentence.
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Message'
-              example:
-                id: msg_Qz8YhN2wKc5TfR1pLm7XaB3d
-                object: thread.message
-                created_at: 1794524506
-                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                status: completed
-                incomplete_details: null
-                completed_at: 1794524506
-                incomplete_at: null
-                role: user
-                content:
-                - type: text
-                  text:
-                    value: Please answer in one short sentence.
-                    annotations: []
-                assistant_id: null
-                run_id: null
-                attachments: []
-                metadata: {}
-        '400':
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: content is required
-                  type: invalid_request_error
-                  param: content
-                  code: invalid_request
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: No thread found with id 'thread_nope'.
-                  type: invalid_request_error
-                  param: null
-                  code: not_found
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-    get:
-      tags:
-      - Messages (/v1)
-      operationId: listMessages
-      summary: List messages
-      description: Messages of the thread, newest first by default.
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      - name: limit
-        in: query
-        required: false
-        description: 1 to 100, default 20.
-        schema:
-          type: integer
-        example: 20
-      - name: order
-        in: query
-        required: false
-        description: desc (default) or asc, by creation time.
-        schema:
-          type: string
-        example: desc
-      - name: after
-        in: query
-        required: false
-        description: 'Cursor: id to start after.'
-        schema:
-          type: string
-      - name: before
-        in: query
-        required: false
-        description: 'Cursor: id to end before.'
-        schema:
-          type: string
-      - name: run_id
-        in: query
-        required: false
-        description: Only the messages created by this run.
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  object:
-                    type: string
-                    enum:
-                    - list
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Message'
-                  first_id:
-                    type: string
-                    nullable: true
-                  last_id:
-                    type: string
-                    nullable: true
-                  has_more:
-                    type: boolean
-              example:
-                object: list
-                data:
-                - id: msg_mWTbzza2ChzlLISCNJRb8Vrr
-                  object: thread.message
-                  created_at: 1794524506
-                  thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                  status: completed
-                  incomplete_details: null
-                  completed_at: 1794524506
-                  incomplete_at: null
-                  role: user
-                  content:
-                  - type: text
-                    text:
-                      value: How is the weather in Campinas?
-                      annotations: []
-                  assistant_id: null
-                  run_id: null
-                  attachments: []
-                  metadata: {}
-                - id: msg_5izGudaDxQEqVUiHeEYHMLqi
-                  object: thread.message
-                  created_at: 1794524510
-                  thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                  status: completed
-                  incomplete_details: null
-                  completed_at: 1794524510
-                  incomplete_at: null
-                  role: assistant
-                  content:
-                  - type: text
-                    text:
-                      value: It is **27°C and sunny** in Campinas.
-                      annotations: []
-                  assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                  run_id: run_Po2cKgF1BotHLiThX1gkBi1w
-                  attachments: []
-                  metadata: {}
-                first_id: msg_mWTbzza2ChzlLISCNJRb8Vrr
-                last_id: msg_5izGudaDxQEqVUiHeEYHMLqi
-                has_more: false
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/threads/{threadId}/messages/{messageId}:
-    get:
-      tags:
-      - Messages (/v1)
-      operationId: getMessage
-      summary: Get message
-      description: One message.
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      - name: messageId
-        in: path
-        required: true
-        description: Message id (msg_...).
-        schema:
-          type: string
-        example: msg_5izGudaDxQEqVUiHeEYHMLqi
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Message'
-              example:
-                id: msg_5izGudaDxQEqVUiHeEYHMLqi
-                object: thread.message
-                created_at: 1794524510
-                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                status: completed
-                incomplete_details: null
-                completed_at: 1794524510
-                incomplete_at: null
-                role: assistant
-                content:
-                - type: text
-                  text:
-                    value: It is **27°C and sunny** in Campinas.
-                    annotations: []
-                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                run_id: run_Po2cKgF1BotHLiThX1gkBi1w
-                attachments: []
-                metadata: {}
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: No message found with id 'message_nope'.
-                  type: invalid_request_error
-                  param: null
-                  code: not_found
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/threads/{threadId}/runs:
-    post:
-      tags:
-      - Runs (/v1)
-      operationId: createRun
-      summary: Create run
-      description: 'Starts a run on the thread. Answers right away with `status: queued`.'
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RunRequest'
-            example:
-              assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Run'
-              example:
-                id: run_Po2cKgF1BotHLiThX1gkBi1w
-                object: thread.run
-                created_at: 1794524506
-                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                status: queued
-                required_action: null
-                last_error: null
-                expires_at: 1794525106
-                started_at: null
-                cancelled_at: null
-                failed_at: null
-                completed_at: null
-                incomplete_details: null
-                model: openai:gpt-5.4-mini
-                instructions: Use get_weather when asked about the weather. Be brief.
-                tools:
-                - type: function
-                  function:
-                    name: get_weather
-                    description: Get the current weather for a city
-                    parameters:
-                      type: object
-                      properties:
-                        city:
-                          type: string
-                          description: City name, e.g. Campinas
-                        unit:
-                          type: string
-                          description: Temperature unit
-                          enum:
-                          - celsius
-                          - fahrenheit
-                      required:
-                      - city
-                    strict: null
-                metadata: {}
-                usage: null
-                temperature: null
-                top_p: null
-                max_prompt_tokens: null
-                max_completion_tokens: null
-                truncation_strategy:
-                  type: auto
-                  last_messages: null
-                response_format: auto
-                tool_choice: auto
-                parallel_tool_calls: true
-        '400':
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: Streaming is not supported.
-                  type: invalid_request_error
-                  param: stream
-                  code: invalid_request
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: No thread found with id 'thread_nope'.
-                  type: invalid_request_error
-                  param: null
-                  code: not_found
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-    get:
-      tags:
-      - Runs (/v1)
-      operationId: listRuns
-      summary: List runs
-      description: Runs of the thread, newest first by default.
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      - name: limit
-        in: query
-        required: false
-        description: 1 to 100, default 20.
-        schema:
-          type: integer
-        example: 20
-      - name: order
-        in: query
-        required: false
-        description: desc (default) or asc, by creation time.
-        schema:
-          type: string
-        example: desc
-      - name: after
-        in: query
-        required: false
-        description: 'Cursor: id to start after.'
-        schema:
-          type: string
-      - name: before
-        in: query
-        required: false
-        description: 'Cursor: id to end before.'
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  object:
-                    type: string
-                    enum:
-                    - list
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Run'
-                  first_id:
-                    type: string
-                    nullable: true
-                  last_id:
-                    type: string
-                    nullable: true
-                  has_more:
-                    type: boolean
-              example:
-                object: list
-                data:
-                - id: run_Po2cKgF1BotHLiThX1gkBi1w
-                  object: thread.run
-                  created_at: 1794524506
-                  thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                  assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                  status: completed
-                  required_action: null
-                  last_error: null
-                  expires_at: 1794525106
-                  started_at: 1794524506
-                  cancelled_at: null
-                  failed_at: null
-                  completed_at: 1794524510
-                  incomplete_details: null
-                  model: openai:gpt-5.4-mini
-                  instructions: Use get_weather when asked about the weather. Be brief.
-                  tools:
-                  - type: function
-                    function:
-                      name: get_weather
-                      description: Get the current weather for a city
-                      parameters:
-                        type: object
-                        properties:
-                          city:
-                            type: string
-                            description: City name, e.g. Campinas
-                          unit:
-                            type: string
-                            description: Temperature unit
-                            enum:
-                            - celsius
-                            - fahrenheit
-                        required:
-                        - city
-                      strict: null
-                  metadata: {}
-                  usage:
-                    prompt_tokens: 412
-                    completion_tokens: 18
-                    total_tokens: 430
-                  temperature: null
-                  top_p: null
-                  max_prompt_tokens: null
-                  max_completion_tokens: null
-                  truncation_strategy:
-                    type: auto
-                    last_messages: null
-                  response_format: auto
-                  tool_choice: auto
-                  parallel_tool_calls: true
-                first_id: run_Po2cKgF1BotHLiThX1gkBi1w
-                last_id: run_Po2cKgF1BotHLiThX1gkBi1w
-                has_more: false
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/threads/runs:
-    post:
-      tags:
-      - Runs (/v1)
-      operationId: createThreadAndRun
-      summary: Create thread and run
-      description: Creates a thread (messages, metadata) and starts a run in one call. Nothing is created when the run is
-        invalid.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateThreadAndRunRequest'
-            example:
-              assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-              thread:
-                messages:
-                - role: user
-                  content: How is the weather in Campinas?
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Run'
-              example:
-                id: run_Po2cKgF1BotHLiThX1gkBi1w
-                object: thread.run
-                created_at: 1794524506
-                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                status: queued
-                required_action: null
-                last_error: null
-                expires_at: 1794525106
-                started_at: null
-                cancelled_at: null
-                failed_at: null
-                completed_at: null
-                incomplete_details: null
-                model: openai:gpt-5.4-mini
-                instructions: Use get_weather when asked about the weather. Be brief.
-                tools:
-                - type: function
-                  function:
-                    name: get_weather
-                    description: Get the current weather for a city
-                    parameters:
-                      type: object
-                      properties:
-                        city:
-                          type: string
-                          description: City name, e.g. Campinas
-                        unit:
-                          type: string
-                          description: Temperature unit
-                          enum:
-                          - celsius
-                          - fahrenheit
-                      required:
-                      - city
-                    strict: null
-                metadata: {}
-                usage: null
-                temperature: null
-                top_p: null
-                max_prompt_tokens: null
-                max_completion_tokens: null
-                truncation_strategy:
-                  type: auto
-                  last_messages: null
-                response_format: auto
-                tool_choice: auto
-                parallel_tool_calls: true
-        '400':
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: assistant_id is required
-                  type: invalid_request_error
-                  param: assistant_id
-                  code: invalid_request
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/threads/{threadId}/runs/{runId}:
-    get:
-      tags:
-      - Runs (/v1)
-      operationId: getRun
-      summary: Get run (poll)
-      description: Current state of the run. In `requires_action`, `required_action.submit_tool_outputs.tool_calls` lists
-        the calls to answer (the first id is saved to `{{tool_call_id}}`).
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      - name: runId
-        in: path
-        required: true
-        description: Run id (run_...).
-        schema:
-          type: string
-        example: run_Po2cKgF1BotHLiThX1gkBi1w
-      responses:
-        '200':
-          description: requires_action (other states in the examples)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Run'
-              example:
-                id: run_Po2cKgF1BotHLiThX1gkBi1w
-                object: thread.run
-                created_at: 1794524506
-                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                status: requires_action
-                required_action:
-                  type: submit_tool_outputs
-                  submit_tool_outputs:
-                    tool_calls:
-                    - id: call_SUpexq2oXWtvquUeqz0JkquK
-                      type: function
-                      function:
-                        name: get_weather
-                        arguments: '{"city":"Campinas"}'
-                last_error: null
-                expires_at: 1794525106
-                started_at: 1794524506
-                cancelled_at: null
-                failed_at: null
-                completed_at: null
-                incomplete_details: null
-                model: openai:gpt-5.4-mini
-                instructions: Use get_weather when asked about the weather. Be brief.
-                tools:
-                - type: function
-                  function:
-                    name: get_weather
-                    description: Get the current weather for a city
-                    parameters:
-                      type: object
-                      properties:
-                        city:
-                          type: string
-                          description: City name, e.g. Campinas
-                        unit:
-                          type: string
-                          description: Temperature unit
-                          enum:
-                          - celsius
-                          - fahrenheit
-                      required:
-                      - city
-                    strict: null
-                metadata: {}
-                usage: null
-                temperature: null
-                top_p: null
-                max_prompt_tokens: null
-                max_completion_tokens: null
-                truncation_strategy:
-                  type: auto
-                  last_messages: null
-                response_format: auto
-                tool_choice: auto
-                parallel_tool_calls: true
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: No run found with id 'run_nope'.
-                  type: invalid_request_error
-                  param: null
-                  code: not_found
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/threads/{threadId}/runs/{runId}/submit_tool_outputs:
-    post:
-      tags:
-      - Runs (/v1)
-      operationId: submitToolOutputs
-      summary: Submit tool outputs
-      description: 'Answers the tool calls of a run in `requires_action`: one output per call, matching ids. The run goes
-        back to `queued`.'
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      - name: runId
-        in: path
-        required: true
-        description: Run id (run_...).
-        schema:
-          type: string
-        example: run_Po2cKgF1BotHLiThX1gkBi1w
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SubmitToolOutputsRequest'
-            example:
-              tool_outputs:
-              - tool_call_id: call_SUpexq2oXWtvquUeqz0JkquK
-                output: '{"temp_c":27,"condition":"sunny"}'
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Run'
-              example:
-                id: run_Po2cKgF1BotHLiThX1gkBi1w
-                object: thread.run
-                created_at: 1794524506
-                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                status: queued
-                required_action: null
-                last_error: null
-                expires_at: 1794525106
-                started_at: 1794524506
-                cancelled_at: null
-                failed_at: null
-                completed_at: null
-                incomplete_details: null
-                model: openai:gpt-5.4-mini
-                instructions: Use get_weather when asked about the weather. Be brief.
-                tools:
-                - type: function
-                  function:
-                    name: get_weather
-                    description: Get the current weather for a city
-                    parameters:
-                      type: object
-                      properties:
-                        city:
-                          type: string
-                          description: City name, e.g. Campinas
-                        unit:
-                          type: string
-                          description: Temperature unit
-                          enum:
-                          - celsius
-                          - fahrenheit
-                      required:
-                      - city
-                    strict: null
-                metadata: {}
-                usage: null
-                temperature: null
-                top_p: null
-                max_prompt_tokens: null
-                max_completion_tokens: null
-                truncation_strategy:
-                  type: auto
-                  last_messages: null
-                response_format: auto
-                tool_choice: auto
-                parallel_tool_calls: true
-        '400':
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: Runs in status "completed" do not accept tool outputs.
-                  type: invalid_request_error
-                  param: null
-                  code: invalid_request
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/threads/{threadId}/runs/{runId}/steps:
-    get:
-      tags:
-      - Runs (/v1)
-      operationId: listRunSteps
-      summary: List run steps
-      description: 'What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output)
-        and a `message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and
-        the kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log.'
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      - name: runId
-        in: path
-        required: true
-        description: Run id (run_...).
-        schema:
-          type: string
-        example: run_Po2cKgF1BotHLiThX1gkBi1w
-      - name: limit
-        in: query
-        required: false
-        description: 1 to 100, default 20.
-        schema:
-          type: integer
-        example: 20
-      - name: order
-        in: query
-        required: false
-        description: desc (default) or asc, by creation time.
-        schema:
-          type: string
-        example: desc
-      - name: after
-        in: query
-        required: false
-        description: 'Cursor: id to start after.'
-        schema:
-          type: string
-      - name: before
-        in: query
-        required: false
-        description: 'Cursor: id to end before.'
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  object:
-                    type: string
-                    enum:
-                    - list
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/RunStep'
-                  first_id:
-                    type: string
-                    nullable: true
-                  last_id:
-                    type: string
-                    nullable: true
-                  has_more:
-                    type: boolean
-              example:
-                object: list
-                data:
-                - id: step_msg_2
-                  object: thread.run.step
-                  created_at: 1794524506
-                  run_id: run_1
-                  thread_id: thread_1
-                  assistant_id: asst_1
-                  type: tool_calls
-                  status: completed
-                  completed_at: 1794524506
-                  step_details:
-                    type: tool_calls
-                    tool_calls:
-                    - id: call_1
-                      type: function
-                      function:
-                        name: consultar_pedido
-                        arguments: '{"id":"A-1001"}'
-                        output: '{"status":"enviado"}'
-                      kind: flow
-                      duration_ms: 95
-                      flow_execution:
-                        flow_id: flow_1
-                        id: fexec_1
-                        status: success
-                        duration_ms: 95
-                  model: openai:gpt-4.1-mini
-                  usage:
-                    prompt_tokens: 410
-                    completion_tokens: 22
-                    total_tokens: 432
-                  latency_ms: 820
-                first_id: step_msg_2
-                last_id: step_msg_2
-                has_more: false
-        '404':
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: No run found with id 'run_nope'.
-                  type: invalid_request_error
-                  param: null
-                  code: not_found
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-  /v1/threads/{threadId}/runs/{runId}/cancel:
-    post:
-      tags:
-      - Runs (/v1)
-      operationId: cancelRun
-      summary: Cancel run
-      description: Cancels a run that has not finished.
-      parameters:
-      - name: threadId
-        in: path
-        required: true
-        description: Thread id (thread_...).
-        schema:
-          type: string
-        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-      - name: runId
-        in: path
-        required: true
-        description: Run id (run_...).
-        schema:
-          type: string
-        example: run_Po2cKgF1BotHLiThX1gkBi1w
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Run'
-              example:
-                id: run_Po2cKgF1BotHLiThX1gkBi1w
-                object: thread.run
-                created_at: 1794524506
-                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
-                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
-                status: cancelled
-                required_action: null
-                last_error: null
-                expires_at: 1794525106
-                started_at: 1794524506
-                cancelled_at: 1794524508
-                failed_at: null
-                completed_at: null
-                incomplete_details: null
-                model: openai:gpt-5.4-mini
-                instructions: Use get_weather when asked about the weather. Be brief.
-                tools:
-                - type: function
-                  function:
-                    name: get_weather
-                    description: Get the current weather for a city
-                    parameters:
-                      type: object
-                      properties:
-                        city:
-                          type: string
-                          description: City name, e.g. Campinas
-                        unit:
-                          type: string
-                          description: Temperature unit
-                          enum:
-                          - celsius
-                          - fahrenheit
-                      required:
-                      - city
-                    strict: null
-                metadata: {}
-                usage:
-                  prompt_tokens: 0
-                  completion_tokens: 0
-                  total_tokens: 0
-                temperature: null
-                top_p: null
-                max_prompt_tokens: null
-                max_completion_tokens: null
-                truncation_strategy:
-                  type: auto
-                  last_messages: null
-                response_format: auto
-                tool_choice: auto
-                parallel_tool_calls: true
-        '400':
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/V1Error'
-              example:
-                error:
-                  message: Cannot cancel run with status 'completed'.
-                  type: invalid_request_error
-                  param: null
-                  code: invalid_request
         '401':
           $ref: '#/components/responses/Unauthorized'
   /channels:
@@ -6046,6 +4417,1665 @@ paths:
               example:
                 error:
                   message: since must not be after until
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/models:
+    get:
+      tags:
+      - Models (/v1)
+      operationId: listModelsV1
+      summary: List models (v1)
+      description: 'Favorites first (default model, aliases, declared models; `favorite: true`), then the chat models each
+        active provider publishes, grouped by provider. A provider that fails or takes longer than `AGENT_LLM_DISCOVERY_TIMEOUT`
+        contributes only its declared models.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelList'
+              example:
+                object: list
+                data:
+                - id: openai:gpt-5.4-mini
+                  object: model
+                  created: 1773700000
+                  owned_by: openai
+                  display_name: null
+                  context_window: null
+                  favorite: true
+                  input_modalities:
+                  - text
+                  - image
+                  output_modalities: null
+                  supports_tools: null
+                  pricing: null
+                  scores:
+                    intelligence: 48
+                    popularity: 12
+                  supports_sampling: true
+                - id: fast
+                  object: model
+                  created: 0
+                  owned_by: alias
+                  display_name: openrouter:google/gemini-3-flash-preview
+                  context_window: 1048576
+                  favorite: true
+                  input_modalities:
+                  - text
+                  - image
+                  - file
+                  output_modalities:
+                  - text
+                  supports_tools: true
+                  pricing:
+                    input: 0.5
+                    output: 3
+                  scores:
+                    intelligence: 60
+                    popularity: 4
+                  supports_sampling: true
+                - id: openrouter:google/gemini-3-flash-preview
+                  object: model
+                  created: 1765000000
+                  owned_by: openrouter
+                  display_name: 'Google: Gemini 3 Flash Preview'
+                  context_window: 1048576
+                  favorite: false
+                  input_modalities:
+                  - text
+                  - image
+                  - file
+                  output_modalities:
+                  - text
+                  supports_tools: true
+                  pricing:
+                    input: 0.5
+                    output: 3
+                  scores:
+                    intelligence: 60
+                    popularity: 4
+                  supports_sampling: true
+                scores_info:
+                  sources:
+                  - name: Artificial Analysis
+                    url: https://artificialanalysis.ai/
+                  - name: OpenRouter
+                    url: https://openrouter.ai/models
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/assistants:
+    post:
+      tags:
+      - Assistants (/v1)
+      operationId: createAssistant
+      summary: Create assistant
+      description: 'Creates an assistant. `model` is required; only `function` tools are kept. A `function` named like a tool
+        flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow''s description and parameters
+        instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows
+        off, functions are stored as sent.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantRequest'
+            example:
+              name: Weather helper
+              description: Answers weather questions
+              model: openai:gpt-5.4-mini
+              instructions: Use get_weather when asked about the weather. Be brief.
+              tools:
+              - type: function
+                function:
+                  name: get_weather
+                  description: Get the current weather for a city
+                  parameters:
+                    type: object
+                    properties:
+                      city:
+                        type: string
+                        description: City name, e.g. Campinas
+                      unit:
+                        type: string
+                        description: Temperature unit
+                        enum:
+                        - celsius
+                        - fahrenheit
+                    required:
+                    - city
+                  strict: null
+              metadata:
+                team: docs
+              temperature: 0.3
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assistant'
+              example:
+                id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                object: assistant
+                created_at: 1794524506
+                name: Weather helper
+                description: Answers weather questions
+                model: openai:gpt-5.4-mini
+                instructions: Use get_weather when asked about the weather. Be brief.
+                tools:
+                - type: function
+                  function:
+                    name: get_weather
+                    description: Get the current weather for a city
+                    parameters:
+                      type: object
+                      properties:
+                        city:
+                          type: string
+                          description: City name, e.g. Campinas
+                        unit:
+                          type: string
+                          description: Temperature unit
+                          enum:
+                          - celsius
+                          - fahrenheit
+                      required:
+                      - city
+                    strict: null
+                tool_resources: {}
+                metadata:
+                  team: docs
+                temperature: 0.3
+                top_p: null
+                response_format: null
+                parallel_tool_calls: true
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: model is required
+                  type: invalid_request_error
+                  param: model
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - Assistants (/v1)
+      operationId: listAssistants
+      summary: List assistants
+      description: Assistants, newest first by default, with cursor pagination.
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100, default 20.
+        schema:
+          type: integer
+        example: 20
+      - name: order
+        in: query
+        required: false
+        description: desc (default) or asc, by creation time.
+        schema:
+          type: string
+        example: desc
+      - name: after
+        in: query
+        required: false
+        description: 'Cursor: id to start after.'
+        schema:
+          type: string
+      - name: before
+        in: query
+        required: false
+        description: 'Cursor: id to end before.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Assistant'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                  object: assistant
+                  created_at: 1794524506
+                  name: Weather helper
+                  description: Answers weather questions
+                  model: openai:gpt-5.4-mini
+                  instructions: Use get_weather when asked about the weather. Be brief.
+                  tools:
+                  - type: function
+                    function:
+                      name: get_weather
+                      description: Get the current weather for a city
+                      parameters:
+                        type: object
+                        properties:
+                          city:
+                            type: string
+                            description: City name, e.g. Campinas
+                          unit:
+                            type: string
+                            description: Temperature unit
+                            enum:
+                            - celsius
+                            - fahrenheit
+                        required:
+                        - city
+                      strict: null
+                  tool_resources: {}
+                  metadata:
+                    team: docs
+                  temperature: 0.3
+                  top_p: null
+                  response_format: null
+                  parallel_tool_calls: true
+                first_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                last_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/assistants/{assistantId}:
+    get:
+      tags:
+      - Assistants (/v1)
+      operationId: getAssistant
+      summary: Get assistant
+      description: One assistant.
+      parameters:
+      - name: assistantId
+        in: path
+        required: true
+        description: Assistant id (asst_...).
+        schema:
+          type: string
+        example: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assistant'
+              example:
+                id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                object: assistant
+                created_at: 1794524506
+                name: Weather helper
+                description: Answers weather questions
+                model: openai:gpt-5.4-mini
+                instructions: Use get_weather when asked about the weather. Be brief.
+                tools:
+                - type: function
+                  function:
+                    name: get_weather
+                    description: Get the current weather for a city
+                    parameters:
+                      type: object
+                      properties:
+                        city:
+                          type: string
+                          description: City name, e.g. Campinas
+                        unit:
+                          type: string
+                          description: Temperature unit
+                          enum:
+                          - celsius
+                          - fahrenheit
+                      required:
+                      - city
+                    strict: null
+                tool_resources: {}
+                metadata:
+                  team: docs
+                temperature: 0.3
+                top_p: null
+                response_format: null
+                parallel_tool_calls: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No assistant found with id 'assistant_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - Assistants (/v1)
+      operationId: updateAssistant
+      summary: Update assistant
+      description: 'Changes only the fields sent (OpenAI uses POST for updates). A `function` named like a tool flow declares
+        that flow: `{"name": "<tool>"}` is enough, and the server stores the flow''s description and parameters instead of
+        the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions
+        are stored as sent.'
+      parameters:
+      - name: assistantId
+        in: path
+        required: true
+        description: Assistant id (asst_...).
+        schema:
+          type: string
+        example: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantRequest'
+            example:
+              instructions: Use get_weather when asked about the weather. Answer in Portuguese.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assistant'
+              example:
+                id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                object: assistant
+                created_at: 1794524506
+                name: Weather helper
+                description: Answers weather questions
+                model: openai:gpt-5.4-mini
+                instructions: Use get_weather when asked about the weather. Answer in Portuguese.
+                tools:
+                - type: function
+                  function:
+                    name: get_weather
+                    description: Get the current weather for a city
+                    parameters:
+                      type: object
+                      properties:
+                        city:
+                          type: string
+                          description: City name, e.g. Campinas
+                        unit:
+                          type: string
+                          description: Temperature unit
+                          enum:
+                          - celsius
+                          - fahrenheit
+                      required:
+                      - city
+                    strict: null
+                tool_resources: {}
+                metadata:
+                  team: docs
+                temperature: 0.3
+                top_p: null
+                response_format: null
+                parallel_tool_calls: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No assistant found with id 'assistant_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - Assistants (/v1)
+      operationId: deleteAssistant
+      summary: Delete assistant
+      description: Deletes the assistant.
+      parameters:
+      - name: assistantId
+        in: path
+        required: true
+        description: Assistant id (asst_...).
+        schema:
+          type: string
+        example: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                object: assistant.deleted
+                deleted: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No assistant found with id 'assistant_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/threads:
+    post:
+      tags:
+      - Threads (/v1)
+      operationId: createThread
+      summary: Create thread
+      description: Creates a thread, optionally with initial messages and metadata.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreadRequest'
+            example:
+              metadata:
+                source: docs
+              messages:
+              - role: user
+                content: How is the weather in Campinas?
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thread'
+              example:
+                id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                object: thread
+                created_at: 1794524506
+                metadata:
+                  source: docs
+                tool_resources: {}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: role must be 'user' or 'assistant'
+                  type: invalid_request_error
+                  param: role
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/threads/{threadId}:
+    get:
+      tags:
+      - Threads (/v1)
+      operationId: getThread
+      summary: Get thread
+      description: One thread.
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thread'
+              example:
+                id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                object: thread
+                created_at: 1794524506
+                metadata:
+                  source: docs
+                tool_resources: {}
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No thread found with id 'thread_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - Threads (/v1)
+      operationId: updateThread
+      summary: Update thread
+      description: Replaces the metadata (other fields are ignored).
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                metadata:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Up to 16 keys; keys up to 64 characters, values up to 512.
+            example:
+              metadata:
+                source: docs
+                customer: '1234'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thread'
+              example:
+                id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                object: thread
+                created_at: 1794524506
+                metadata:
+                  source: docs
+                  customer: '1234'
+                tool_resources: {}
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No thread found with id 'thread_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - Threads (/v1)
+      operationId: deleteThread
+      summary: Delete thread
+      description: Deletes the thread, its messages and runs.
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                object: thread.deleted
+                deleted: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No thread found with id 'thread_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/threads/{threadId}/messages:
+    post:
+      tags:
+      - Messages (/v1)
+      operationId: createMessage
+      summary: Add message
+      description: 'Adds a message to the thread. `content` is a string or a list of parts: text, and in user messages `image_url`
+        parts with base64 data URLs (shown back as `image_url` parts).'
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageInput'
+            example:
+              role: user
+              content: Please answer in one short sentence.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                id: msg_Qz8YhN2wKc5TfR1pLm7XaB3d
+                object: thread.message
+                created_at: 1794524506
+                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                status: completed
+                incomplete_details: null
+                completed_at: 1794524506
+                incomplete_at: null
+                role: user
+                content:
+                - type: text
+                  text:
+                    value: Please answer in one short sentence.
+                    annotations: []
+                assistant_id: null
+                run_id: null
+                attachments: []
+                metadata: {}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: content is required
+                  type: invalid_request_error
+                  param: content
+                  code: invalid_request
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No thread found with id 'thread_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - Messages (/v1)
+      operationId: listMessages
+      summary: List messages
+      description: Messages of the thread, newest first by default.
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100, default 20.
+        schema:
+          type: integer
+        example: 20
+      - name: order
+        in: query
+        required: false
+        description: desc (default) or asc, by creation time.
+        schema:
+          type: string
+        example: desc
+      - name: after
+        in: query
+        required: false
+        description: 'Cursor: id to start after.'
+        schema:
+          type: string
+      - name: before
+        in: query
+        required: false
+        description: 'Cursor: id to end before.'
+        schema:
+          type: string
+      - name: run_id
+        in: query
+        required: false
+        description: Only the messages created by this run.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Message'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: msg_mWTbzza2ChzlLISCNJRb8Vrr
+                  object: thread.message
+                  created_at: 1794524506
+                  thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                  status: completed
+                  incomplete_details: null
+                  completed_at: 1794524506
+                  incomplete_at: null
+                  role: user
+                  content:
+                  - type: text
+                    text:
+                      value: How is the weather in Campinas?
+                      annotations: []
+                  assistant_id: null
+                  run_id: null
+                  attachments: []
+                  metadata: {}
+                - id: msg_5izGudaDxQEqVUiHeEYHMLqi
+                  object: thread.message
+                  created_at: 1794524510
+                  thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                  status: completed
+                  incomplete_details: null
+                  completed_at: 1794524510
+                  incomplete_at: null
+                  role: assistant
+                  content:
+                  - type: text
+                    text:
+                      value: It is **27°C and sunny** in Campinas.
+                      annotations: []
+                  assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                  run_id: run_Po2cKgF1BotHLiThX1gkBi1w
+                  attachments: []
+                  metadata: {}
+                first_id: msg_mWTbzza2ChzlLISCNJRb8Vrr
+                last_id: msg_5izGudaDxQEqVUiHeEYHMLqi
+                has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/threads/{threadId}/messages/{messageId}:
+    get:
+      tags:
+      - Messages (/v1)
+      operationId: getMessage
+      summary: Get message
+      description: One message.
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      - name: messageId
+        in: path
+        required: true
+        description: Message id (msg_...).
+        schema:
+          type: string
+        example: msg_5izGudaDxQEqVUiHeEYHMLqi
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                id: msg_5izGudaDxQEqVUiHeEYHMLqi
+                object: thread.message
+                created_at: 1794524510
+                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                status: completed
+                incomplete_details: null
+                completed_at: 1794524510
+                incomplete_at: null
+                role: assistant
+                content:
+                - type: text
+                  text:
+                    value: It is **27°C and sunny** in Campinas.
+                    annotations: []
+                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                run_id: run_Po2cKgF1BotHLiThX1gkBi1w
+                attachments: []
+                metadata: {}
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No message found with id 'message_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/threads/{threadId}/runs:
+    post:
+      tags:
+      - Runs (/v1)
+      operationId: createRun
+      summary: Create run
+      description: 'Starts a run on the thread. Answers right away with `status: queued`.'
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunRequest'
+            example:
+              assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+              example:
+                id: run_Po2cKgF1BotHLiThX1gkBi1w
+                object: thread.run
+                created_at: 1794524506
+                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                status: queued
+                required_action: null
+                last_error: null
+                expires_at: 1794525106
+                started_at: null
+                cancelled_at: null
+                failed_at: null
+                completed_at: null
+                incomplete_details: null
+                model: openai:gpt-5.4-mini
+                instructions: Use get_weather when asked about the weather. Be brief.
+                tools:
+                - type: function
+                  function:
+                    name: get_weather
+                    description: Get the current weather for a city
+                    parameters:
+                      type: object
+                      properties:
+                        city:
+                          type: string
+                          description: City name, e.g. Campinas
+                        unit:
+                          type: string
+                          description: Temperature unit
+                          enum:
+                          - celsius
+                          - fahrenheit
+                      required:
+                      - city
+                    strict: null
+                metadata: {}
+                usage: null
+                temperature: null
+                top_p: null
+                max_prompt_tokens: null
+                max_completion_tokens: null
+                truncation_strategy:
+                  type: auto
+                  last_messages: null
+                response_format: auto
+                tool_choice: auto
+                parallel_tool_calls: true
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: Streaming is not supported.
+                  type: invalid_request_error
+                  param: stream
+                  code: invalid_request
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No thread found with id 'thread_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - Runs (/v1)
+      operationId: listRuns
+      summary: List runs
+      description: Runs of the thread, newest first by default.
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100, default 20.
+        schema:
+          type: integer
+        example: 20
+      - name: order
+        in: query
+        required: false
+        description: desc (default) or asc, by creation time.
+        schema:
+          type: string
+        example: desc
+      - name: after
+        in: query
+        required: false
+        description: 'Cursor: id to start after.'
+        schema:
+          type: string
+      - name: before
+        in: query
+        required: false
+        description: 'Cursor: id to end before.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Run'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: run_Po2cKgF1BotHLiThX1gkBi1w
+                  object: thread.run
+                  created_at: 1794524506
+                  thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                  assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                  status: completed
+                  required_action: null
+                  last_error: null
+                  expires_at: 1794525106
+                  started_at: 1794524506
+                  cancelled_at: null
+                  failed_at: null
+                  completed_at: 1794524510
+                  incomplete_details: null
+                  model: openai:gpt-5.4-mini
+                  instructions: Use get_weather when asked about the weather. Be brief.
+                  tools:
+                  - type: function
+                    function:
+                      name: get_weather
+                      description: Get the current weather for a city
+                      parameters:
+                        type: object
+                        properties:
+                          city:
+                            type: string
+                            description: City name, e.g. Campinas
+                          unit:
+                            type: string
+                            description: Temperature unit
+                            enum:
+                            - celsius
+                            - fahrenheit
+                        required:
+                        - city
+                      strict: null
+                  metadata: {}
+                  usage:
+                    prompt_tokens: 412
+                    completion_tokens: 18
+                    total_tokens: 430
+                  temperature: null
+                  top_p: null
+                  max_prompt_tokens: null
+                  max_completion_tokens: null
+                  truncation_strategy:
+                    type: auto
+                    last_messages: null
+                  response_format: auto
+                  tool_choice: auto
+                  parallel_tool_calls: true
+                first_id: run_Po2cKgF1BotHLiThX1gkBi1w
+                last_id: run_Po2cKgF1BotHLiThX1gkBi1w
+                has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/threads/runs:
+    post:
+      tags:
+      - Runs (/v1)
+      operationId: createThreadAndRun
+      summary: Create thread and run
+      description: Creates a thread (messages, metadata) and starts a run in one call. Nothing is created when the run is
+        invalid.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateThreadAndRunRequest'
+            example:
+              assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+              thread:
+                messages:
+                - role: user
+                  content: How is the weather in Campinas?
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+              example:
+                id: run_Po2cKgF1BotHLiThX1gkBi1w
+                object: thread.run
+                created_at: 1794524506
+                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                status: queued
+                required_action: null
+                last_error: null
+                expires_at: 1794525106
+                started_at: null
+                cancelled_at: null
+                failed_at: null
+                completed_at: null
+                incomplete_details: null
+                model: openai:gpt-5.4-mini
+                instructions: Use get_weather when asked about the weather. Be brief.
+                tools:
+                - type: function
+                  function:
+                    name: get_weather
+                    description: Get the current weather for a city
+                    parameters:
+                      type: object
+                      properties:
+                        city:
+                          type: string
+                          description: City name, e.g. Campinas
+                        unit:
+                          type: string
+                          description: Temperature unit
+                          enum:
+                          - celsius
+                          - fahrenheit
+                      required:
+                      - city
+                    strict: null
+                metadata: {}
+                usage: null
+                temperature: null
+                top_p: null
+                max_prompt_tokens: null
+                max_completion_tokens: null
+                truncation_strategy:
+                  type: auto
+                  last_messages: null
+                response_format: auto
+                tool_choice: auto
+                parallel_tool_calls: true
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: assistant_id is required
+                  type: invalid_request_error
+                  param: assistant_id
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/threads/{threadId}/runs/{runId}:
+    get:
+      tags:
+      - Runs (/v1)
+      operationId: getRun
+      summary: Get run (poll)
+      description: Current state of the run. In `requires_action`, `required_action.submit_tool_outputs.tool_calls` lists
+        the calls to answer (the first id is saved to `{{tool_call_id}}`).
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      - name: runId
+        in: path
+        required: true
+        description: Run id (run_...).
+        schema:
+          type: string
+        example: run_Po2cKgF1BotHLiThX1gkBi1w
+      responses:
+        '200':
+          description: requires_action (other states in the examples)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+              example:
+                id: run_Po2cKgF1BotHLiThX1gkBi1w
+                object: thread.run
+                created_at: 1794524506
+                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                status: requires_action
+                required_action:
+                  type: submit_tool_outputs
+                  submit_tool_outputs:
+                    tool_calls:
+                    - id: call_SUpexq2oXWtvquUeqz0JkquK
+                      type: function
+                      function:
+                        name: get_weather
+                        arguments: '{"city":"Campinas"}'
+                last_error: null
+                expires_at: 1794525106
+                started_at: 1794524506
+                cancelled_at: null
+                failed_at: null
+                completed_at: null
+                incomplete_details: null
+                model: openai:gpt-5.4-mini
+                instructions: Use get_weather when asked about the weather. Be brief.
+                tools:
+                - type: function
+                  function:
+                    name: get_weather
+                    description: Get the current weather for a city
+                    parameters:
+                      type: object
+                      properties:
+                        city:
+                          type: string
+                          description: City name, e.g. Campinas
+                        unit:
+                          type: string
+                          description: Temperature unit
+                          enum:
+                          - celsius
+                          - fahrenheit
+                      required:
+                      - city
+                    strict: null
+                metadata: {}
+                usage: null
+                temperature: null
+                top_p: null
+                max_prompt_tokens: null
+                max_completion_tokens: null
+                truncation_strategy:
+                  type: auto
+                  last_messages: null
+                response_format: auto
+                tool_choice: auto
+                parallel_tool_calls: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No run found with id 'run_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/threads/{threadId}/runs/{runId}/submit_tool_outputs:
+    post:
+      tags:
+      - Runs (/v1)
+      operationId: submitToolOutputs
+      summary: Submit tool outputs
+      description: 'Answers the tool calls of a run in `requires_action`: one output per call, matching ids. The run goes
+        back to `queued`.'
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      - name: runId
+        in: path
+        required: true
+        description: Run id (run_...).
+        schema:
+          type: string
+        example: run_Po2cKgF1BotHLiThX1gkBi1w
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitToolOutputsRequest'
+            example:
+              tool_outputs:
+              - tool_call_id: call_SUpexq2oXWtvquUeqz0JkquK
+                output: '{"temp_c":27,"condition":"sunny"}'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+              example:
+                id: run_Po2cKgF1BotHLiThX1gkBi1w
+                object: thread.run
+                created_at: 1794524506
+                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                status: queued
+                required_action: null
+                last_error: null
+                expires_at: 1794525106
+                started_at: 1794524506
+                cancelled_at: null
+                failed_at: null
+                completed_at: null
+                incomplete_details: null
+                model: openai:gpt-5.4-mini
+                instructions: Use get_weather when asked about the weather. Be brief.
+                tools:
+                - type: function
+                  function:
+                    name: get_weather
+                    description: Get the current weather for a city
+                    parameters:
+                      type: object
+                      properties:
+                        city:
+                          type: string
+                          description: City name, e.g. Campinas
+                        unit:
+                          type: string
+                          description: Temperature unit
+                          enum:
+                          - celsius
+                          - fahrenheit
+                      required:
+                      - city
+                    strict: null
+                metadata: {}
+                usage: null
+                temperature: null
+                top_p: null
+                max_prompt_tokens: null
+                max_completion_tokens: null
+                truncation_strategy:
+                  type: auto
+                  last_messages: null
+                response_format: auto
+                tool_choice: auto
+                parallel_tool_calls: true
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: Runs in status "completed" do not accept tool outputs.
+                  type: invalid_request_error
+                  param: null
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/threads/{threadId}/runs/{runId}/steps:
+    get:
+      tags:
+      - Runs (/v1)
+      operationId: listRunSteps
+      summary: List run steps
+      description: 'What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output)
+        and a `message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and
+        the kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log.'
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      - name: runId
+        in: path
+        required: true
+        description: Run id (run_...).
+        schema:
+          type: string
+        example: run_Po2cKgF1BotHLiThX1gkBi1w
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100, default 20.
+        schema:
+          type: integer
+        example: 20
+      - name: order
+        in: query
+        required: false
+        description: desc (default) or asc, by creation time.
+        schema:
+          type: string
+        example: desc
+      - name: after
+        in: query
+        required: false
+        description: 'Cursor: id to start after.'
+        schema:
+          type: string
+      - name: before
+        in: query
+        required: false
+        description: 'Cursor: id to end before.'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RunStep'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: step_msg_2
+                  object: thread.run.step
+                  created_at: 1794524506
+                  run_id: run_1
+                  thread_id: thread_1
+                  assistant_id: asst_1
+                  type: tool_calls
+                  status: completed
+                  completed_at: 1794524506
+                  step_details:
+                    type: tool_calls
+                    tool_calls:
+                    - id: call_1
+                      type: function
+                      function:
+                        name: consultar_pedido
+                        arguments: '{"id":"A-1001"}'
+                        output: '{"status":"enviado"}'
+                      kind: flow
+                      duration_ms: 95
+                      flow_execution:
+                        flow_id: flow_1
+                        id: fexec_1
+                        status: success
+                        duration_ms: 95
+                  model: openai:gpt-4.1-mini
+                  usage:
+                    prompt_tokens: 410
+                    completion_tokens: 22
+                    total_tokens: 432
+                  latency_ms: 820
+                first_id: step_msg_2
+                last_id: step_msg_2
+                has_more: false
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No run found with id 'run_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/threads/{threadId}/runs/{runId}/cancel:
+    post:
+      tags:
+      - Runs (/v1)
+      operationId: cancelRun
+      summary: Cancel run
+      description: Cancels a run that has not finished.
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        description: Thread id (thread_...).
+        schema:
+          type: string
+        example: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+      - name: runId
+        in: path
+        required: true
+        description: Run id (run_...).
+        schema:
+          type: string
+        example: run_Po2cKgF1BotHLiThX1gkBi1w
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+              example:
+                id: run_Po2cKgF1BotHLiThX1gkBi1w
+                object: thread.run
+                created_at: 1794524506
+                thread_id: thread_8fK2mQ1xZr7LpA3sVb9nCd4E
+                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                status: cancelled
+                required_action: null
+                last_error: null
+                expires_at: 1794525106
+                started_at: 1794524506
+                cancelled_at: 1794524508
+                failed_at: null
+                completed_at: null
+                incomplete_details: null
+                model: openai:gpt-5.4-mini
+                instructions: Use get_weather when asked about the weather. Be brief.
+                tools:
+                - type: function
+                  function:
+                    name: get_weather
+                    description: Get the current weather for a city
+                    parameters:
+                      type: object
+                      properties:
+                        city:
+                          type: string
+                          description: City name, e.g. Campinas
+                        unit:
+                          type: string
+                          description: Temperature unit
+                          enum:
+                          - celsius
+                          - fahrenheit
+                      required:
+                      - city
+                    strict: null
+                metadata: {}
+                usage:
+                  prompt_tokens: 0
+                  completion_tokens: 0
+                  total_tokens: 0
+                temperature: null
+                top_p: null
+                max_prompt_tokens: null
+                max_completion_tokens: null
+                truncation_strategy:
+                  type: auto
+                  last_messages: null
+                response_format: auto
+                tool_choice: auto
+                parallel_tool_calls: true
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: Cannot cancel run with status 'completed'.
+                  type: invalid_request_error
+                  param: null
                   code: invalid_request
         '401':
           $ref: '#/components/responses/Unauthorized'

@@ -4,6 +4,22 @@
 
 [← Voltar ao README](../../README.pt-BR.md)
 
+## Por que uma API síncrona
+
+A Assistants API da OpenAI não tem `/chat`: essa é uma API deste servidor. As rotas `/v1` copiam a OpenAI para que um código escrito para ela funcione trocando só o endereço e a chave; o `/chat` existe para todo o resto, que quer uma resposta e não um protocolo.
+
+| | `/chat` (API síncrona) | `/v1` (Assistants API) |
+| --- | --- | --- |
+| Chamadas por mensagem | 1 (`POST /chat`), ou 2 com uma tool do cliente (`POST /tools/result`) | 3 ou mais: adicionar a mensagem, criar a run, consultar o status até terminar, ler as mensagens |
+| A resposta | vem na resposta do pedido | lida depois em `GET /v1/threads/{id}/messages` |
+| Espera | o pedido fica aberto até a resposta; `"stream": true` manda o texto enquanto é escrito | consultas repetidas (`create_and_poll` no SDK); sem streaming |
+| Tool do cliente | a resposta é um `tool_call`; o resultado vai para `/tools/result` | a run vai para `requires_action`; manda `submit_tool_outputs` e consulta de novo |
+| Sem assistant | sim: o prompt, o modelo e o catálogo de tools globais do playground | não: `assistant_id` é obrigatório |
+| Arquivos e imagens | no pedido (`images`, e `files` com PDF e áudio) | imagens como partes `image_url` com data URL em base64; arquivos não (`attachments` é recusado) |
+| Quem usa | o próprio playground, n8n ou Make com um nó HTTP, um widget de chat, uma integração de WhatsApp ou ERP, `curl` | os SDKs da OpenAI, código e fluxos feitos para a OpenAI |
+
+As duas APIs trabalham sobre as mesmas conversas e assistants: `conversation_id` na API síncrona e `thread_id` no `/v1` são o mesmo id da mesma thread. Uma conversa começada pelo `/chat` pode continuar com uma run do `/v1` e vice-versa, e as duas viram runs no log. Use o `/chat` numa integração nova que só precisa de respostas; use o `/v1` para reaproveitar código ou fluxos feitos para a OpenAI.
+
 ## Rotas
 
 Referência completa, com exemplos de pedidos e respostas (em inglês): [`docs/collection/`](../collection/), com um arquivo OpenAPI (`openapi.yaml`, para Theneo, Swagger UI e ferramentas parecidas) e uma coleção do Postman que roda de ponta a ponta.

@@ -23,14 +23,19 @@ LOCAL_URL = "http://localhost:8080"
 NODE_RED_URL = "http://localhost:1880"
 
 INTRO = """\
-Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations:
+Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations, in two
+parts of this reference:
 
-* **Sync API** (`/chat`, `/threads`, `/tools`...): one call per user message; the answer is either a
-  message or a **client tool call** that you execute and send back with `POST /tools/result`.
-  Optional streaming with server-sent events (`"stream": true`).
-* **OpenAI-compatible API** (`/v1`): assistants, threads, messages and runs with polling, in the format
-  of the OpenAI Assistants API. Function tools pause the run in `requires_action` until you call
-  `submit_tool_outputs`.
+* **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
+  message, where the answer is either a message or a **client tool call** that you execute and send back
+  with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
+  Telegram channels, tool flows and audit trail.
+* **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
+  format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
+  `requires_action` until you call `submit_tool_outputs`.
+
+`conversation_id` in the sync chat and `thread_id` in `/v1` are the same id: a conversation can go on in
+either API.
 
 ## Authentication
 
@@ -805,7 +810,13 @@ FOLDERS = [
                         e400(err("adjective must have at most 100 characters", "invalid_request"))]),
     ]),
     ("Chat (sync API)", """\
-One call per user message. Flow:
+An API of this server, not of OpenAI: one call per user message and the answer in the response, for
+integrations that want an answer and not a protocol (a chat widget, n8n or Make with one HTTP node, a
+WhatsApp or ERP integration). The `/v1` routes copy the OpenAI Assistants API instead, for code made for it:
+add the message, create the run, poll it, read the messages. Both work on the same threads:
+`conversation_id` here is the same id as `thread_id` in `/v1`, so a conversation can go on in either.
+
+Flow:
 
 1. `POST /threads` creates a conversation and returns `conversation_id` (saved to `{{conversation_id}}`).
 2. `POST /chat` sends a message. The answer is either `type: message` or `type: tool_call`.
@@ -1440,6 +1451,24 @@ to the server's own database is refused. The HTTP node only calls public address
     ]),
 ]
 
+# The two APIs, each with its sections, in this order in the OpenAPI file and in api-reference.md
+# (x-tagGroups for the docs page; the Postman collection keeps POSTMAN_ORDER).
+TAG_GROUPS = [
+    ("Agent Server API",
+     "Made for this server: the sync chat (one call, one answer), its settings and tools, the Telegram channels, "
+     "the tool flows and their connections, and the audit trail. The playground uses these routes.",
+     ["Health and diagnostics", "Chat (sync API)", "Settings", "Tools catalog", "Channels", "Tool flows",
+      "Flow connections", "Table viewer", "Audit"]),
+    ("OpenAI Assistants API (/v1, legacy)",
+     "A copy of the OpenAI Assistants API, so that code and flows written for it (the OpenAI SDKs, n8n, Node-RED) "
+     "work by changing only the address and the key: assistants, threads, messages and runs with polling. "
+     "Kept for compatibility; for a new integration, the sync chat is simpler.",
+     ["Models (/v1)", "Assistants (/v1)", "Threads (/v1)", "Messages (/v1)", "Runs (/v1)"]),
+]
+_GROUP_ORDER = [t for _, _, tags in TAG_GROUPS for t in tags]
+assert sorted(_GROUP_ORDER) == sorted(f for f, _, _ in FOLDERS), "every folder belongs to one group"
+FOLDERS = sorted(FOLDERS, key=lambda folder: _GROUP_ORDER.index(folder[0]))
+GROUP_OF = {t: name for name, _, tags in TAG_GROUPS for t in tags}
 
 # Postman only: the Node-RED flows of the local E2E stack (docker compose -f docker-compose.e2e.yml).
 NODE_RED_FOLDER = ("Node-RED E2E flows (local)", """\
@@ -1509,6 +1538,7 @@ def build_openapi():
                     {"url": LOCAL_URL, "description": "Local (docker compose or ./gradlew bootRun)"}],
         "security": [{"bearerAuth": []}],
         "tags": [{"name": f, "description": d} for f, d, _ in FOLDERS],
+        "x-tagGroups": [{"name": name, "tags": tags} for name, _, tags in TAG_GROUPS],
         "paths": paths,
         "components": {
             "securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer",
@@ -1883,9 +1913,13 @@ def build_markdown():
         "- [5. Overview of the API](#5-overview-of-the-api)",
         "- [6. Endpoints at a glance](#6-endpoints-at-a-glance)",
     ]
+    group = None
     for i, (f, _, _) in enumerate(folders, start=7):
+        if GROUP_OF.get(f) and GROUP_OF[f] != group:
+            group = GROUP_OF[f]
+            out.append(f"- **[{group}](#{re.sub(r'[^a-z0-9 -]', '', group.lower()).replace(' ', '-')})**")
         anchor = re.sub(r"[^a-z0-9 -]", "", f"{i}. {f}".lower()).replace(" ", "-")
-        out.append(f"- [{i}. {f}](#{anchor})")
+        out.append(f"{'  ' if GROUP_OF.get(f) else ''}- [{i}. {f}](#{anchor})")
     out += ["", "## 1. Files", "", "All in `docs/collection/`:", "",
             "| File | What it is | Use it in |", "| --- | --- | --- |",
             "| `openapi.yaml` | OpenAPI 3.0, grouped by resource, with schemas, examples and errors | Theneo, Swagger UI, Redoc, code generators |",
@@ -1934,7 +1968,7 @@ def build_markdown():
             "The flows answer at `{{nodeRedUrl}}` (`http://localhost:1880` by default) and drive the Agent Server with a mock model.",
             "", "## 3. Theneo and the Try it console", "",
             "1. In Theneo, create a project → **Import API** → upload `openapi.yaml`, or point it at the raw file URL on GitHub so later imports pick up changes. The Postman collection also imports, but the OpenAPI file carries the schemas.",
-            "2. Theneo builds one section per tag (Health and diagnostics, Chat, Settings, Tools catalog, Assistants, Threads, Messages, Runs, Audit), with descriptions, schemas and an example for each response code.",
+            "2. Theneo builds one section per tag, with descriptions, schemas and an example for each response code. The tags come in two groups (`x-tagGroups`): **Agent Server API** and **OpenAI Assistants API (/v1, legacy)**.",
             "3. **Try it** offers the spec's two `servers` (production and `localhost:8080`) and asks for the bearer token (`bearerAuth`). Readers paste their own key; never save a key in the settings of a public doc.",
             "4. After changing a route, regenerate the files (section 4) and re-import or sync `openapi.yaml`.",
             "",
@@ -1954,11 +1988,18 @@ def build_markdown():
             "```bash", f"export BASE_URL={PROD_URL}", "export AGENT_API_KEY=...        # one of the server's AGENT_API_KEYS",
             f"export NODE_RED_URL={NODE_RED_URL}   # only for the Node-RED flows", "```", ""]
     out += [line.replace("## ", "### 5.x ", 1) if line.startswith("## ") else line for line in INTRO.rstrip().split("\n")]
-    out += ["", "## 6. Endpoints at a glance", "", "| Group | Method | Path | Name |", "| --- | --- | --- | --- |"]
+    out += ["", "## 6. Endpoints at a glance", "", "| API | Group | Method | Path | Name |", "| --- | --- | --- | --- | --- |"]
     for f, _, eps in folders:
-        out += [f"| {f} | `{e['method']}` | `{e['path']}` | {e['name']} |" for e in eps]
+        api = GROUP_OF.get(f, "Tests")
+        out += [f"| {api} | {f} | `{e['method']}` | `{e['path']}` | {e['name']} |" for e in eps]
     out.append("")
+    group_desc = {name: desc for name, desc, _ in TAG_GROUPS}
+    current = None
     for i, (f, d, eps) in enumerate(folders, start=7):
+        group = GROUP_OF.get(f)
+        if group and group != current:
+            out += [f"## {group}", "", group_desc[group], ""]
+            current = group
         out += [f"## {i}. {f}", "", d, ""]
         for j, ep in enumerate(eps, start=1):
             out += md_endpoint(ep, f"{i}.{j}")
