@@ -1,15 +1,17 @@
-# Runs the whole monorepo locally:  docker compose up --build
+# Runs the whole monorepo locally:  docker compose up -d  (rebuilds the images each time; unchanged code comes from the cache)
 #   frontend  http://localhost:3000   (playground; calls /api, proxied to the backend with the playground key)
 #   backend   http://localhost:8080   (sync API and OpenAI-compatible /v1)
 # Settings come from the root .env (see .env.example); only a provider key is needed. Tools, assistants and
 # channels survive restarts in the agent-server-data volume. Without AGENT_API_KEY, the backend generates the
 # playground key in the agent-server-playground-key volume, which the frontend reads (and nothing else of the backend).
-# PostgreSQL (everything in the database, AGENT_STORE=postgres):  docker compose --profile postgres up --build
+# PostgreSQL (everything in the database, AGENT_STORE=postgres):  docker compose --profile postgres up -d
 #   with AGENT_STORE=postgres and DATABASE_URL=postgresql://agent:agent@postgres:5432/agent in .env
 services:
   backend:
     build: ./backend
     image: agent-server:local
+    # Rebuilt on every `up`, also without --build, so a pulled update never runs on an old image (cached when unchanged)
+    pull_policy: build
     env_file:
       - path: .env
         required: false
@@ -54,6 +56,8 @@ services:
   frontend:
     build: ./frontend
     image: agent-server-frontend:local
+    # Rebuilt on every `up`, also without --build, so a pulled update never runs on an old image (cached when unchanged)
+    pull_policy: build
     environment:
       BACKEND_URL: http://backend:8080
       # Added by the frontend's proxy, never sent to the browser; empty = the key the backend generated
