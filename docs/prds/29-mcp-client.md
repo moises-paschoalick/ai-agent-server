@@ -2,7 +2,7 @@
 
 - **Mudança:** a definir (sugestão: `mcp-client`)
 - **Origem:** conversa de 23/12/2026 sobre ligar o assistant a Exa, Notion, Gmail, Drive, Grafana e Kubernetes; o MCP já aparecia como ideia no [item 08](08-revision-adjusts-version-01.md)
-- **Depende de:** nenhuma para começar. Antes de ligar uma tool com dados de cliente a um canal, o [item 30](30-contact-identity.md)
+- **Depende de:** nenhuma para começar. Antes de ligar o MCP a um canal aberto, os itens 1 e 2 do [33](33-usage-limits.md); antes de entregar uma chave da API a terceiros, o [32](32-admin-keys.md); antes de usar dados de cliente num canal, o [30](30-contact-identity.md)
 
 ## História
 
@@ -126,6 +126,17 @@ O nó MCP do editor de fluxos está no [item 31](31-mcp-flow-node.md).
 - **Conexões e fluxos:** `/flow-connections` responde 404 com `AGENT_FLOWS_ENABLED=false`. O MCP não pode depender dos fluxos ligados.
 - **Modelos sem tools:** o GPT-5.6 e o GPT-6 ficam sem MCP até o [item 18](18-openai-responses-api.md).
 
+## Testado: os SDKs da OpenAI leem o tipo `mcp`
+
+Em 23/12/2026, contra um servidor falso, com um assistant que tinha uma `function` e uma tool `mcp`:
+
+| SDK | Versões | Ler, listar e ler a run | Regravar as tools lidas |
+| --- | --- | --- | --- |
+| Python | 1.40.0, 1.99.9 e 3.74.1 | sem erro | os campos voltam iguais |
+| Node | 7.82.1 | sem erro | os campos voltam iguais |
+
+Uma ressalva no Python: o objeto vem com a classe `CodeInterpreterTool`, porque o SDK não conhece o tipo, embora `tool.type` seja `mcp`. Um programa deve olhar o `type`, e não a classe. Vale citar isso no guia. Outros clientes, como os nós do n8n e do Node-RED, não foram testados.
+
 ## Cuidados
 
 - **O resultado de uma tool é texto de terceiros.** Uma página da web ou um documento pode trazer instruções para o modelo. Não ligar, no mesmo assistant, uma tool que lê conteúdo aberto e outra que envia ou apaga.
@@ -145,7 +156,6 @@ O nó MCP do editor de fluxos está no [item 31](31-mcp-flow-node.md).
 - [ ] O MCP fica aberto ou entra no plano premium? O item 08 cita como premium. Sugestão: o cliente MCP aberto, e o premium fica para login, papéis de acesso e auditoria
 - [ ] Generalizar `/flow-connections` para `/connections`, ou criar uma rota só para MCP? Sugestão: generalizar e manter a rota atual como sinônimo
 - [ ] O que fazer quando a descrição ou o schema de uma tool marcada muda no servidor: seguir, avisar ou suspender até a revisão? Sugestão: avisar nas de leitura e suspender nas que alteram dados
-- [ ] SDKs antigos da OpenAI leem um assistant com uma tool de tipo `mcp` sem erro? Testar; se quebrar, devolver as tools MCP num campo próprio
 - [ ] Tempo e tamanho padrão. Sugestão: 30 segundos e 64 KB por chamada
 
 ## Como conferir

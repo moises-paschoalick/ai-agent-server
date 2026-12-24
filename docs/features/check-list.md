@@ -506,8 +506,10 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 | [27](../prds/27-chat-markdown-and-formulas.md) | Markdown e fórmulas LaTeX no chat | `chat-formatting` | 💡 ideia registrada |
 | [28](../prds/28-debug-panel.md) | Painel de debug no chat: linha do tempo, pedido ao modelo, cópia do JSON e cURL | `debug-panel` | 💡 ideia registrada |
 | [29](../prds/29-mcp-client.md) | Servidores MCP no assistant: conexão, escolha das tools e execução na run | `mcp-client` | 💡 ideia registrada |
-| [30](../prds/30-contact-identity.md) | Identidade do contato nas tools, verificação do cliente e limite por contato | `contact-identity` | 💡 ideia registrada |
+| [30](../prds/30-contact-identity.md) | Identidade do contato nas tools e verificação do cliente | `contact-identity` | 💡 ideia registrada |
 | [31](../prds/31-mcp-flow-node.md) | Nó MCP no editor de fluxos | `mcp-flow-node` | 💡 ideia registrada |
+| [32](../prds/32-admin-keys.md) | Chaves de cliente e de administrador | `admin-keys` | 💡 ideia registrada |
+| [33](../prds/33-usage-limits.md) | Limites de uso por contato, canal e chave, e canais fechados por padrão | `usage-limits` | 💡 ideia registrada |
 | [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | ✅ arquivada em 2026-12-10 |
 
 ### Feito em 2026-12-10

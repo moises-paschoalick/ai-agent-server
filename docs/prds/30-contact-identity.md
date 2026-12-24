@@ -70,11 +70,6 @@ O primeiro nível não basta para dado pessoal: o visitante do chat web é anôn
 - [ ] O **Test** pede um contato de exemplo quando o fluxo usa `contact`
 - [ ] A execução marca que o contato era de teste
 
-### 5. Limite de uso por contato
-
-- [ ] Limite de mensagens por contato também no Telegram e no WhatsApp, como o chat web já faz na branch `feat/web-channel-security`
-- [ ] Ao passar do limite, o contato recebe um texto configurável, uma vez, e o modelo não é chamado
-
 ## Exemplo
 
 O modelo chama `meus_pedidos`, sem argumento de identidade. O nó Postgres consulta:
@@ -109,12 +104,13 @@ Um MCP de CRM ou de atendimento entra com a conta **da empresa** e enxerga todos
 
 ## Fora do escopo
 
+- Limite de mensagens por contato, no [item 33](33-usage-limits.md).
 - Login do visitante pelo sistema da empresa (SSO) dentro do chat web.
 - Passar a conversa para um atendente humano.
 
 ## Decisões em aberto
 
-- [ ] Um programa que usa o `/v1` pode informar o contato? Ele já autenticou o usuário dele, mas qualquer chave de cliente passaria a afirmar uma identidade. Sugestão: só com uma chave marcada para isso, depois da separação entre chaves de cliente e de administrador ([item 08](08-revision-adjusts-version-01.md), 2.1)
+- [ ] Um programa que usa o `/v1` pode informar o contato? Ele já autenticou o usuário dele, mas qualquer chave de cliente passaria a afirmar uma identidade. Sugestão: só com uma chave marcada para isso, depois da separação entre chaves de cliente e de administrador ([item 32](32-admin-keys.md))
 - [ ] Quem envia o código: um fluxo da empresa (SMS ou e-mail) ou o próprio servidor? Sugestão: o fluxo
 - [ ] Validade da verificação. Sugestão: 24 horas no web e 30 dias no WhatsApp e no Telegram
 - [ ] O item 1 pode sair antes, sozinho? Sugestão: sim, com o aviso de que ele não basta para dado pessoal
@@ -127,4 +123,3 @@ Um MCP de CRM ou de atendimento entra com a conta **da empresa** e enxerga todos
 - [ ] Depois de ligar a thread de um contato a outro no painel, cada mensagem usa o contato de quem a enviou
 - [ ] Um fluxo **Verified customer** não roda para um contato sem verificação, nem pelo playground sem contato de teste
 - [ ] O código errado várias vezes bloqueia novas tentativas, e um código usado não vale de novo
-- [ ] A mensagem acima do limite não gera chamada ao modelo
