@@ -217,13 +217,13 @@ Each risk says what it is, when it happens and what to do until it is fixed. The
 
 ### R1. Playground open on the local network
 
-**What it is:** Compose publishes the ports on every interface of the machine. Anyone on the same network, like an office or coffee-shop Wi-Fi, opens `http://<your-ip>:3000` and uses the playground.
+**What it is:** a playground published on every interface of the machine (Compose with `AGENT_BIND=0.0.0.0`, or `docker run -p 3947:8080`). Anyone on the same network, like an office or coffee-shop Wi-Fi, opens `http://<your-ip>:3947` and uses the playground.
 
-**When it happens:** with the playground key configured and without `FRONTEND_USER` and `FRONTEND_PASSWORD`. It also depends on the machine's firewall.
+**When it happens:** with the port open to the network and without `FRONTEND_USER` and `FRONTEND_PASSWORD`, or with Compose's default `admin` / `admin`. It also depends on the machine's firewall.
 
 **What that person can do:** everything you do in the playground: spend the provider's credits, read conversations, delete assistants and change channels.
 
-**What to do today:** set a user and password in Compose. `npm run dev` already listens on `localhost` only; with `--host`, block the port in the firewall.
+**What to do today:** Compose publishes the ports on `127.0.0.1` only by default (`default-ports`); keep it that way, or change `FRONTEND_PASSWORD` before setting `AGENT_BIND=0.0.0.0`. `npm run dev` already listens on `localhost` only; with `--host`, block the port in the firewall.
 
 ### R2. Another site using the playground through DNS rebinding
 
@@ -320,7 +320,7 @@ Ordered by risk and effort. Nothing in this section is implemented. The origin o
 - **The generated password does not change on each restart:** only its hash is stored on the data volume, and the password appears in the log only when it is generated. To change it, set `FRONTEND_PASSWORD`, or delete the file and restart. Without a volume, like Railway with PostgreSQL, a new password is generated at every deploy.
 - **Yellow banner at the top of the playground**, like Keycloak's temporary admin user warning. It says access has no password, or a generated one, and links to the docs on setting `FRONTEND_USER` and `FRONTEND_PASSWORD`. It goes away once you set the password.
 - **How the playground knows which banner to show:** the proxy reports the mode (`open`, `generated` or `configured`) in a public configuration file with no secret in it. In the images, nginx writes it at startup; in `npm run dev`, Vite serves it.
-- **Ports on this machine only:** Compose publishes the ports on `127.0.0.1` (`npm run dev` already listens on `localhost`). A variable opens them to the network when needed, for example to test from a phone.
+- **Ports on this machine only (done in `default-ports`):** Compose publishes the ports on `127.0.0.1` (`npm run dev` already listens on `localhost`). `AGENT_BIND=0.0.0.0` opens them to the network when needed, for example to test from a phone.
 - **Checking where the request comes from (R2 and R3):** the proxy accepts only requests with a known `Host`, like `localhost` or the configured domain, and refuses data-changing requests with another site's `Origin`. This also protects people who have the password saved in the browser.
 - **Stronger password (R4):** the password file keeps only the hash, and nginx limits attempts per IP. Still to check: whether nginx in both images (Alpine and Ubuntu) supports bcrypt; if not, use another hash format it accepts.
 - **Headers (R9):** CSP and `frame-ancestors`, so the playground does not open inside another site.
@@ -374,9 +374,9 @@ Ordered by risk and effort. Nothing in this section is implemented. The origin o
 
 ### Add-on: non-default ports
 
-The [`default-ports`](../openspec/changes/default-ports/proposal.md) change: playground on `3900` and API on `8900` on the local machine (ports still to be confirmed). Inside the containers, nothing changes.
+Done in the [`default-ports`](../openspec/changes/default-ports/proposal.md) change: playground on `3947` and API on `8947` on the local machine. Inside the containers, nothing changes.
 
-**Why do it:** `3000` and `8080` are the most contended ports on development machines, and the main gain is avoiding the port-in-use error. It also reduces noise a little: some bots and malware probe only a short list of common ports, which includes `3000` and `8080`.
+**Why:** `3000` and `8080` are the most contended ports on development machines, and the main gain is avoiding the port-in-use error. It also reduces noise a little: some bots and malware probe only a short list of common ports, which includes `3000` and `8080`.
 
 **Why it is not enough:** tools like masscan probe all 65,000 ports of an address in seconds, and services like Shodan and Censys do it all the time across the internet. Malware on the local network can do the same. Whoever finds the port has the same access as before. On a server, public access usually goes through 443, behind the proxy or the platform, so the internal port is not even exposed.
 
@@ -403,11 +403,11 @@ Changing ports does not replace any item of P1.
 
 Without a password, anyone on the same network who reaches the port can use the playground (R1). This is accepted for local use, because it is a test environment. The three protections below stay, because they **add no step** for the person testing:
 
-- **Ports on `127.0.0.1` only:** `http://localhost:3000` keeps working; only other machines lose access. This matters most on a work computer, which shares the network with many people.
+- **Ports on `127.0.0.1` only:** `http://localhost:3947` keeps working; only other machines lose access. This matters most on a work computer, which shares the network with many people.
 - **`Host` and `Origin` check:** without a password, it is the only protection against a malicious site using the playground through the tester's browser (R2 and R3). This risk exists even with the port on `127.0.0.1` only.
 - **Yellow banner:** a reminder that access has no password.
 
-**What stays unprotected:** whoever edits the `ports` line of `docker-compose.yml` and removes `127.0.0.1` opens the playground to the network without a password, and the server has no way to notice. The banner still shows, and a comment next to the `ports` line points to the variable that opens the network.
+**What stays unprotected:** whoever sets `AGENT_BIND=0.0.0.0` (or edits the `ports` line of `docker-compose.yml`) without changing the password opens the playground to the network, and the server has no way to notice. The comments next to the `ports` lines and in `.env.example` ask to change the password first.
 
 **Already available:** `zero-config-secrets` is implemented, so Compose runs with only the provider key in `.env`.
 

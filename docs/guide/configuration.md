@@ -111,7 +111,7 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | `AGENT_SYSTEM_TOOLS_MODE` | `all` | system tools in executions with an assistant: `all` = every one; `declared` = only those the assistant declares (see [System tools](sync-api.md#system-tools)) |
 | `AGENT_ASSISTANTS_PERSIST` | `true` | `/v1` assistants saved in `data/assistants.json`; `false` keeps them in memory only (use for real/sensitive data) |
 | `AGENT_MAX_TOOL_ROUNDS` | `10` | server-side tool rounds per user message before stopping |
-| `PORT` | `8080` | HTTP port (platforms such as Railway set it) |
+| `PORT` | `8947` (`8080` inside the images) | HTTP port (platforms such as Railway set it) |
 | `AGENT_<PROVIDER>_MODELS` | (empty) | models of that provider listed by `GET /models`, comma-separated (`AGENT_OPENAI_MODELS`, `AGENT_ANTHROPIC_MODELS`, `AGENT_GEMINI_MODELS`, `AGENT_OPENROUTER_MODELS`, `AGENT_XAI_MODELS`) |
 | `AGENT_MODEL_SCORES` | `openrouter` | scores (intelligence, weekly top) and, when the provider gives none, the price of the models served directly by OpenAI, Anthropic, Gemini and xAI, from the same model on OpenRouter's public model list (no key); `off` = no such call |
 | `AGENT_RUN_EXPIRES` | `600s` | how long a `/v1` run may wait in `requires_action` before it becomes `expired` |
@@ -140,7 +140,9 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | `AGENT_TELEGRAM_API_URL` | `https://api.telegram.org` | Bot API address, only for a local Bot API server or a fake one in tests |
 | `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies whose `X-Forwarded-For` is believed when the login page limits wrong passwords (CIDR, comma-separated); add your company's reverse proxy, or every visitor counts as that proxy |
 | `AGENT_PLAYGROUND_KEY_FILE` | `playground.key` in `AGENT_DATA_DIR` | file of the generated [playground key](#keys) |
-| `BACKEND_URL` | `http://localhost:8080` | backend address for the frontend's dev server (`npm run dev`) and its image; `docker compose` sets its own |
+| `BACKEND_URL` | `http://localhost:8947` (`http://backend:8080` in the image) | backend address for the frontend's dev server (`npm run dev`) and its image; `docker compose` sets its own |
+| `FRONTEND_PORT`, `AGENT_PORT` | `3947`, `8947` | ports of the playground and the API on this machine, published by `docker compose` |
+| `AGENT_BIND` | `127.0.0.1` | interface `docker compose` publishes both ports on; `0.0.0.0` opens them to the network (change `FRONTEND_PASSWORD` first) |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `agent` | credentials of the compose `postgres` service; change them outside local use |
 
 `LLM_API_KEY`, `AGENT_LLM_MODEL` and `AGENT_LLM_BASE_URL` from older setups still work. Environment variables work as well as `.env`. Never commit keys.
@@ -165,7 +167,7 @@ docker compose --profile postgres up --build
 Every model call, tool call, run status change and change to assistants, tools and threads leaves an event, with `latency_ms` and tokens where they apply. Events never hold message text, tool arguments or results, instructions or keys: the caller is a 12-character hash of its API key. They outlive the thread they refer to and are deleted after `AGENT_AUDIT_RETENTION`. A program's calls to the conversation routes are `api_call` events (method, route, HTTP status and time; reads in a row of the run grouped into one), shown under Channels › **API** › **Calls** ([guide](telegram.md#calls)). With `memory`, the last 1,000 events are kept in memory, all types together: the `api_call` events (about 4 to 8 per run of a program) leave room for fewer model calls, so `GET /usage/costs` covers a shorter period. PostgreSQL keeps them all until the retention. This is where to look first when an answer is slow:
 
 ```bash
-curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thread_id=$ID&type=llm_call"
+curl -s -H "Authorization: Bearer $KEY" "http://localhost:8947/audit/events?thread_id=$ID&type=llm_call"
 # [{"id":12,"at":"2026-11-03T14:02:11Z","type":"llm_call","thread_id":"thread_...","model":"openai:gpt-5.4-mini",
 #   "latency_ms":2140,"prompt_tokens":812,"completion_tokens":64,"total_tokens":876,"outcome":"tool_call",...}]
 ```
@@ -195,8 +197,8 @@ Every route requires `Authorization: Bearer <key>`, with a key listed in `AGENT_
 
 ```bash
 export KEY=<a key from AGENT_API_KEYS>   # used by the curl examples below
-curl -s http://localhost:8080/health                                   # open: {"status":"UP"}
-curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/tools    # protected
+curl -s http://localhost:8947/health                                   # open: {"status":"UP"}
+curl -s -H "Authorization: Bearer $KEY" http://localhost:8947/tools    # protected
 ```
 
 Without a valid key the answer is 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (under `/v1/` also `type` and `param`); a wrong key is shown masked (`sk-lo***xyz`). With `AGENT_API_KEYS` empty only the generated playground key is accepted; with no key at all (generation off, or a key file that cannot be written) the server still starts, logs a warning and answers 401 on every protected route. The API is stateless: no session, cookie or CSRF token.

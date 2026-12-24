@@ -206,13 +206,13 @@ Cada risco diz o que é, quando acontece e o que fazer enquanto não há correç
 
 ### R1. Playground aberto na rede local
 
-**O que é:** o Compose publica as portas em todas as interfaces da máquina. Qualquer pessoa na mesma rede, como no Wi-Fi de um escritório ou de um café, abre `http://<seu-ip>:3000` e usa o playground.
+**O que é:** um playground publicado em todas as interfaces da máquina (Compose com `AGENT_BIND=0.0.0.0`, ou `docker run -p 3947:8080`). Qualquer pessoa na mesma rede, como no Wi-Fi de um escritório ou de um café, abre `http://<seu-ip>:3947` e usa o playground.
 
-**Quando acontece:** com a chave do playground configurada e sem `FRONTEND_USER` e `FRONTEND_PASSWORD`. Depende também do firewall da máquina.
+**Quando acontece:** com a porta aberta na rede e sem `FRONTEND_USER` e `FRONTEND_PASSWORD`, ou com o padrão `admin` / `admin` do Compose. Depende também do firewall da máquina.
 
 **O que essa pessoa pode fazer:** tudo o que você faz no playground: gastar os créditos do provedor, ler as conversas, apagar assistants e mexer nos canais.
 
-**O que fazer hoje:** definir usuário e senha no Compose. O `npm run dev` já escuta só em `localhost`; com `--host`, bloquear a porta no firewall.
+**O que fazer hoje:** o Compose publica as portas só em `127.0.0.1` por padrão (`default-ports`); mantenha assim, ou troque `FRONTEND_PASSWORD` antes de definir `AGENT_BIND=0.0.0.0`. O `npm run dev` já escuta só em `localhost`; com `--host`, bloquear a porta no firewall.
 
 ### R2. Outro site usando o playground por DNS rebinding
 
@@ -311,7 +311,7 @@ Ordem por risco e esforço. Nada desta seção está implementado. A origem de c
 - **A senha gerada não muda a cada reinício:** só o hash fica guardado no volume de dados, e a senha aparece no log só quando é gerada. Para trocá-la, a pessoa define `FRONTEND_PASSWORD`, ou apaga o arquivo e reinicia. Sem volume, como na Railway com PostgreSQL, uma senha nova é gerada a cada deploy.
 - **Alerta amarelo no topo do playground**, como o do usuário administrador temporário do Keycloak. Diz que o acesso está sem senha, ou com uma senha gerada, e tem um link para a documentação de como definir `FRONTEND_USER` e `FRONTEND_PASSWORD`. Some quando a senha é definida pela pessoa.
 - **Como o playground sabe qual alerta mostrar:** o proxy informa o modo (`open`, `generated` ou `configured`) em um arquivo de configuração público, sem nenhum segredo. Nas imagens, o nginx o gera ao iniciar; no `npm run dev`, o Vite o responde.
-- **Portas só nesta máquina:** o Compose publica as portas em `127.0.0.1` (o `npm run dev` já escuta em `localhost`). Uma variável abre para a rede quando for preciso, por exemplo para testar de um celular.
+- **Portas só nesta máquina (feito na `default-ports`):** o Compose publica as portas em `127.0.0.1` (o `npm run dev` já escuta em `localhost`). `AGENT_BIND=0.0.0.0` abre para a rede quando for preciso, por exemplo para testar de um celular.
 - **Conferir de onde vem o pedido (R2 e R3):** o proxy só aceita pedidos com um `Host` conhecido, como `localhost` ou o domínio configurado, e recusa pedidos que alteram dados com `Origin` de outro site. Isso também protege quem tem a senha salva no navegador.
 - **Senha mais forte (R4):** o arquivo de senha guarda só o hash, e o nginx limita as tentativas por IP. Falta conferir se o nginx das duas imagens (Alpine e Ubuntu) aceita bcrypt; se não aceitar, usar outro formato de hash que ele aceite.
 - **Cabeçalhos (R9):** CSP e `frame-ancestors`, para o playground não abrir dentro de outro site.
@@ -365,9 +365,9 @@ Ordem por risco e esforço. Nada desta seção está implementado. A origem de c
 
 ### Complemento: portas diferentes das padrão
 
-Mudança [`default-ports`](../openspec/changes/default-ports/proposal.md): playground em `3900` e API em `8900` na máquina local (portas ainda a confirmar). Dentro dos containers, nada muda.
+Feito na mudança [`default-ports`](../openspec/changes/default-ports/proposal.md): playground em `3947` e API em `8947` na máquina local. Dentro dos containers, nada muda.
 
-**Por que fazer:** `3000` e `8080` são as portas mais disputadas em máquinas de desenvolvimento, e o principal ganho é evitar o erro de porta em uso. Também reduz um pouco o ruído: alguns robôs e malwares testam só uma lista curta de portas comuns, onde estão a `3000` e a `8080`.
+**Por quê:** `3000` e `8080` são as portas mais disputadas em máquinas de desenvolvimento, e o principal ganho é evitar o erro de porta em uso. Também reduz um pouco o ruído: alguns robôs e malwares testam só uma lista curta de portas comuns, onde estão a `3000` e a `8080`.
 
 **Por que não basta:** programas como o masscan testam as 65 mil portas de um endereço em segundos, e serviços como Shodan e Censys fazem isso o tempo todo na internet. Um vírus na rede local pode fazer o mesmo. Quem encontra a porta tem o mesmo acesso de antes. No servidor, o acesso público costuma ser pela 443, atrás do proxy ou da plataforma, então a porta interna nem fica exposta.
 
@@ -394,11 +394,11 @@ A troca de portas não substitui nenhum item do P1.
 
 Sem senha, quem estiver na mesma rede e alcançar a porta usa o playground (R1). Isso foi aceito para o uso local, porque é um ambiente de teste. As três proteções abaixo continuam, porque **não acrescentam nenhum passo** para quem testa:
 
-- **Portas só em `127.0.0.1`:** `http://localhost:3000` continua funcionando, e só outras máquinas deixam de acessar. Pesa mais no computador do trabalho, que divide a rede com muitas pessoas.
+- **Portas só em `127.0.0.1`:** `http://localhost:3947` continua funcionando, e só outras máquinas deixam de acessar. Pesa mais no computador do trabalho, que divide a rede com muitas pessoas.
 - **Conferência de `Host` e `Origin`:** sem senha, é a única proteção contra um site malicioso usando o playground pelo navegador de quem testa (R2 e R3). Esse risco existe mesmo com a porta só em `127.0.0.1`.
 - **Alerta amarelo:** lembra que o acesso está sem senha.
 
-**O que fica sem proteção:** quem edita a linha `ports` do `docker-compose.yml` e tira o `127.0.0.1` abre o playground para a rede sem senha, e o servidor não tem como perceber. O alerta continua aparecendo, e um comentário ao lado da linha `ports` aponta para a variável que abre a rede.
+**O que fica sem proteção:** quem define `AGENT_BIND=0.0.0.0` (ou edita a linha `ports` do `docker-compose.yml`) sem trocar a senha abre o playground para a rede, e o servidor não tem como perceber. Os comentários ao lado das linhas `ports` e no `.env.example` pedem para trocar a senha antes.
 
 **Já disponível:** a `zero-config-secrets` foi implementada, então o Compose roda só com a chave do provedor no `.env`.
 

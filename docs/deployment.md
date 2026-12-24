@@ -22,7 +22,7 @@ The `Dockerfile` at the repository root builds the backend and the playground in
 
 ```bash
 docker build -t agent-server .
-docker run -d --name agent-server -p 8080:8080 \
+docker run -d --name agent-server -p 127.0.0.1:3947:8080 \
   -e OPENAI_API_KEY=sk-... \
   -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=$(openssl rand -hex 12) \
   -v agent-server-data:/data \
@@ -30,7 +30,7 @@ docker run -d --name agent-server -p 8080:8080 \
   agent-server
 ```
 
-The playground is at `http://localhost:8080`, and the API is on the same address.
+The playground is at `http://localhost:3947`, and the API is on the same address. Inside the container nginx stays on `8080`; `127.0.0.1:3947` keeps the port on this machine, for a reverse proxy with https (Caddy, nginx, Traefik) in front of it. To publish it directly, use `-p 3947:8080`, with a strong `FRONTEND_PASSWORD`.
 
 ### Routes
 
@@ -76,6 +76,10 @@ If conversations must survive restarts, use [PostgreSQL](#with-postgresql).
 
 Backup: copy the volume while the container is running, e.g. `docker run --rm -v agent-server-data:/data -v "$PWD":/backup alpine tar czf /backup/agent-server-data.tgz -C /data .`.
 
+### The repository's compose on another machine
+
+The repository's `docker-compose.yml` publishes the playground (`3947`) and the API (`8947`) on `127.0.0.1` only. Opened from another machine, by its IP, it does not answer. To reach it, either put a reverse proxy on the same machine, or set `AGENT_BIND=0.0.0.0` in `.env` after changing `FRONTEND_PASSWORD` (the default `admin` would be open to the whole network).
+
 ---
 
 ## With PostgreSQL
@@ -95,7 +99,7 @@ services:
   agent-server:
     image: agent-server        # built with: docker build -t agent-server .
     restart: unless-stopped
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:3947:8080"]   # reverse proxy in front; "3947:8080" publishes it directly
     environment:
       AGENT_STORE: postgres
       DATABASE_URL: postgresql://agent:${POSTGRES_PASSWORD}@postgres:5432/agent
@@ -177,6 +181,8 @@ Tested with PostgreSQL 16: a company table `public.messages` stayed untouched wh
 ---
 
 ## Railway
+
+The local ports (`3947` and `8947`) do not apply here: Railway sets `PORT`, and the images listen on it.
 
 **Single image:** one service from this repository, root directory `/`. The root [`railway.json`](../railway.json) tells Railway to build the root `Dockerfile` (not to guess the build), to check `/health` and to restart on failure.
 
