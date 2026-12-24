@@ -100,7 +100,7 @@ As runs rodam em `Executors.newVirtualThreadPerTaskExecutor()`. Uma run passa a 
 - **Fechado por padrão:** com `AGENT_API_KEYS` vazio, toda rota protegida responde 401.
 - **Várias chaves ao mesmo tempo**, para trocar uma chave sem derrubar os clientes.
 - **Tokens do Telegram criptografados com AES-256-GCM** (`AGENT_SECRETS_KEY`), com nonce aleatório e o id do canal como dado associado, então um token criptografado copiado para outro canal não descriptografa.
-- **O playground nunca vê a chave da API:** o nginx acrescenta o header `Authorization` do lado do servidor. Por isso existem duas variáveis: `AGENT_API_KEYS` (as chaves que o servidor aceita) e `AGENT_API_KEY` (a que o proxy do playground envia).
+- **O playground nunca vê a chave da API:** o nginx acrescenta o header `Authorization` do lado do servidor. O servidor aceita as `AGENT_API_KEYS` e, local e no Compose, uma chave do playground que ele gera num arquivo que o proxy lê. Um playground em outro serviço envia uma das `AGENT_API_KEYS`, definida como `AGENT_PLAYGROUND_KEY` nos dois (veja [Chaves](../guide/configuration.pt-BR.md#chaves)).
 - **PDFs enviados são tratados como hostis:** no máximo 100 páginas, 10 páginas escaneadas, threads próprias e limite de 30 s.
 - **Erros:** falhas inesperadas chegam ao cliente como um `server_error` genérico; o stack trace fica no log.
 

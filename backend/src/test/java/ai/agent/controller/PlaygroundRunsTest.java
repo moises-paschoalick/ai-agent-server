@@ -6,7 +6,10 @@ import dev.langchain4j.model.output.TokenUsage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import ai.agent.security.PlaygroundKeyFiles;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -26,11 +29,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Each message of the playground (POST /chat with the playground key) is a run, continued by /tools/result, that never
  * blocks the thread.
  */
-@SpringBootTest(properties = "agent.api-key=" + PlaygroundRunsTest.PLAYGROUND_KEY)
+@SpringBootTest
 @AutoConfigureMockMvc
 class PlaygroundRunsTest {
 
     static final String PLAYGROUND_KEY = "playground-key-runs-0123456789ab";
+
+    @DynamicPropertySource
+    static void playgroundKey(DynamicPropertyRegistry registry) {
+        registry.add("agent.playground-key-file", () -> PlaygroundKeyFiles.write(PLAYGROUND_KEY));
+    }
 
     @Autowired
     private MockMvc mvc;

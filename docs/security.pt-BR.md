@@ -47,12 +47,12 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 | --- | --- | --- | --- |
 | `OPENAI_API_KEY` e as dos outros provedores, ou as salvas nas configurações do playground | chamar os modelos | backend (as salvas, cifradas) | gasto na sua conta: revogue no provedor |
 | `AGENT_API_KEYS` | clientes externos (SDK, n8n, Node-RED) | backend e clientes | acesso total à API: troque a chave e reinicie |
-| `AGENT_API_KEY` ou `playground.key` | proxy do playground | backend e proxy, nunca o navegador | acesso total à API: troque a chave (ou apague `playground.key`) e reinicie os dois |
+| `playground.key`, ou `AGENT_PLAYGROUND_KEY` | proxy do playground | backend e proxy, nunca o navegador | acesso total à API: apague `playground.key` (ou troque a chave em `AGENT_API_KEYS` e em `AGENT_PLAYGROUND_KEY`) e reinicie os dois |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | abrir o playground | proxy e pessoas | acesso total pelo playground: troque e reinicie |
 | `AGENT_SECRETS_KEY` ou `secrets.key` | cifrar os tokens dos bots, os segredos das conexões dos fluxos e as chaves de provedor salvas no playground | backend | só é útil junto dos dados: veja abaixo |
 | `DATABASE_URL` | PostgreSQL | backend | leitura e escrita de tudo: troque a senha do banco |
 
-- **Chave do playground:** sem `AGENT_API_KEY`, o backend a gera uma vez em `playground.key`, no diretório de dados (no Compose, num volume que o front monta só para leitura). **Na imagem única**, ela é gerada a cada início. Front e backend em serviços separados, sem disco em comum, precisam de `AGENT_API_KEY` igual nos dois.
+- **Chave do playground:** com `AGENT_PLAYGROUND_KEY_GENERATE` ligada (local e no Compose), o backend a gera uma vez em `playground.key`, no diretório de dados (no Compose, num volume que o front monta só para leitura). A imagem do backend a deixa desligada, então um backend sozinho em produção aceita só as `AGENT_API_KEYS`, e um `playground.key` antigo é ignorado. **Na imagem única**, ela é gerada na memória a cada início e nunca é gravada em `/data`. Front e backend em serviços separados, sem disco em comum, usam uma chave só para o playground, em `AGENT_API_KEYS` e em `AGENT_PLAYGROUND_KEY` nos dois; no backend, `AGENT_PLAYGROUND_KEY` só marca qual chave é a do playground e nunca acrescenta uma. O `AGENT_API_KEY` de instalações antigas é ignorado, com um aviso que não mostra o valor.
 - **Chave dos segredos:** sem `AGENT_SECRETS_KEY`, é gerada em `secrets.key` com o primeiro canal. Os arquivos gerados têm permissão `600`, são ignorados pelo Git e o valor nunca vai para o log.
 - **Trocar a chave de um cliente sem parada:** inclua a nova em `AGENT_API_KEYS`, reinicie, atualize o cliente, remova a antiga e reinicie de novo.
 - **Chaves de provedor salvas no playground** (Settings → LLM providers): cifradas com a chave dos segredos, com o id do provedor amarrado ao texto cifrado. A API devolve só os 7 primeiros e os 4 últimos caracteres, e a chave aparece mascarada nos logs. Quem abre o playground pode trocá-las ou removê-las, então proteja-o com `FRONTEND_USER` e `FRONTEND_PASSWORD`.
@@ -64,7 +64,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 ### API
 
-- **Autenticação:** `Authorization: Bearer <chave>`, comparada em tempo constante com todas as chaves. Cada chave de `AGENT_API_KEYS` e `AGENT_API_KEY` precisa de pelo menos 24 caracteres, ou o servidor não sobe; o erro cita a variável e o tamanho, nunca a chave. Na imagem única, um pedido com chave pula a página de login e vai direto ao backend, então uma chave curta poderia ser adivinhada pela internet. Sem nenhuma (nem variável, nem `playground.key` que possa ser gravada), o servidor sobe e responde 401.
+- **Autenticação:** `Authorization: Bearer <chave>`, comparada em tempo constante com todas as chaves. Cada chave de `AGENT_API_KEYS` precisa de pelo menos 24 caracteres, ou o servidor não sobe; o erro cita a variável e o tamanho, nunca a chave. Na imagem única, um pedido com chave pula a página de login e vai direto ao backend, então uma chave curta poderia ser adivinhada pela internet. Sem nenhuma (`AGENT_API_KEYS` vazia e nenhum `playground.key` gerado), o servidor sobe e responde 401.
 - **Sem estado:** não há sessão nem cookie.
 - **CORS:** só as origens de `AGENT_CORS_ALLOWED_ORIGINS` (vazio por padrão; o `docker compose` libera a documentação da API do projeto). O proxy do playground remove o `Origin` do navegador antes de chamar o backend: é a própria origem do navegador, então a lista nunca bloqueia o playground.
 - **Erros:** falhas inesperadas, do modelo e do banco respondem com mensagens genéricas, sem stack trace.

@@ -7,7 +7,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import ai.agent.security.PlaygroundKeyFiles;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -32,6 +35,11 @@ class PlaygroundLoginControllerTest {
     static final String AUTH = "Bearer " + KEY;
 
     abstract static class Base {
+        @DynamicPropertySource
+        static void playgroundKey(DynamicPropertyRegistry registry) {
+            registry.add("agent.playground-key-file", () -> PlaygroundKeyFiles.write(KEY));
+        }
+
         @Autowired
         WebApplicationContext context;
         @Autowired
@@ -46,7 +54,7 @@ class PlaygroundLoginControllerTest {
     }
 
     @Nested
-    @SpringBootTest(properties = {"agent.api-key=" + KEY, "agent.playground.user=admin", "agent.playground.password=s3cret-pass"})
+    @SpringBootTest(properties = { "agent.playground.user=admin", "agent.playground.password=s3cret-pass"})
     class On extends Base {
 
         @Test
@@ -132,7 +140,7 @@ class PlaygroundLoginControllerTest {
     }
 
     @Nested
-    @SpringBootTest(properties = {"agent.api-key=" + KEY, "agent.playground.user=", "agent.playground.password="})
+    @SpringBootTest(properties = { "agent.playground.user=", "agent.playground.password="})
     class Off extends Base {
 
         @Test

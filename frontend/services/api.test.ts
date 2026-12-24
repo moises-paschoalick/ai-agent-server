@@ -113,7 +113,7 @@ describe('apiService', () => {
   it('says the backend did not answer for an empty 5xx, and names the key for 401', () => {
     expect(statusMessage(500)).toBe('The backend did not answer (HTTP 500). Check that it is running and that the playground can reach it.');
     expect(statusMessage(504)).toContain('did not answer (HTTP 504)');
-    expect(statusMessage(401)).toContain('AGENT_API_KEY');
+    expect(statusMessage(401)).toContain('AGENT_PLAYGROUND_KEY');
     expect(statusMessage(418)).toBe('The backend answered HTTP 418 without details.');
   });
 

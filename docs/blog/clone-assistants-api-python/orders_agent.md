@@ -69,7 +69,7 @@ Tools (formato OpenAI), para colar em **Edit Assistant → Tools**:
 Exportar a chave do Agent Server (nunca a chave real em arquivo versionado):
 
 ```bash
-export OPENAI_API_KEY="<AGENT_API_KEY>"
+export OPENAI_API_KEY="<API_KEY>"
 ```
 
 ```bash

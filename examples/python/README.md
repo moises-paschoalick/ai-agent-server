@@ -12,7 +12,7 @@ Agent Server clients in Python: `/v1` with the OpenAI SDK (`base_url` pointing a
 ```bash
 python3.10 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-export OPENAI_API_KEY="<AGENT_API_KEY>"
+export OPENAI_API_KEY="<API_KEY>"
 python orders.py "What is the status of order A-1001?"
 ```
 

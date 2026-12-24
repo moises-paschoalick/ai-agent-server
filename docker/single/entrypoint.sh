@@ -13,12 +13,15 @@ fi
 work=/tmp/nginx
 mkdir -p "$work"
 
-# The playground's proxy key: generated at each start when not given; the backend always accepts it
-if [ -z "${AGENT_API_KEY:-}" ]; then
-    AGENT_API_KEY=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
+# The playground's proxy key: generated in memory at each start (nothing in /data), added to AGENT_API_KEYS and
+# marked as the playground's with AGENT_PLAYGROUND_KEY, so the screen's runs go to Channels > Playground
+if [ -n "${AGENT_API_KEY:-}" ]; then
+    echo "entrypoint: WARNING AGENT_API_KEY is no longer read and was ignored; the playground uses a generated key" >&2
+    unset AGENT_API_KEY
 fi
-AGENT_API_KEYS="${AGENT_API_KEYS:+$AGENT_API_KEYS,}$AGENT_API_KEY"
-export AGENT_API_KEY AGENT_API_KEYS
+AGENT_PLAYGROUND_KEY=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
+AGENT_API_KEYS="${AGENT_API_KEYS:+$AGENT_API_KEYS,}$AGENT_PLAYGROUND_KEY"
+export AGENT_PLAYGROUND_KEY AGENT_API_KEYS
 
 # Login page on the playground (pages and /api) when FRONTEND_USER and FRONTEND_PASSWORD are set;
 # the backend, in this same container, reads them too and checks the password and the session
@@ -31,7 +34,7 @@ else
 fi
 export PORT BACKEND_PORT
 
-envsubst '${PORT} ${BACKEND_PORT} ${AGENT_API_KEY}' \
+envsubst '${PORT} ${BACKEND_PORT} ${AGENT_PLAYGROUND_KEY}' \
     < /etc/agent-server/nginx.conf.template > "$work/nginx.conf"
 
 # The backend only listens inside the container; PORT belongs to nginx

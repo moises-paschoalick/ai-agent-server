@@ -8,7 +8,10 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import ai.agent.security.PlaygroundKeyFiles;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -23,11 +26,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** GET /api-runs: the runs that came from programs, with their entry and the hash of their key. */
-@SpringBootTest(properties = {"agent.api-key=" + ApiRunsTest.PLAYGROUND_KEY, "agent.engine.max-tool-rounds=1"})
+@SpringBootTest(properties = {"agent.engine.max-tool-rounds=1"})
 @AutoConfigureMockMvc
 class ApiRunsTest {
 
     static final String PLAYGROUND_KEY = "playground-key-apiruns-012345678";
+
+    @DynamicPropertySource
+    static void playgroundKey(DynamicPropertyRegistry registry) {
+        registry.add("agent.playground-key-file", () -> PlaygroundKeyFiles.write(PLAYGROUND_KEY));
+    }
     private static final String CLIENT = AuditContext.hash(DefaultApiKeyMockMvc.TEST_API_KEY);
 
     @Autowired

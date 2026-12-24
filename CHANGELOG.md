@@ -16,6 +16,9 @@ where the technical detail and the test plan are.
 
 ### Changed
 
+- **Breaking:** the playground key on the frontend is now `AGENT_PLAYGROUND_KEY`, and it must be one of the backend's `AGENT_API_KEYS`. `AGENT_API_KEY` is no longer read: the backend and the frontend image log a warning, without the value. Locally and with `docker compose` nothing changes, since the key is generated. Front and backend as separate services: put a key only for the playground in `AGENT_API_KEYS` and in `AGENT_PLAYGROUND_KEY` on both ([deployment](docs/deployment.md#two-services-the-api-alone-or-with-the-playground)).
+- The backend image and the single image no longer generate a playground key on disk (`AGENT_PLAYGROUND_KEY_GENERATE=false`): a backend alone in production accepts only `AGENT_API_KEYS`. The single image keeps its key in memory.
+- `.env.example` lists only the provider keys and what changes in production; every other variable is in the [configuration guide](docs/guide/configuration.md), which has a new **Keys** section. Client examples use `API_KEY` for the key the program sends.
 - `docker compose up` rebuilds the backend and frontend images every time, also without `--build`, so an updated checkout never runs on old images.
 
 ### Fixed

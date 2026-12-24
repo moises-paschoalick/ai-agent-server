@@ -10,7 +10,8 @@ Por fim, o `.env.example` tem 140 linhas e 47 variáveis, quase todas avançadas
 
 ## What Changes
 
-- **O backend deixa de ler uma variável de playground.** Ele aceita as `AGENT_API_KEYS` e, só com a geração ligada, a chave que ele mesmo gera em arquivo.
+- **O backend deixa de aceitar uma chave por variável de playground.** Ele aceita as `AGENT_API_KEYS` e, só com a geração ligada, a chave que ele mesmo gera em arquivo.
+- **`AGENT_PLAYGROUND_KEY` no backend é só um rótulo:** diz qual das `AGENT_API_KEYS` é a do playground, para as runs da tela irem para **Channels** › **Playground** e o Settings mostrar a chave. Fora da lista, é ignorada com aviso; nunca faz o backend aceitar uma chave a mais.
 - **Nova `AGENT_PLAYGROUND_KEY_GENERATE`** (`true`/`false`), com o padrão conforme a forma de rodar:
   - `true` fora de container e no compose, para não exigir configuração;
   - `false` na imagem do backend e na imagem única, para que em produção só valham as chaves definidas.
@@ -41,7 +42,7 @@ Por fim, o `.env.example` tem 140 linhas e 47 variáveis, quase todas avançadas
 Nenhuma.
 
 ### Modified Capabilities
-- `server-secrets`: a chave do playground só vem do arquivo gerado, com a geração configurável, e o nome antigo só gera aviso.
+- `server-secrets`: a chave do playground aceita só vem do arquivo gerado, com a geração configurável; `AGENT_PLAYGROUND_KEY` no backend só marca qual das `AGENT_API_KEYS` é a do playground; o nome antigo só gera aviso.
 - `api-auth`: a chave do playground aceita é só a gerada, quando a geração está ligada.
 - `web-frontend`: o proxy e a imagem do front leem `AGENT_PLAYGROUND_KEY`, que precisa ser uma das `AGENT_API_KEYS`.
 - `delivery`: o compose usa sempre a chave gerada, e o `.env.example` fica enxuto.

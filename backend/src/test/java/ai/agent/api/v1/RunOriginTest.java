@@ -10,7 +10,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import ai.agent.security.PlaygroundKeyFiles;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -27,12 +30,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Every run records where it came from (by the key and the route, never by the metadata) and the hash of the key. */
 @SpringBootTest(properties = {
-        "agent.api-keys=" + RunOriginTest.CLIENT_KEY,
-        "agent.api-key=" + RunOriginTest.PLAYGROUND_KEY})
+        "agent.api-keys=" + RunOriginTest.CLIENT_KEY})
 class RunOriginTest {
 
     static final String CLIENT_KEY = "client-key-origin-0123456789abc";
     static final String PLAYGROUND_KEY = "playground-key-origin-0123456789";
+
+    @DynamicPropertySource
+    static void playgroundKey(DynamicPropertyRegistry registry) {
+        registry.add("agent.playground-key-file", () -> PlaygroundKeyFiles.write(PLAYGROUND_KEY));
+    }
 
     @Autowired
     private WebApplicationContext context;

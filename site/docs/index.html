@@ -354,11 +354,11 @@ details.child .params{margin-top:8px}
     const json = body != null ? JSON.stringify(body, null, 2) : null;
     // the samples never show the real key, even when one is typed in the top bar
     let curl = `curl ${stream ? "-N " : ""}-X ${m} '${url}'`;
-    if (auth) curl += ` \\\n  -H "Authorization: Bearer $AGENT_API_KEY"`;
+    if (auth) curl += ` \\\n  -H "Authorization: Bearer $API_KEY"`;
     if (json) curl += ` \\\n  -H 'Content-Type: application/json' \\\n  -d '${json.replace(/'/g, "'\\''")}'`;
 
     const jsHeaders = [];
-    if (auth) jsHeaders.push("Authorization: `Bearer ${process.env.AGENT_API_KEY}`");
+    if (auth) jsHeaders.push("Authorization: `Bearer ${process.env.API_KEY}`");
     if (json) jsHeaders.push('"Content-Type": "application/json"');
     let js = `const res = await fetch("${url}", {\n  method: "${m}"`;
     if (jsHeaders.length) js += `,\n  headers: {\n    ${jsHeaders.join(",\n    ")}\n  }`;
@@ -370,7 +370,7 @@ details.child .params{margin-top:8px}
 
     let py = "import os\nimport requests\n\n";
     py += `res = requests.${o.method}(\n    "${url}"`;
-    if (auth) py += `,\n    headers={"Authorization": f"Bearer {os.environ['AGENT_API_KEY']}"}`;
+    if (auth) py += `,\n    headers={"Authorization": f"Bearer {os.environ['API_KEY']}"}`;
     if (json) py += `,\n    json=${toPy(body, 4)}`;
     if (stream) py += ",\n    stream=True";
     py += ",\n)\n";
@@ -381,11 +381,11 @@ details.child .params{margin-top:8px}
     let ps = json ? `$body = @'\n${json}\n'@\n` : "";
     if (stream) {
       ps += `$body | curl.exe -N -X ${m} ${q(url)} \``;
-      if (auth) ps += `\n  -H "Authorization: Bearer $env:AGENT_API_KEY" \``;
+      if (auth) ps += `\n  -H "Authorization: Bearer $env:API_KEY" \``;
       ps += `\n  -H "Content-Type: application/json" --data-binary "@-"`;
     } else {
       ps += `Invoke-RestMethod -Method ${m} -Uri ${q(url)}`;
-      if (auth) ps += ` \`\n  -Headers @{ Authorization = "Bearer $env:AGENT_API_KEY" }`;
+      if (auth) ps += ` \`\n  -Headers @{ Authorization = "Bearer $env:API_KEY" }`;
       if (json) ps += ` \`\n  -ContentType "application/json; charset=utf-8" -Body $body`;
       ps += " |\n  ConvertTo-Json -Depth 20";
     }
@@ -450,26 +450,26 @@ details.child .params{margin-top:8px}
     if (id === "introduction") {
       return card("Base URLs", null, `<pre>${spec.servers.map((s) => `<span class="tk-c"># ${esc(s.description)}</span>\n${esc(s.url)}`).join("\n\n")}</pre>`) +
         card("Quick start", '<span class="ex-tabs"><button class="tab on" data-qs="sh">Bash</button><button class="tab" data-qs="ps">PowerShell</button></span>', `<pre data-qs-body="sh">${esc(`# the playground's key (Configuration → API key) or one of AGENT_API_KEYS
-export AGENT_API_KEY=...
+export API_KEY=...
 
 # 1. create a conversation
 curl -X POST ${spec.servers[0].url}/threads \\
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 
 # 2. send a message
 curl -X POST ${spec.servers[0].url}/chat \\
-  -H "Authorization: Bearer $AGENT_API_KEY" \\
+  -H "Authorization: Bearer $API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"conversation_id":"thread_...","prompt":"Hello"}'`)}</pre><pre data-qs-body="ps" hidden>${esc(`# valid only in this PowerShell window
-$env:AGENT_API_KEY = "..."
+$env:API_KEY = "..."
 
 # 1. create a conversation
 Invoke-RestMethod -Method POST -Uri '${spec.servers[0].url}/threads' \`
-  -Headers @{ Authorization = "Bearer $env:AGENT_API_KEY" }
+  -Headers @{ Authorization = "Bearer $env:API_KEY" }
 
 # 2. send a message
 Invoke-RestMethod -Method POST -Uri '${spec.servers[0].url}/chat' \`
-  -Headers @{ Authorization = "Bearer $env:AGENT_API_KEY" } \`
+  -Headers @{ Authorization = "Bearer $env:API_KEY" } \`
   -ContentType "application/json; charset=utf-8" \`
   -Body '{"conversation_id":"thread_...","prompt":"Hello"}'`)}</pre>`) +
         `<p style="color:#a3a3a3;font-size:13px;margin:0">Paste your key in the top bar to use <b style="color:#fff">Try it</b> on any endpoint. It is kept only in this browser tab. Running the server yourself? Copy the key from the playground: <b style="color:#fff">Configuration → API key</b>.</p>`;
