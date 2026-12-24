@@ -111,7 +111,7 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | `AGENT_SYSTEM_TOOLS_MODE` | `all` | tools de sistema nas execuções com assistant: `all` = todas; `declared` = só as que o assistant declara (veja [Tools de sistema](sync-api.pt-BR.md#tools-de-sistema)) |
 | `AGENT_ASSISTANTS_PERSIST` | `true` | assistants do `/v1` salvos em `data/assistants.json`; `false` os mantém só na memória (use com dados reais ou sensíveis) |
 | `AGENT_MAX_TOOL_ROUNDS` | `10` | rodadas de tools do servidor por mensagem do usuário antes de parar |
-| `PORT` | `8080` | porta HTTP (plataformas como a Railway a definem) |
+| `PORT` | `8947` (`8080` dentro das imagens) | porta HTTP (plataformas como a Railway a definem) |
 | `AGENT_<PROVIDER>_MODELS` | (vazio) | modelos daquele provedor listados em `GET /models`, separados por vírgula (`AGENT_OPENAI_MODELS`, `AGENT_ANTHROPIC_MODELS`, `AGENT_GEMINI_MODELS`, `AGENT_OPENROUTER_MODELS`, `AGENT_XAI_MODELS`) |
 | `AGENT_MODEL_SCORES` | `openrouter` | notas (inteligência, top semanal) e, quando o provedor não informa, o preço dos modelos servidos direto pela OpenAI, Anthropic, Gemini e xAI, a partir do mesmo modelo na lista pública da OpenRouter (sem chave); `off` = sem essa consulta |
 | `AGENT_RUN_EXPIRES` | `600s` | quanto tempo uma run do `/v1` pode esperar em `requires_action` antes de virar `expired` |
@@ -140,7 +140,9 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | `AGENT_TELEGRAM_API_URL` | `https://api.telegram.org` | endereço da Bot API, só para um servidor local da Bot API ou um falso em testes |
 | `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies cujo `X-Forwarded-For` vale quando a tela de login limita as senhas erradas (CIDR, separados por vírgula); acrescente o proxy reverso da empresa, senão todo visitante conta como esse proxy |
 | `AGENT_PLAYGROUND_KEY_FILE` | `playground.key` em `AGENT_DATA_DIR` | arquivo da [chave do playground](#chaves) gerada |
-| `BACKEND_URL` | `http://localhost:8080` | endereço do backend para o servidor de desenvolvimento do front (`npm run dev`) e a imagem dele; o `docker compose` define o seu |
+| `BACKEND_URL` | `http://localhost:8947` (`http://backend:8080` na imagem) | endereço do backend para o servidor de desenvolvimento do front (`npm run dev`) e a imagem dele; o `docker compose` define o seu |
+| `FRONTEND_PORT`, `AGENT_PORT` | `3947`, `8947` | portas do playground e da API nesta máquina, publicadas pelo `docker compose` |
+| `AGENT_BIND` | `127.0.0.1` | interface em que o `docker compose` publica as duas portas; `0.0.0.0` abre na rede (troque antes `FRONTEND_PASSWORD`) |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `agent` | credenciais do serviço `postgres` do compose; troque fora do uso local |
 
 `LLM_API_KEY`, `AGENT_LLM_MODEL` e `AGENT_LLM_BASE_URL`, de configurações antigas, continuam funcionando. Variáveis de ambiente funcionam tanto quanto o `.env`. Nunca faça commit de chaves.
@@ -165,7 +167,7 @@ docker compose --profile postgres up --build
 Cada chamada ao modelo, chamada de tool, mudança de status de run e alteração de assistants, tools e threads gera um evento, com `latency_ms` e tokens quando se aplicam. Os eventos nunca guardam texto de mensagem, argumentos ou resultados de tools, instruções ou chaves: quem chamou aparece como um hash de 12 caracteres da chave de API. Eles continuam existindo depois que a thread é apagada e são removidos após `AGENT_AUDIT_RETENTION`. As chamadas de um programa às rotas de conversa são eventos `api_call` (método, rota, status HTTP e hora; consultas seguidas da run agrupadas numa só), mostrados em Channels › **API** › **Calls** ([guia](telegram.pt-BR.md#calls)). Com `memory`, os últimos 1.000 eventos ficam na memória, todos os tipos juntos: os eventos `api_call` (cerca de 4 a 8 por run de um programa) deixam lugar para menos chamadas ao modelo, então o `GET /usage/costs` cobre um período mais curto. O PostgreSQL guarda todos até a retenção. É o primeiro lugar para olhar quando uma resposta demora:
 
 ```bash
-curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/audit/events?thread_id=$ID&type=llm_call"
+curl -s -H "Authorization: Bearer $KEY" "http://localhost:8947/audit/events?thread_id=$ID&type=llm_call"
 # [{"id":12,"at":"2026-11-03T14:02:11Z","type":"llm_call","thread_id":"thread_...","model":"openai:gpt-5.4-mini",
 #   "latency_ms":2140,"prompt_tokens":812,"completion_tokens":64,"total_tokens":876,"outcome":"tool_call",...}]
 ```
@@ -195,8 +197,8 @@ Todas as rotas exigem `Authorization: Bearer <chave>`, com uma chave listada em 
 
 ```bash
 export KEY=<uma chave de AGENT_API_KEYS>   # usada nos exemplos com curl
-curl -s http://localhost:8080/health                                   # aberta: {"status":"UP"}
-curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/tools    # protegida
+curl -s http://localhost:8947/health                                   # aberta: {"status":"UP"}
+curl -s -H "Authorization: Bearer $KEY" http://localhost:8947/tools    # protegida
 ```
 
 Sem uma chave válida, a resposta é 401 `{"error":{"message":"...","code":"invalid_api_key"}}` (em `/v1/`, também com `type` e `param`); uma chave errada aparece mascarada (`sk-lo***xyz`). Com `AGENT_API_KEYS` vazia, só a chave do playground gerada é aceita; sem nenhuma chave (geração desligada, ou um arquivo que não pode ser gravado), o servidor sobe mesmo assim, registra um aviso no log e responde 401 em todas as rotas protegidas. A API não guarda estado: não há sessão, cookie nem token CSRF.

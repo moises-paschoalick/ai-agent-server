@@ -55,7 +55,7 @@ O working tree do repo Python só difere do HEAD por CRLF e por linhas `"peer"` 
 | RF-W03 | Cliente adaptado | Base relativa `/api`; `GET /threads` como lista de ids; `kind === "system"` como tool de sistema; `tool_call_id` enviado no `/tools/result`; a mensagem de erro do backend (`error.message`) aparece no toast |
 | RF-W04 | Chave fora do navegador | O front chama `/api/...`; o proxy (Vite em dev, nginx no container) repassa ao backend e injeta `Authorization: Bearer <AGENT_PLAYGROUND_KEY>`; a chave não aparece no bundle (`grep` no `dist/`) nem em variáveis `VITE_*` |
 | RF-W05 | `GET /models` | 200 com a lista de modelos para o seletor: o padrão, os aliases e os modelos declarados por provedor ativo (`agent.llm.providers.<id>.models`), sem duplicatas; protegido por chave como as demais rotas |
-| RF-W06 | Compose e CI | `docker compose up --build` na raiz sobe backend e frontend (front em `http://localhost:3000`); E2E continua passando com o backend em `backend/`; CI roda os testes do backend e o build do front |
+| RF-W06 | Compose e CI | `docker compose up --build` na raiz sobe backend e frontend (front em `http://localhost:3947`); E2E continua passando com o backend em `backend/`; CI roda os testes do backend e o build do front |
 | RF-W07 | Documentação | README do monorepo (estrutura, como rodar cada parte, compose, Railway com dois serviços); `frontend/README.md` próprio |
 
 ## Detalhes
@@ -75,7 +75,7 @@ O working tree do repo Python só difere do HEAD por CRLF e por linhas `"peer"` 
 ```
 
 **Proxy:**
-- **Em dev:** `vite.config.ts` lê `BACKEND_URL` (padrão `http://localhost:8080`) e `AGENT_PLAYGROUND_KEY` do ambiente do servidor de dev, nunca de `VITE_*`. Ele faz proxy de `/api/*` para `BACKEND_URL/*`, com o header de autorização.
+- **Em dev:** `vite.config.ts` lê `BACKEND_URL` (padrão `http://localhost:8947`) e `AGENT_PLAYGROUND_KEY` do ambiente do servidor de dev, nunca de `VITE_*`. Ele faz proxy de `/api/*` para `BACKEND_URL/*`, com o header de autorização.
 - **No container:** o nginx usa um template com `envsubst` (`BACKEND_URL`, `AGENT_PLAYGROUND_KEY`), serve o `dist/` e repassa `/api/` ao backend. O mesmo vale para a Railway, com o endereço interno do backend.
 
 **`GET /models`:** responde uma lista de strings, no formato que o front já usa:

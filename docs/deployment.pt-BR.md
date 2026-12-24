@@ -24,7 +24,7 @@ O `Dockerfile` da raiz do repositório junta o backend e o playground em uma ima
 
 ```bash
 docker build -t agent-server .
-docker run -d --name agent-server -p 8080:8080 \
+docker run -d --name agent-server -p 127.0.0.1:3947:8080 \
   -e OPENAI_API_KEY=sk-... \
   -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=$(openssl rand -hex 12) \
   -v agent-server-data:/data \
@@ -32,7 +32,7 @@ docker run -d --name agent-server -p 8080:8080 \
   agent-server
 ```
 
-O playground fica em `http://localhost:8080`, e a API, no mesmo endereço.
+O playground fica em `http://localhost:3947`, e a API, no mesmo endereço. Dentro do container, o nginx continua na `8080`; `127.0.0.1:3947` deixa a porta só nesta máquina, para um proxy reverso com https (Caddy, nginx, Traefik) na frente. Para publicar direto, use `-p 3947:8080`, com uma `FRONTEND_PASSWORD` forte.
 
 ### Rotas
 
@@ -78,6 +78,10 @@ Se as conversas precisam sobreviver a restarts, use o [PostgreSQL](#com-postgres
 
 Backup: copie o volume com o container rodando, por exemplo `docker run --rm -v agent-server-data:/data -v "$PWD":/backup alpine tar czf /backup/agent-server-data.tgz -C /data .`.
 
+### O compose do repositório em outra máquina
+
+O `docker-compose.yml` do repositório publica o playground (`3947`) e a API (`8947`) só em `127.0.0.1`. Aberto de outra máquina, pelo IP, ele não responde. Para acessar, ponha um proxy reverso na mesma máquina, ou defina `AGENT_BIND=0.0.0.0` no `.env` depois de trocar `FRONTEND_PASSWORD` (o padrão `admin` ficaria aberto para toda a rede).
+
 ---
 
 ## Com PostgreSQL
@@ -97,7 +101,7 @@ services:
   agent-server:
     image: agent-server        # gerada com: docker build -t agent-server .
     restart: unless-stopped
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:3947:8080"]   # proxy reverso na frente; "3947:8080" publica direto
     environment:
       AGENT_STORE: postgres
       DATABASE_URL: postgresql://agent:${POSTGRES_PASSWORD}@postgres:5432/agent
@@ -179,6 +183,8 @@ Testado com o PostgreSQL 16: uma tabela da empresa `public.messages` ficou intac
 ---
 
 ## Railway
+
+As portas locais (`3947` e `8947`) não valem aqui: a Railway define `PORT`, e as imagens escutam nela.
 
 **Imagem única:** um serviço a partir deste repositório, com diretório raiz `/`. O [`railway.json`](../railway.json) da raiz diz à Railway para usar o `Dockerfile` da raiz (em vez de adivinhar a build), conferir `/health` e reiniciar em caso de falha.
 

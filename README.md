@@ -51,12 +51,12 @@ You need Docker with Compose v2 and the key of one model provider: OpenAI, Anthr
 docker compose up --build
 ```
 
-Open the playground and sign in with **admin** / **admin**. On the first run it asks for the provider's key (**Settings**, in the menu of the Configuration panel) and keeps it encrypted on the server. You can also put it in `.env` (`cp .env.example .env`, then `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a key there wins. The server generates the playground's key itself. For your own programs to call the API, add a key to `AGENT_API_KEYS` (at least 24 random characters: `openssl rand -hex 24`). Before exposing port 3000, change `FRONTEND_PASSWORD` in `.env` (empty `FRONTEND_USER` and `FRONTEND_PASSWORD` turn the login off).
+Open the playground and sign in with **admin** / **admin**. On the first run it asks for the provider's key (**Settings**, in the menu of the Configuration panel) and keeps it encrypted on the server. You can also put it in `.env` (`cp .env.example .env`, then `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a key there wins. The server generates the playground's key itself. For your own programs to call the API, add a key to `AGENT_API_KEYS` (at least 24 random characters: `openssl rand -hex 24`). Compose publishes both ports on this machine only; to open them to the network, set `AGENT_BIND=0.0.0.0` in `.env`, and change `FRONTEND_PASSWORD` first (empty `FRONTEND_USER` and `FRONTEND_PASSWORD` turn the login off).
 
 | | |
 | --- | --- |
-| **Playground** | http://localhost:3000 |
-| **API** | http://localhost:8080 |
+| **Playground** | http://localhost:3947 |
+| **API** | http://localhost:8947 |
 
 The menu in the top-left corner of the **Configuration** panel has **Settings** (the providers' keys and the playground's API key) and **Sign out**.
 
@@ -97,13 +97,13 @@ Every route but `/health` takes `Authorization: Bearer <one of AGENT_API_KEYS>`.
 
 ```bash
 export KEY=<one of AGENT_API_KEYS>
-ID=$(curl -s -X POST localhost:8080/threads -H "Authorization: Bearer $KEY" | jq -r .conversation_id)
+ID=$(curl -s -X POST localhost:8947/threads -H "Authorization: Bearer $KEY" | jq -r .conversation_id)
 
-curl -s localhost:8080/chat -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+curl -s localhost:8947/chat -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"prompt\":\"What is the status of order A-1001?\"}"
 # {"type":"tool_call","tool":"get_order_status","tool_input":{"order_id":"A-1001"},"tool_call_id":"call_..."}
 
-curl -s localhost:8080/tools/result -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+curl -s localhost:8947/tools/result -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"tool_name\":\"get_order_status\",\"tool_output\":\"shipped\"}"
 # {"type":"message","content":"Your order A-1001 has been shipped.", ...}
 ```
@@ -169,12 +169,13 @@ The root `Dockerfile` puts the backend and the playground in one container, on o
 
 ```bash
 docker build -t agent-server .
-docker run -p 8080:8080 -v agent-server-data:/data \
+docker run -p 127.0.0.1:3947:8080 -v agent-server-data:/data \
   -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... \
   -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=... \
   agent-server
 ```
 
+- **Port:** `127.0.0.1:3947` keeps it on this machine, for a reverse proxy with https in front. To publish it directly, drop `127.0.0.1:`.
 - **Protect the playground:** set `FRONTEND_USER` and `FRONTEND_PASSWORD` before exposing it: it then opens on a login page. Whoever opens it can read, change and delete every assistant, and replace the providers' keys.
 - **Keep the conversations:** use `AGENT_STORE=postgres`. With the default `memory`, a restart loses threads and runs.
 - **Run one instance only:** more replicas are not supported yet.

@@ -51,7 +51,7 @@ Never put a real API key in any of these files: requests use `{{apiKey}}` (Postm
 1. **File → Import** and drop `agent-server.postman_collection.json` and `agent-server.postman_environment.json`.
 2. Select the **Agent Server** environment (top right).
 3. Set `apiKey` in **Current value** only. Postman does not sync current values, so the key stays on your machine.
-4. `baseUrl` points at a production placeholder (`https://your-app.up.railway.app`): put your own domain, or `http://localhost:8080` for a local server.
+4. `baseUrl` points at a production placeholder (`https://your-app.up.railway.app`): put your own domain, or `http://localhost:8947` for a local server.
 
 Authentication is configured once on the collection (`Bearer {{apiKey}}`); every request inherits it, except **Health check** and the Node-RED flows, which need no key.
 
@@ -59,7 +59,7 @@ Authentication is configured once on the collection (`Bearer {{apiKey}}`); every
 
 | Variable | Scope | What it holds |
 | --- | --- | --- |
-| `{{baseUrl}}` | environment | API address; production by default, `http://localhost:8080` locally |
+| `{{baseUrl}}` | environment | API address; production by default, `http://localhost:8947` locally |
 | `{{apiKey}}` | environment | your key (one of `AGENT_API_KEYS`); fill **Current value** only |
 | `{{nodeRedUrl}}` | environment | Node-RED of the E2E stack, `http://localhost:1880` |
 | `{{conversation_id}}` | collection | saved by **Create thread** (sync API) |
@@ -132,7 +132,7 @@ Start the E2E stack with `docker compose -f docker-compose.e2e.yml up` (see `e2e
 
 1. In Theneo, create a project → **Import API** → upload `openapi.yaml`, or point it at the raw file URL on GitHub so later imports pick up changes. The Postman collection also imports, but the OpenAPI file carries the schemas.
 2. Theneo builds one section per tag, with descriptions, schemas and an example for each response code. The tags come in two groups (`x-tagGroups`): **Agent Server API** and **OpenAI Assistants API (/v1, legacy)**.
-3. **Try it** offers the spec's two `servers` (production and `localhost:8080`) and asks for the bearer token (`bearerAuth`). Readers paste their own key; never save a key in the settings of a public doc.
+3. **Try it** offers the spec's two `servers` (production and `localhost:8947`) and asks for the bearer token (`bearerAuth`). Readers paste their own key; never save a key in the settings of a public doc.
 4. After changing a route, regenerate the files (section 4) and re-import or sync `openapi.yaml`.
 
 The paschoalick.com site has the same reference with its own Try it (`docs/` of the site, built from `openapi.yaml`).
@@ -152,7 +152,7 @@ Edit `FOLDERS` (endpoints, bodies, examples), `SCHEMAS` (OpenAPI schemas) or `PO
 Base URLs:
 
 - Production: `https://your-app.up.railway.app`
-- Local: `http://localhost:8080`
+- Local: `http://localhost:8947`
 
 In the `curl` examples below, set:
 

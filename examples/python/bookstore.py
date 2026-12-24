@@ -5,7 +5,7 @@ from openai import OpenAI
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 client = OpenAI(
-    base_url="http://localhost:8080/v1",
+    base_url="http://localhost:8947/v1",
     api_key=os.environ["OPENAI_API_KEY"],
 )
 ASSISTANT_ID = "<ASSISTANT_ID>"  # id of the assistant created in the Agent Server

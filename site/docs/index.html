@@ -407,7 +407,7 @@ details.child .params{margin-top:8px}
   urlInput.hidden = serverSel.value !== "custom";
   // A server of your own (Railway, a VPS...): it must list this site's origin in AGENT_CORS_ALLOWED_ORIGINS
   const currentServer = () => (serverSel.value === "custom"
-    ? (urlInput.value.trim() || "http://localhost:8080")
+    ? (urlInput.value.trim() || "http://localhost:8947")
     : spec.servers[Number(serverSel.value)].url).replace(/\/$/, "");
   keyInput.value = store.get("key", "");
   serverSel.addEventListener("change", () => {

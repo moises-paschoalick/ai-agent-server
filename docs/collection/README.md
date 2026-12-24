@@ -22,7 +22,7 @@ should be added: the API key is always `{{apiKey}}` / `Authorization: Bearer <ke
 
 1. **Import** the collection and the environment (File → Import, drop both JSON files).
 2. Select the **Agent Server** environment and set `apiKey` in **Current value** only. Postman does not
-   sync current values, so the key stays on your machine. Change `baseUrl` to `http://localhost:8080`
+   sync current values, so the key stays on your machine. Change `baseUrl` to `http://localhost:8947`
    for a local server.
 3. Send the requests in order, or run the whole collection with the **Collection Runner**:
    - the create requests save `conversation_id`, `thread_id`, `assistant_id`, `run_id`, `message_id`,
@@ -48,7 +48,7 @@ Import **`openapi.yaml`** (recommended; the Postman collection also works):
    GitHub, so later imports pick up changes).
 2. Theneo builds one section per tag (Health, Chat, Settings, Tools, Assistants, Threads, Messages, Runs,
    Audit), with the descriptions, schemas and the examples of each response code.
-3. **Try it**: the console offers the two `servers` of the spec (production and `localhost:8080`) and
+3. **Try it**: the console offers the two `servers` of the spec (production and `localhost:8947`) and
    asks for the bearer token (`bearerAuth`). Readers paste their own key there; never save a key in
    the project settings of a public doc.
 4. After changing a route, run `generate.py` and re-import (or sync) the file in Theneo.

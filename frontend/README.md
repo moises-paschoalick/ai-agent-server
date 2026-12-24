@@ -14,14 +14,14 @@ It came from the `front-web` folder of the earlier Python project (`ai-langchain
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+npm run dev        # http://localhost:3947
 ```
 
 The app only calls `/api/...` on its own origin. The Vite dev server proxies `/api/*` to the backend and adds the API key there:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `BACKEND_URL` | `http://localhost:8080` | where the backend runs |
+| `BACKEND_URL` | `http://localhost:8947` | where the backend runs |
 | `AGENT_PLAYGROUND_KEY` | (empty) | the playground key, sent as `Authorization: Bearer` by the proxy only; it must be one of the backend's `AGENT_API_KEYS`. Empty = the key the backend generated, read at each request from `backend/data/playground.key` (only when `BACKEND_URL` is on this machine) |
 | `AGENT_PLAYGROUND_KEY_FILE` | (empty) | another path for that file, relative to `backend/`; `AGENT_DATA_DIR` also moves it |
 
@@ -45,10 +45,10 @@ With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, every page and `/api` need a s
 
 ```bash
 docker build -t agent-server-frontend .
-docker run -p 3000:80 -e BACKEND_URL=http://host.docker.internal:8080 -e AGENT_PLAYGROUND_KEY=... agent-server-frontend
+docker run -p 127.0.0.1:3947:80 -e BACKEND_URL=http://host.docker.internal:8947 -e AGENT_PLAYGROUND_KEY=... agent-server-frontend
 ```
 
-`host.docker.internal` is for Docker Desktop. On Linux, use the host's IP in the Docker network, usually `http://172.17.0.1:8080`.
+`host.docker.internal` is for Docker Desktop. On Linux, use the host's IP in the Docker network, usually `http://172.17.0.1:8947`.
 
 From the repository root, `docker compose up --build` runs it together with the backend.
 

@@ -19,7 +19,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 PROD_URL = "https://your-app.up.railway.app"
-LOCAL_URL = "http://localhost:8080"
+LOCAL_URL = "http://localhost:8947"
 NODE_RED_URL = "http://localhost:1880"
 
 INTRO = """\
@@ -1817,7 +1817,7 @@ def build_environment():
 # ---------------------------------------------------------------- Markdown (single-file reference)
 
 POSTMAN_VARS = [
-    ("baseUrl", "environment", "API address; production by default, `http://localhost:8080` locally"),
+    ("baseUrl", "environment", "API address; production by default, `http://localhost:8947` locally"),
     ("apiKey", "environment", "your key (one of `AGENT_API_KEYS`); fill **Current value** only"),
     ("nodeRedUrl", "environment", "Node-RED of the E2E stack, `http://localhost:1880`"),
     ("conversation_id", "collection", "saved by **Create thread** (sync API)"),
@@ -2028,7 +2028,7 @@ def build_markdown():
             "", "## 3. Theneo and the Try it console", "",
             "1. In Theneo, create a project → **Import API** → upload `openapi.yaml`, or point it at the raw file URL on GitHub so later imports pick up changes. The Postman collection also imports, but the OpenAPI file carries the schemas.",
             "2. Theneo builds one section per tag, with descriptions, schemas and an example for each response code. The tags come in two groups (`x-tagGroups`): **Agent Server API** and **OpenAI Assistants API (/v1, legacy)**.",
-            "3. **Try it** offers the spec's two `servers` (production and `localhost:8080`) and asks for the bearer token (`bearerAuth`). Readers paste their own key; never save a key in the settings of a public doc.",
+            "3. **Try it** offers the spec's two `servers` (production and `localhost:8947`) and asks for the bearer token (`bearerAuth`). Readers paste their own key; never save a key in the settings of a public doc.",
             "4. After changing a route, regenerate the files (section 4) and re-import or sync `openapi.yaml`.",
             "",
             "The paschoalick.com site has the same reference with its own Try it (`docs/` of the site, built from `openapi.yaml`).",

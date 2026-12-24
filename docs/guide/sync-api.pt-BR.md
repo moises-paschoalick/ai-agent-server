@@ -56,11 +56,11 @@ Referência completa, com exemplos de pedidos e respostas (em inglês): [`docs/c
 | `GET` | `/audit/events` | auditoria, do evento mais novo ao mais antigo; filtros `thread_id`, `run_id`, `assistant_id`, `type`, `since` (ISO-8601) e `limit` (1–500, padrão 50); veja [Auditoria](configuration.pt-BR.md#auditoria) |
 
 ```bash
-ID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/threads | sed 's/.*"conversation_id":"\([^"]*\)".*/\1/')
-curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/chat \
+ID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/threads | sed 's/.*"conversation_id":"\([^"]*\)".*/\1/')
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/chat \
   -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"prompt\":\"hello\"}"
-curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/threads/$ID/history
+curl -s -H "Authorization: Bearer $KEY" http://localhost:8947/threads/$ID/history
 ```
 
 Respostas de `/chat` e `/tools/result`:
@@ -77,7 +77,7 @@ Respostas de `/chat` e `/tools/result`:
 Com `"stream": true` no corpo de `/chat` ou `/tools/result`, a resposta é `text/event-stream` (server-sent events): um `delta` para cada pedaço de texto que o modelo escreve e, depois, exatamente um `message`, `tool_call` ou `error`. `message` e `tool_call` são os mesmos objetos de cima, e os pedaços `delta` somados formam o `content` final. Quando o modelo chama uma tool de sistema no meio, o texto da chamada seguinte continua no mesmo stream.
 
 ```bash
-curl -N -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/chat -H "Content-Type: application/json" \
+curl -N -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/chat -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"prompt\":\"tell me a short story\",\"stream\":true}"
 # event: delta
 # data: {"content":"Once "}
@@ -108,10 +108,10 @@ curl -N -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/chat -H "C
 Ciclo de uma tool do cliente:
 
 ```bash
-curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/chat -H "Content-Type: application/json" \
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/chat -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"prompt\":\"What is the status of order A-1001?\"}"
 # -> {"type":"tool_call","tool":"get_order_status","tool_input":{"order_id":"A-1001"},"tool_call_id":"call_..."}
-curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools/result -H "Content-Type: application/json" \
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/tools/result -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"tool_name\":\"get_order_status\",\"tool_output\":\"shipped\"}"
 # -> {"type":"message","content":"Your order A-1001 has been shipped.", ...}
 ```
@@ -121,7 +121,7 @@ curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools/resu
 `files` envia áudio (MP3, M4A, OGG, WAV, WebM ou FLAC) e PDF em uma mensagem do `/chat`, com ou sem `prompt` e streaming. Cada arquivo vira texto antes de o assistant ser chamado, então o assistant não precisa de um modelo especial, e o texto fica na conversa para as próximas perguntas.
 
 ```bash
-curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/chat -H "Content-Type: application/json" -d @- <<EOF
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/chat -H "Content-Type: application/json" -d @- <<EOF
 {"conversation_id": "$THREAD", "prompt": "What is the total?",
  "files": [{"name": "invoice.pdf", "data": "data:application/pdf;base64,$(base64 -w0 invoice.pdf)"}]}
 EOF
@@ -159,7 +159,7 @@ Como na OpenAI, uma thread não pertence a nenhum assistant: ela só guarda a co
 As tools dinâmicas são executadas pelo cliente; as tools de sistema (veja abaixo) rodam no servidor e não podem ser alteradas nem removidas (409). `parameters` é um objeto JSON Schema, guardado exatamente como foi enviado; `enum`, objetos aninhados, arrays e tipos que aceitam null (`["string","null"]`) são suportados.
 
 ```bash
-curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools -H "Content-Type: application/json" -d '{
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/tools -H "Content-Type: application/json" -d '{
   "name": "get_invoice",
   "description": "Get a fictitious invoice",
   "parameters": {
@@ -171,8 +171,8 @@ curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools -H "
     "required": ["invoice_id"]
   }
 }'
-curl -s -H "Authorization: Bearer $KEY" http://localhost:8080/tools/get_invoice
-curl -s -H "Authorization: Bearer $KEY" -X DELETE http://localhost:8080/tools/get_invoice
+curl -s -H "Authorization: Bearer $KEY" http://localhost:8947/tools/get_invoice
+curl -s -H "Authorization: Bearer $KEY" -X DELETE http://localhost:8947/tools/get_invoice
 ```
 
 Nomes: de 1 a 64 letras, dígitos, `_` ou `-`, sem repetição entre tools dinâmicas e de sistema (senão, 409).
@@ -184,7 +184,7 @@ O catálogo é salvo em `data/tools.json` (gravação atômica). Na primeira sub
 `POST /tools/generate` transforma uma descrição comum em uma definição de tool, usando `model` ou, se ele estiver vazio, o [modelo recomendado](configuration.pt-BR.md#modelos-recomendados) do provedor padrão. Nada é salvo: o cliente revisa o resultado e o cria com `POST /tools` ou o coloca em um assistant.
 
 ```bash
-curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/tools/generate -H "Content-Type: application/json" \
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/tools/generate -H "Content-Type: application/json" \
   -d '{"description":"looks up the status of an order by its number"}'
 # {"name":"get_order_status","description":"...","parameters":{"type":"object","properties":{"order_id":{...}},"required":["order_id"]}}
 ```

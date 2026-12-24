@@ -4,7 +4,7 @@ O `/v1` do Agent Server é compatível com a API de Assistants da OpenAI, então
 
 ```java
 OpenAIClient client = OpenAIOkHttpClient.builder()
-        .baseUrl("http://localhost:8080/v1")   // em vez de https://api.openai.com/v1
+        .baseUrl("http://localhost:8947/v1")   // em vez de https://api.openai.com/v1
         .apiKey(System.getenv("API_KEY"))
         .build();
 ```
@@ -30,7 +30,7 @@ API_KEY=<uma das AGENT_API_KEYS> backend/gradlew -p examples/java run
 Saída esperada:
 
 ```
-Assistant asst_... at http://localhost:8080/v1
+Assistant asst_... at http://localhost:8947/v1
 Tool get_order_status {"order_id":"A-1001"} -> shipped yesterday, arrives tomorrow
 Answer: Order A-1001 has shipped yesterday and is expected to arrive tomorrow.
 Tokens: 1438
@@ -40,7 +40,7 @@ Cada configuração é procurada nesta ordem: variável de ambiente, arquivo `.e
 
 | Variável | Padrão | Uso |
 | --- | --- | --- |
-| `AGENT_BASE_URL` | `http://localhost:8080/v1` | base do `/v1` do Agent Server |
+| `AGENT_BASE_URL` | `http://localhost:8947/v1` | base do `/v1` do Agent Server |
 | `API_KEY` | (obrigatória) | uma das `AGENT_API_KEYS` |
 | `AGENT_MODEL` | `openai:gpt-5.4-mini` | modelo do assistant, no formato `provedor:modelo` |
 

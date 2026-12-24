@@ -3,12 +3,12 @@
 # Registers the orders assistant once and runs the client tool cycle (T-01) once per model, changing only `model`:
 #   thread -> run -> requires_action (get_order_status) -> submit "shipped" -> completed -> answer
 #
-# Usage: API_KEY=<AGENT_API_KEYS key> [BASE_URL=http://localhost:8080/v1] e2e/smoke-providers.sh <provider:model>...
+# Usage: API_KEY=<AGENT_API_KEYS key> [BASE_URL=http://localhost:8947/v1] e2e/smoke-providers.sh <provider:model>...
 #   e2e/smoke-providers.sh openai:gpt-5.4-mini anthropic:claude-sonnet-4-5 gemini:gemini-2.5-flash
 # Needs curl and jq. Exits with 1 if any model does not complete the cycle.
 set -uo pipefail
 
-BASE_URL="${BASE_URL:-http://localhost:8080/v1}"
+BASE_URL="${BASE_URL:-http://localhost:8947/v1}"
 : "${API_KEY:?set API_KEY to a key from AGENT_API_KEYS}"
 [ "$#" -gt 0 ] || { echo "usage: API_KEY=... $0 <provider:model>..." >&2; exit 2; }
 HERE="$(cd "$(dirname "$0")" && pwd)"

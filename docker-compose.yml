@@ -1,6 +1,8 @@
 # Runs the whole monorepo locally:  docker compose up -d  (rebuilds the images each time; unchanged code comes from the cache)
-#   frontend  http://localhost:3000   (playground; calls /api, proxied to the backend with the playground key)
-#   backend   http://localhost:8080   (sync API and OpenAI-compatible /v1)
+#   frontend  http://localhost:3947   (playground; calls /api, proxied to the backend with the playground key)
+#   backend   http://localhost:8947   (sync API and OpenAI-compatible /v1)
+# Both ports are published on 127.0.0.1 only: AGENT_BIND=0.0.0.0 in .env opens them to the network (change
+# FRONTEND_PASSWORD first). FRONTEND_PORT and AGENT_PORT change the ports on this machine.
 # Settings come from the root .env (see .env.example); only a provider key is needed. Tools, assistants and
 # channels survive restarts in the agent-server-data volume. The backend generates the playground key in the
 # agent-server-playground-key volume, which the frontend reads (and nothing else of the backend).
@@ -26,7 +28,8 @@ services:
       # "Try it" of the project's API docs reaches this local server; set it in .env to change, or empty for none
       AGENT_CORS_ALLOWED_ORIGINS: ${AGENT_CORS_ALLOWED_ORIGINS-https://moises-paschoalick.github.io}
     ports:
-      - "${AGENT_PORT:-8080}:8080"
+      # This machine only by default; AGENT_BIND=0.0.0.0 opens the port to the network (see the top of the file)
+      - "${AGENT_BIND:-127.0.0.1}:${AGENT_PORT:-8947}:8080"
     volumes:
       - agent-server-data:/app/data
       - agent-server-playground-key:/app/playground-key
@@ -67,7 +70,8 @@ services:
       FRONTEND_USER: ${FRONTEND_USER-admin}
       FRONTEND_PASSWORD: ${FRONTEND_PASSWORD-admin}
     ports:
-      - "${FRONTEND_PORT:-3000}:80"
+      # This machine only by default; AGENT_BIND=0.0.0.0 opens the port to the network (change the password first)
+      - "${AGENT_BIND:-127.0.0.1}:${FRONTEND_PORT:-3947}:80"
     volumes:
       # Only the playground key, read-only: never the backend's data nor the secrets key
       - agent-server-playground-key:/run/playground-key:ro

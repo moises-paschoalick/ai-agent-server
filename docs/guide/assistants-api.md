@@ -48,7 +48,7 @@ Threads are the same conversations as `/threads` (a thread created on either sid
 
 ```bash
 # register an assistant from an OpenAI export (fictitious example)
-curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/v1/assistants \
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/v1/assistants \
   -H "Content-Type: application/json" -d '{
   "id": "asst_from_openai", "object": "assistant", "created_at": 1700000000,
   "name": "Orders support", "model": "openai:gpt-5.4-mini",
@@ -57,10 +57,10 @@ curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/v1/assista
     "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]}}}]
 }'
 # thread with a first message, then the latest messages
-TID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/v1/threads \
+TID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/v1/threads \
   -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hi!"}]}' \
   | sed 's/.*"id":"\([^"]*\)".*/\1/')
-curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/v1/threads/$TID/messages?limit=2"
+curl -s -H "Authorization: Bearer $KEY" "http://localhost:8947/v1/threads/$TID/messages?limit=2"
 ```
 
 ## Runs
@@ -86,19 +86,19 @@ A thread has at most one active run: creating another run, adding a message (`/v
 ```bash
 AID=asst_...   # from POST /v1/assistants above
 H=(-H "Authorization: Bearer $KEY" -H "Content-Type: application/json")
-TID=$(curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads \
+TID=$(curl -s "${H[@]}" -X POST http://localhost:8947/v1/threads \
   -d '{"messages":[{"role":"user","content":"What is the status of order A-1001?"}]}' | jq -r .id)
-RID=$(curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads/$TID/runs \
+RID=$(curl -s "${H[@]}" -X POST http://localhost:8947/v1/threads/$TID/runs \
   -d "{\"assistant_id\":\"$AID\"}" | jq -r .id)
 # poll until requires_action
-curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq '.status, .required_action'
+curl -s "${H[@]}" http://localhost:8947/v1/threads/$TID/runs/$RID | jq '.status, .required_action'
 # -> "requires_action", {"type":"submit_tool_outputs","submit_tool_outputs":{"tool_calls":[{"id":"call_...",
 #    "type":"function","function":{"name":"get_order_status","arguments":"{\"order_id\":\"A-1001\"}"}}]}}
-CALL=$(curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq -r '.required_action.submit_tool_outputs.tool_calls[0].id')
-curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads/$TID/runs/$RID/submit_tool_outputs \
+CALL=$(curl -s "${H[@]}" http://localhost:8947/v1/threads/$TID/runs/$RID | jq -r '.required_action.submit_tool_outputs.tool_calls[0].id')
+curl -s "${H[@]}" -X POST http://localhost:8947/v1/threads/$TID/runs/$RID/submit_tool_outputs \
   -d "{\"tool_outputs\":[{\"tool_call_id\":\"$CALL\",\"output\":\"shipped\"}]}" | jq .status
 # poll until completed, then read the answer
-curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq '.status, .usage'
-curl -s "${H[@]}" "http://localhost:8080/v1/threads/$TID/messages?limit=1" | jq -r '.data[0].content[0].text.value'
+curl -s "${H[@]}" http://localhost:8947/v1/threads/$TID/runs/$RID | jq '.status, .usage'
+curl -s "${H[@]}" "http://localhost:8947/v1/threads/$TID/messages?limit=1" | jq -r '.data[0].content[0].text.value'
 # cancel instead: POST /v1/threads/$TID/runs/$RID/cancel
 ```

@@ -51,12 +51,12 @@ Você precisa do Docker com Compose v2 e da chave de um provedor de modelos: Ope
 docker compose up --build
 ```
 
-Abra o playground e entre com **admin** / **admin**. Na primeira vez ele pede a chave do provedor (**Settings**, no menu do painel Configuration) e a guarda cifrada no servidor. Você também pode colocá-la no `.env` (`cp .env.example .env`, depois `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a chave de lá prevalece. O servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (pelo menos 24 caracteres aleatórios: `openssl rand -hex 24`). Antes de expor a porta 3000, troque `FRONTEND_PASSWORD` no `.env` (`FRONTEND_USER` e `FRONTEND_PASSWORD` vazios desligam o login).
+Abra o playground e entre com **admin** / **admin**. Na primeira vez ele pede a chave do provedor (**Settings**, no menu do painel Configuration) e a guarda cifrada no servidor. Você também pode colocá-la no `.env` (`cp .env.example .env`, depois `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a chave de lá prevalece. O servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (pelo menos 24 caracteres aleatórios: `openssl rand -hex 24`). O compose publica as duas portas só nesta máquina; para abrir na rede, defina `AGENT_BIND=0.0.0.0` no `.env` e troque antes `FRONTEND_PASSWORD` (`FRONTEND_USER` e `FRONTEND_PASSWORD` vazios desligam o login).
 
 | | |
 | --- | --- |
-| **Playground** | http://localhost:3000 |
-| **API** | http://localhost:8080 |
+| **Playground** | http://localhost:3947 |
+| **API** | http://localhost:8947 |
 
 O menu no canto superior esquerdo do painel **Configuration** tem **Settings** (as chaves dos provedores e a chave de API do playground) e **Sign out**.
 
@@ -97,13 +97,13 @@ Todas as rotas, menos `/health`, exigem `Authorization: Bearer <uma das AGENT_AP
 
 ```bash
 export KEY=<uma das AGENT_API_KEYS>
-ID=$(curl -s -X POST localhost:8080/threads -H "Authorization: Bearer $KEY" | jq -r .conversation_id)
+ID=$(curl -s -X POST localhost:8947/threads -H "Authorization: Bearer $KEY" | jq -r .conversation_id)
 
-curl -s localhost:8080/chat -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+curl -s localhost:8947/chat -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"prompt\":\"Qual é o status do pedido A-1001?\"}"
 # {"type":"tool_call","tool":"get_order_status","tool_input":{"order_id":"A-1001"},"tool_call_id":"call_..."}
 
-curl -s localhost:8080/tools/result -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+curl -s localhost:8947/tools/result -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"tool_name\":\"get_order_status\",\"tool_output\":\"enviado\"}"
 # {"type":"message","content":"Seu pedido A-1001 foi enviado.", ...}
 ```
@@ -169,12 +169,13 @@ O `Dockerfile` da raiz põe o backend e o playground em um só container, em uma
 
 ```bash
 docker build -t agent-server .
-docker run -p 8080:8080 -v agent-server-data:/data \
+docker run -p 127.0.0.1:3947:8080 -v agent-server-data:/data \
   -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... \
   -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=... \
   agent-server
 ```
 
+- **Porta:** `127.0.0.1:3947` deixa o container só nesta máquina, para um proxy reverso com https na frente. Para publicar direto, tire o `127.0.0.1:`.
 - **Proteja o playground:** defina `FRONTEND_USER` e `FRONTEND_PASSWORD` antes de expô-lo: ele passa a abrir numa página de login. Quem o abre pode ler, alterar e apagar todos os assistants, e trocar as chaves dos provedores.
 - **Guarde as conversas:** use `AGENT_STORE=postgres`. Com o padrão `memory`, reiniciar apaga threads e runs.
 - **Rode uma única instância:** ainda não há suporte a mais réplicas.
