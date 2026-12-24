@@ -60,7 +60,7 @@ info:
 servers:
 - url: https://your-app.up.railway.app
   description: Production (your Railway domain)
-- url: http://localhost:8080
+- url: http://localhost:8947
   description: Local (docker compose or ./gradlew bootRun)
 security:
 - bearerAuth: []

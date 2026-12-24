@@ -37,7 +37,7 @@ import java.util.regex.Pattern;
  * the run asks for it (requires_action), sends the result back and prints the answer.
  *
  * <pre>
- * AGENT_BASE_URL  http://localhost:8080/v1 (default)
+ * AGENT_BASE_URL  http://localhost:8947/v1 (default)
  * API_KEY         one of AGENT_API_KEYS
  * AGENT_MODEL     openai:gpt-5.4-mini (default), as provider:model
  * </pre>
@@ -50,7 +50,7 @@ public class AssistantsExample {
             "A-1002", "waiting for payment");
 
     public static void main(String[] args) throws InterruptedException {
-        String baseUrl = env("AGENT_BASE_URL", "http://localhost:8080/v1");
+        String baseUrl = env("AGENT_BASE_URL", "http://localhost:8947/v1");
         OpenAIClient client = OpenAIOkHttpClient.builder()
                 .baseUrl(baseUrl)                      // the only change to use Agent Server instead of OpenAI
                 .apiKey(env("API_KEY", null))
