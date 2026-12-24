@@ -12,7 +12,7 @@ import pkg from './package.json';
 // Without AGENT_PLAYGROUND_KEY, a local backend's generated key is read at each request (see proxy/playgroundKey.ts).
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, path.resolve(__dirname, '..'), ''), ...process.env };
-  const backendUrl = env.BACKEND_URL || 'http://localhost:8080';
+  const backendUrl = env.BACKEND_URL || 'http://localhost:8947';
   if (env.AGENT_API_KEY) {
     console.warn('AGENT_API_KEY is no longer read and was ignored: the playground key is now AGENT_PLAYGROUND_KEY');
   }
@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     server: {
-      port: 3000,
+      port: 3947,
       // Vite's default host, localhost: the playground has no password in development, so other machines on the
       // network must not reach it. To test from a phone, run `npm run dev -- --host` on a network you trust.
       proxy: {

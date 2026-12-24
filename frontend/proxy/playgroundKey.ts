@@ -34,7 +34,7 @@ export function playgroundKey(
   read: (file: string) => string = (file) => fs.readFileSync(file, 'utf8'),
 ): string | null {
   if (env.AGENT_PLAYGROUND_KEY) return env.AGENT_PLAYGROUND_KEY;
-  if (!isLocalBackend(env.BACKEND_URL || 'http://localhost:8080')) return null;
+  if (!isLocalBackend(env.BACKEND_URL || 'http://localhost:8947')) return null;
   try {
     return read(playgroundKeyFile(env, repoRoot)).trim() || null;
   } catch {

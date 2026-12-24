@@ -18,7 +18,7 @@ describe('playgroundKey', () => {
   it('reads the key the local backend generated, trimmed', () => {
     const read = files({ '/repo/backend/data/playground.key': 'generated-key\n' });
     expect(playgroundKey({}, ROOT, read)).toBe('generated-key');
-    expect(playgroundKey({ BACKEND_URL: 'http://127.0.0.1:8080' }, ROOT, read)).toBe('generated-key');
+    expect(playgroundKey({ BACKEND_URL: 'http://127.0.0.1:8947' }, ROOT, read)).toBe('generated-key');
   });
 
   it('never sends the local key to another machine', () => {
@@ -41,8 +41,8 @@ describe('playgroundKey', () => {
 
 describe('isLocalBackend', () => {
   it('accepts only addresses of this machine', () => {
-    expect(isLocalBackend('http://localhost:8080')).toBe(true);
-    expect(isLocalBackend('http://[::1]:8080')).toBe(true);
+    expect(isLocalBackend('http://localhost:8947')).toBe(true);
+    expect(isLocalBackend('http://[::1]:8947')).toBe(true);
     expect(isLocalBackend('http://backend:8080')).toBe(false);
     expect(isLocalBackend('not a url')).toBe(false);
   });
