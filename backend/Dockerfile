@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- build: compile the Spring Boot jar ------------------------------------------------
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 # Gradle wrapper and build scripts first, so dependencies are cached while only src changes
 COPY gradlew settings.gradle build.gradle ./
