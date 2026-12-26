@@ -58,7 +58,7 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         // Registered first: the first pattern that matches wins
         CorsConfiguration chat = new CorsConfiguration();
-        chat.addAllowedOriginPattern("*");
+        chat.addAllowedOrigin("*");
         chat.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
         chat.setAllowedHeaders(List.of("Content-Type", "X-Visitor-Token"));
         chat.setExposedHeaders(List.of("Retry-After"));

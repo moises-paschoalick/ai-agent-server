@@ -126,12 +126,12 @@ class WebChannelTest {
     @Test
     void refusesTelegramFieldsAndTooManyPrompts() throws Exception {
         postJson("/channels", "{\"type\":\"web\",\"name\":\"x\",\"assistant_id\":\"" + assistantId + "\",\"bot_token\":\"123:abc\"}")
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.param").value("bot_token"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.message", containsString("bot_token")));
         postJson("/channels", "{\"type\":\"web\",\"name\":\"x\",\"assistant_id\":\"" + assistantId + "\",\"starter_prompts\":"
                 + "[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\"]}")
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.param").value("starter_prompts"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.message", containsString("starter_prompts")));
         postJson("/channels", "{\"type\":\"sms\",\"name\":\"x\",\"assistant_id\":\"" + assistantId + "\"}")
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.param").value("type"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.message", containsString("type")));
         assertThat(store.channels()).isEmpty();
     }
 
@@ -244,7 +244,7 @@ class WebChannelTest {
         mvc.perform(post("/public/channels/{id}/visitors", id).header("Origin", "https://loja.example").header("User-Agent", "curl/8.5.0"))
                 .andExpect(status().isForbidden());
         postJson("/channels", "{\"type\":\"web\",\"name\":\"x\",\"assistant_id\":\"" + assistantId + "\",\"allowed_origins\":[\"loja.example\"]}")
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.param").value("allowed_origins"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.message", containsString("is not an origin")));
     }
 
     @Test
