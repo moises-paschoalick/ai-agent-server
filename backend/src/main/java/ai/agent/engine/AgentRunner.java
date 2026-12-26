@@ -31,6 +31,7 @@ import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.FinishReason;
 import dev.langchain4j.model.output.TokenUsage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,9 +47,9 @@ import java.util.stream.Collectors;
 /**
  * The agent loop: sends the history and tools to the model, runs system, internal and flow tools on
  * the server and repeats, and stops on text, on client (dynamic) tool calls, on the round limit or on a
- * typed failure. Everything that happens is recorded in the conversation. With a stream listener
- * in the context, model calls stream and their text reaches it as it is generated; a cancelled
- * stream throws {@link StreamCancelledException} and leaves no answer in the conversation. A model
+ * typed failure. Everything that happens is recorded in the conversation. Model calls always stream, so a
+ * cancelled execution stops the generation at once; what the model had written is recorded as interrupted.
+ * A listener in the context gets the text as it is generated. A model
  * that takes no tools gets none of the system and internal tools, and a run with declared tools
  * fails with {@code tools_not_supported}; when the provider refuses tools, the model is remembered
  * and the call is repeated once without them.
@@ -143,22 +144,25 @@ public class AgentRunner {
         BigDecimal cost = BigDecimal.ZERO;
         String model = null;
         while (true) {
-            if (ctx.cancelRequested().getAsBoolean()) {
-                return new RunOutcome.CancelledOutcome(usage);
+            if (ctx.cancelled()) {
+                return new RunOutcome.CancelledOutcome("", usage, rounds, model, cost);
             }
 
             ChatResponse response;
+            // What the model wrote in this call, kept when it is stopped. Written by the provider's thread
+            StringBuffer written = new StringBuffer();
             long start = System.nanoTime();
             AtomicLong firstPiece = new AtomicLong();
             try {
                 List<ChatMessage> messages = MessageMapper.toChatMessages(config.instructions(),
                         conversations.messages(threadId), media::base64);
-                LlmResult result = ctx.listener() == null
-                        ? gateway.chat(config.model(), messages, tools, config.options())
-                        : gateway.stream(config.model(), messages, tools, config.options(), piece -> {
-                            firstPiece.compareAndSet(0, System.nanoTime());
-                            ctx.listener().onDelta(piece);
-                        }, ctx.streamCancel());
+                LlmResult result = gateway.stream(config.model(), messages, tools, config.options(), piece -> {
+                    written.append(piece);
+                    firstPiece.compareAndSet(0, System.nanoTime());
+                    if (ctx.listener() != null) {
+                        ctx.listener().onDelta(piece);
+                    }
+                }, ctx.cancel());
                 response = result.response();
                 model = response.modelName() != null ? response.modelName() : result.modelName();
                 CallCost callCost = auditCall(threadId, ctx, result.providerId() + ":" + model, config.model(), start,
@@ -170,7 +174,7 @@ public class AgentRunner {
                 throw e;
             } catch (StreamCancelledException e) {
                 auditCall(threadId, ctx, config.model(), null, start, firstPiece.get(), null, "cancelled", null);
-                throw e;
+                return interrupted(threadId, ctx, written.toString(), usage, rounds, model);
             } catch (RuntimeException e) {
                 if (!tools.isEmpty() && ToolSupport.isRefusal(e)) {
                     toolSupport.markRefused(config.model());
@@ -193,11 +197,15 @@ public class AgentRunner {
             }
             usage = TokenUsage.sum(usage, response.tokenUsage());
 
-            if (ctx.cancelRequested().getAsBoolean()) {
-                return new RunOutcome.CancelledOutcome(usage);
-            }
-
             AiMessage ai = response.aiMessage();
+            if (ctx.cancelled()) {
+                return interrupted(threadId, ctx, ai.text(), usage, rounds, model);
+            }
+            if (response.finishReason() == FinishReason.LENGTH) {
+                // Tools asked for in a cut answer are not run: their arguments may be cut too
+                String text = recordIncomplete(threadId, ctx, ai.text(), StoredMessage.MAX_TOKENS);
+                return new RunOutcome.IncompleteOutcome(StoredMessage.MAX_TOKENS, text, usage, rounds, model, cost);
+            }
             if (!ai.hasToolExecutionRequests()) {
                 String text = ai.text() == null ? "" : ai.text();
                 List<MessageImage> images = generatedSinceLastVisible(threadId);
@@ -212,7 +220,10 @@ public class AgentRunner {
 
             List<ToolCall> pending = new ArrayList<>();
             for (ToolCall call : calls) {
-                if (systemTools.isSystem(call.name()) && config.systemTools().allows(call.name())) {
+                if (ctx.cancelled()) {
+                    // A cancelled run starts no other tool
+                    record(threadId, call, NOT_EXECUTED, turnId, ctx);
+                } else if (systemTools.isSystem(call.name()) && config.systemTools().allows(call.name())) {
                     long toolStart = System.nanoTime();
                     String result = executeSystemTool(call);
                     auditTool(threadId, ctx, call.name(), "system", millisSince(toolStart));
@@ -222,11 +233,7 @@ public class AgentRunner {
                     runInternalTool(threadId, call, turnId, ctx);
                     auditTool(threadId, ctx, call.name(), "internal", millisSince(toolStart));
                 } else if (config.flowTools().allows(call.name()) && flowTools.isFlow(call.name())) {
-                    // One at a time, in the order the model asked; a cancelled run runs no more flows
-                    if (ctx.cancelRequested().getAsBoolean()) {
-                        record(threadId, call, NOT_EXECUTED, turnId, ctx);
-                        continue;
-                    }
+                    // One at a time, in the order the model asked
                     long toolStart = System.nanoTime();
                     String result = executeFlowTool(threadId, call, ctx);
                     auditTool(threadId, ctx, call.name(), "flow", millisSince(toolStart));
@@ -239,7 +246,7 @@ public class AgentRunner {
                     record(threadId, call, "Unknown tool '" + call.name() + "'.", turnId, ctx);
                 }
             }
-            if (!pending.isEmpty()) {
+            if (!pending.isEmpty() && !ctx.cancelled()) {
                 return new RunOutcome.ToolCallsOutcome(pending, usage, rounds);
             }
 
@@ -250,6 +257,23 @@ public class AgentRunner {
                 return new RunOutcome.IncompleteOutcome("max_tool_rounds", notice, usage, rounds, model, cost);
             }
         }
+    }
+
+    private RunOutcome interrupted(String threadId, RunContext ctx, String written, TokenUsage usage, int rounds,
+                                   String model) {
+        String text = recordIncomplete(threadId, ctx, written, StoredMessage.RUN_CANCELLED);
+        // The stopped call was paid, but the provider did not say how much
+        return new RunOutcome.CancelledOutcome(text, usage, rounds, model, null);
+    }
+
+    /** Records what there is of an answer, if anything, and returns it. */
+    private String recordIncomplete(String threadId, RunContext ctx, String text, String reason) {
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+        conversations.append(threadId, StoredMessage.assistantText(threadId, text, ctx.runId(), ctx.assistantId(),
+                generatedSinceLastVisible(threadId)).incomplete(reason));
+        return text;
     }
 
     /**
@@ -289,7 +313,7 @@ public class AgentRunner {
     private String executeFlowTool(String threadId, ToolCall call, RunContext ctx) {
         try {
             return flowTools.execute(call.name(), call.argumentsJson(),
-                    new FlowTools.Call(threadId, ctx.runId(), call.id(), ctx.cancelRequested()));
+                    new FlowTools.Call(threadId, ctx.runId(), call.id(), ctx::cancelled));
         } catch (RuntimeException e) {
             log.warn("Flow tool {} failed outside its nodes", call.name(), e);
             return "{\"error\":\"The flow could not run.\"}";

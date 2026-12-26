@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AssistantConfig, ModelInfo, ToolDefinition } from '../types';
-import { Plus, Settings, Trash2, Save, FileJson, Lock, Eye, Maximize2, PanelLeftClose } from 'lucide-react';
+import { Plus, Settings, Trash2, Save, FileJson, Lock, Eye, Maximize2, PanelLeftClose, Pencil, Unlink, Workflow } from 'lucide-react';
+import { FlowToolInfo } from '../services/flows';
 import JsonEditor from './JsonEditor';
 import Modal from './Modal';
 import ToolGenerator from './ToolGenerator';
@@ -31,6 +32,14 @@ interface SidebarProps {
   /** Models that read audio and scanned PDFs sent in the chat. */
   readingModels: ReadingModels;
   onReadingModelsChange: (models: ReadingModels) => void;
+  /** Functions that declare a flow, with its state: shown read only (the flow decides its tool). */
+  flowTools?: Record<string, FlowToolInfo>;
+  /** Opens the flow of a tool in the flow editor of a channel of this assistant. */
+  onEditFlow?: (flowId: string) => void;
+  /** Changes when the instructions of the selected assistant should open in the modal (from the assistant editor). */
+  openInstructions?: number;
+  /** The app menu, in the top-left corner. */
+  menu?: React.ReactNode;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -50,6 +59,10 @@ const Sidebar: React.FC<SidebarProps> = ({
   onStreamResponsesChange,
   readingModels,
   onReadingModelsChange,
+  flowTools = {},
+  menu,
+  openInstructions = 0,
+  onEditFlow,
 }) => {
   const audio = useAudioModels();
   const imageModels = useMemo(() => availableModels.filter((m) => inCategory(m, 'image') || inCategory(m, 'ocr')), [availableModels]);
@@ -79,6 +92,13 @@ const Sidebar: React.FC<SidebarProps> = ({
   const tools: ToolDefinition[] = assistant
     ? toAssistantToolDefinitions(assistant.tools, systemNames).map(t => (t.is_system ? config.tools.find(c => c.name === t.name) ?? t : t))
     : config.tools;
+
+  // Asked from the assistant editor: open its instructions in the modal
+  useEffect(() => {
+    if (!openInstructions || !assistant) return;
+    setTempSystemInstructions(assistant.instructions ?? '');
+    setIsSystemInstructionsModalOpen(true);
+  }, [openInstructions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveInstructions = () =>
     assistant
@@ -116,7 +136,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const openToolModal = (tool?: ToolDefinition) => {
     if (tool) {
       setEditingToolId(tool.id);
-      setIsReadOnly(!!tool.is_system);
+      setIsReadOnly(!!tool.is_system || (!!assistant && !!flowTools[tool.name]));
       setToolForm({
         name: tool.name,
         description: tool.description,
@@ -197,7 +217,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     <div className="w-80 shrink-0 bg-[#171717] border-r border-[#2d2d2d] flex flex-col overflow-hidden">
       <div className="p-4 border-b border-[#2d2d2d] flex items-center justify-between">
         <div className="flex items-center space-x-2">
-          <Settings className="w-5 h-5 text-emerald-500" />
+          {menu ?? <Settings className="w-5 h-5 text-emerald-500" />}
           <h2 className="text-lg font-bold">Configuration</h2>
         </div>
         <button onClick={onClose} title="Close panel" className="p-1.5 rounded transition text-gray-400 hover:bg-[#2d2d2d]">
@@ -325,11 +345,33 @@ const Sidebar: React.FC<SidebarProps> = ({
             {tools.map((tool) => (
               <div key={tool.id} className="group relative flex items-center justify-between p-2 rounded hover:bg-[#212121] border border-transparent hover:border-[#2d2d2d]">
                 <div className="flex items-center space-x-2 overflow-hidden">
-                  <FileJson className="w-4 h-4 text-gray-500" />
+                  {assistant && flowTools[tool.name] ? <Workflow className="w-4 h-4 text-emerald-500 shrink-0" /> : <FileJson className="w-4 h-4 text-gray-500 shrink-0" />}
                   <span className="text-sm text-gray-300 font-mono truncate">{tool.name}</span>
+                  {assistant && flowTools[tool.name] && (
+                    <span
+                      className={`shrink-0 px-1 rounded border text-[10px] ${flowTools[tool.name].state === 'published' ? 'text-emerald-300 border-emerald-500/30' : 'text-amber-300 border-amber-500/30'}`}
+                      title={flowTools[tool.name].state === 'published' ? 'A tool flow: edited in the flow editor (Channels → 2. Run)' : 'A tool flow not published: left out of the runs until you publish it in the flow editor'}
+                    >
+                      flow{flowTools[tool.name].state === 'published' ? '' : ' · not published'}
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition">
-                  {tool.is_system ? (
+                  {assistant && flowTools[tool.name] ? (
+                    <div className="flex items-center space-x-1">
+                      {onEditFlow && (
+                        <button onClick={() => onEditFlow(flowTools[tool.name].flowId)} className="p-1 text-gray-500 hover:text-emerald-400" title="Edit in the flow editor">
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button onClick={() => openToolModal(tool)} className="p-1 text-gray-500 hover:text-blue-400" title="View the tool">
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button onClick={() => deleteTool(tool.name)} className="p-1 text-gray-500 hover:text-red-400" title="Remove from this assistant (the flow stays)">
+                        <Unlink className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : tool.is_system ? (
                     <div className="flex items-center space-x-1">
                       <button
                         onClick={() => openToolModal(tool)}
@@ -373,10 +415,18 @@ const Sidebar: React.FC<SidebarProps> = ({
           title={isReadOnly ? "View Tool" : (editingToolId ? "Edit Tool" : "Create New Tool")}
         >
           <div className="space-y-4">
+            {isReadOnly && assistant && flowTools[toolForm.name] && (
+              <p className="text-xs text-emerald-300/90 bg-emerald-500/10 border border-emerald-500/20 rounded px-3 py-2">
+                A tool flow. Its name, description and arguments are edited in the flow editor (Channels → 2. Run), and the assistant keeps them equal.
+                {onEditFlow && (
+                  <button type="button" onClick={() => { setIsToolModalOpen(false); onEditFlow(flowTools[toolForm.name].flowId); }}
+                          className="ml-1 underline text-emerald-200 hover:text-white">Open in the flow editor</button>
+                )}
+              </p>
+            )}
             {!editingToolId && !isReadOnly && (
-              // The model of the selected assistant, or the global one; the result stays editable below
+              // The result stays editable below
               <ToolGenerator
-                model={model}
                 onGenerated={(tool) =>
                   setToolForm({
                     name: tool.name,
@@ -464,11 +514,13 @@ const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => {
                   setInstructions(tempSystemInstructions);
                   setIsSystemInstructionsModalOpen(false);
+                  // An assistant's instructions are saved at once; the global prompt still waits for Save in the sidebar
+                  if (assistant) onUpdateAssistant({ instructions: tempSystemInstructions.trim() === '' ? null : tempSystemInstructions });
                 }}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold rounded shadow-lg transition flex items-center space-x-2"
               >
                 <Save className="w-4 h-4" />
-                <span>Apply Changes</span>
+                <span>{assistant ? 'Save to the assistant' : 'Apply Changes'}</span>
               </button>
             </div>
           </div>

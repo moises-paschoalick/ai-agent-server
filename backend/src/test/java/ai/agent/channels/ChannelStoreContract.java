@@ -36,7 +36,7 @@ public abstract class ChannelStoreContract {
 
     static Channel channel(String id, long botId) {
         return new Channel(id, 1, "Canal", botId, "bot" + botId, "cifrado", "asst_1", "-100", "recusa", "falha", false, true,
-                new MediaSettings("openai:a", "x:b", MediaSettings.AudioReply.ON_AUDIO, "openai:c", "nova", true, true), null, null);
+                new MediaSettings("openai:a", "x:b", MediaSettings.AudioReply.ON_AUDIO, "openai:c", "nova", true, true), false, null, null);
     }
 
     private ChannelMessage receive(String id, long updateId, String contact) {
@@ -59,7 +59,7 @@ public abstract class ChannelStoreContract {
     @Test
     void webChannelsHaveNoBotAndDoNotConflict() {
         Channel web = new Channel("chn_w1", 1, "Web", 0, null, null, "asst_1", null, "recusa", "falha", false, false,
-                MediaSettings.NONE, ChannelType.WEB, new WebSettings("Oi", List.of("Prazo", "Trocas"), true, List.of("https://loja.example"), true, 5, null, 100));
+                MediaSettings.NONE, true, ChannelType.WEB, new WebSettings("Oi", List.of("Prazo", "Trocas"), true, List.of("https://loja.example"), true, 5, null, 100));
         store.saveChannel(web);
         store.saveChannel(web.withId("chn_w2"));
         assertThat(store.receive(ChannelMessage.received("chm_w1", web, 77, "vis_1", "Visitor", "oi", null, 100))).isTrue();

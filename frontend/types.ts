@@ -44,6 +44,8 @@ export interface Message {
   streaming?: boolean;
   /** The answer failed after part of it was shown; the text so far is kept. */
   error?: string;
+  /** Why the answer is not whole: stopped (run_cancelled) or cut by the token limit (max_completion_tokens). */
+  incompleteReason?: string;
 }
 
 /** A sync thread as summarized by GET /threads/summaries; times in ms. */
@@ -109,8 +111,16 @@ export interface AssistantDetail extends AssistantSummary {
   metadata: Record<string, string>;
   temperature: number | null;
   topP: number | null;
+  /** The model may ask for several tools in one answer (on unless turned off). */
+  parallelToolCalls: boolean;
   responseFormat: unknown;
   raw: unknown;
+}
+
+/** POST /assistants/generate: instructions and tools (OpenAI format) proposed for a new assistant. */
+export interface AssistantProposal {
+  instructions: string;
+  tools: { type: 'function'; function: { name: string; description?: string; parameters?: unknown } }[];
 }
 
 /** Fields of the assistant editor; numbers and JSON stay as text while being edited. */
@@ -118,9 +128,9 @@ export interface AssistantForm {
   name: string;
   description: string;
   model: string;
-  instructions: string;
   temperature: string;
   topP: string;
+  parallelToolCalls: boolean;
   tools: string; // JSON: list in the OpenAI format
   metadata: string; // JSON object
 }
@@ -172,6 +182,8 @@ export interface Channel {
   required_group_id: string | null;
   refusal_text: string;
   failure_text: string;
+  /** Whether the contact gets failure_text when there is no answer. */
+  send_failure_text: boolean;
   /** Shows the bot typing while the assistant answers. */
   typing: boolean;
   /** "provider:model" that reads each kind of message; null ignores it. */
@@ -232,6 +244,90 @@ export interface ChannelMessage {
   audio: StepState | null;
   can_cancel: boolean;
   can_retry: boolean;
+}
+
+/** A message sent from the playground and its run: GET /playground/messages. */
+export interface PlaygroundMessage {
+  run_id: string;
+  thread_id: string;
+  assistant_id: string | null;
+  status: string;
+  model: string | null;
+  created_at: number; // seconds
+  completed_at: number | null;
+  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+  last_error: { code: string; message: string } | null;
+  incomplete_reason: string | null;
+  /** null when the thread was deleted. */
+  input: { message_id?: string; text: string; input_truncated?: boolean | null; images: number; files: number; earlier_messages?: number } | null;
+  tools: { count: number; failed: number; names: string[] };
+  answer: string | null;
+}
+
+export interface PlaygroundMessagePage {
+  data: PlaygroundMessage[];
+  last_id: string | null;
+  has_more: boolean;
+}
+
+/** A run that came from a program, through POST /chat or /v1: GET /api-runs. */
+export interface ApiRun extends PlaygroundMessage {
+  entry: 'chat' | 'v1';
+  /** First 12 hex characters of the SHA-256 of the key that created it. */
+  caller: string | null;
+  /** The key is the playground's (a script using the key shown under Configuration). */
+  playground_key: boolean;
+}
+
+/** One call of a program around an API run, or reads in a row of the same route grouped (count > 1). */
+export interface ApiCall {
+  at: string;
+  method: string;
+  /** The route's pattern, e.g. /v1/threads/{thread_id}/runs/{run_id}. */
+  route: string;
+  status: number | null;
+  latency_ms: number | null;
+  count: number;
+  last_at: string | null;
+  run_status: string | null;
+}
+
+export interface ApiCallList {
+  data: ApiCall[];
+}
+
+/** What the server did in an API run: a call to the model or a tool. */
+export interface ApiRunServerItem {
+  kind: 'model' | 'tool';
+  /** When it began. */
+  start: string;
+  /** Of a client tool, until the program sent the result; null while waiting. */
+  latency_ms: number | null;
+  /** Of a model call, the time to its first piece of text. */
+  ttft_ms: number | null;
+  model: string | null;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  outcome: string | null;
+  name: string | null;
+  /** system, internal, flow, client or unknown. */
+  tool_kind: string | null;
+  waiting: boolean | null;
+}
+
+/** The calls of the program around an API run and what the server did in it, on one axis. */
+export interface ApiRunTimeline {
+  run_id: string;
+  start: string | null;
+  end: string | null;
+  calls: ApiCall[];
+  server: ApiRunServerItem[];
+}
+
+export interface ApiRunPage {
+  data: ApiRun[];
+  last_id: string | null;
+  has_more: boolean;
 }
 
 export interface ChannelMessagePage {
@@ -324,6 +420,8 @@ export interface FlowView extends FlowDraft {
   status: 'draft' | 'published';
   published_version: number | null;
   tool_name: string | null;
+  /** The name assistants declare for this flow: the published one, the last published, or the draft's. */
+  declared_name: string | null;
   /** The draft differs from the published version. */
   draft_changed: boolean;
   versions: { version: number; published_at: number }[];
@@ -363,6 +461,7 @@ export interface FlowExecution {
 
 export type FlowAuthType = 'none' | 'bearer' | 'basic' | 'header';
 export type FlowSslMode = 'disable' | 'require' | 'verify-full';
+export type FlowPgProvider = 'postgres' | 'supabase';
 
 /** A connection: the secret is write-only, `secret_set` says whether there is one. */
 export interface FlowConnection {
@@ -374,7 +473,18 @@ export interface FlowConnection {
     auth: { type: FlowAuthType; username: string | null; header_name: string | null; secret_set: boolean };
     headers: Record<string, string>;
   } | null;
-  postgres: { host: string; port: number; database: string; username: string; ssl_mode: FlowSslMode; secret_set: boolean } | null;
+  postgres: {
+    host: string;
+    port: number;
+    database: string;
+    username: string;
+    ssl_mode: FlowSslMode;
+    /** Only for the screen: icon and hints. */
+    provider: FlowPgProvider;
+    /** Behind a pooler in transaction mode: the driver uses no server-side prepared statements. */
+    transaction_pooler: boolean;
+    secret_set: boolean;
+  } | null;
   secret_set: boolean;
   created_at: number;
   updated_at: number;
@@ -382,7 +492,93 @@ export interface FlowConnection {
 
 export interface FlowConnectionTest {
   ok: boolean;
-  status: number | null;
+  /** HTTP status of an HTTP connection's test; absent (or null) for Postgres. */
+  status?: number | null;
   duration_ms: number;
   error: string | null;
+}
+
+// Table viewer (GET/POST /flow-connections/{id}/schemas/...)
+
+export type DbTableKind = 'table' | 'view' | 'materialized_view' | 'foreign_table';
+export type DbFilterOp = 'eq' | 'neq' | 'lt' | 'lte' | 'gt' | 'gte' | 'contains' | 'is_null' | 'not_null';
+
+export interface DbTable {
+  name: string;
+  kind: DbTableKind;
+  /** From the planner statistics; null for a view or a table never analyzed. */
+  estimated_rows: number | null;
+}
+
+export interface DbColumn {
+  name: string;
+  type: string;
+  nullable: boolean;
+  default: string | null;
+  primary_key: boolean;
+}
+
+export interface DbStructure {
+  schema: string;
+  name: string;
+  kind: DbTableKind;
+  estimated_rows: number | null;
+  columns: DbColumn[];
+  foreign_keys: { name: string; columns: string[]; ref_schema: string; ref_table: string; ref_columns: string[] }[];
+  indexes: { name: string; columns: string[]; unique: boolean; primary: boolean }[];
+}
+
+export interface DbFilter {
+  column: string;
+  op: DbFilterOp;
+  value?: string;
+}
+
+export interface DbCell {
+  row: number;
+  column: string;
+}
+
+export interface DbRows {
+  columns: string[];
+  rows: Record<string, unknown>[];
+  limit: number;
+  offset: number;
+  has_more: boolean;
+  truncated_cells: DbCell[];
+  duration_ms: number;
+}
+
+export interface DbQueryResult {
+  columns: string[];
+  rows: Record<string, unknown>[];
+  truncated: boolean;
+  truncated_cells: DbCell[];
+  duration_ms: number;
+}
+
+// Run steps (GET /v1/threads/{thread_id}/runs/{run_id}/steps): OpenAI run steps with what the server adds
+
+export type RunToolKind = 'flow' | 'client' | 'system' | 'internal' | 'unknown';
+
+export interface RunStepToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string; output?: string; output_truncated?: boolean };
+  kind?: RunToolKind;
+  duration_ms?: number;
+  /** A flow tool: GET /flows/{flow_id}/executions/{id} has the node steps. */
+  flow_execution?: { flow_id: string; id: string; status: 'success' | 'error' | 'limit'; duration_ms: number };
+}
+
+export interface RunStep {
+  id: string;
+  created_at: number;
+  type: 'tool_calls' | 'message_creation';
+  status: 'in_progress' | 'completed' | string;
+  completed_at?: number;
+  step_details: { type: string; tool_calls?: RunStepToolCall[]; message_creation?: { message_id: string } };
+  model?: string;
+  usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+  latency_ms?: number;
 }

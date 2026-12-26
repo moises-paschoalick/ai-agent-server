@@ -16,12 +16,13 @@ Clients of the OpenAI Assistants API can point to this server by changing only t
 | `POST` | `/v1/threads/{id}/messages` | `{"role":"user"\|"assistant","content":"..." or text parts,"metadata"?}` |
 | `GET` | `/v1/threads/{id}/messages` | list visible messages, newest first (`limit`, `order`, `after`, `before`, `run_id`) |
 | `GET` | `/v1/threads/{id}/messages/{msg_id}` | one message |
-| `POST` | `/v1/threads/{id}/runs` | start a run: `assistant_id` plus optional `model`, `instructions`, `additional_instructions`, `additional_messages`, `tools`, `temperature`, `top_p`, `metadata` (`stream:true` → 400) |
+| `POST` | `/v1/threads/{id}/runs` | start a run: `assistant_id` plus optional `model`, `instructions`, `additional_instructions`, `additional_messages`, `tools`, `parallel_tool_calls`, `temperature`, `top_p`, `metadata` (`stream:true` → 400) |
 | `POST` | `/v1/threads/runs` | create a thread (`thread.messages`, `thread.metadata`) and start a run on it |
 | `GET` | `/v1/threads/{id}/runs` | list runs, newest first (`limit`, `order`, `after`, `before`) |
 | `GET` | `/v1/threads/{id}/runs/{run_id}` | one run (poll this) |
 | `POST` | `/v1/threads/{id}/runs/{run_id}/submit_tool_outputs` | `{"tool_outputs":[{"tool_call_id","output"}]}` for every pending call |
 | `POST` | `/v1/threads/{id}/runs/{run_id}/cancel` | cancel an active run |
+| `GET` | `/v1/threads/{id}/runs/{run_id}/steps` | what the run did: tool calls with arguments and outputs, and the answer (OpenAI run steps, plus model, tokens, latency and the flow execution of each tool) |
 
 ## Migrating a client from OpenAI
 
@@ -36,7 +37,7 @@ Nothing else changes: the same calls, polling and `submit_tool_outputs`. The [E2
 
 ## Known differences from OpenAI
 
-- No streaming on `/v1` runs (`stream: true` → 400) and no run steps; the sync `/chat` streams (see [Streaming](sync-api.md#streaming)).
+- No streaming on `/v1` runs (`stream: true` → 400); the sync `/chat` streams (see [Streaming](sync-api.md#streaming)).
 - Only `function` tools; `code_interpreter` and `file_search` → 400 (`retrieval` is ignored). `tool_resources` is always `{}`.
 - `tool_choice`, `max_prompt_tokens`, `max_completion_tokens`, `truncation_strategy` and `response_format` on runs are accepted but have no effect (returned as `auto`/`null`).
 - Messages are text only; `attachments` and `annotations` are always empty.
@@ -47,7 +48,7 @@ Threads are the same conversations as `/threads` (a thread created on either sid
 
 ```bash
 # register an assistant from an OpenAI export (fictitious example)
-curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/v1/assistants \
+curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/v1/assistants \
   -H "Content-Type: application/json" -d '{
   "id": "asst_from_openai", "object": "assistant", "created_at": 1700000000,
   "name": "Orders support", "model": "openai:gpt-5.4-mini",
@@ -56,10 +57,10 @@ curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/v1/assista
     "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]}}}]
 }'
 # thread with a first message, then the latest messages
-TID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8080/v1/threads \
+TID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/v1/threads \
   -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hi!"}]}' \
   | sed 's/.*"id":"\([^"]*\)".*/\1/')
-curl -s -H "Authorization: Bearer $KEY" "http://localhost:8080/v1/threads/$TID/messages?limit=2"
+curl -s -H "Authorization: Bearer $KEY" "http://localhost:8947/v1/threads/$TID/messages?limit=2"
 ```
 
 ## Runs
@@ -70,32 +71,34 @@ A run executes an assistant on a thread in the background. `POST /runs` answers 
 | --- | --- | --- |
 | `queued`, `in_progress` | waiting or calling the model | keep polling |
 | `requires_action` | the model asked for client tools; `required_action.submit_tool_outputs.tool_calls` lists all of them (`function.arguments` is a JSON string) | run the tools, `POST .../submit_tool_outputs`, keep polling |
-| `cancelling` | cancel requested while the model was answering; the answer is discarded | keep polling |
+| `cancelling` | cancel requested while the model was answering; the model stops writing, and the text so far stays as an `incomplete` message | keep polling |
 | `completed` | done; the answer is the newest message of the thread (with `run_id` and `assistant_id`) | `GET .../messages?limit=1` |
-| `incomplete` | server-side tool rounds hit `AGENT_MAX_TOOL_ROUNDS` (`incomplete_details.reason`) | |
+| `incomplete` | `incomplete_details.reason` says why: `max_tool_rounds` (`AGENT_MAX_TOOL_ROUNDS`) or `max_completion_tokens` (the answer reached `AGENT_LLM_MAX_TOKENS`) | |
 | `failed` | the model call failed (`last_error.code`, e.g. `rate_limit_exceeded`) | |
 | `cancelled`, `expired` | cancelled, or left in `requires_action` longer than `AGENT_RUN_EXPIRES` (default `600s`); pending calls get `Tool call cancelled.` / `Tool call expired.` | |
 
 The run uses its own `model`, `instructions`, `tools`, `temperature` and `top_p` when given, otherwise the assistant's; `additional_instructions` are appended after a blank line. Only the run's (or assistant's) tools and the system tools reach the model, never the global `/tools` catalog. `usage` sums every model call of the run and is filled once the run ends. `tool_choice` is accepted and returned but not applied.
+
+**Parallel tool calls.** With `parallel_tool_calls` on, the model may ask for several tools in one answer (for example two flows), which saves a model call per tool; off, it asks for one tool per answer. A run uses its own `parallel_tool_calls`, otherwise the assistant's, otherwise `true`. The assistant's `parallel_tool_calls` (on by default; not in the OpenAI assistant object, which has it only on runs) is also used by `/chat` and the channels. Tools asked together still run one after the other on the server, in the order asked; client tools all go to `requires_action`. Turn it off for models that get the arguments wrong when asking for several tools. Gemini has no such control.
 
 A thread has at most one active run: creating another run, adding a message (`/v1` or `/chat`, `/tools/result`) while one is active answers 400 until the run ends or is cancelled. With `AGENT_STORE=memory`, runs are lost on restart (the client gets 404); with `postgres`, they survive it (see [Storage](configuration.md#storage)).
 
 ```bash
 AID=asst_...   # from POST /v1/assistants above
 H=(-H "Authorization: Bearer $KEY" -H "Content-Type: application/json")
-TID=$(curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads \
+TID=$(curl -s "${H[@]}" -X POST http://localhost:8947/v1/threads \
   -d '{"messages":[{"role":"user","content":"What is the status of order A-1001?"}]}' | jq -r .id)
-RID=$(curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads/$TID/runs \
+RID=$(curl -s "${H[@]}" -X POST http://localhost:8947/v1/threads/$TID/runs \
   -d "{\"assistant_id\":\"$AID\"}" | jq -r .id)
 # poll until requires_action
-curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq '.status, .required_action'
+curl -s "${H[@]}" http://localhost:8947/v1/threads/$TID/runs/$RID | jq '.status, .required_action'
 # -> "requires_action", {"type":"submit_tool_outputs","submit_tool_outputs":{"tool_calls":[{"id":"call_...",
 #    "type":"function","function":{"name":"get_order_status","arguments":"{\"order_id\":\"A-1001\"}"}}]}}
-CALL=$(curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq -r '.required_action.submit_tool_outputs.tool_calls[0].id')
-curl -s "${H[@]}" -X POST http://localhost:8080/v1/threads/$TID/runs/$RID/submit_tool_outputs \
+CALL=$(curl -s "${H[@]}" http://localhost:8947/v1/threads/$TID/runs/$RID | jq -r '.required_action.submit_tool_outputs.tool_calls[0].id')
+curl -s "${H[@]}" -X POST http://localhost:8947/v1/threads/$TID/runs/$RID/submit_tool_outputs \
   -d "{\"tool_outputs\":[{\"tool_call_id\":\"$CALL\",\"output\":\"shipped\"}]}" | jq .status
 # poll until completed, then read the answer
-curl -s "${H[@]}" http://localhost:8080/v1/threads/$TID/runs/$RID | jq '.status, .usage'
-curl -s "${H[@]}" "http://localhost:8080/v1/threads/$TID/messages?limit=1" | jq -r '.data[0].content[0].text.value'
+curl -s "${H[@]}" http://localhost:8947/v1/threads/$TID/runs/$RID | jq '.status, .usage'
+curl -s "${H[@]}" "http://localhost:8947/v1/threads/$TID/messages?limit=1" | jq -r '.data[0].content[0].text.value'
 # cancel instead: POST /v1/threads/$TID/runs/$RID/cancel
 ```

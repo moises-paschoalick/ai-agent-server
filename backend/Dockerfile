@@ -12,14 +12,22 @@ RUN ./gradlew --no-daemon bootJar -x test \
     && find build/libs -name '*.jar' ! -name '*-plain.jar' -exec cp {} /workspace/app.jar \;
 
 # --- runtime: JRE only, non-root, data in a volume -------------------------------------
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
+# curl is for the healthcheck: the Java 25 image does not bring it
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 # A new volume takes the owner of the folder it is mounted on: data and the playground key's folder belong to app
 RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
     && mkdir -p /app/data /app/playground-key && chown -R app:app /app
 WORKDIR /app
 COPY --from=build --chown=app:app /workspace/app.jar app.jar
 USER app
-ENV AGENT_DATA_DIR=/app/data
+# In production the backend accepts only AGENT_API_KEYS; the compose turns the playground key back on.
+# Inside the container the port stays 8080 (backend:8080 for other containers); platforms override it with PORT
+ENV AGENT_DATA_DIR=/app/data \
+    AGENT_PLAYGROUND_KEY_GENERATE=false \
+    PORT=8080
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
     CMD curl -fs "http://localhost:${PORT:-8080}/health" || exit 1

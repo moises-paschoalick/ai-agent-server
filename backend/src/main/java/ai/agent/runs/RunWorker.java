@@ -1,5 +1,6 @@
 package ai.agent.runs;
 
+import ai.agent.llm.CancelSignal;
 import ai.agent.assistants.AssistantToolPolicy;
 import ai.agent.audit.AuditContext;
 import ai.agent.engine.AgentRunner;
@@ -18,7 +19,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Executes one step of a run on a virtual thread: takes the lock to move queued -> in_progress,
@@ -79,15 +79,16 @@ public class RunWorker {
         }
 
         long start = System.nanoTime();
-        AtomicBoolean cancel = runs.cancelFlag(runId);
+        CancelSignal cancel = runs.cancelSignal(runId);
         RunOutcome outcome;
         AssistantToolPolicy.ExecutionTools tools = toolPolicy.resolve(run.tools());
         try {
             outcome = runner.run(threadId,
                     new RunConfig(run.instructions(), run.model(), tools.clientTools(),
-                            new CallOptions(run.temperature(), run.topP(), null, false), tools.systemTools(),
+                            new CallOptions(run.temperature(), run.topP(), null, Boolean.FALSE.equals(run.parallelToolCalls())),
+                            tools.systemTools(),
                             tools.internalTools(), tools.flowTools()),
-                    new RunContext(run.id(), run.assistantId(), cancel::get,
+                    new RunContext(run.id(), run.assistantId(), cancel,
                             conversations.toolRoundsSinceLastUserMessage(threadId)));
         } catch (ApiException e) {
             outcome = new RunOutcome.FailedOutcome(e.getCode(), e.getMessage(), null);
@@ -99,7 +100,7 @@ public class RunWorker {
         long latencyMs = (System.nanoTime() - start) / 1_000_000;
 
         try {
-            locks.withLock(threadId, () -> apply(runId, threadId, result, cancel.get(), latencyMs));
+            locks.withLock(threadId, () -> apply(runId, threadId, result, cancel.isCancelled(), latencyMs));
         } catch (RuntimeException e) {
             log.error("Run {} could not store its outcome", runId, e);
             locks.withLock(threadId, () -> runs.find(runId)
@@ -114,28 +115,15 @@ public class RunWorker {
         if (current.status() != RunStatus.IN_PROGRESS && current.status() != RunStatus.CANCELLING) {
             return;
         }
-        Run run = current.withUsage(current.usage().plus(outcome.usage()));
         long now = now();
-
-        Run next;
-        if (cancelRequested || current.status() == RunStatus.CANCELLING || outcome instanceof RunOutcome.CancelledOutcome) {
+        boolean cancelled = cancelRequested || current.status() == RunStatus.CANCELLING || outcome instanceof RunOutcome.CancelledOutcome;
+        if (cancelled) {
             conversations.closePendingToolCalls(threadId, CANCELLED_RESULT);
-            next = run.withStatus(RunStatus.CANCELLED).withCancelledAt(now).withRequiredToolCalls(List.of());
-        } else {
-            next = switch (outcome) {
-                case RunOutcome.MessageOutcome m -> run.withStatus(RunStatus.COMPLETED).withCompletedAt(now);
-                case RunOutcome.ToolCallsOutcome t -> run.withStatus(RunStatus.REQUIRES_ACTION)
-                        .withRequiredToolCalls(conversations.pendingToolCalls(threadId))
-                        .withExpiresAt(now + expiresAfter.toSeconds());
-                case RunOutcome.IncompleteOutcome i -> run.withStatus(RunStatus.INCOMPLETE)
-                        .withIncompleteReason(i.reason()).withCompletedAt(now);
-                case RunOutcome.FailedOutcome f -> run.withStatus(RunStatus.FAILED).withFailedAt(now)
-                        .withLastError(new Run.LastError(f.code(), f.message()));
-                case RunOutcome.CancelledOutcome c -> run.withStatus(RunStatus.CANCELLED).withCancelledAt(now);
-            };
         }
+        Run next = RunOutcomes.next(current, outcome, cancelled, now, now + expiresAfter.toSeconds(),
+                outcome instanceof RunOutcome.ToolCallsOutcome ? conversations.pendingToolCalls(threadId) : List.of());
         runs.save(next);
-        log.info("Run {} on {} with {}: {} in {} ms, {} tokens", runId, threadId, run.model(), next.status().json(),
+        log.info("Run {} on {} with {}: {} in {} ms, {} tokens", runId, threadId, next.model(), next.status().json(),
                 latencyMs, next.usage().totalTokens());
     }
 

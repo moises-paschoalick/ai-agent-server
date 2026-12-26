@@ -52,3 +52,11 @@ docs/collection/endpoints.txt
 
 # Personal notes
 docs/notes.md
+
+### Python examples ###
+examples/python/.venv/
+examples/python/packages/
+__pycache__/
+
+### Site (built by site/build.py) ###
+site/docs/openapi.js

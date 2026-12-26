@@ -1,5 +1,9 @@
 package ai.agent.runs;
 
+import ai.agent.audit.ApiCallScope;
+import ai.agent.audit.AuditContext;
+import ai.agent.memory.StoredMessage;
+
 import ai.agent.assistants.Assistant;
 import ai.agent.assistants.AssistantService;
 import ai.agent.assistants.AssistantTool;
@@ -41,12 +45,13 @@ public class RunService {
     private final ModelRouter router;
     private final Clock clock;
     private final Duration expiresAfter;
+    private final PlaygroundRuns playgroundRuns;
 
     public record ToolOutput(String toolCallId, String output) {}
 
     public RunService(RunStore runs, ThreadLocks locks, RunGuard guard, RunWorker worker, ConversationStore conversations,
                       AssistantService assistants, ModelRouter router, Clock clock,
-                      @Value("${agent.runs.expires-after:600s}") Duration expiresAfter) {
+                      @Value("${agent.runs.expires-after:600s}") Duration expiresAfter, PlaygroundRuns playgroundRuns) {
         this.runs = runs;
         this.locks = locks;
         this.guard = guard;
@@ -56,6 +61,7 @@ public class RunService {
         this.router = router;
         this.clock = clock;
         this.expiresAfter = expiresAfter;
+        this.playgroundRuns = playgroundRuns;
     }
 
     /** Validates the request and returns the run it would create (not saved). Thread must exist. */
@@ -87,23 +93,55 @@ public class RunService {
         range("top_p", topP, 1);
 
         long now = now();
+        String caller = AuditContext.caller();
         return new Run(Ids.newId("run_"), threadId, assistant.id(), now, RunStatus.QUEUED, List.of(), null,
                 now + expiresAfter.toSeconds(), null, null, null, null, null, model, instructions, tools,
                 request.metadata(), null, temperature, topP,
                 request.toolChoice() != null && !request.toolChoice().isNull() ? request.toolChoice() : StringNode.valueOf("auto"),
-                request.parallelToolCalls() != null ? request.parallelToolCalls() : Boolean.TRUE);
+                // The run's value, else the assistant's (on by default)
+                request.parallelToolCalls() != null ? request.parallelToolCalls() : Boolean.valueOf(assistant.parallel()),
+                // Every /v1 run is an api run, whatever the key: the playground itself only uses POST /chat
+                Run.ORIGIN_API, Run.ENTRY_V1, caller, null);
     }
 
+    /** A /v1 run: origin api, with the hash of the caller's key. */
     public Run create(String threadId, RunRequest request) {
+        return create(threadId, request, false);
+    }
+
+    /** The run of a channel message: origin channel, no caller (no key sent it). */
+    public Run createForChannel(String threadId, RunRequest request) {
+        return create(threadId, request, true);
+    }
+
+    private Run create(String threadId, RunRequest request, boolean channel) {
         conversations.thread(threadId);
-        Run run = prepare(threadId, request);
-        locks.withLock(threadId, () -> {
+        Run prepared = prepare(threadId, request);
+        Run run = locks.withLock(threadId, () -> {
             guard.noActiveRunForNewRun(threadId);
+            playgroundRuns.closePaused(threadId);
             request.additionalMessages().forEach(m -> conversations.append(threadId, m));
-            runs.save(run);
+            Run next = prepared.withUserMessageId(lastUserMessage(threadId));
+            if (channel) {
+                next = next.withOrigin(Run.ORIGIN_CHANNEL).withCaller(null);
+            }
+            runs.save(next);
+            return next;
         });
+        ApiCallScope.run(threadId, run.id());
         worker.schedule(run.id());
         return run;
+    }
+
+    /** The user message the run answers: the thread's last one, after the additional messages; null without any. */
+    private String lastUserMessage(String threadId) {
+        List<StoredMessage> messages = conversations.messages(threadId);
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            if (messages.get(i).role() == StoredMessage.Role.USER) {
+                return messages.get(i).id();
+            }
+        }
+        return null;
     }
 
     public Run get(String threadId, String runId) {
@@ -147,7 +185,11 @@ public class RunService {
     }
 
     public Run cancel(String threadId, String runId) {
-        get(threadId, runId);
+        Run found = get(threadId, runId);
+        if (PlaygroundRuns.isPlayground(found)) {
+            // Without the lock, which the chat holds while it answers
+            return playgroundRuns.stop(found).orElseThrow(() -> notCancellable(get(threadId, runId)));
+        }
         return locks.withLock(threadId, () -> {
             Run run = get(threadId, runId);
             Run next = switch (run.status()) {
@@ -156,15 +198,21 @@ public class RunService {
                     yield run.withStatus(RunStatus.CANCELLED).withCancelledAt(now()).withRequiredToolCalls(List.of());
                 }
                 case IN_PROGRESS -> {
-                    runs.cancelFlag(runId).set(true);
                     yield run.withStatus(RunStatus.CANCELLING);
                 }
                 case CANCELLING -> run;
-                default -> throw new ValidationException("Cannot cancel run with status '" + run.status().json() + "'.");
+                default -> throw notCancellable(run);
             };
             runs.save(next);
+            if (next.status() == RunStatus.CANCELLING) {
+                runs.cancelSignal(runId).cancel();
+            }
             return next;
         });
+    }
+
+    private static ValidationException notCancellable(Run run) {
+        return new ValidationException("Cannot cancel run with status '" + run.status().json() + "'.");
     }
 
     /** Moves runs waiting in requires_action past their expires_at to expired. */

@@ -10,6 +10,10 @@ public record CallOptions(Double temperature, Double topP, Integer maxTokens, bo
         return new CallOptions(null, null, null, false);
     }
 
+    public CallOptions withMaxTokens(Integer value) {
+        return new CallOptions(temperature, topP, value, oneToolAtATime);
+    }
+
     public CallOptions withTemperature(Double value) {
         return new CallOptions(value, topP, maxTokens, oneToolAtATime);
     }

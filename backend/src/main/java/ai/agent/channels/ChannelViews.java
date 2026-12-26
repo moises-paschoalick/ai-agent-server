@@ -16,7 +16,8 @@ final class ChannelViews {
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record ChannelView(String id, String object, String type, long createdAt, String name, BotView bot, boolean botTokenSet, String botTokenHint,
-                       String assistantId, String requiredGroupId, String refusalText, String failureText, boolean typing,
+                       String assistantId, String requiredGroupId, String refusalText, String failureText,
+                       boolean sendFailureText, boolean typing,
                        String transcriptionModel, String imageModel, String audioReply, String speechModel, String speechVoice,
                        boolean readPdf, boolean keepFiles,
                        String welcomeText, List<String> starterPrompts, boolean quickReplies,
@@ -27,7 +28,7 @@ final class ChannelViews {
         static ChannelView of(Channel c, String tokenHint, ChannelConnections.State state) {
             return new ChannelView(c.id(), "channel", c.type().json(), c.createdAt(), c.name(),
                     c.isWeb() ? null : new BotView(c.botId(), c.botUsername()), !c.isWeb(), tokenHint,
-                    c.assistantId(), c.requiredGroupId(), c.refusalText(), c.failureText(), c.typing(),
+                    c.assistantId(), c.requiredGroupId(), c.refusalText(), c.failureText(), c.sendFailureText(), c.typing(),
                     c.media().transcriptionModel(), c.media().imageModel(), c.media().audioReply().json(), c.media().speechModel(),
                     c.media().speechVoice(), c.media().readPdf(), c.media().keepFiles(),
                     c.web().welcomeText(), c.web().starterPrompts(), c.web().quickReplies(),

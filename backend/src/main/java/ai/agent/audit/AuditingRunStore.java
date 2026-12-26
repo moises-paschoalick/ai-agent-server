@@ -1,12 +1,12 @@
 package ai.agent.audit;
 
+import ai.agent.llm.CancelSignal;
 import ai.agent.runs.Run;
 import ai.agent.runs.RunStatus;
 import ai.agent.runs.RunStore;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Records run_status whenever a saved run is new or has a different status. */
 public class AuditingRunStore implements RunStore {
@@ -53,7 +53,12 @@ public class AuditingRunStore implements RunStore {
     }
 
     @Override
-    public AtomicBoolean cancelFlag(String runId) {
-        return delegate.cancelFlag(runId);
+    public List<Run> byOrigin(OriginQuery query) {
+        return delegate.byOrigin(query);
+    }
+
+    @Override
+    public CancelSignal cancelSignal(String runId) {
+        return delegate.cancelSignal(runId);
     }
 }

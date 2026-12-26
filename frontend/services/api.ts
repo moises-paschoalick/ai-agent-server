@@ -1,12 +1,30 @@
 // Every call goes to /api on this origin; the proxy (Vite in dev, nginx in the container)
-// forwards it to the backend and adds the API key, which never reaches the browser.
+// forwards it to the backend and adds the playground key. The browser only sees that key when
+// the settings show it to be copied (getPlaygroundKey).
 import { readSse } from './sse';
 import type {
-  AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, FlowConnection, FlowConnectionTest,
+  AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, ApiRunPage, ApiCallList, ApiRunTimeline, FlowConnection, FlowConnectionTest,
+  DbFilter, DbQueryResult, DbRows, DbStructure, DbTable, RunStep,
   FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
 } from '../types';
 
+/** env: set by an environment variable (read only here); stored: saved from the settings; none: no key. */
+export interface ProviderKey {
+  id: string;
+  source: 'env' | 'stored' | 'none';
+  masked_key: string | null;
+}
+
+/** GET /version: "dev" outside a Gradle build, built_at null when the build did not record it. */
+export interface BackendVersion {
+  version: string;
+  built_at: string | null;
+}
+
 const BASE_URL = '/api';
+
+const dbTablePath = (connectionId: string, schema: string) =>
+  `/flow-connections/${encodeURIComponent(connectionId)}/schemas/${encodeURIComponent(schema)}/tables`;
 
 /** Error answered by the backend, with its `error.message` when the body has one. */
 export class ApiError extends Error {
@@ -42,10 +60,15 @@ export function statusMessage(status: number): string {
     return `The backend did not answer (HTTP ${status}). Check that it is running and that the playground can reach it.`;
   }
   if (status === 401 || status === 403) {
-    return `The backend refused the playground's API key (HTTP ${status}). Check AGENT_API_KEY against AGENT_API_KEYS.`;
+    return `The backend refused the playground's API key (HTTP ${status}). Check that AGENT_PLAYGROUND_KEY is one of AGENT_API_KEYS.`;
   }
   if (status === 404) return 'Not found on the backend (HTTP 404). The backend may be an older version.';
   return `The backend answered HTTP ${status} without details.`;
+}
+
+/** nginx's answer when the login page is on and the session ended: the playground goes back to /login.html. */
+export function isLoginRequired(status: number, json: any): boolean {
+  return status === 401 && json?.error?.code === 'login_required';
 }
 
 async function readJson<T>(response: Response): Promise<T> {
@@ -57,12 +80,13 @@ async function readJson<T>(response: Response): Promise<T> {
     json = undefined;
   }
   if (!response.ok) {
+    if (isLoginRequired(response.status, json)) window.location.assign('/login.html');
     throw new ApiError(response.status, json?.error?.message ?? statusMessage(response.status));
   }
   return json as T;
 }
 
-async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+async function request<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   return readJson<T>(await send(path, init));
 }
 
@@ -118,18 +142,26 @@ export const apiService = {
   getThreadSummaries: () => request<any[]>('/threads/summaries'),
 
   getThreadHistory: (threadId: string) =>
-    request<{ role: string; content: string; images?: string[]; files?: MessageFile[] }[]>(`/threads/${encodeURIComponent(threadId)}/history`),
+    request<{ role: string; content: string; images?: string[]; files?: MessageFile[]; incomplete_reason?: string | null }[]>(`/threads/${encodeURIComponent(threadId)}/history`),
+
+  /** Stops the answer being given in the thread; the request that asked for it ends with the text so far. */
+  stopThread: (threadId: string) =>
+    request<{ run_id: string | null; stopped: boolean }>(`/threads/${encodeURIComponent(threadId)}/stop`, { method: 'POST' }),
+
+  cancelRun: (threadId: string, runId: string) =>
+    request<{ status: string }>(`/v1/threads/${encodeURIComponent(threadId)}/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' }),
 
   deleteThread: (threadId: string) =>
     request<{ message: string }>(`/threads/${encodeURIComponent(threadId)}`, { method: 'DELETE' }),
 
   /** With an assistant, this message runs with its model, prompt and tools (as a /v1 run); the thread belongs to none. */
-  sendMessage: (conversation_id: string, prompt: string, assistantId?: string | null, extra: Record<string, unknown> = {}) =>
-    request<any>('/chat', { method: 'POST', body: chatBody(conversation_id, prompt, assistantId, extra) }),
+  sendMessage: (conversation_id: string, prompt: string, assistantId?: string | null, extra: Record<string, unknown> = {}, signal?: AbortSignal) =>
+    request<any>('/chat', { method: 'POST', body: chatBody(conversation_id, prompt, assistantId, extra), signal }),
 
-  sendToolResult: (conversation_id: string, tool_name: string, tool_output: string, tool_call_id?: string) =>
+  sendToolResult: (conversation_id: string, tool_name: string, tool_output: string, tool_call_id?: string, signal?: AbortSignal) =>
     request<any>('/tools/result', {
       method: 'POST',
+      signal,
       body: { conversation_id, tool_name, tool_output, ...(tool_call_id ? { tool_call_id } : {}) },
     }),
 
@@ -146,11 +178,18 @@ export const apiService = {
 
   getTools: () => request<any[]>('/tools'),
 
-  /** Tool suggested by the model from a description ({name, description, parameters}); nothing is saved. */
-  generateTool: (description: string, model?: string | null) =>
+  /** Tool suggested from a description ({name, description, parameters}) by the model the server recommends; nothing is saved. */
+  generateTool: (description: string) =>
     request<{ name: string; description: string; parameters: any }>('/tools/generate', {
       method: 'POST',
-      body: { description, ...(model ? { model } : {}) },
+      body: { description },
+    }),
+
+  /** Instructions and tools proposed for a new assistant by the model the server recommends; nothing is saved. */
+  generateAssistant: (name: string, description: string) =>
+    request<AssistantProposal>('/assistants/generate', {
+      method: 'POST',
+      body: { name, description },
     }),
 
   registerTool: (toolDef: any) => request<any>('/tools', { method: 'POST', body: toolDef }),
@@ -239,6 +278,57 @@ export const apiService = {
     }),
 
   /** Newest first. */
+  /** `assistantId`: one assistant, 'none' for messages without one, undefined for all. */
+  listPlaygroundMessages: (assistantId?: string, before?: string) => {
+    const query = new URLSearchParams({ limit: '50' });
+    if (assistantId) query.set('assistant_id', assistantId);
+    if (before) query.set('before', before);
+    return request<PlaygroundMessagePage>(`/playground/messages?${query}`);
+  },
+
+  /** Up to 20 messages older than `messageId`, newest first (the user messages a run answered along with it). */
+  listMessagesBefore: (threadId: string, messageId: string) =>
+    request<{ data: { id: string; role: string; content: { type: string; text?: { value: string } }[] }[] }>(
+      `/v1/threads/${encodeURIComponent(threadId)}/messages?order=desc&limit=20&after=${encodeURIComponent(messageId)}`,
+    ),
+
+  /** The runs of programs (POST /chat with a client's key, and /v1), newest first; `caller`: the hash of one key. */
+  listApiRuns: (assistantId?: string, caller?: string, before?: string) => {
+    const query = new URLSearchParams({ limit: '50' });
+    if (assistantId) query.set('assistant_id', assistantId);
+    if (caller) query.set('caller', caller);
+    if (before) query.set('before', before);
+    return request<ApiRunPage>(`/api-runs?${query}`);
+  },
+
+  /** What the program did around an API run, oldest first. */
+  listApiRunCalls: (runId: string) => request<ApiCallList>(`/api-runs/${encodeURIComponent(runId)}/calls`),
+
+  /** The calls of the program around an API run and what the server did in it, on one axis. */
+  getApiRunTimeline: (runId: string) => request<ApiRunTimeline>(`/api-runs/${encodeURIComponent(runId)}/timeline`),
+
+  /** The key the proxy adds, to call the API from curl, scripts and the API docs. */
+  getPlaygroundKey: () => request<{ key: string }>('/playground/api-key'),
+
+  /** Whether the login page is on (FRONTEND_USER and FRONTEND_PASSWORD), and who is signed in. */
+  getSession: () => request<{ login_required: boolean; user?: string }>('/playground/session'),
+
+  /** Ends the session of the login page in this browser. */
+  logout: () => request<{ signed_out: boolean }>('/playground/logout', { method: 'POST' }),
+
+  /** The backend's version and build time (ISO 8601, UTC, or null). */
+  getVersion: () => request<BackendVersion>('/version'),
+
+  /** API keys of the LLM providers: where each comes from, shown only by its ends. */
+  listProviderKeys: () => request<{ data: ProviderKey[] }>('/providers').then((r) => r.data),
+
+  /** Saves the key encrypted on the server; it takes effect without a restart. */
+  saveProviderKey: (id: string, apiKey: string) =>
+    request<ProviderKey>(`/providers/${encodeURIComponent(id)}/key`, { method: 'PUT', body: { api_key: apiKey } }),
+
+  removeProviderKey: (id: string) =>
+    request<ProviderKey>(`/providers/${encodeURIComponent(id)}/key`, { method: 'DELETE' }),
+
   listChannelMessages: (id: string, after?: string) =>
     request<ChannelMessagePage>(
       `/channels/${encodeURIComponent(id)}/messages?limit=50${after ? `&after=${encodeURIComponent(after)}` : ''}`,
@@ -281,6 +371,10 @@ export const apiService = {
   listFlowExecutions: async (id: string, onlyErrors = false) =>
     (await request<{ data: FlowExecution[] }>(`/flows/${encodeURIComponent(id)}/executions?limit=50${onlyErrors ? '&status=error' : ''}`)).data ?? [],
 
+  /** What a run did, oldest first: the model calls and the tools, with arguments and results. */
+  listRunSteps: async (threadId: string, runId: string) =>
+    (await request<{ data: RunStep[] }>(`/v1/threads/${encodeURIComponent(threadId)}/runs/${encodeURIComponent(runId)}/steps?order=asc&limit=100`)).data ?? [],
+
   getFlowExecution: (id: string, executionId: string) =>
     request<FlowExecution>(`/flows/${encodeURIComponent(id)}/executions/${encodeURIComponent(executionId)}`),
 
@@ -297,4 +391,27 @@ export const apiService = {
   /** HTTP: GET of `path` on the base URL; Postgres: SELECT 1. */
   testFlowConnection: (id: string, path?: string) =>
     request<FlowConnectionTest>(`/flow-connections/${encodeURIComponent(id)}/test`, { method: 'POST', body: path ? { path } : {} }),
+
+  // Table viewer: read-only, on a postgres connection
+  listDbSchemas: async (connectionId: string) =>
+    (await request<{ data: { name: string }[] }>(`/flow-connections/${encodeURIComponent(connectionId)}/schemas`)).data.map((s) => s.name),
+
+  listDbTables: async (connectionId: string, schema: string) =>
+    (await request<{ data: DbTable[] }>(`${dbTablePath(connectionId, schema)}`)).data,
+
+  getDbTable: (connectionId: string, schema: string, table: string) =>
+    request<DbStructure>(`${dbTablePath(connectionId, schema)}/${encodeURIComponent(table)}`),
+
+  listDbRows: (connectionId: string, schema: string, table: string,
+               page: { limit: number; offset: number; order_by?: string; direction?: 'asc' | 'desc'; filters: DbFilter[] }) =>
+    request<DbRows>(`${dbTablePath(connectionId, schema)}/${encodeURIComponent(table)}/rows`, { method: 'POST', body: page }),
+
+  countDbRows: async (connectionId: string, schema: string, table: string, filters: DbFilter[]) =>
+    (await request<{ count: number }>(`${dbTablePath(connectionId, schema)}/${encodeURIComponent(table)}/count`,
+      { method: 'POST', body: { filters } })).count,
+
+  /** `params`: values of the :name parameters, sent as parameters like the Postgres node does (Run in its panel). */
+  runDbQuery: (connectionId: string, sql: string, params?: Record<string, string>) =>
+    request<DbQueryResult>(`/flow-connections/${encodeURIComponent(connectionId)}/query`,
+      { method: 'POST', body: params && Object.keys(params).length ? { sql, params } : { sql } }),
 };

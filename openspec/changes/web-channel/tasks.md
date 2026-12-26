@@ -3,7 +3,7 @@
 ## 1. Modelo e armazenamento
 
 - [x] 1.1 `ChannelType` e `WebSettings`; `Channel` com `type` e `web` (nulos viram `TELEGRAM` e `WebSettings.EMPTY`) (design D1)
-- [x] 1.2 Migração `V7__web_channels.sql` (`bot_id` nulo) e `PostgresChannelStore` gravando `null` em canais Web (design D1)
+- [x] 1.2 Migração `V8__web_channels.sql` (era V7 antes da atualização com a main) (`bot_id` nulo) e `PostgresChannelStore` gravando `null` em canais Web (design D1)
 - [ ] 1.3 Testes: `ChannelStoreContract` com dois canais Web e leitura de canal antigo sem `type` (escrito em `webChannelsHaveNoBotAndDoNotConflict`; falta rodar)
 
 ## 2. Serviço e processador

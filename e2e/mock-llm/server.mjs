@@ -4,6 +4,7 @@
 //   user asks about the weather in a city      -> tool call get_weather {"city","unit"}
 //   last message is a tool result              -> text that quotes the result
 //   anything else                              -> "Hello from the mock."
+// With "stream": true the same answer goes as server-sent events, as the OpenAI API does.
 // Any API key is accepted. No dependencies: node mock-llm/server.mjs
 import http from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -88,6 +89,33 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+// Text in two pieces; a tool call as its name first, then its arguments
+function deltas(message) {
+  if (message.tool_calls) {
+    return message.tool_calls.flatMap((call, index) => [
+      { tool_calls: [{ index, id: call.id, type: call.type, function: { name: call.function.name, arguments: '' } }] },
+      { tool_calls: [{ index, function: { arguments: call.function.arguments } }] },
+    ]);
+  }
+  const middle = Math.ceil(message.content.length / 2);
+  return [{ content: message.content.slice(0, middle) }, { content: message.content.slice(middle) }];
+}
+
+function sendStream(res, request, body) {
+  const { message, finish_reason } = body.choices[0];
+  const event = (fields) => res.write(`data: ${JSON.stringify({
+    id: body.id, object: 'chat.completion.chunk', created: body.created, model: body.model, ...fields,
+  })}\n\n`);
+  const choice = (delta, reason = null) => event({ choices: [{ index: 0, delta, finish_reason: reason }] });
+
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  choice({ role: 'assistant' });
+  deltas(message).forEach((delta) => choice(delta));
+  choice({}, finish_reason);
+  if (request.stream_options?.include_usage) event({ choices: [], usage: body.usage });
+  res.end('data: [DONE]\n\n');
+}
+
 http.createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { status: 'UP' });
   if (req.method !== 'POST' || !req.url.endsWith('/chat/completions')) {
@@ -97,10 +125,12 @@ http.createServer((req, res) => {
   req.on('data', (chunk) => { raw += chunk; });
   req.on('end', () => {
     try {
-      const body = completion(JSON.parse(raw || '{}'));
+      const request = JSON.parse(raw || '{}');
+      const body = completion(request);
       const message = body.choices[0].message;
       console.log(`chat.completions -> ${message.tool_calls ? 'tool_calls ' + message.tool_calls.map((c) => c.function.name).join(',') : 'text'}`);
-      send(res, 200, body);
+      if (request.stream) sendStream(res, request, body);
+      else send(res, 200, body);
     } catch (error) {
       send(res, 400, { error: { message: String(error.message), type: 'invalid_request_error' } });
     }

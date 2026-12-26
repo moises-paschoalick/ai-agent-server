@@ -1,5 +1,5 @@
-# Rendered by entrypoint.sh (envsubst): PORT, BACKEND_PORT, AGENT_API_KEY, AUTH_REALM.
-# Runs as a non-root user: pid, temp files and htpasswd live in /tmp/nginx.
+# Rendered by entrypoint.sh (envsubst): PORT, BACKEND_PORT, AGENT_PLAYGROUND_KEY.
+# Runs as a non-root user: pid, temp files and login.conf live in /tmp/nginx.
 worker_processes auto;
 pid /tmp/nginx/nginx.pid;
 error_log stderr warn;
@@ -33,9 +33,11 @@ http {
         # A /chat message with 4 images of 5 MB is about 27 MB in base64
         client_max_body_size 30m;
 
-        # Basic auth on the playground; off when FRONTEND_USER/FRONTEND_PASSWORD are not set
-        auth_basic "${AUTH_REALM}";
-        auth_basic_user_file /tmp/nginx/htpasswd;
+        # Login page of the playground when FRONTEND_USER and FRONTEND_PASSWORD are set (written by entrypoint.sh):
+        # each page and /api call first asks the backend whether the session cookie is valid
+        include /tmp/nginx/login.conf;
+        # Redirects keep the browser's host and port (behind Docker or a platform, nginx's own port differs)
+        absolute_redirect off;
 
         # Streamed answers (text/event-stream) reach the client piece by piece: no buffering,
         # HTTP/1.1 to the backend, and a read timeout above the model's
@@ -46,29 +48,29 @@ http {
 
         # Container healthcheck of nginx alone; /health below checks the backend
         location = /healthz {
-            auth_basic off;
+            auth_request off;
             default_type text/plain;
             return 200 "ok";
         }
 
         location = /health {
-            auth_basic off;
+            auth_request off;
             proxy_pass http://backend;
             proxy_set_header Connection "";
         }
 
         # OpenAI-compatible API: clients send their own key (one of AGENT_API_KEYS)
         location /v1/ {
-            auth_basic off;
+            auth_request off;
             proxy_pass http://backend;
             proxy_set_header Connection "";
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         }
 
-        # Web chat of the web channels: open to any site, without basic auth and without the playground key
+        # Web chat of the web channels: open to any site, without the login and without the playground key
         # (the visitors have their own token). Also serves the widget, /public/web-chat.js
         location /public/ {
-            auth_basic off;
+            auth_request off;
             client_max_body_size 64k;
             proxy_pass http://backend;
             proxy_set_header Connection "";
@@ -77,26 +79,73 @@ http {
             proxy_set_header X-Forwarded-Host $http_host;
         }
 
-        # Playground: the browser only calls /api; the key is added here and never reaches it
+        # The login page and the call that signs in stay open
+        location = /login.html {
+            auth_request off;
+        }
+
+        location = /api/playground/login {
+            auth_request off;
+            proxy_pass http://backend/playground/login;
+            proxy_set_header Authorization "Bearer ${AGENT_PLAYGROUND_KEY}";
+            # The browser's Origin is this proxy's own address; the backend's CORS list is for other sites
+            proxy_set_header Origin "";
+            proxy_set_header X-Login-Required "1";
+            proxy_set_header Connection "";
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+
+        # Asked by auth_request: 200 with a valid session, 401 without
+        location = /_session {
+            internal;
+            proxy_pass http://backend/playground/session;
+            proxy_pass_request_body off;
+            proxy_set_header Content-Length "";
+            proxy_set_header Authorization "Bearer ${AGENT_PLAYGROUND_KEY}";
+            proxy_set_header Origin "";
+            proxy_set_header X-Login-Required "1";
+            proxy_set_header Connection "";
+        }
+
+        location @login {
+            return 302 /login.html;
+        }
+
+        location @login_api {
+            default_type application/json;
+            return 401 '{"error":{"message":"Sign in to the playground.","code":"login_required"}}';
+        }
+
+        # Playground: the browser only calls /api; the key is added here
         location /api/ {
+            # Without a session, /api answers 401 in JSON instead of the redirect of the pages
+            error_page 401 = @login_api;
             proxy_pass http://backend/;
-            proxy_set_header Authorization "Bearer ${AGENT_API_KEY}";
+            proxy_set_header Authorization "Bearer ${AGENT_PLAYGROUND_KEY}";
+            # The browser's Origin is this proxy's own address; the backend's CORS list is for other sites
+            proxy_set_header Origin "";
             proxy_set_header Connection "";
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         }
 
         # Requests with a bearer key go to the backend as they are (/chat, /tools, /audit...),
-        # so clients use the same URLs as on a standalone backend; the rest is the playground
+        # so clients use the same URLs as on a standalone backend; the rest is the playground.
+        # CORS preflights carry no key: they go to the backend too, which answers per AGENT_CORS_ALLOWED_ORIGINS
         location / {
+            # error_page here replaces the server's, so the login's redirect is repeated
+            error_page 401 = @login;
             error_page 418 = @backend;
             if ($http_authorization ~* "^Bearer ") {
+                return 418;
+            }
+            if ($http_access_control_request_method) {
                 return 418;
             }
             try_files $uri /index.html;
         }
 
         location @backend {
-            auth_basic off;
+            auth_request off;
             proxy_pass http://backend;
             proxy_set_header Connection "";
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

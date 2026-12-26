@@ -18,7 +18,7 @@ import type { Channel, ChannelMessage } from '../types';
 
 const channel: Channel = {
   id: 'chn_1', type: 'telegram', name: 'Atendimento', bot: { id: 1, username: 'teste_bot' }, bot_token_hint: '123456…WXYZ', assistant_id: 'asst_1', required_group_id: null,
-  refusal_text: 'recusa', failure_text: 'falha', typing: true, transcription_model: null, image_model: null, read_pdf: false, keep_files: false, audio_reply: 'never',
+  refusal_text: 'recusa', failure_text: 'falha', send_failure_text: true, typing: true, transcription_model: null, image_model: null, read_pdf: false, keep_files: false, audio_reply: 'never',
   speech_model: null, speech_voice: null, welcome_text: null, starter_prompts: [], quick_replies: false,
   allowed_origins: [], block_bots: false, messages_per_minute_per_ip: null, messages_per_hour_per_visitor: null, messages_per_day: null, active: true, connection: { status: 'connected', error: null },
 };
@@ -43,6 +43,15 @@ describe('flow', () => {
     expect(toFlow({ ...channel, typing: false }, 'Bot', null).nodes[0].data.lines).toContain('Does not show "typing…"');
     expect(flow.nodes[1].data.lines).toContain('Bot');
     expect(toFlow(channel, null, null).nodes[1].data.lines[0]).toContain('asst_1');
+  });
+
+  it('says when the contact gets no failure text, and keeps the text in the form', () => {
+    const off = { ...channel, send_failure_text: false };
+    expect(toFlow(channel, 'Bot', null).nodes[2].data.lines).toContain('Without one: "falha"');
+    expect(toFlow(off, 'Bot', null).nodes[2].data.lines).toContain('Without one: sends nothing');
+    expect(channelBody(toChannelForm(off, null))).toMatchObject({ send_failure_text: false, failure_text: 'falha' });
+    expect(toChannelForm(null, null).sendFailureText).toBe(true);
+    expect(toneOf('notice_skipped')).toBe('error');
   });
 
   it('shows how far the message went', () => {
@@ -116,7 +125,7 @@ describe('flow', () => {
     const form = toChannelForm(channel, null);
     expect(form.token).toBe('');
     expect(channelBody(form)).toEqual({
-      name: 'Atendimento', assistant_id: 'asst_1', required_group_id: null, refusal_text: 'recusa', failure_text: 'falha', typing: true,
+      name: 'Atendimento', assistant_id: 'asst_1', required_group_id: null, refusal_text: 'recusa', failure_text: 'falha', send_failure_text: true, typing: true,
       transcription_model: null, image_model: null, read_pdf: false, keep_files: false, audio_reply: 'never',
     });
     expect(channelBody({ ...form, token: ' 1:a ', groupId: ' -100 ' })).toMatchObject({ bot_token: '1:a', required_group_id: '-100' });
@@ -167,5 +176,12 @@ describe('audio model suggestions', () => {
   it('web chat links', () => {
     expect(webChatUrl({ id: 'chn_1' }, 'https://x.app')).toBe('https://x.app/public/channels/chn_1/chat');
     expect(embedSnippet({ id: 'chn_1' }, 'https://x.app')).toBe('<script src="https://x.app/public/web-chat.js" data-channel="chn_1" async></script>');
+  });
+
+  it('gives only the Run node the names of the flows, and leaves room for its wider box', () => {
+    const flows = [{ name: 'buscar_pedido', published: true }, { name: 'status_entrega', published: false }];
+    const { nodes } = toFlow(channel, 'Bot', null, 1, flows);
+    expect(nodes.map((n) => n.data.flows)).toEqual([undefined, flows, undefined]);
+    expect(nodes[2].position.x - nodes[1].position.x).toBeGreaterThan(nodes[1].position.x - nodes[0].position.x);
   });
 });

@@ -185,11 +185,15 @@ O sistema SHALL expor `GET /model` → `{"model":"<valor>"}` e aceitar `PUT /mod
 - **THEN** a resposta é 400 e `GET /model` continua com o valor anterior
 
 ### Requirement: Chat bloqueado por run ativa
-Enquanto a thread tiver uma run ativa do /v1, `POST /chat` e `POST /tools/result` nessa thread SHALL responder 400 com `code` `invalid_request` e a mensagem `Can't add messages to <thread_id> while a run <run_id> is active.`, sem gravar nada nem chamar o modelo.
+Enquanto a thread tiver uma run ativa do /v1, `POST /chat` e `POST /tools/result` nessa thread SHALL responder 400 com `code` `invalid_request` e a mensagem `Can't add messages to <thread_id> while a run <run_id> is active.`, sem gravar nada nem chamar o modelo. As runs do playground (`metadata.source` `playground`) não contam para essa regra nem para a de uma run ativa por thread do /v1.
 
 #### Scenario: Chat durante uma run
-- **WHEN** a thread tem uma run em `requires_action` e o cliente envia `POST /chat` nela
+- **WHEN** a thread tem uma run do /v1 em `requires_action` e o cliente envia `POST /chat` nela
 - **THEN** a resposta é 400 e o modelo não é chamado
+
+#### Scenario: Chat depois de uma run do playground pausada
+- **WHEN** a thread tem uma run do playground em `requires_action` e o cliente envia `POST /chat` nela
+- **THEN** a mensagem é aceita, a run pausada vai para `cancelled`, as tool calls pendentes recebem o resultado de não executada e uma run nova do playground começa
 
 ### Requirement: Lista de modelos
 O sistema SHALL expor `GET /models` → lista de strings, sem duplicatas, nesta ordem:
@@ -297,14 +301,18 @@ Com `stream: true`:
 - **THEN** o stream tem um `delta`, depois um `error` com `code` `timeout`, e termina
 
 ### Requirement: Gravação e desconexão no streaming
-Com `stream: true`, só a mensagem completa do assistente SHALL ser gravada, como na resposta sem streaming. Se o cliente desconecta antes do fim:
+Com `stream: true`, a mensagem completa do assistente SHALL ser gravada, como na resposta sem streaming. Se o cliente desconecta antes do fim:
 - a geração é cancelada;
 - a thread é liberada para a próxima mensagem;
-- nenhuma resposta parcial é gravada.
+- o texto já recebido é gravado como resposta interrompida, com `incomplete_reason` `run_cancelled`.
 
 #### Scenario: Cliente desconecta
 - **WHEN** o cliente fecha a conexão depois do primeiro `delta`
-- **THEN** a geração para, `GET /threads/{id}/history` termina na mensagem do usuário e um novo `POST /chat` na thread é aceito
+- **THEN** a geração para, `GET /threads/{id}/history` termina com o texto recebido, marcado com `incomplete_reason` `run_cancelled`, e um novo `POST /chat` na thread é aceito
+
+#### Scenario: Cliente desconecta sem texto
+- **WHEN** o cliente fecha a conexão antes de o modelo gerar texto
+- **THEN** o histórico termina na mensagem do usuário
 
 ### Requirement: Tempo até o primeiro pedaço
 O `metadata` das respostas `message` SHALL trazer `ttft_ms`, com e sem streaming:
@@ -394,3 +402,100 @@ O `metadata` das respostas `message` do chat, com e sem streaming, SHALL trazer,
 #### Scenario: Modelo sem preço
 - **WHEN** o modelo que respondeu não tem preço conhecido
 - **THEN** o `metadata` traz os tokens e `cost_usd` `null`
+
+### Requirement: Parar a resposta da thread
+`POST /threads/{id}/stop` SHALL parar a run do playground ativa na thread e responder 200 sem esperar o fim dela, com `{"run_id","stopped":true}`. Sem run do playground ativa, a resposta é 200 com `{"run_id":null,"stopped":false}` e nada muda. Thread inexistente responde 404.
+
+#### Scenario: Parar durante a geração
+- **WHEN** um `POST /chat` está gerando a resposta e o cliente envia `POST /threads/{id}/stop`
+- **THEN** a resposta é 200 com `stopped` `true`, a run termina `cancelled` e um novo `POST /chat` na thread é aceito
+
+#### Scenario: Resposta já terminada
+- **WHEN** o cliente envia o pedido logo depois de a resposta terminar
+- **THEN** a resposta é 200 com `stopped` `false` e a conversa não muda
+
+#### Scenario: Esperando o resultado de uma tool
+- **WHEN** a run do playground espera o resultado de uma tool do cliente e o cliente envia o pedido
+- **THEN** a run termina `cancelled` e a tool call recebe um resultado de cancelamento
+
+### Requirement: Resposta parada no chat
+Quando a resposta de um `POST /chat` ou `POST /tools/result` for parada, ele SHALL terminar com 200 e uma resposta `message`, com o texto recebido até ali em `content` e `incomplete_reason` `run_cancelled`. Com `stream: true`, é o evento `message` final.
+
+#### Scenario: Sem streaming
+- **WHEN** o cliente envia `POST /chat` sem `stream` e a resposta é parada depois de parte do texto
+- **THEN** o `POST /chat` responde 200 com esse texto e `incomplete_reason` `run_cancelled`
+
+#### Scenario: Com streaming
+- **WHEN** a resposta é parada depois de dois `delta`
+- **THEN** o stream termina com um `message` cujo `content` é o texto dos dois, com `incomplete_reason` `run_cancelled`
+
+### Requirement: Motivo de uma resposta incompleta
+As respostas `message` do chat e os itens de `GET /threads/{id}/history` SHALL trazer `incomplete_reason`: `run_cancelled` na resposta interrompida, `max_completion_tokens` na cortada pelo limite e `null` nas demais.
+
+#### Scenario: Resposta cortada
+- **WHEN** o modelo para no limite de tokens
+- **THEN** a resposta é 200 com o texto recebido e `incomplete_reason` `max_completion_tokens`, e o histórico traz o mesmo motivo
+
+#### Scenario: Conversa antiga
+- **WHEN** o cliente lê o histórico de uma conversa gravada antes desta mudança
+- **THEN** todas as mensagens têm `incomplete_reason` `null`
+
+### Requirement: Chamadas paralelas no chat
+`POST /chat` e `POST /tools/result` SHALL chamar o modelo com o `parallel_tool_calls` do assistant da mensagem (ou do turno que pediu a tool); sem assistant, com chamadas paralelas ligadas. Várias tools do cliente na mesma resposta continuam saindo uma por resposta, como em **Várias tools do cliente entregues uma por vez**.
+
+#### Scenario: Assistant com chamadas paralelas desligadas
+- **WHEN** o assistant tem `parallel_tool_calls` `false` e o cliente envia `POST /chat` com ele
+- **THEN** o modelo é chamado com uma tool por vez
+
+### Requirement: Run do playground
+Cada `POST /chat` aceito SHALL gravar uma run na thread com `metadata` `{"source":"playground"}`, o `assistant_id` da mensagem (ou null) e o modelo. Ela começa `in_progress` e termina nos estados de uma run do /v1: `completed`, `incomplete` (`max_tool_rounds`), `failed` com `last_error`, `cancelled` (o cliente do streaming desconectou) ou `requires_action` (tool do cliente). As respostas do `POST /chat` não mudam.
+
+#### Scenario: Falha do modelo
+- **WHEN** o modelo responde com erro a um `POST /chat`
+- **THEN** a resposta é o erro de hoje e a run fica `failed` com `last_error`
+
+### Requirement: Passos da run do playground
+O `usage` da run do playground SHALL somar as chamadas ao modelo da run, e as mensagens e os eventos de auditoria da execução SHALL levar o id da run, de modo que `GET /v1/threads/{t}/runs/{r}/steps` mostre as tools chamadas, com argumentos, resultado, tipo e duração, como numa run do /v1.
+
+#### Scenario: Mensagem com tool de fluxo
+- **WHEN** o cliente envia `POST /chat` com `assistant_id` de um assistant com o fluxo publicado `consultar_pedido` e o modelo o chama
+- **THEN** a resposta é a de hoje, a thread tem uma run `completed` com `metadata.source` `playground`, e os passos dela mostram a chamada de `consultar_pedido` com argumentos, resultado e tipo `flow`
+
+### Requirement: Continuação da run do playground
+`POST /tools/result` SHALL gravar o resultado na run do playground em `requires_action` da thread; quando a última tool call pendente recebe o resultado, a mesma run volta a `in_progress`, continua a execução e termina como em **Run do playground**, somando o uso. Enquanto faltam resultados, a run continua `requires_action`. A run do playground não expira: só uma mensagem nova, ou uma mensagem ou run do /v1 na thread, a encerram antes do resultado, como `cancelled`.
+
+#### Scenario: Tool do cliente
+- **WHEN** o modelo pede a tool do cliente `buscar_cep` num `POST /chat` e o cliente envia o resultado pelo `POST /tools/result`
+- **THEN** a run passa por `requires_action`, depois termina `completed`, e os passos mostram `buscar_cep` com tipo `client` e o resultado enviado
+
+### Requirement: Lista do playground
+O sistema SHALL expor `GET /playground/messages?assistant_id=&limit=&before=`, com a API key, devolvendo `{"data":[...],"has_more"}` com as runs do playground, mais recentes primeiro. `limit` tem padrão 50 e máximo 100; `before` é o id da última run da página anterior, e um `before` desconhecido responde 400. `assistant_id` filtra pelo assistant; `assistant_id=none` lista os envios sem assistant.
+
+#### Scenario: Página seguinte
+- **WHEN** há 60 envios e o cliente lê a lista sem `limit` e depois com `before` igual ao último `run_id` recebido
+- **THEN** a primeira página tem 50 itens e `has_more` true, e a segunda tem os 10 restantes e `has_more` false
+
+### Requirement: Itens da lista do playground
+Cada item de `GET /playground/messages` SHALL trazer os campos da run (`run_id`, `thread_id`, `assistant_id`, `status`, `model`, `created_at`, `completed_at`, `usage`, `last_error`, `incomplete_reason`); `input`, com o texto que começou a run (até 2000 caracteres, com `input_truncated`) e as contagens de imagens e arquivos; `tools` `{"count","failed","names"}`; e `answer`, o começo da resposta (até 300 caracteres) ou null.
+
+#### Scenario: Tool com erro na lista
+- **WHEN** um envio chamou `consultar_pedido`, cujo fluxo terminou em erro
+- **THEN** o item tem `tools` `{"count":1,"failed":1,"names":["consultar_pedido"]}`; uma tool de sistema com erro ou uma tool não executada também conta como falha
+
+#### Scenario: Envios de um assistant
+- **WHEN** houve três envios no playground, dois com o assistant `asst_a` e um com `asst_b`, e o cliente lê `GET /playground/messages?assistant_id=asst_a`
+- **THEN** a lista tem os dois envios de `asst_a`, o mais recente primeiro, cada um com o input, o status e o resumo das tools
+
+### Requirement: Lista do playground sem as chamadas de programas
+`GET /playground/messages` SHALL listar só as runs de origem `playground` (capability `api-runs`): um `POST /chat` feito com outra chave aceita é de origem `api` e fica fora dessa lista. As runs antigas sem origem, com `metadata.source` `playground`, continuam na lista.
+
+#### Scenario: Envio do playground e chamada de um programa
+- **WHEN** houve um envio no playground e um `POST /chat` de um programa com uma chave de `AGENT_API_KEYS`
+- **THEN** `GET /playground/messages` lista só o envio do playground, e as duas runs têm `metadata.source` `playground`
+
+### Requirement: Run do /chat reconhecida pela entrada
+As regras que tratam à parte as runs do `POST /chat` (não bloqueiam a thread, não contam como run ativa do /v1, são paradas pelo chat) SHALL valer para as runs criadas pelo `POST /chat`, e não para uma run do /v1 que traga `metadata.source` `playground` no pedido.
+
+#### Scenario: Run do /v1 com o metadata do playground
+- **WHEN** um programa cria uma run pelo `/v1` com `metadata` `{"source":"playground"}` e ela fica em `requires_action`
+- **THEN** um `POST /chat` na thread responde 400, como numa run ativa do /v1

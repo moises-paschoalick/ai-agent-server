@@ -12,20 +12,23 @@ Everything about the API collections of this project in one file: what each file
 - [4. Keeping the files up to date](#4-keeping-the-files-up-to-date)
 - [5. Overview of the API](#5-overview-of-the-api)
 - [6. Endpoints at a glance](#6-endpoints-at-a-glance)
-- [7. Health and diagnostics](#7-health-and-diagnostics)
-- [8. Chat (sync API)](#8-chat-sync-api)
-- [9. Settings](#9-settings)
-- [10. Tools catalog](#10-tools-catalog)
-- [11. Models (/v1)](#11-models-v1)
-- [12. Assistants (/v1)](#12-assistants-v1)
-- [13. Threads (/v1)](#13-threads-v1)
-- [14. Messages (/v1)](#14-messages-v1)
-- [15. Runs (/v1)](#15-runs-v1)
-- [16. Channels](#16-channels)
-- [17. Tool flows](#17-tool-flows)
-- [18. Flow connections](#18-flow-connections)
-- [19. Audit](#19-audit)
-- [20. Node-RED E2E flows (local)](#20-node-red-e2e-flows-local)
+- **[Agent Server API](#agent-server-api)**
+  - [7. Health and diagnostics](#7-health-and-diagnostics)
+  - [8. Chat (sync API)](#8-chat-sync-api)
+  - [9. Settings](#9-settings)
+  - [10. Tools catalog](#10-tools-catalog)
+  - [11. Channels](#11-channels)
+  - [12. Tool flows](#12-tool-flows)
+  - [13. Flow connections](#13-flow-connections)
+  - [14. Table viewer](#14-table-viewer)
+  - [15. Audit](#15-audit)
+- **[OpenAI Assistants API (/v1, legacy)](#openai-assistants-api-v1-legacy)**
+  - [16. Models (/v1)](#16-models-v1)
+  - [17. Assistants (/v1)](#17-assistants-v1)
+  - [18. Threads (/v1)](#18-threads-v1)
+  - [19. Messages (/v1)](#19-messages-v1)
+  - [20. Runs (/v1)](#20-runs-v1)
+- [21. Node-RED E2E flows (local)](#21-node-red-e2e-flows-local)
 
 ## 1. Files
 
@@ -39,7 +42,7 @@ All in `docs/collection/`:
 | `api-reference.md` | this file | reading, docs sites, onboarding |
 | `generate.py` | the single source of the four files above | editing |
 
-Never put a real API key in any of these files: requests use `{{apiKey}}` (Postman) or `$AGENT_API_KEY` (shell).
+Never put a real API key in any of these files: requests use `{{apiKey}}` (Postman) or `$API_KEY` (shell).
 
 ## 2. Postman
 
@@ -48,7 +51,7 @@ Never put a real API key in any of these files: requests use `{{apiKey}}` (Postm
 1. **File → Import** and drop `agent-server.postman_collection.json` and `agent-server.postman_environment.json`.
 2. Select the **Agent Server** environment (top right).
 3. Set `apiKey` in **Current value** only. Postman does not sync current values, so the key stays on your machine.
-4. `baseUrl` points at a production placeholder (`https://your-app.up.railway.app`): put your own domain, or `http://localhost:8080` for a local server.
+4. `baseUrl` points at a production placeholder (`https://your-app.up.railway.app`): put your own domain, or `http://localhost:8947` for a local server.
 
 Authentication is configured once on the collection (`Bearer {{apiKey}}`); every request inherits it, except **Health check** and the Node-RED flows, which need no key.
 
@@ -56,7 +59,7 @@ Authentication is configured once on the collection (`Bearer {{apiKey}}`); every
 
 | Variable | Scope | What it holds |
 | --- | --- | --- |
-| `{{baseUrl}}` | environment | API address; production by default, `http://localhost:8080` locally |
+| `{{baseUrl}}` | environment | API address; production by default, `http://localhost:8947` locally |
 | `{{apiKey}}` | environment | your key (one of `AGENT_API_KEYS`); fill **Current value** only |
 | `{{nodeRedUrl}}` | environment | Node-RED of the E2E stack, `http://localhost:1880` |
 | `{{conversation_id}}` | collection | saved by **Create thread** (sync API) |
@@ -79,21 +82,22 @@ The test script of each create request saves the returned id, so the next reques
 
 The collection is ordered as a flow that runs top to bottom (the OpenAPI file keeps a by-resource order):
 
-1. **Health and diagnostics**: Health check → Random joke (LLM check) → Joke on a topic (LLM check)
+1. **Health and diagnostics**: Health check → Version → Random joke (LLM check) → Joke on a topic (LLM check)
 2. **Settings**: List models → List audio models → Get global model → Set global model → Get system prompt → Set system prompt
-3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Get media → List thread ids → List thread summaries → Delete thread
-4. **Tools catalog**: List tools → Generate tool with AI → Create tool → Get tool → Update tool
+3. **Chat (sync API)**: Create thread → Send message → Send tool result → Send message (streaming) → Thread history → Stop answer → Get media → List thread ids → List thread summaries → List playground messages → List API runs → List the calls of an API run → Get the timeline of an API run → Get the playground key → List provider keys → Save a provider key → Remove a provider key → Get the login session → Sign in to the playground → Sign out of the playground → Delete thread
+4. **Tools catalog**: List tools → Generate tool with AI → Generate assistant with AI → Create tool → Get tool → Update tool
 5. **Models (/v1)**: List models (v1)
 6. **Assistants (/v1)**: Create assistant → List assistants → Get assistant → Update assistant
 7. **Threads (/v1)**: Create thread → Get thread → Update thread
 8. **Messages (/v1)**: Add message → List messages → Get message
-9. **Runs (/v1)**: Create run → Get run (poll) → Submit tool outputs → List runs → Create thread and run → Cancel run
+9. **Runs (/v1)**: Create run → Get run (poll) → Submit tool outputs → List runs → List run steps → Create thread and run → Cancel run
 10. **Tool flows**: Create flow → List flows → Get flow → Update flow → Test flow → Publish flow → List flow executions → Get flow execution → Unpublish flow → Delete flow
 11. **Audit**: List audit events → Usage costs
 12. **Cleanup**: Delete thread → Delete assistant → Delete tool
 13. **Channels**: Create channel → List channels → Get channel → Update channel → Activate channel → List channel contacts → Choose contact thread → List channel messages → Cancel channel message → Try channel message again → Deactivate channel → Delete channel
 14. **Flow connections**: Create flow connection → List flow connections → Get flow connection → Update flow connection → Test flow connection → Delete flow connection
-15. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
+15. **Table viewer**: List schemas → List tables → Get table structure → List rows → Count rows → Run a read statement
+16. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
 
 ### 2.4 Typical flows by hand
 
@@ -127,8 +131,8 @@ Start the E2E stack with `docker compose -f docker-compose.e2e.yml up` (see `e2e
 ## 3. Theneo and the Try it console
 
 1. In Theneo, create a project → **Import API** → upload `openapi.yaml`, or point it at the raw file URL on GitHub so later imports pick up changes. The Postman collection also imports, but the OpenAPI file carries the schemas.
-2. Theneo builds one section per tag (Health and diagnostics, Chat, Settings, Tools catalog, Assistants, Threads, Messages, Runs, Audit), with descriptions, schemas and an example for each response code.
-3. **Try it** offers the spec's two `servers` (production and `localhost:8080`) and asks for the bearer token (`bearerAuth`). Readers paste their own key; never save a key in the settings of a public doc.
+2. Theneo builds one section per tag, with descriptions, schemas and an example for each response code. The tags come in two groups (`x-tagGroups`): **Agent Server API** and **OpenAI Assistants API (/v1, legacy)**.
+3. **Try it** offers the spec's two `servers` (production and `localhost:8947`) and asks for the bearer token (`bearerAuth`). Readers paste their own key; never save a key in the settings of a public doc.
 4. After changing a route, regenerate the files (section 4) and re-import or sync `openapi.yaml`.
 
 The paschoalick.com site has the same reference with its own Try it (`docs/` of the site, built from `openapi.yaml`).
@@ -148,28 +152,33 @@ Edit `FOLDERS` (endpoints, bodies, examples), `SCHEMAS` (OpenAPI schemas) or `PO
 Base URLs:
 
 - Production: `https://your-app.up.railway.app`
-- Local: `http://localhost:8080`
+- Local: `http://localhost:8947`
 
 In the `curl` examples below, set:
 
 ```bash
 export BASE_URL=https://your-app.up.railway.app
-export AGENT_API_KEY=...        # one of the server's AGENT_API_KEYS
+export API_KEY=...        # one of the server's AGENT_API_KEYS
 export NODE_RED_URL=http://localhost:1880   # only for the Node-RED flows
 ```
 
-Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations:
+Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations, in two
+parts of this reference:
 
-* **Sync API** (`/chat`, `/threads`, `/tools`...): one call per user message; the answer is either a
-  message or a **client tool call** that you execute and send back with `POST /tools/result`.
-  Optional streaming with server-sent events (`"stream": true`).
-* **OpenAI-compatible API** (`/v1`): assistants, threads, messages and runs with polling, in the format
-  of the OpenAI Assistants API. Function tools pause the run in `requires_action` until you call
-  `submit_tool_outputs`.
+* **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
+  message, where the answer is either a message or a **client tool call** that you execute and send back
+  with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
+  Telegram channels, tool flows and audit trail.
+* **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
+  format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
+  `requires_action` until you call `submit_tool_outputs`.
+
+`conversation_id` in the sync chat and `thread_id` in `/v1` are the same id: a conversation can go on in
+either API.
 
 ### 5.1 Authentication
 
-Every route except `GET /health` needs an API key (one of the server's `AGENT_API_KEYS`):
+Every route except `GET /health` needs an API key: one of the server's `AGENT_API_KEYS`, or the playground's own key, which the playground shows under **Configuration → API key**:
 
 ```
 Authorization: Bearer <your-api-key>
@@ -207,88 +216,113 @@ models each active provider publishes, discovered from its own API and cached fo
 
 ## 6. Endpoints at a glance
 
-| Group | Method | Path | Name |
-| --- | --- | --- | --- |
-| Health and diagnostics | `GET` | `/health` | Health check |
-| Health and diagnostics | `GET` | `/ai/joke` | Random joke (LLM check) |
-| Health and diagnostics | `POST` | `/ai/joke` | Joke on a topic (LLM check) |
-| Chat (sync API) | `POST` | `/threads` | Create thread |
-| Chat (sync API) | `GET` | `/threads` | List thread ids |
-| Chat (sync API) | `GET` | `/threads/summaries` | List thread summaries |
-| Chat (sync API) | `POST` | `/chat` | Send message |
-| Chat (sync API) | `POST` | `/chat` | Send message (streaming) |
-| Chat (sync API) | `POST` | `/tools/result` | Send tool result |
-| Chat (sync API) | `GET` | `/threads/{conversationId}/history` | Thread history |
-| Chat (sync API) | `GET` | `/media/{mediaId}` | Get media |
-| Chat (sync API) | `DELETE` | `/threads/{conversationId}` | Delete thread |
-| Settings | `GET` | `/models` | List models |
-| Settings | `GET` | `/models/audio` | List audio models |
-| Settings | `GET` | `/model` | Get global model |
-| Settings | `PUT` | `/model` | Set global model |
-| Settings | `GET` | `/system-prompt` | Get system prompt |
-| Settings | `PUT` | `/system-prompt` | Set system prompt |
-| Tools catalog | `GET` | `/tools` | List tools |
-| Tools catalog | `GET` | `/tools/{name}` | Get tool |
-| Tools catalog | `POST` | `/tools` | Create tool |
-| Tools catalog | `POST` | `/tools/generate` | Generate tool with AI |
-| Tools catalog | `PUT` | `/tools/{name}` | Update tool |
-| Tools catalog | `DELETE` | `/tools/{name}` | Delete tool |
-| Models (/v1) | `GET` | `/v1/models` | List models (v1) |
-| Assistants (/v1) | `POST` | `/v1/assistants` | Create assistant |
-| Assistants (/v1) | `GET` | `/v1/assistants` | List assistants |
-| Assistants (/v1) | `GET` | `/v1/assistants/{assistantId}` | Get assistant |
-| Assistants (/v1) | `POST` | `/v1/assistants/{assistantId}` | Update assistant |
-| Assistants (/v1) | `DELETE` | `/v1/assistants/{assistantId}` | Delete assistant |
-| Threads (/v1) | `POST` | `/v1/threads` | Create thread |
-| Threads (/v1) | `GET` | `/v1/threads/{threadId}` | Get thread |
-| Threads (/v1) | `POST` | `/v1/threads/{threadId}` | Update thread |
-| Threads (/v1) | `DELETE` | `/v1/threads/{threadId}` | Delete thread |
-| Messages (/v1) | `POST` | `/v1/threads/{threadId}/messages` | Add message |
-| Messages (/v1) | `GET` | `/v1/threads/{threadId}/messages` | List messages |
-| Messages (/v1) | `GET` | `/v1/threads/{threadId}/messages/{messageId}` | Get message |
-| Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs` | Create run |
-| Runs (/v1) | `POST` | `/v1/threads/runs` | Create thread and run |
-| Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs` | List runs |
-| Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs/{runId}` | Get run (poll) |
-| Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/submit_tool_outputs` | Submit tool outputs |
-| Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/cancel` | Cancel run |
-| Channels | `POST` | `/channels` | Create channel |
-| Channels | `GET` | `/channels` | List channels |
-| Channels | `GET` | `/channels/{channelId}` | Get channel |
-| Channels | `POST` | `/channels/{channelId}` | Update channel |
-| Channels | `POST` | `/channels/{channelId}/activate` | Activate channel |
-| Channels | `GET` | `/channels/{channelId}/contacts` | List channel contacts |
-| Channels | `POST` | `/channels/{channelId}/contacts/{contactId}` | Choose contact thread |
-| Channels | `GET` | `/channels/{channelId}/messages` | List channel messages |
-| Channels | `POST` | `/channels/{channelId}/messages/{channelMessageId}/cancel` | Cancel channel message |
-| Channels | `POST` | `/channels/{channelId}/messages/{channelMessageId}/retry` | Try channel message again |
-| Channels | `POST` | `/channels/{channelId}/deactivate` | Deactivate channel |
-| Channels | `DELETE` | `/channels/{channelId}` | Delete channel |
-| Tool flows | `POST` | `/flows` | Create flow |
-| Tool flows | `GET` | `/flows` | List flows |
-| Tool flows | `GET` | `/flows/{flowId}` | Get flow |
-| Tool flows | `PUT` | `/flows/{flowId}` | Update flow |
-| Tool flows | `POST` | `/flows/{flowId}/test` | Test flow |
-| Tool flows | `POST` | `/flows/{flowId}/publish` | Publish flow |
-| Tool flows | `GET` | `/flows/{flowId}/executions` | List flow executions |
-| Tool flows | `GET` | `/flows/{flowId}/executions/{executionId}` | Get flow execution |
-| Tool flows | `POST` | `/flows/{flowId}/unpublish` | Unpublish flow |
-| Tool flows | `DELETE` | `/flows/{flowId}` | Delete flow |
-| Flow connections | `POST` | `/flow-connections` | Create flow connection |
-| Flow connections | `GET` | `/flow-connections` | List flow connections |
-| Flow connections | `GET` | `/flow-connections/{connectionId}` | Get flow connection |
-| Flow connections | `PUT` | `/flow-connections/{connectionId}` | Update flow connection |
-| Flow connections | `POST` | `/flow-connections/{connectionId}/test` | Test flow connection |
-| Flow connections | `DELETE` | `/flow-connections/{connectionId}` | Delete flow connection |
-| Audit | `GET` | `/audit/events` | List audit events |
-| Audit | `GET` | `/usage/costs` | Usage costs |
-| Node-RED E2E flows (local) | `POST` | `/e2e/orders` | E2E orders flow |
-| Node-RED E2E flows (local) | `POST` | `/e2e/weather` | E2E weather flow |
-| Node-RED E2E flows (local) | `POST` | `/e2e/retry` | E2E retry flow |
+| API | Group | Method | Path | Name |
+| --- | --- | --- | --- | --- |
+| Agent Server API | Health and diagnostics | `GET` | `/health` | Health check |
+| Agent Server API | Health and diagnostics | `GET` | `/version` | Version |
+| Agent Server API | Health and diagnostics | `GET` | `/ai/joke` | Random joke (LLM check) |
+| Agent Server API | Health and diagnostics | `POST` | `/ai/joke` | Joke on a topic (LLM check) |
+| Agent Server API | Chat (sync API) | `POST` | `/threads` | Create thread |
+| Agent Server API | Chat (sync API) | `GET` | `/threads` | List thread ids |
+| Agent Server API | Chat (sync API) | `GET` | `/threads/summaries` | List thread summaries |
+| Agent Server API | Chat (sync API) | `POST` | `/chat` | Send message |
+| Agent Server API | Chat (sync API) | `GET` | `/playground/messages` | List playground messages |
+| Agent Server API | Chat (sync API) | `GET` | `/api-runs` | List API runs |
+| Agent Server API | Chat (sync API) | `GET` | `/api-runs/{runId}/calls` | List the calls of an API run |
+| Agent Server API | Chat (sync API) | `GET` | `/api-runs/{runId}/timeline` | Get the timeline of an API run |
+| Agent Server API | Chat (sync API) | `GET` | `/playground/api-key` | Get the playground key |
+| Agent Server API | Chat (sync API) | `GET` | `/providers` | List provider keys |
+| Agent Server API | Chat (sync API) | `PUT` | `/providers/{providerId}/key` | Save a provider key |
+| Agent Server API | Chat (sync API) | `DELETE` | `/providers/{providerId}/key` | Remove a provider key |
+| Agent Server API | Chat (sync API) | `GET` | `/playground/session` | Get the login session |
+| Agent Server API | Chat (sync API) | `POST` | `/playground/login` | Sign in to the playground |
+| Agent Server API | Chat (sync API) | `POST` | `/playground/logout` | Sign out of the playground |
+| Agent Server API | Chat (sync API) | `POST` | `/chat` | Send message (streaming) |
+| Agent Server API | Chat (sync API) | `POST` | `/tools/result` | Send tool result |
+| Agent Server API | Chat (sync API) | `GET` | `/threads/{conversationId}/history` | Thread history |
+| Agent Server API | Chat (sync API) | `POST` | `/threads/{conversationId}/stop` | Stop answer |
+| Agent Server API | Chat (sync API) | `GET` | `/media/{mediaId}` | Get media |
+| Agent Server API | Chat (sync API) | `DELETE` | `/threads/{conversationId}` | Delete thread |
+| Agent Server API | Settings | `GET` | `/models` | List models |
+| Agent Server API | Settings | `GET` | `/models/audio` | List audio models |
+| Agent Server API | Settings | `GET` | `/model` | Get global model |
+| Agent Server API | Settings | `PUT` | `/model` | Set global model |
+| Agent Server API | Settings | `GET` | `/system-prompt` | Get system prompt |
+| Agent Server API | Settings | `PUT` | `/system-prompt` | Set system prompt |
+| Agent Server API | Tools catalog | `GET` | `/tools` | List tools |
+| Agent Server API | Tools catalog | `GET` | `/tools/{name}` | Get tool |
+| Agent Server API | Tools catalog | `POST` | `/tools` | Create tool |
+| Agent Server API | Tools catalog | `POST` | `/tools/generate` | Generate tool with AI |
+| Agent Server API | Tools catalog | `POST` | `/assistants/generate` | Generate assistant with AI |
+| Agent Server API | Tools catalog | `PUT` | `/tools/{name}` | Update tool |
+| Agent Server API | Tools catalog | `DELETE` | `/tools/{name}` | Delete tool |
+| Agent Server API | Channels | `POST` | `/channels` | Create channel |
+| Agent Server API | Channels | `GET` | `/channels` | List channels |
+| Agent Server API | Channels | `GET` | `/channels/{channelId}` | Get channel |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}` | Update channel |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}/activate` | Activate channel |
+| Agent Server API | Channels | `GET` | `/channels/{channelId}/contacts` | List channel contacts |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}/contacts/{contactId}` | Choose contact thread |
+| Agent Server API | Channels | `GET` | `/channels/{channelId}/messages` | List channel messages |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}/messages/{channelMessageId}/cancel` | Cancel channel message |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}/messages/{channelMessageId}/retry` | Try channel message again |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}/deactivate` | Deactivate channel |
+| Agent Server API | Channels | `DELETE` | `/channels/{channelId}` | Delete channel |
+| Agent Server API | Tool flows | `POST` | `/flows` | Create flow |
+| Agent Server API | Tool flows | `GET` | `/flows` | List flows |
+| Agent Server API | Tool flows | `GET` | `/flows/{flowId}` | Get flow |
+| Agent Server API | Tool flows | `PUT` | `/flows/{flowId}` | Update flow |
+| Agent Server API | Tool flows | `POST` | `/flows/{flowId}/test` | Test flow |
+| Agent Server API | Tool flows | `POST` | `/flows/{flowId}/publish` | Publish flow |
+| Agent Server API | Tool flows | `GET` | `/flows/{flowId}/executions` | List flow executions |
+| Agent Server API | Tool flows | `GET` | `/flows/{flowId}/executions/{executionId}` | Get flow execution |
+| Agent Server API | Tool flows | `POST` | `/flows/{flowId}/unpublish` | Unpublish flow |
+| Agent Server API | Tool flows | `DELETE` | `/flows/{flowId}` | Delete flow |
+| Agent Server API | Flow connections | `POST` | `/flow-connections` | Create flow connection |
+| Agent Server API | Flow connections | `GET` | `/flow-connections` | List flow connections |
+| Agent Server API | Flow connections | `GET` | `/flow-connections/{connectionId}` | Get flow connection |
+| Agent Server API | Flow connections | `PUT` | `/flow-connections/{connectionId}` | Update flow connection |
+| Agent Server API | Flow connections | `POST` | `/flow-connections/{connectionId}/test` | Test flow connection |
+| Agent Server API | Flow connections | `DELETE` | `/flow-connections/{connectionId}` | Delete flow connection |
+| Agent Server API | Table viewer | `GET` | `/flow-connections/{connectionId}/schemas` | List schemas |
+| Agent Server API | Table viewer | `GET` | `/flow-connections/{connectionId}/schemas/{schema}/tables` | List tables |
+| Agent Server API | Table viewer | `GET` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}` | Get table structure |
+| Agent Server API | Table viewer | `POST` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows` | List rows |
+| Agent Server API | Table viewer | `POST` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count` | Count rows |
+| Agent Server API | Table viewer | `POST` | `/flow-connections/{connectionId}/query` | Run a read statement |
+| Agent Server API | Audit | `GET` | `/audit/events` | List audit events |
+| Agent Server API | Audit | `GET` | `/usage/costs` | Usage costs |
+| OpenAI Assistants API (/v1, legacy) | Models (/v1) | `GET` | `/v1/models` | List models (v1) |
+| OpenAI Assistants API (/v1, legacy) | Assistants (/v1) | `POST` | `/v1/assistants` | Create assistant |
+| OpenAI Assistants API (/v1, legacy) | Assistants (/v1) | `GET` | `/v1/assistants` | List assistants |
+| OpenAI Assistants API (/v1, legacy) | Assistants (/v1) | `GET` | `/v1/assistants/{assistantId}` | Get assistant |
+| OpenAI Assistants API (/v1, legacy) | Assistants (/v1) | `POST` | `/v1/assistants/{assistantId}` | Update assistant |
+| OpenAI Assistants API (/v1, legacy) | Assistants (/v1) | `DELETE` | `/v1/assistants/{assistantId}` | Delete assistant |
+| OpenAI Assistants API (/v1, legacy) | Threads (/v1) | `POST` | `/v1/threads` | Create thread |
+| OpenAI Assistants API (/v1, legacy) | Threads (/v1) | `GET` | `/v1/threads/{threadId}` | Get thread |
+| OpenAI Assistants API (/v1, legacy) | Threads (/v1) | `POST` | `/v1/threads/{threadId}` | Update thread |
+| OpenAI Assistants API (/v1, legacy) | Threads (/v1) | `DELETE` | `/v1/threads/{threadId}` | Delete thread |
+| OpenAI Assistants API (/v1, legacy) | Messages (/v1) | `POST` | `/v1/threads/{threadId}/messages` | Add message |
+| OpenAI Assistants API (/v1, legacy) | Messages (/v1) | `GET` | `/v1/threads/{threadId}/messages` | List messages |
+| OpenAI Assistants API (/v1, legacy) | Messages (/v1) | `GET` | `/v1/threads/{threadId}/messages/{messageId}` | Get message |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs` | Create run |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `POST` | `/v1/threads/runs` | Create thread and run |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs` | List runs |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs/{runId}` | Get run (poll) |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/submit_tool_outputs` | Submit tool outputs |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs/{runId}/steps` | List run steps |
+| OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/cancel` | Cancel run |
+| Tests | Node-RED E2E flows (local) | `POST` | `/e2e/orders` | E2E orders flow |
+| Tests | Node-RED E2E flows (local) | `POST` | `/e2e/weather` | E2E weather flow |
+| Tests | Node-RED E2E flows (local) | `POST` | `/e2e/retry` | E2E retry flow |
+
+## Agent Server API
+
+Made for this server: the sync chat (one call, one answer), its settings and tools, the Telegram channels, the tool flows and their connections, and the audit trail. The playground uses these routes.
 
 ## 7. Health and diagnostics
 
-Checks that need no data: liveness and a real model call.
+Checks that need no data: liveness, the running version and a real model call.
 
 ### 7.1 Health check
 
@@ -312,7 +346,31 @@ curl -X GET "$BASE_URL/health"
 }
 ```
 
-### 7.2 Random joke (LLM check)
+### 7.2 Version
+
+`GET /version` · requires `Authorization: Bearer`
+
+The version of the backend and when it was built (ISO 8601, UTC). Needs the API key, unlike the health check, so a visitor cannot tell which version is installed. `built_at` is null when the build did not record it; `version` is `dev` outside a Gradle build.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/version" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "version": "0.1.0",
+  "built_at": "2026-12-22T18:40:00Z"
+}
+```
+
+### 7.3 Random joke (LLM check)
 
 `GET /ai/joke` · requires `Authorization: Bearer`
 
@@ -328,7 +386,7 @@ Asks the model for a joke on random terms: a quick end-to-end check of the provi
 
 ```bash
 curl -X GET "$BASE_URL/ai/joke" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -346,7 +404,7 @@ curl -X GET "$BASE_URL/ai/joke" \
 }
 ```
 
-### 7.3 Joke on a topic (LLM check)
+### 7.4 Joke on a topic (LLM check)
 
 `POST /ai/joke` · requires `Authorization: Bearer`
 
@@ -369,7 +427,7 @@ Same as the GET, choosing the terms. Both fields are optional (up to 100 charact
 
 ```bash
 curl -X POST "$BASE_URL/ai/joke" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "adjective": "short",
@@ -405,7 +463,13 @@ curl -X POST "$BASE_URL/ai/joke" \
 
 ## 8. Chat (sync API)
 
-One call per user message. Flow:
+An API of this server, not of OpenAI: one call per user message and the answer in the response, for
+integrations that want an answer and not a protocol (a chat widget, n8n or Make with one HTTP node, a
+WhatsApp or ERP integration). The `/v1` routes copy the OpenAI Assistants API instead, for code made for it:
+add the message, create the run, poll it, read the messages. Both work on the same threads:
+`conversation_id` here is the same id as `thread_id` in `/v1`, so a conversation can go on in either.
+
+Flow:
 
 1. `POST /threads` creates a conversation and returns `conversation_id` (saved to `{{conversation_id}}`).
 2. `POST /chat` sends a message. The answer is either `type: message` or `type: tool_call`.
@@ -426,7 +490,7 @@ Creates an empty conversation. A thread belongs to no assistant: each `/chat` me
 
 ```bash
 curl -X POST "$BASE_URL/threads" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 In Postman this request saves `{{conversation_id}}`.
@@ -451,7 +515,7 @@ Ids of every conversation (also the ones created through `/v1`).
 
 ```bash
 curl -X GET "$BASE_URL/threads" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -475,7 +539,7 @@ Conversations with title (start of the first user message), assistant, message c
 
 ```bash
 curl -X GET "$BASE_URL/threads/summaries" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -500,7 +564,7 @@ curl -X GET "$BASE_URL/threads/summaries" \
 
 `POST /chat` · requires `Authorization: Bearer`
 
-Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`).
+Sends the user's message and answers with the model's reply, or with a client tool call. With `assistant_id`, the assistant's model, instructions and tools answer; without it, the global model (`/model`), system prompt (`/system-prompt`) and tool catalog (`/tools`). Each accepted message is recorded as a run of the thread with `metadata.source` `playground` (see `/v1/threads/{thread_id}/runs` and its steps, and `GET /playground/messages`); it never blocks the thread.
 
 **Request body** (`application/json`)
 
@@ -521,7 +585,7 @@ Sends the user's message and answers with the model's reply, or with a client to
 
 ```bash
 curl -X POST "$BASE_URL/chat" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "conversation_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
@@ -635,7 +699,660 @@ In Postman this request saves `{{tool_call_id}}`.
 }
 ```
 
-### 8.5 Send message (streaming)
+### 8.5 List playground messages
+
+`GET /playground/messages` · requires `Authorization: Bearer`
+
+The runs of the playground (`POST /chat` with the playground key), newest first: the input, the status, the tools called (how many failed) and the start of the answer. A `POST /chat` made with a key of `AGENT_API_KEYS` is in `GET /api-runs`. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `assistant_id` | string | One assistant; `none` for messages without one. |
+| `limit` | integer | 1 to 100, default 50. |
+| `before` | string | Cursor: the last run_id of the previous page. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/playground/messages?limit=50" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "first_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "last_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "has_more": false,
+  "data": [
+    {
+      "run_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+      "status": "completed",
+      "model": "openai:gpt-5.4-mini",
+      "created_at": 1794524506,
+      "completed_at": 1794524509,
+      "usage": {
+        "prompt_tokens": 410,
+        "completion_tokens": 38,
+        "total_tokens": 448
+      },
+      "last_error": null,
+      "incomplete_reason": null,
+      "input": {
+        "message_id": "msg_abc123",
+        "text": "Look up order A1002",
+        "input_truncated": null,
+        "images": 0,
+        "files": 0,
+        "earlier_messages": 0
+      },
+      "tools": {
+        "count": 1,
+        "failed": 0,
+        "names": [
+          "get_order"
+        ]
+      },
+      "answer": "Order A1002 was shipped yesterday."
+    }
+  ]
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "No playground run found with id 'run_x'.",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 8.6 List API runs
+
+`GET /api-runs` · requires `Authorization: Bearer`
+
+The runs that came from programs, newest first: every `/v1` run, whatever the key, and every `POST /chat` made with a key of `AGENT_API_KEYS`. The same fields as `GET /playground/messages`, plus `entry`, `caller` (the hash of the key) and `playground_key`. Runs stored before this list existed are not in it.
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `assistant_id` | string | One assistant; `none` for runs without one. |
+| `caller` | string | Only the runs of one key: its hash, as in `caller`. |
+| `limit` | integer | 1 to 100, default 50. |
+| `before` | string | Cursor: the last run_id of the previous page. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/api-runs?limit=50" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "first_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "last_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+  "has_more": false,
+  "data": [
+    {
+      "run_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+      "status": "requires_action",
+      "model": "openai:gpt-5.4-mini",
+      "created_at": 1794524506,
+      "completed_at": null,
+      "usage": {
+        "prompt_tokens": 410,
+        "completion_tokens": 22,
+        "total_tokens": 432
+      },
+      "last_error": null,
+      "incomplete_reason": null,
+      "input": {
+        "message_id": "msg_abc123",
+        "text": "Look up order A1002",
+        "input_truncated": null,
+        "images": 0,
+        "files": 0,
+        "earlier_messages": 0
+      },
+      "tools": {
+        "count": 1,
+        "failed": 0,
+        "names": [
+          "get_order_status"
+        ]
+      },
+      "answer": null,
+      "entry": "v1",
+      "caller": "3f9a0c2b7d41",
+      "playground_key": false
+    }
+  ]
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "No api run found with id 'run_x'.",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 8.7 List the calls of an API run
+
+`GET /api-runs/{runId}/calls` · requires `Authorization: Bearer`
+
+What the program did around one run of `GET /api-runs`, oldest first: its calls to the conversation routes with this run; those of the same thread without a run since the previous run of the thread (creating the thread, adding the messages); and the reads without a run right after it, until the next call that is not a read (reading the answer). Reads in a row of the same route, such as polling the run, come as one item with `count`; a group is written when the program makes another call on the thread, after 10 s without a read, or when the server stops. Never the bodies, the messages or the tool results. The calls of the playground screen are not recorded.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `runId` | `{{run_id}}` | Run id (run_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/api-runs/run_Po2cKgF1BotHLiThX1gkBi1w/calls" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "first_id": "2026-11-20T12:00:00Z",
+  "last_id": "2026-11-20T12:00:09Z",
+  "has_more": false,
+  "data": [
+    {
+      "at": "2026-11-20T12:00:00Z",
+      "method": "POST",
+      "route": "/v1/threads/{thread_id}/messages",
+      "status": 200,
+      "latency_ms": 12,
+      "count": 1,
+      "last_at": null,
+      "run_status": null
+    },
+    {
+      "at": "2026-11-20T12:00:01Z",
+      "method": "POST",
+      "route": "/v1/threads/{thread_id}/runs",
+      "status": 200,
+      "latency_ms": 20,
+      "count": 1,
+      "last_at": null,
+      "run_status": null
+    },
+    {
+      "at": "2026-11-20T12:00:01Z",
+      "method": "GET",
+      "route": "/v1/threads/{thread_id}/runs/{run_id}",
+      "status": 200,
+      "latency_ms": 4,
+      "count": 14,
+      "last_at": "2026-11-20T12:00:08Z",
+      "run_status": "requires_action"
+    },
+    {
+      "at": "2026-11-20T12:00:09Z",
+      "method": "POST",
+      "route": "/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs",
+      "status": 200,
+      "latency_ms": 15,
+      "count": 1,
+      "last_at": null,
+      "run_status": null
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No api run found with id 'run_x'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 8.8 Get the timeline of an API run
+
+`GET /api-runs/{runId}/timeline` · requires `Authorization: Bearer`
+
+The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) and what the server did in it, on one axis in milliseconds: each call to the model with its start, the time to its first token, its duration, tokens and outcome, and each tool with its kind, start and duration. A client tool lasts from the model asking for it until the program sent its result (`submit_tool_outputs` or `/tools/result`); until then it is `waiting`. Taken from the audit trail: nothing is recorded for it.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `runId` | `{{run_id}}` | Run id (run_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/api-runs/run_Po2cKgF1BotHLiThX1gkBi1w/timeline" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "api_run.timeline",
+  "run_id": "run_abc123",
+  "start": "2026-11-20T12:00:00Z",
+  "end": "2026-11-20T12:00:10.100Z",
+  "calls": [
+    {
+      "at": "2026-11-20T12:00:00Z",
+      "method": "POST",
+      "route": "/v1/threads/{thread_id}/runs",
+      "status": 200,
+      "latency_ms": 20,
+      "count": 1,
+      "last_at": null,
+      "run_status": null
+    },
+    {
+      "at": "2026-11-20T12:00:00.500Z",
+      "method": "GET",
+      "route": "/v1/threads/{thread_id}/runs/{run_id}",
+      "status": 200,
+      "latency_ms": 4,
+      "count": 6,
+      "last_at": "2026-11-20T12:00:03Z",
+      "run_status": "requires_action"
+    },
+    {
+      "at": "2026-11-20T12:00:06Z",
+      "method": "POST",
+      "route": "/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs",
+      "status": 200,
+      "latency_ms": 15,
+      "count": 1,
+      "last_at": null,
+      "run_status": null
+    }
+  ],
+  "server": [
+    {
+      "kind": "model",
+      "start": "2026-11-20T12:00:00.020Z",
+      "latency_ms": 2500,
+      "ttft_ms": 800,
+      "model": "openai:gpt-5.4-mini",
+      "prompt_tokens": 653,
+      "completion_tokens": 22,
+      "outcome": "tool_call",
+      "name": null,
+      "tool_kind": null,
+      "waiting": null
+    },
+    {
+      "kind": "tool",
+      "start": "2026-11-20T12:00:02.520Z",
+      "latency_ms": 3480,
+      "ttft_ms": null,
+      "model": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "outcome": null,
+      "name": "get_order_status",
+      "tool_kind": "client",
+      "waiting": false
+    },
+    {
+      "kind": "model",
+      "start": "2026-11-20T12:00:06.020Z",
+      "latency_ms": 1100,
+      "ttft_ms": 400,
+      "model": "openai:gpt-5.4-mini",
+      "prompt_tokens": 692,
+      "completion_tokens": 23,
+      "outcome": "message",
+      "name": null,
+      "tool_kind": null,
+      "waiting": null
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No api run found with id 'run_x'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 8.9 Get the playground key
+
+`GET /playground/api-key` · requires `Authorization: Bearer`
+
+The key the playground's proxy adds to its calls, shown in the playground under Configuration → API key to be copied into curl, scripts and this page. Answered only to a request that carries that same key (the proxy); a key of `AGENT_API_KEYS` gets 404. `Cache-Control: no-store`.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/playground/api-key" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "key": "pg_6dX0...Qk3"
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "Only the playground reads its key.",
+    "code": "not_found"
+  }
+}
+```
+
+### 8.10 List provider keys
+
+`GET /providers` · requires `Authorization: Bearer`
+
+The declared LLM providers and where each key comes from: `env` (an environment variable, read only), `stored` (saved here, encrypted) or `none`. The key is never answered whole: `masked_key` has only its first 7 and last 4 characters.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/providers" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "openai",
+      "source": "stored",
+      "masked_key": "sk-proj…a1B2"
+    },
+    {
+      "id": "anthropic",
+      "source": "none",
+      "masked_key": null
+    }
+  ]
+}
+```
+
+### 8.11 Save a provider key
+
+`PUT /providers/{providerId}/key` · requires `Authorization: Bearer`
+
+Saves the key of a provider, encrypted with the secrets key; it takes effect without a restart. Without `AGENT_LLM_DEFAULT`, the default model follows the keys. 409 when the key comes from an environment variable.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `providerId` | `{{provider_id}}` | LLM provider id: openai, anthropic, openrouter, gemini or xai. |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `api_key` | string | yes |  |
+
+**Example request**
+
+```bash
+curl -X PUT "$BASE_URL/providers/openai/key" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "api_key": "sk-proj-..."
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "openai",
+  "source": "stored",
+  "masked_key": "sk-proj…a1B2"
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "api_key must be the provider's key: 20 to 500 characters, without spaces.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No provider found with id 'nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+`409` Set by an environment variable
+
+```json
+{
+  "error": {
+    "message": "The key of 'openai' comes from an environment variable; change it there.",
+    "code": "conflict"
+  }
+}
+```
+
+### 8.12 Remove a provider key
+
+`DELETE /providers/{providerId}/key` · requires `Authorization: Bearer`
+
+Removes the key saved for a provider; it stops being used at once.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `providerId` | `{{provider_id}}` | LLM provider id: openai, anthropic, openrouter, gemini or xai. |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/providers/openai/key" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "openai",
+  "source": "none",
+  "masked_key": null
+}
+```
+
+### 8.13 Get the login session
+
+`GET /playground/session` · requires `Authorization: Bearer`
+
+Whether the playground's login page is on (`FRONTEND_USER` and `FRONTEND_PASSWORD`) and who is signed in. The front's nginx asks it before each page and `/api` call, with the `agent_session` cookie: 200 lets the request through, 401 sends pages to `/login.html`. With the login off it answers `login_required: false`.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/playground/session" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "login_required": true,
+  "user": "admin"
+}
+```
+
+`401` No valid session
+
+```json
+{
+  "error": {
+    "message": "Sign in to the playground.",
+    "code": "login_required"
+  }
+}
+```
+
+### 8.14 Sign in to the playground
+
+`POST /playground/login` · requires `Authorization: Bearer`
+
+Checks `FRONTEND_USER` and `FRONTEND_PASSWORD` and sets the `agent_session` cookie (HttpOnly, SameSite=Strict, Secure over HTTPS, 7 days; a restart of the server ends it). After 10 wrong attempts in 15 minutes from one address, that address gets 429.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `username` | string | yes |  |
+| `password` | string | yes |  |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/playground/login" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "username": "admin",
+  "password": "..."
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "login_required": true,
+  "user": "admin"
+}
+```
+
+`401` Wrong user or password
+
+```json
+{
+  "error": {
+    "message": "Wrong user or password.",
+    "code": "invalid_credentials"
+  }
+}
+```
+
+`429` Too many wrong attempts
+
+```json
+{
+  "error": {
+    "message": "Too many wrong attempts. Wait 15 minutes and try again.",
+    "code": "too_many_attempts"
+  }
+}
+```
+
+### 8.15 Sign out of the playground
+
+`POST /playground/logout` · requires `Authorization: Bearer`
+
+Clears the `agent_session` cookie in this browser.
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/playground/logout" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "signed_out": true
+}
+```
+
+### 8.16 Send message (streaming)
 
 `POST /chat` · requires `Authorization: Bearer`
 
@@ -660,7 +1377,7 @@ Same as above with `"stream": true`: the answer is `text/event-stream`. Each `de
 
 ```bash
 curl -N -X POST "$BASE_URL/chat" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "conversation_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
@@ -687,7 +1404,7 @@ event: message
 data: {"type":"message","content":"Hi, how are you?","metadata":{"latency_ms":1083,"ttft_ms":1004,"total_tokens":851,"model":"gpt-5.4-mini-2026-03-17"}}
 ```
 
-### 8.6 Send tool result
+### 8.17 Send tool result
 
 `POST /tools/result` · requires `Authorization: Bearer`
 
@@ -707,7 +1424,7 @@ Sends the result of the client tool call returned by `/chat` and continues the a
 
 ```bash
 curl -X POST "$BASE_URL/tools/result" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "conversation_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
@@ -767,7 +1484,7 @@ curl -X POST "$BASE_URL/tools/result" \
 }
 ```
 
-### 8.7 Thread history
+### 8.18 Thread history
 
 `GET /threads/{conversationId}/history` · requires `Authorization: Bearer`
 
@@ -783,7 +1500,7 @@ Visible messages of the conversation (user and assistant text), oldest first. `i
 
 ```bash
 curl -X GET "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/history" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 In Postman this request saves `{{media_id}}`.
@@ -822,7 +1539,48 @@ In Postman this request saves `{{media_id}}`.
 }
 ```
 
-### 8.8 Get media
+### 8.19 Stop answer
+
+`POST /threads/{conversationId}/stop` · requires `Authorization: Bearer`
+
+Stops the answer being given to a `/chat` or `/tools/result` of the conversation, without waiting for it: that request ends with 200 and the text written so far (`incomplete_reason` `run_cancelled`). With nothing to stop, `stopped` is `false`. Runs of `/v1` and of channels have their own cancel routes.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `conversationId` | `{{conversation_id}}` | Thread id of the sync API (POST /threads). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/stop" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "run_id": null,
+  "stopped": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No thread found with id 'thread_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 8.20 Get media
 
 `GET /media/{mediaId}` · requires `Authorization: Bearer`
 
@@ -838,7 +1596,7 @@ Bytes of a media file of a thread (an image, audio or PDF of a message), with it
 
 ```bash
 curl -X GET "$BASE_URL/media/med_4fGh7KlPq2RtVwXy9ZaBc3De" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -858,7 +1616,7 @@ The file's bytes, with `Content-Type` `image/png` (or the type of the stored fil
 }
 ```
 
-### 8.9 Delete thread
+### 8.21 Delete thread
 
 `DELETE /threads/{conversationId}` · requires `Authorization: Bearer`
 
@@ -874,7 +1632,7 @@ Deletes the conversation and its messages.
 
 ```bash
 curl -X DELETE "$BASE_URL/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -912,7 +1670,7 @@ Models configured on the server: default model, aliases and `AGENT_<PROVIDER>_MO
 
 ```bash
 curl -X GET "$BASE_URL/models" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -936,7 +1694,7 @@ Curated transcription and speech models, recommended first, for the model fields
 
 ```bash
 curl -X GET "$BASE_URL/models/audio" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -972,7 +1730,7 @@ Model used by `/chat` without an assistant.
 
 ```bash
 curl -X GET "$BASE_URL/model" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1003,7 +1761,7 @@ Changes the model used by `/chat` without an assistant.
 
 ```bash
 curl -X PUT "$BASE_URL/model" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "model": "openai:gpt-5.4-mini"
@@ -1030,7 +1788,7 @@ System prompt used by `/chat` without an assistant (empty = none).
 
 ```bash
 curl -X GET "$BASE_URL/system-prompt" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1061,7 +1819,7 @@ Changes the system prompt used by `/chat` without an assistant.
 
 ```bash
 curl -X PUT "$BASE_URL/system-prompt" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "system_prompt": "You are a helpful assistant. Answer in Portuguese."
@@ -1096,7 +1854,7 @@ Every tool, dynamic and system.
 
 ```bash
 curl -X GET "$BASE_URL/tools" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1167,7 +1925,7 @@ One tool by name.
 
 ```bash
 curl -X GET "$BASE_URL/tools/get_weather" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1233,7 +1991,7 @@ Creates a dynamic tool. The name must be unique (`409` otherwise) and `parameter
 
 ```bash
 curl -X POST "$BASE_URL/tools" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "name": "get_loyalty_points",
@@ -1320,7 +2078,7 @@ Asks the model to draft a tool (name, description and JSON Schema) from a descri
 
 ```bash
 curl -X POST "$BASE_URL/tools/generate" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "description": "Returns the loyalty points balance of a customer by CPF"
@@ -1361,7 +2119,85 @@ curl -X POST "$BASE_URL/tools/generate" \
 }
 ```
 
-### 10.5 Update tool
+### 10.5 Generate assistant with AI
+
+`POST /assistants/generate` · requires `Authorization: Bearer`
+
+Asks the model for the instructions and tools of a new assistant, from its name and what it will do. It may reuse published flows and system tools, and create new tools with the rules of `POST /tools/generate`. Nothing is saved: review the proposal and send it to `POST /v1/assistants`. An invalid reply gets one more attempt; a second one answers `502`.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Name of the new assistant, up to 256 characters. |
+| `description` | string | yes | What the assistant will do, in plain language, up to 2,000 characters. |
+| `model` | string |  | Optional model for the generation; default the model recommended for the default provider. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/assistants/generate" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Store attendant",
+  "description": "Answers customers about their orders by code"
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "instructions": "You are the store's virtual attendant...\n\n## Orders\n- Use `consultar_pedido_loja`...",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "consultar_pedido_loja",
+        "description": "Looks up an order by code",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "pedido_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "pedido_id"
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "description is required",
+    "code": "invalid_request"
+  }
+}
+```
+
+`502` Invalid replies
+
+```json
+{
+  "error": {
+    "message": "The model did not return a valid assistant: instructions must be a non-empty string",
+    "code": "server_error"
+  }
+}
+```
+
+### 10.6 Update tool
 
 `PUT /tools/{name}` · requires `Authorization: Bearer`
 
@@ -1386,7 +2222,7 @@ Replaces description, parameters and strict of a dynamic tool. System tools and 
 
 ```bash
 curl -X PUT "$BASE_URL/tools/get_loyalty_points" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "description": "Returns the loyalty points balance of a customer by CPF",
@@ -1453,7 +2289,7 @@ curl -X PUT "$BASE_URL/tools/get_loyalty_points" \
 }
 ```
 
-### 10.6 Delete tool
+### 10.7 Delete tool
 
 `DELETE /tools/{name}` · requires `Authorization: Bearer`
 
@@ -1469,7 +2305,7 @@ Deletes a dynamic tool. System tools and flow tools cannot be deleted here (unpu
 
 ```bash
 curl -X DELETE "$BASE_URL/tools/get_loyalty_points" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1504,11 +2340,3137 @@ curl -X DELETE "$BASE_URL/tools/get_loyalty_points" \
 }
 ```
 
-## 11. Models (/v1)
+## 11. Channels
+
+A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
+when turned on, audio, images and PDF), runs the assistant
+in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
+in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
+it generates in the data directory. Every message shows its three steps:
+`message`, `run` and `output`.
+
+### 11.1 Create channel
+
+`POST /channels` · requires `Authorization: Bearer`
+
+Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string |  | Up to 100 characters. |
+| `bot_token` | string |  | Token given by @BotFather. Write only: stored encrypted, never returned. In an update, missing or empty keeps the current one. |
+| `assistant_id` | string |  |  |
+| `required_group_id` | string, nullable |  | Telegram group id (or @name): only its members are answered. null answers anyone. The bot should be an administrator of the group. |
+| `refusal_text` | string |  | Sent to who is not in the required group. |
+| `typing` | boolean |  | Shows the bot typing while the assistant answers. Default true. |
+| `failure_text` | string |  | Sent when there is no answer (run failed, cancelled, expired...). |
+| `send_failure_text` | boolean |  | Whether the contact gets failure_text when there is no answer. Default true. |
+| `transcription_model` | string, nullable |  | Turns received audio into text, as `openai:model` (only the `openai` provider). null ignores audio. |
+| `image_model` | string, nullable |  | Turns received images into text, as `provider:model`; it must read images. null ignores images. |
+| `audio_reply` | string |  | When the answer also goes as a voice message: never (default), only to who sent audio, or always. The text is always sent. One of: `never`, `on_audio`, `always`. |
+| `speech_model` | string, nullable |  | Turns the answer into voice, as `openai:model`. Required unless audio_reply is never. |
+| `speech_voice` | string, nullable |  | Voice of the speech model, such as alloy. Required unless audio_reply is never. |
+| `read_pdf` | boolean |  | Reads received PDFs, up to 10 MB; scanned pages need image_model. Default false (PDFs are ignored). |
+| `keep_files` | boolean |  | Stores the files received until their message is deleted. Default false (only the text is kept). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/channels" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Support",
+  "bot_token": "<token from @BotFather>",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs"
+}'
+```
+
+In Postman this request saves `{{channel_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
+  "object": "channel",
+  "type": "telegram",
+  "created_at": 1794524506,
+  "name": "Support",
+  "bot": {
+    "id": 123456789,
+    "username": "example_support_bot"
+  },
+  "bot_token_set": true,
+  "bot_token_hint": "123456…WXYZ",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "required_group_id": null,
+  "refusal_text": "You do not have access to this service.",
+  "failure_text": "Sorry, I could not answer now. Please try again.",
+  "send_failure_text": true,
+  "typing": true,
+  "transcription_model": "openai:gpt-4o-mini-transcribe",
+  "image_model": null,
+  "audio_reply": "never",
+  "speech_model": null,
+  "speech_voice": null,
+  "read_pdf": false,
+  "keep_files": false,
+  "active": false,
+  "connection": {
+    "status": "inactive",
+    "error": null
+  }
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "bot_token was refused by Telegram: Unauthorized",
+    "code": "invalid_request"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "The bot @example_support_bot is already used by the channel 'Support'.",
+    "code": "conflict"
+  }
+}
+```
+
+### 11.2 List channels
+
+`GET /channels` · requires `Authorization: Bearer`
+
+Every channel, in creation order.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/channels" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+[
+  {
+    "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
+    "object": "channel",
+    "type": "telegram",
+    "created_at": 1794524506,
+    "name": "Support",
+    "bot": {
+      "id": 123456789,
+      "username": "example_support_bot"
+    },
+    "bot_token_set": true,
+    "bot_token_hint": "123456…WXYZ",
+    "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+    "required_group_id": null,
+    "refusal_text": "You do not have access to this service.",
+    "failure_text": "Sorry, I could not answer now. Please try again.",
+    "send_failure_text": true,
+    "typing": true,
+    "transcription_model": "openai:gpt-4o-mini-transcribe",
+    "image_model": null,
+    "audio_reply": "never",
+    "speech_model": null,
+    "speech_voice": null,
+    "read_pdf": false,
+    "keep_files": false,
+    "active": true,
+    "connection": {
+      "status": "connected",
+      "error": null
+    }
+  }
+]
+```
+
+### 11.3 Get channel
+
+`GET /channels/{channelId}` · requires `Authorization: Bearer`
+
+One channel, with the state of its connection.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
+  "object": "channel",
+  "type": "telegram",
+  "created_at": 1794524506,
+  "name": "Support",
+  "bot": {
+    "id": 123456789,
+    "username": "example_support_bot"
+  },
+  "bot_token_set": true,
+  "bot_token_hint": "123456…WXYZ",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "required_group_id": null,
+  "refusal_text": "You do not have access to this service.",
+  "failure_text": "Sorry, I could not answer now. Please try again.",
+  "send_failure_text": true,
+  "typing": true,
+  "transcription_model": "openai:gpt-4o-mini-transcribe",
+  "image_model": null,
+  "audio_reply": "never",
+  "speech_model": null,
+  "speech_voice": null,
+  "read_pdf": false,
+  "keep_files": false,
+  "active": true,
+  "connection": {
+    "status": "connected",
+    "error": null
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No channel found with id 'channel_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 11.4 Update channel
+
+`POST /channels/{channelId}` · requires `Authorization: Bearer`
+
+Changes only the fields sent. The token can only be changed while the channel is inactive.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string |  | Up to 100 characters. |
+| `bot_token` | string |  | Token given by @BotFather. Write only: stored encrypted, never returned. In an update, missing or empty keeps the current one. |
+| `assistant_id` | string |  |  |
+| `required_group_id` | string, nullable |  | Telegram group id (or @name): only its members are answered. null answers anyone. The bot should be an administrator of the group. |
+| `refusal_text` | string |  | Sent to who is not in the required group. |
+| `typing` | boolean |  | Shows the bot typing while the assistant answers. Default true. |
+| `failure_text` | string |  | Sent when there is no answer (run failed, cancelled, expired...). |
+| `send_failure_text` | boolean |  | Whether the contact gets failure_text when there is no answer. Default true. |
+| `transcription_model` | string, nullable |  | Turns received audio into text, as `openai:model` (only the `openai` provider). null ignores audio. |
+| `image_model` | string, nullable |  | Turns received images into text, as `provider:model`; it must read images. null ignores images. |
+| `audio_reply` | string |  | When the answer also goes as a voice message: never (default), only to who sent audio, or always. The text is always sent. One of: `never`, `on_audio`, `always`. |
+| `speech_model` | string, nullable |  | Turns the answer into voice, as `openai:model`. Required unless audio_reply is never. |
+| `speech_voice` | string, nullable |  | Voice of the speech model, such as alloy. Required unless audio_reply is never. |
+| `read_pdf` | boolean |  | Reads received PDFs, up to 10 MB; scanned pages need image_model. Default false (PDFs are ignored). |
+| `keep_files` | boolean |  | Stores the files received until their message is deleted. Default false (only the text is kept). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "failure_text": "Sorry, I could not answer now. Please try again."
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
+  "object": "channel",
+  "type": "telegram",
+  "created_at": 1794524506,
+  "name": "Support",
+  "bot": {
+    "id": 123456789,
+    "username": "example_support_bot"
+  },
+  "bot_token_set": true,
+  "bot_token_hint": "123456…WXYZ",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "required_group_id": null,
+  "refusal_text": "You do not have access to this service.",
+  "failure_text": "Sorry, I could not answer now. Please try again.",
+  "send_failure_text": true,
+  "typing": true,
+  "transcription_model": "openai:gpt-4o-mini-transcribe",
+  "image_model": null,
+  "audio_reply": "never",
+  "speech_model": null,
+  "speech_voice": null,
+  "read_pdf": false,
+  "keep_files": false,
+  "active": true,
+  "connection": {
+    "status": "connected",
+    "error": null
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No channel found with id 'channel_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "Deactivate the channel before changing bot_token.",
+    "code": "conflict"
+  }
+}
+```
+
+### 11.5 Activate channel
+
+`POST /channels/{channelId}/activate` · requires `Authorization: Bearer`
+
+Starts receiving messages. A bot with a webhook (another integration) is refused, unless `replace_webhook` is true: the webhook is removed and that integration stops receiving.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `replace_webhook` | boolean |  |  |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/activate" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "replace_webhook": false
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
+  "object": "channel",
+  "type": "telegram",
+  "created_at": 1794524506,
+  "name": "Support",
+  "bot": {
+    "id": 123456789,
+    "username": "example_support_bot"
+  },
+  "bot_token_set": true,
+  "bot_token_hint": "123456…WXYZ",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "required_group_id": null,
+  "refusal_text": "You do not have access to this service.",
+  "failure_text": "Sorry, I could not answer now. Please try again.",
+  "send_failure_text": true,
+  "typing": true,
+  "transcription_model": "openai:gpt-4o-mini-transcribe",
+  "image_model": null,
+  "audio_reply": "never",
+  "speech_model": null,
+  "speech_voice": null,
+  "read_pdf": false,
+  "keep_files": false,
+  "active": true,
+  "connection": {
+    "status": "connecting",
+    "error": null
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No channel found with id 'channel_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "Another integration receives the messages of this bot through a webhook. Send replace_webhook: true to remove it and activate the channel.",
+    "code": "conflict"
+  }
+}
+```
+
+### 11.6 List channel contacts
+
+`GET /channels/{channelId}/contacts` · requires `Authorization: Bearer`
+
+Who wrote to the channel, the latest first, with the thread of each one.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `limit` | integer | 1 to 100, default 20. |
+| `after` | string | Cursor: id to start after. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts?limit=20" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "987654321",
+      "name": "Ana Lima",
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E"
+    }
+  ],
+  "first_id": "987654321",
+  "last_id": "987654321",
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No channel found with id 'channel_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 11.7 Choose contact thread
+
+`POST /channels/{channelId}/contacts/{contactId}` · requires `Authorization: Bearer`
+
+Sets the thread of the contact's next messages; null starts a new one. The contact can be told anything that is in the thread. A message being answered ends in its own thread.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+| `contactId` | `{{contact_id}}` | Contact id: the Telegram user id. |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `thread_id` | string, nullable | yes | An existing thread, or null to start a new one. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts/987654321" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "thread_id": null
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "987654321",
+  "name": "Ana Lima",
+  "thread_id": null
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "No thread found with id 'thread_x'.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "This thread is used by the contact 'Ana Lima' of the channel 'Support'.",
+    "code": "conflict"
+  }
+}
+```
+
+### 11.8 List channel messages
+
+`GET /channels/{channelId}/messages` · requires `Authorization: Bearer`
+
+Messages received, newest first, with the state of each step. Finished messages are kept for `AGENT_CHANNELS_RETENTION` (30 days by default).
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `limit` | integer | 1 to 100, default 20. |
+| `after` | string | Cursor: id to start after. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages?limit=20" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F",
+      "object": "channel.message",
+      "created_at": 1794524506,
+      "contact": {
+        "id": "987654321",
+        "name": "Ana Lima"
+      },
+      "text": "How is the weather in Campinas?",
+      "media": {
+        "type": "audio",
+        "duration": 4,
+        "name": null,
+        "url": null
+      },
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "message": {
+        "status": "accepted",
+        "error": null
+      },
+      "run": {
+        "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+        "status": "completed",
+        "error": null,
+        "tool_calls": []
+      },
+      "output": {
+        "status": "sent",
+        "error": null
+      },
+      "audio": null,
+      "can_cancel": false,
+      "can_retry": false
+    }
+  ],
+  "first_id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F",
+  "last_id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F",
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No channel found with id 'channel_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 11.9 Cancel channel message
+
+`POST /channels/{channelId}/messages/{channelMessageId}/cancel` · requires `Authorization: Bearer`
+
+Cancels a message waiting or with an active run. The contact gets the failure text.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+| `channelMessageId` | `{{channel_message_id}}` | Channel message id (chm_...). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8PqLs5TzXv3KbRm9YcD7F/cancel" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F",
+  "object": "channel.message",
+  "created_at": 1794524506,
+  "contact": {
+    "id": "987654321",
+    "name": "Ana Lima"
+  },
+  "text": "How is the weather in Campinas?",
+  "media": {
+    "type": "audio",
+    "duration": 4,
+    "name": null,
+    "url": null
+  },
+  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "message": {
+    "status": "accepted",
+    "error": null
+  },
+  "run": {
+    "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+    "status": "cancelling",
+    "error": null,
+    "tool_calls": []
+  },
+  "output": {
+    "status": "pending",
+    "error": null
+  },
+  "audio": null,
+  "can_cancel": false,
+  "can_retry": false
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "This message can no longer be cancelled.",
+    "code": "conflict"
+  }
+}
+```
+
+### 11.10 Try channel message again
+
+`POST /channels/{channelId}/messages/{channelMessageId}/retry` · requires `Authorization: Bearer`
+
+Repeats only what failed: the delivery, when the run completed; otherwise a new run (only for the last message of the contact).
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+| `channelMessageId` | `{{channel_message_id}}` | Channel message id (chm_...). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8PqLs5TzXv3KbRm9YcD7F/retry" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F",
+  "object": "channel.message",
+  "created_at": 1794524506,
+  "contact": {
+    "id": "987654321",
+    "name": "Ana Lima"
+  },
+  "text": "How is the weather in Campinas?",
+  "media": {
+    "type": "audio",
+    "duration": 4,
+    "name": null,
+    "url": null
+  },
+  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+  "message": {
+    "status": "accepted",
+    "error": null
+  },
+  "run": {
+    "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+    "status": "in_progress",
+    "error": null,
+    "tool_calls": []
+  },
+  "output": {
+    "status": "pending",
+    "error": null
+  },
+  "audio": null,
+  "can_cancel": true,
+  "can_retry": false
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "Only a message that ended without an answer can be tried again.",
+    "code": "conflict"
+  }
+}
+```
+
+### 11.11 Deactivate channel
+
+`POST /channels/{channelId}/deactivate` · requires `Authorization: Bearer`
+
+Stops receiving. Messages already received are still answered.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/deactivate" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
+  "object": "channel",
+  "type": "telegram",
+  "created_at": 1794524506,
+  "name": "Support",
+  "bot": {
+    "id": 123456789,
+    "username": "example_support_bot"
+  },
+  "bot_token_set": true,
+  "bot_token_hint": "123456…WXYZ",
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "required_group_id": null,
+  "refusal_text": "You do not have access to this service.",
+  "failure_text": "Sorry, I could not answer now. Please try again.",
+  "send_failure_text": true,
+  "typing": true,
+  "transcription_model": "openai:gpt-4o-mini-transcribe",
+  "image_model": null,
+  "audio_reply": "never",
+  "speech_model": null,
+  "speech_voice": null,
+  "read_pdf": false,
+  "keep_files": false,
+  "active": false,
+  "connection": {
+    "status": "inactive",
+    "error": null
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No channel found with id 'channel_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 11.12 Delete channel
+
+`DELETE /channels/{channelId}` · requires `Authorization: Bearer`
+
+Deletes the channel, its contacts and messages. The threads are kept.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
+  "object": "channel.deleted",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No channel found with id 'channel_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+## 12. Tool flows
+
+A tool flow is a tool the server runs itself: when the model calls it, the server runs its nodes (HTTP request,
+Postgres, Switch, Set, Tool output) and gives the result back to the model in the same run, with no
+`requires_action`. Saving changes the draft; publishing freezes it as a new version, puts the tool in the catalog
+(`kind: "flow"`) and runs it for every assistant that declares a `function` with its name. Turned off with
+`AGENT_FLOWS_ENABLED=false`: every route then answers 404. Guide: `docs/guide/tool-flows.md`.
+
+### 12.1 Create flow
+
+`POST /flows` · requires `Authorization: Bearer`
+
+Creates a draft. The whole graph is checked: node configs, wires to existing outputs, connections that exist, `{{env.X}}` only for variables in `AGENT_FLOWS_ENV`, and no `{{` in SQL. A draft does not reserve the tool name.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string |  |  |
+| `trigger` | object | yes |  |
+| `trigger.name` | string | yes | The tool name the model calls: 1 to 64 letters, digits, '_' or '-'. |
+| `trigger.description` | string |  |  |
+| `trigger.parameters` | object |  | JSON Schema of the arguments (type: object). |
+| `trigger.position` | object |  |  |
+| `nodes` | array of object | yes |  |
+| `nodes[].id` | string | yes |  |
+| `nodes[].type` | string | yes | One of: `http-request`, `postgres`, `switch`, `set`, `tool-output`. |
+| `nodes[].config` | object |  | Per type. http-request: method, connection or url, path, headers, body, timeout_seconds. postgres: connection, sql (with :name), params (name → expression), read_only (default true). switch: property, mode (first or all), rules [{op, value, value2}]. set: operations [{op: set\|delete, path, value}]. tool-output: path (default msg.payload). |
+| `nodes[].error_port` | boolean |  | Adds the error output: a failure goes out through it with msg.error. |
+| `nodes[].position` | object |  | {x, y} on the editor canvas; the engine ignores it. |
+| `edges` | array of object | yes |  |
+| `edges[].source` | string | yes | Node id, or trigger. |
+| `edges[].source_port` | string | yes | "0", "1"… (one per output; a Switch has one per rule) or "error". |
+| `edges[].target` | string | yes |  |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flows" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Order lookup",
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ]
+}'
+```
+
+In Postman this request saves `{{flow_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "name": "Order lookup",
+  "status": "draft",
+  "published_version": null,
+  "tool_name": "get_order",
+  "declared_name": "get_order",
+  "draft_changed": true,
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      },
+      "error_port": false,
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      },
+      "error_port": false,
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ],
+  "versions": [],
+  "last_test_arguments": null,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Node 'http_1' (http-request): needs url, or a connection and path",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 12.2 List flows
+
+`GET /flows` · requires `Authorization: Bearer`
+
+Every flow, without nodes and edges.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flows" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+      "object": "flow",
+      "name": "Order lookup",
+      "status": "draft",
+      "published_version": null,
+      "tool_name": "get_order",
+      "declared_name": "get_order",
+      "draft_changed": true,
+      "trigger": {
+        "name": "get_order",
+        "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "description": "Order code, like A1001"
+            }
+          },
+          "required": [
+            "order_id"
+          ]
+        },
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        }
+      },
+      "versions": [],
+      "last_test_arguments": null,
+      "created_at": 1794524506,
+      "updated_at": 1794524506
+    }
+  ],
+  "first_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "last_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 12.3 Get flow
+
+`GET /flows/{flowId}` · requires `Authorization: Bearer`
+
+One flow with its draft graph.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "name": "Order lookup",
+  "status": "draft",
+  "published_version": null,
+  "tool_name": "get_order",
+  "declared_name": "get_order",
+  "draft_changed": true,
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      },
+      "error_port": false,
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      },
+      "error_port": false,
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ],
+  "versions": [],
+  "last_test_arguments": null,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 12.4 Update flow
+
+`PUT /flows/{flowId}` · requires `Authorization: Bearer`
+
+Replaces the draft. The published version keeps running until the next publish.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string |  |  |
+| `trigger` | object | yes |  |
+| `trigger.name` | string | yes | The tool name the model calls: 1 to 64 letters, digits, '_' or '-'. |
+| `trigger.description` | string |  |  |
+| `trigger.parameters` | object |  | JSON Schema of the arguments (type: object). |
+| `trigger.position` | object |  |  |
+| `nodes` | array of object | yes |  |
+| `nodes[].id` | string | yes |  |
+| `nodes[].type` | string | yes | One of: `http-request`, `postgres`, `switch`, `set`, `tool-output`. |
+| `nodes[].config` | object |  | Per type. http-request: method, connection or url, path, headers, body, timeout_seconds. postgres: connection, sql (with :name), params (name → expression), read_only (default true). switch: property, mode (first or all), rules [{op, value, value2}]. set: operations [{op: set\|delete, path, value}]. tool-output: path (default msg.payload). |
+| `nodes[].error_port` | boolean |  | Adds the error output: a failure goes out through it with msg.error. |
+| `nodes[].position` | object |  | {x, y} on the editor canvas; the engine ignores it. |
+| `edges` | array of object | yes |  |
+| `edges[].source` | string | yes | Node id, or trigger. |
+| `edges[].source_port` | string | yes | "0", "1"… (one per output; a Switch has one per rule) or "error". |
+| `edges[].target` | string | yes |  |
+
+**Example request**
+
+```bash
+curl -X PUT "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Order lookup",
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ]
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "name": "Order lookup",
+  "status": "draft",
+  "published_version": null,
+  "tool_name": "get_order",
+  "declared_name": "get_order",
+  "draft_changed": true,
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      },
+      "error_port": false,
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      },
+      "error_port": false,
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ],
+  "versions": [],
+  "last_test_arguments": null,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Edge 'switch_1':3 -> 'set_1': node 'switch_1' (switch) has no output 3 (outputs 0 to 1)",
+    "code": "invalid_request"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 12.5 Test flow
+
+`POST /flows/{flowId}/test` · requires `Authorization: Bearer`
+
+Runs the draft with these arguments and returns the execution with every step. Kept as the last test arguments, and listed in the executions as `draft`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `arguments` | object |  | The tool arguments, checked against the trigger's schema. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/test" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "arguments": {
+    "order_id": "A1001"
+  }
+}'
+```
+
+In Postman this request saves `{{execution_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
+  "object": "flow_execution",
+  "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "flow_version": "draft",
+  "status": "success",
+  "started_at": 1794524536,
+  "duration_ms": 3,
+  "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}",
+  "steps": [
+    {
+      "node_id": "trigger",
+      "node_type": "tool",
+      "port": "0",
+      "input": null,
+      "output": {
+        "payload": {
+          "order_id": "A1001"
+        }
+      },
+      "duration_ms": 0
+    },
+    {
+      "node_id": "set_1",
+      "node_type": "set",
+      "port": "0",
+      "input": {
+        "payload": {
+          "order_id": "A1001"
+        }
+      },
+      "output": {
+        "payload": {
+          "order_id": "A1001",
+          "status": "shipped"
+        }
+      },
+      "duration_ms": 1
+    },
+    {
+      "node_id": "output_1",
+      "node_type": "tool-output",
+      "port": null,
+      "input": {
+        "payload": {
+          "order_id": "A1001",
+          "status": "shipped"
+        }
+      },
+      "output": {
+        "order_id": "A1001",
+        "status": "shipped"
+      },
+      "duration_ms": 0
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 12.6 Publish flow
+
+`POST /flows/{flowId}/publish` · requires `Authorization: Bearer`
+
+Freezes the draft as the next version. Needs a Tool output reachable from the trigger and a tool name no other tool or published flow uses.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/publish" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "name": "Order lookup",
+  "status": "published",
+  "published_version": 1,
+  "tool_name": "get_order",
+  "declared_name": "get_order",
+  "draft_changed": false,
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      },
+      "error_port": false,
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      },
+      "error_port": false,
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "published_at": 1794524566
+    }
+  ],
+  "last_test_arguments": null,
+  "created_at": 1794524506,
+  "updated_at": 1794524566
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "The flow has no path from the trigger to a Tool output node, so it would never return a result.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "A tool named 'get_order' already exists in the catalog; rename the trigger.",
+    "code": "conflict"
+  }
+}
+```
+
+### 12.7 List flow executions
+
+`GET /flows/{flowId}/executions` · requires `Authorization: Bearer`
+
+Executions of the flow, newest first, without steps: tests of the draft and calls from conversations (with `thread_id`, `run_id` and `tool_call_id`). Kept for `AGENT_FLOWS_EXECUTION_RETENTION` and deleted with their thread.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `status` | string | error = only errors and limits. |
+| `limit` | integer | 1 to 200, default 50. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/executions?limit=50" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "fexec_9pQw2LmZx4KcTn7RbVs1YhGd",
+      "object": "flow_execution",
+      "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+      "flow_version": 1,
+      "status": "success",
+      "started_at": 1794524626,
+      "duration_ms": 3,
+      "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}",
+      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "run_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
+      "tool_call_id": "call_SUpexq2oXWtvquUeqz0JkquK"
+    },
+    {
+      "id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
+      "object": "flow_execution",
+      "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+      "flow_version": "draft",
+      "status": "success",
+      "started_at": 1794524536,
+      "duration_ms": 3,
+      "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}"
+    }
+  ],
+  "first_id": "fexec_9pQw2LmZx4KcTn7RbVs1YhGd",
+  "last_id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 12.8 Get flow execution
+
+`GET /flows/{flowId}/executions/{executionId}` · requires `Authorization: Bearer`
+
+One execution with its steps: the input and output of each node, cut at 64 KB, with connection secrets as `***`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+| `executionId` | `{{execution_id}}` | Flow execution id (fexec_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/executions/fexec_rj1ZDSUVnTlOlVjBcqMOYn6i" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
+  "object": "flow_execution",
+  "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "flow_version": "draft",
+  "status": "success",
+  "started_at": 1794524536,
+  "duration_ms": 3,
+  "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}",
+  "steps": [
+    {
+      "node_id": "trigger",
+      "node_type": "tool",
+      "port": "0",
+      "input": null,
+      "output": {
+        "payload": {
+          "order_id": "A1001"
+        }
+      },
+      "duration_ms": 0
+    },
+    {
+      "node_id": "set_1",
+      "node_type": "set",
+      "port": "0",
+      "input": {
+        "payload": {
+          "order_id": "A1001"
+        }
+      },
+      "output": {
+        "payload": {
+          "order_id": "A1001",
+          "status": "shipped"
+        }
+      },
+      "duration_ms": 1
+    },
+    {
+      "node_id": "output_1",
+      "node_type": "tool-output",
+      "port": null,
+      "input": {
+        "payload": {
+          "order_id": "A1001",
+          "status": "shipped"
+        }
+      },
+      "output": {
+        "order_id": "A1001",
+        "status": "shipped"
+      },
+      "duration_ms": 0
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No execution found with id 'fexec_nope' in flow 'flow_jzcFQaX7O9GctsgYIevCnAOW'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 12.9 Unpublish flow
+
+`POST /flows/{flowId}/unpublish` · requires `Authorization: Bearer`
+
+Takes the flow out of the catalog. Its versions are kept, and a function declared with its name goes back to being a client tool.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/unpublish" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "name": "Order lookup",
+  "status": "draft",
+  "published_version": null,
+  "tool_name": "get_order",
+  "declared_name": "get_order",
+  "draft_changed": false,
+  "trigger": {
+    "name": "get_order",
+    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "Order code, like A1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ]
+    },
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    }
+  },
+  "nodes": [
+    {
+      "id": "set_1",
+      "type": "set",
+      "config": {
+        "operations": [
+          {
+            "op": "set",
+            "path": "msg.payload",
+            "value": {
+              "order_id": "{{msg.payload.order_id}}",
+              "status": "shipped"
+            }
+          }
+        ]
+      },
+      "error_port": false,
+      "position": {
+        "x": 300.0,
+        "y": 0.0
+      }
+    },
+    {
+      "id": "output_1",
+      "type": "tool-output",
+      "config": {
+        "path": "msg.payload"
+      },
+      "error_port": false,
+      "position": {
+        "x": 600.0,
+        "y": 0.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "trigger",
+      "source_port": "0",
+      "target": "set_1"
+    },
+    {
+      "source": "set_1",
+      "source_port": "0",
+      "target": "output_1"
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "published_at": 1794524566
+    }
+  ],
+  "last_test_arguments": null,
+  "created_at": 1794524506,
+  "updated_at": 1794524566
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 12.10 Delete flow
+
+`DELETE /flows/{flowId}` · requires `Authorization: Bearer`
+
+Deletes the flow, published or not, with its executions. A function declared with its name goes back to being a client tool.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
+  "object": "flow",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow found with id 'flow_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+## 13. Flow connections
+
+The APIs and PostgreSQL databases that flows call. The secret (token, password or header value) is encrypted with
+`AGENT_SECRETS_KEY` (or `secrets.key`) and never returned: responses only say `secret_set`. A Postgres connection
+to the server's own database is refused. The HTTP node only calls public addresses, unless the host is in
+`AGENT_FLOWS_ALLOWED_HOSTS`.
+
+### 13.1 Create flow connection
+
+`POST /flow-connections` · requires `Authorization: Bearer`
+
+Creates an `http` or `postgres` connection. Names are unique.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Unique. |
+| `type` | string | yes | One of: `http`, `postgres`. |
+| `http` | object |  |  |
+| `http.base_url` | string |  |  |
+| `http.auth` | object |  |  |
+| `http.auth.type` | string |  | One of: `none`, `bearer`, `basic`, `header`. |
+| `http.auth.username` | string |  | basic only. |
+| `http.auth.header_name` | string |  | header only. |
+| `http.auth.secret` | string |  | Token, password or header value. Write only; missing or empty keeps the current one. |
+| `http.headers` | object |  |  |
+| `postgres` | object |  |  |
+| `postgres.host` | string |  |  |
+| `postgres.port` | integer |  |  |
+| `postgres.database` | string |  |  |
+| `postgres.username` | string |  |  |
+| `postgres.password` | string |  | Write only; missing or empty keeps the current one. |
+| `postgres.ssl_mode` | string |  | One of: `disable`, `require`, `verify-full`. |
+| `postgres.provider` | string |  | Only for the screen (icon and hints); default postgres. One of: `postgres`, `supabase`. |
+| `postgres.transaction_pooler` | boolean |  | Behind a pooler in transaction mode (Supabase on 6543, PgBouncer): the driver uses no server-side prepared statements. Default false. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flow-connections" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Shop API",
+  "type": "http",
+  "http": {
+    "base_url": "https://api.example.com",
+    "auth": {
+      "type": "bearer",
+      "secret": "<token>"
+    },
+    "headers": {
+      "Accept": "application/json"
+    }
+  }
+}'
+```
+
+In Postman this request saves `{{flow_connection_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+  "object": "flow_connection",
+  "name": "Shop API",
+  "type": "http",
+  "http": {
+    "base_url": "https://api.example.com",
+    "auth": {
+      "type": "bearer",
+      "secret_set": true
+    },
+    "headers": {
+      "Accept": "application/json"
+    }
+  },
+  "secret_set": true,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "The connection points to the Agent Server's own database (DATABASE_URL); flows cannot use it. Point it to another database.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "A flow connection named 'Shop API' already exists.",
+    "code": "conflict"
+  }
+}
+```
+
+### 13.2 List flow connections
+
+`GET /flow-connections` · requires `Authorization: Bearer`
+
+Every connection, without secrets.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flow-connections" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+      "object": "flow_connection",
+      "name": "Shop API",
+      "type": "http",
+      "http": {
+        "base_url": "https://api.example.com",
+        "auth": {
+          "type": "bearer",
+          "secret_set": true
+        },
+        "headers": {
+          "Accept": "application/json"
+        }
+      },
+      "secret_set": true,
+      "created_at": 1794524506,
+      "updated_at": 1794524506
+    },
+    {
+      "id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+      "object": "flow_connection",
+      "name": "Shop database",
+      "type": "postgres",
+      "postgres": {
+        "host": "db.example.com",
+        "port": 5432,
+        "database": "shop",
+        "username": "reader",
+        "ssl_mode": "require",
+        "provider": "postgres",
+        "transaction_pooler": false,
+        "secret_set": true
+      },
+      "secret_set": true,
+      "created_at": 1794524506,
+      "updated_at": 1794524506
+    }
+  ],
+  "first_id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+  "last_id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+  "has_more": false
+}
+```
+
+### 13.3 Get flow connection
+
+`GET /flow-connections/{connectionId}` · requires `Authorization: Bearer`
+
+One connection, without its secret.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+  "object": "flow_connection",
+  "name": "Shop API",
+  "type": "http",
+  "http": {
+    "base_url": "https://api.example.com",
+    "auth": {
+      "type": "bearer",
+      "secret_set": true
+    },
+    "headers": {
+      "Accept": "application/json"
+    }
+  },
+  "secret_set": true,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow connection found with id 'fconn_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 13.4 Update flow connection
+
+`PUT /flow-connections/{connectionId}` · requires `Authorization: Bearer`
+
+Replaces the connection. Without `secret` (or `password`), the current one is kept. Flows using it see the change on their next execution.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Unique. |
+| `type` | string | yes | One of: `http`, `postgres`. |
+| `http` | object |  |  |
+| `http.base_url` | string |  |  |
+| `http.auth` | object |  |  |
+| `http.auth.type` | string |  | One of: `none`, `bearer`, `basic`, `header`. |
+| `http.auth.username` | string |  | basic only. |
+| `http.auth.header_name` | string |  | header only. |
+| `http.auth.secret` | string |  | Token, password or header value. Write only; missing or empty keeps the current one. |
+| `http.headers` | object |  |  |
+| `postgres` | object |  |  |
+| `postgres.host` | string |  |  |
+| `postgres.port` | integer |  |  |
+| `postgres.database` | string |  |  |
+| `postgres.username` | string |  |  |
+| `postgres.password` | string |  | Write only; missing or empty keeps the current one. |
+| `postgres.ssl_mode` | string |  | One of: `disable`, `require`, `verify-full`. |
+| `postgres.provider` | string |  | Only for the screen (icon and hints); default postgres. One of: `postgres`, `supabase`. |
+| `postgres.transaction_pooler` | boolean |  | Behind a pooler in transaction mode (Supabase on 6543, PgBouncer): the driver uses no server-side prepared statements. Default false. |
+
+**Example request**
+
+```bash
+curl -X PUT "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Shop API",
+  "type": "http",
+  "http": {
+    "base_url": "https://api.example.com/v2",
+    "auth": {
+      "type": "bearer"
+    },
+    "headers": {}
+  }
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+  "object": "flow_connection",
+  "name": "Shop API",
+  "type": "http",
+  "http": {
+    "base_url": "https://api.example.com/v2",
+    "auth": {
+      "type": "bearer",
+      "secret_set": true
+    },
+    "headers": {}
+  },
+  "secret_set": true,
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow connection found with id 'fconn_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 13.5 Test flow connection
+
+`POST /flow-connections/{connectionId}/test` · requires `Authorization: Bearer`
+
+HTTP: a `GET` on `path`, with the same address checks as the node. Postgres: `select 1`. Returns the status and the time, never the body or the secret.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | string |  | HTTP only: path after the base URL. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/test" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "path": "/health"
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "ok": true,
+  "status": 200,
+  "duration_ms": 174
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow connection found with id 'fconn_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 13.6 Delete flow connection
+
+`DELETE /flow-connections/{connectionId}` · requires `Authorization: Bearer`
+
+Deletes a connection no flow uses, in the draft or in any version.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
+  "object": "flow_connection",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow connection found with id 'fconn_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "The connection is used by the flow(s) Order lookup; change them before deleting it.",
+    "code": "conflict"
+  }
+}
+```
+
+## 14. Table viewer
+
+Read-only view of the tables of a `postgres` flow connection: catalog, rows, count and one read statement. Every query runs in a read-only transaction with the statement timeout, on a pool of its own; names come from the catalog, filter values go as parameters, and the server's own database is refused. Each read of data is audited as `db_query`, without the rows, the filter values or the SQL. Off (404) with `AGENT_FLOWS_ENABLED=false`.
+
+### 14.1 List schemas
+
+`GET /flow-connections/{connectionId}/schemas` · requires `Authorization: Bearer`
+
+The schemas the connection's user can use, without `pg_catalog`, `information_schema` and the temporary ones.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "name": "public"
+    },
+    {
+      "name": "sales"
+    }
+  ],
+  "first_id": null,
+  "last_id": null,
+  "has_more": false
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Only Postgres connections have tables; 'Shop API' is an http connection.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No flow connection found with id 'fconn_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 14.2 List tables
+
+`GET /flow-connections/{connectionId}/schemas/{schema}/tables` · requires `Authorization: Bearer`
+
+Tables, views and materialized views of the schema that the user can read.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+| `schema` | `{{db_schema}}` | Schema name, as the catalog has it (e.g. public). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "name": "customers",
+      "kind": "table",
+      "estimated_rows": 2
+    },
+    {
+      "name": "open_orders",
+      "kind": "view",
+      "estimated_rows": null
+    },
+    {
+      "name": "orders",
+      "kind": "table",
+      "estimated_rows": 1204
+    }
+  ],
+  "first_id": null,
+  "last_id": null,
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No schema 'nope' visible to the connection's user.",
+    "code": "not_found"
+  }
+}
+```
+
+### 14.3 Get table structure
+
+`GET /flow-connections/{connectionId}/schemas/{schema}/tables/{table}` · requires `Authorization: Bearer`
+
+Columns in table order, foreign keys and indexes.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+| `schema` | `{{db_schema}}` | Schema name, as the catalog has it (e.g. public). |
+| `table` | `{{db_table}}` | Table or view name, as the catalog has it (case matters). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables/orders" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "table",
+  "schema": "public",
+  "name": "orders",
+  "kind": "table",
+  "estimated_rows": 1204,
+  "columns": [
+    {
+      "name": "id",
+      "type": "integer",
+      "nullable": false,
+      "default": null,
+      "primary_key": true
+    },
+    {
+      "name": "customer_id",
+      "type": "integer",
+      "nullable": true,
+      "default": null,
+      "primary_key": false
+    },
+    {
+      "name": "status",
+      "type": "text",
+      "nullable": true,
+      "default": "'new'::text",
+      "primary_key": false
+    }
+  ],
+  "foreign_keys": [
+    {
+      "name": "orders_customer_id_fkey",
+      "columns": [
+        "customer_id"
+      ],
+      "ref_schema": "public",
+      "ref_table": "customers",
+      "ref_columns": [
+        "id"
+      ]
+    }
+  ],
+  "indexes": [
+    {
+      "name": "orders_pkey",
+      "columns": [
+        "id"
+      ],
+      "unique": true,
+      "primary": true
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No table or view 'nope' in schema 'public' visible to the connection's user.",
+    "code": "not_found"
+  }
+}
+```
+
+### 14.4 List rows
+
+`POST /flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows` · requires `Authorization: Bearer`
+
+A page of rows, ordered by `order_by` or the primary key, with simple filters. For the next page, add the number of rows received to `offset`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+| `schema` | `{{db_schema}}` | Schema name, as the catalog has it (e.g. public). |
+| `table` | `{{db_table}}` | Table or view name, as the catalog has it (case matters). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `limit` | integer |  | 1 to 200, default 50. |
+| `offset` | integer |  | Default 0. |
+| `order_by` | string |  | A column; default: the primary key. |
+| `direction` | string |  | One of: `asc`, `desc`. |
+| `filters` | array of DbFilter |  | Combined with AND. |
+| `filters[].column` | string | yes | A column of the table, as the catalog names it. |
+| `filters[].op` | string | yes | contains: part of the value as text, case ignored, % and _ taken literally. One of: `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `contains`, `is_null`, `not_null`. |
+| `filters[].value` | any |  | Sent as a parameter, typed by the column. Not used by is_null and not_null. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables/orders/rows" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "limit": 50,
+  "offset": 0,
+  "order_by": "id",
+  "direction": "desc",
+  "filters": [
+    {
+      "column": "status",
+      "op": "eq",
+      "value": "paid"
+    }
+  ]
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "rows",
+  "columns": [
+    "id",
+    "customer_id",
+    "status"
+  ],
+  "rows": [
+    {
+      "id": 1204,
+      "customer_id": 2,
+      "status": "paid"
+    },
+    {
+      "id": 1201,
+      "customer_id": 1,
+      "status": "paid"
+    }
+  ],
+  "limit": 50,
+  "offset": 0,
+  "has_more": false,
+  "truncated_cells": [],
+  "duration_ms": 4
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "limit must be between 1 and 200.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No column 'nope' in public.orders.",
+    "code": "not_found"
+  }
+}
+```
+
+### 14.5 Count rows
+
+`POST /flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count` · requires `Authorization: Bearer`
+
+The exact number of rows, with the same filters as the rows. Slow on a big table: it stops at the statement timeout.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+| `schema` | `{{db_schema}}` | Schema name, as the catalog has it (e.g. public). |
+| `table` | `{{db_table}}` | Table or view name, as the catalog has it (case matters). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `filters` | array of DbFilter |  |  |
+| `filters[].column` | string | yes | A column of the table, as the catalog names it. |
+| `filters[].op` | string | yes | contains: part of the value as text, case ignored, % and _ taken literally. One of: `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `contains`, `is_null`, `not_null`. |
+| `filters[].value` | any |  | Sent as a parameter, typed by the column. Not used by is_null and not_null. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/schemas/public/tables/orders/count" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "filters": [
+    {
+      "column": "status",
+      "op": "eq",
+      "value": "paid"
+    }
+  ]
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "count",
+  "count": 402,
+  "duration_ms": 12
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "The query passed the statement timeout of 5000ms (AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT) and was cancelled",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 14.6 Run a read statement
+
+`POST /flow-connections/{connectionId}/query` · requires `Authorization: Bearer`
+
+One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW, cut at `AGENT_FLOWS_POSTGRES_MAX_ROWS` rows. A second statement after `;` or a write is refused; whatever it sets in the session is discarded afterwards.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sql` | string | yes | One statement starting with SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW. |
+| `params` | object |  | Values for the :name parameters of the SQL, sent as parameters as a Postgres node does. Without it the SQL goes as it is, so ? and : are plain text. A :name without a value answers 400. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/query" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "sql": "select o.id, c.name from orders o join customers c on c.id = o.customer_id order by o.id desc limit 10"
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "query_result",
+  "columns": [
+    "id",
+    "name"
+  ],
+  "rows": [
+    {
+      "id": 1204,
+      "name": "Ana"
+    }
+  ],
+  "truncated": false,
+  "truncated_cells": [],
+  "duration_ms": 6
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Only one statement is accepted; remove what comes after the ';'.",
+    "code": "invalid_request"
+  }
+}
+```
+
+## 15. Audit
+
+Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
+
+### 15.1 List audit events
+
+`GET /audit/events` · requires `Authorization: Bearer`
+
+Audit events with optional filters. Events never carry message text, tool arguments or results, instructions or keys.
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `thread_id` | string | Filter by thread. |
+| `run_id` | string | Filter by run. |
+| `assistant_id` | string | Filter by assistant. |
+| `type` | string | Filter by type, e.g. llm_call, tool_call, run_status, db_query, api_call (a program's call to a conversation route: method, route and status in `detail`, plus count, last_at and run_status for polls grouped). |
+| `since` | string | ISO-8601 instant, e.g. 2026-11-01T12:00:00Z. |
+| `limit` | integer | 1 to 500, default 50. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/audit/events?limit=50" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+[
+  {
+    "id": 136,
+    "at": "2026-11-12T18:04:44.145Z",
+    "type": "llm_call",
+    "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+    "run_id": null,
+    "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+    "api_key_hash": "77a5efc608e0",
+    "model": "openai:gpt-5.4-mini-2026-03-17",
+    "latency_ms": 2465,
+    "ttft_ms": 2266,
+    "prompt_tokens": 1547,
+    "completion_tokens": 30,
+    "total_tokens": 1577,
+    "tool_name": null,
+    "outcome": "message",
+    "error_code": null,
+    "detail": {},
+    "cost_usd": 0.0004318,
+    "input_cost_usd": 0.00038675,
+    "output_cost_usd": 4.5e-05
+  },
+  {
+    "id": 141,
+    "at": "2026-11-12T18:06:02.311Z",
+    "type": "db_query",
+    "thread_id": null,
+    "run_id": null,
+    "assistant_id": null,
+    "api_key_hash": "77a5efc608e0",
+    "model": null,
+    "latency_ms": 4,
+    "ttft_ms": null,
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "total_tokens": null,
+    "tool_name": null,
+    "outcome": "success",
+    "error_code": null,
+    "detail": {
+      "connection_id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+      "kind": "rows",
+      "schema": "public",
+      "table": "orders",
+      "rows": 50
+    },
+    "cost_usd": null,
+    "input_cost_usd": null,
+    "output_cost_usd": null
+  }
+]
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "since must be an ISO-8601 instant, like 2026-11-01T12:00:00Z",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 15.2 Usage costs
+
+`GET /usage/costs` · requires `Authorization: Bearer`
+
+What the model calls cost (FinOps for AI): totals of a period and the same sums by model, thread and assistant, most expensive first. Each call is priced when it is made, with the model's public price; a model without a known price counts in `unpriced_calls`, never as zero. Without `since`, the last 30 days; with `thread_id` and no `since`, the whole thread.
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `since` | string | ISO-8601 instant, inclusive. Default: 30 days ago (none with thread_id). |
+| `until` | string | ISO-8601 instant, exclusive. Default: now. |
+| `thread_id` | string | Only the calls of this thread. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/usage/costs" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "total": {
+    "cost_usd": 0.0123,
+    "input_cost_usd": 0.0081,
+    "output_cost_usd": 0.0042,
+    "prompt_tokens": 18240,
+    "completion_tokens": 1650,
+    "calls": 14,
+    "unpriced_calls": 1,
+    "cost_per_million_tokens": 0.65
+  },
+  "by_model": [
+    {
+      "id": "anthropic:claude-haiku-5-5",
+      "cost_usd": 0.0098,
+      "input_cost_usd": 0.0064,
+      "output_cost_usd": 0.0034,
+      "prompt_tokens": 12000,
+      "completion_tokens": 1100,
+      "calls": 9,
+      "unpriced_calls": 0,
+      "cost_per_million_tokens": 0.748092
+    }
+  ],
+  "by_thread": [
+    {
+      "id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
+      "cost_usd": 0.0123,
+      "input_cost_usd": 0.0081,
+      "output_cost_usd": 0.0042,
+      "prompt_tokens": 18240,
+      "completion_tokens": 1650,
+      "calls": 14,
+      "unpriced_calls": 1,
+      "cost_per_million_tokens": 0.65
+    }
+  ],
+  "by_assistant": [
+    {
+      "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+      "cost_usd": 0.0123,
+      "input_cost_usd": 0.0081,
+      "output_cost_usd": 0.0042,
+      "prompt_tokens": 18240,
+      "completion_tokens": 1650,
+      "calls": 14,
+      "unpriced_calls": 1,
+      "cost_per_million_tokens": 0.65
+    }
+  ],
+  "store": "postgres"
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "since must not be after until",
+    "code": "invalid_request"
+  }
+}
+```
+
+## OpenAI Assistants API (/v1, legacy)
+
+A copy of the OpenAI Assistants API, so that code and flows written for it (the OpenAI SDKs, n8n, Node-RED) work by changing only the address and the key: assistants, threads, messages and runs with polling. Kept for compatibility; for a new integration, the sync chat is simpler.
+
+## 16. Models (/v1)
 
 Models a client can use in `model`, in the OpenAI format.
 
-### 11.1 List models (v1)
+### 16.1 List models (v1)
 
 `GET /v1/models` · requires `Authorization: Bearer`
 
@@ -1518,7 +5480,7 @@ Favorites first (default model, aliases, declared models; `favorite: true`), the
 
 ```bash
 curl -X GET "$BASE_URL/v1/models" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1620,15 +5582,15 @@ curl -X GET "$BASE_URL/v1/models" \
 }
 ```
 
-## 12. Assistants (/v1)
+## 17. Assistants (/v1)
 
 Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.
 
-### 12.1 Create assistant
+### 17.1 Create assistant
 
 `POST /v1/assistants` · requires `Authorization: Bearer`
 
-Creates an assistant. `model` is required; only `function` tools are kept.
+Creates an assistant. `model` is required; only `function` tools are kept. A `function` named like a tool flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.
 
 **Request body** (`application/json`)
 
@@ -1649,12 +5611,13 @@ Creates an assistant. `model` is required; only `function` tools are kept.
 | `temperature` | number, nullable |  |  |
 | `top_p` | number, nullable |  |  |
 | `response_format` | any |  | Kept as sent and ignored. |
+| `parallel_tool_calls` | boolean, nullable |  | Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object. |
 
 **Example request**
 
 ```bash
 curl -X POST "$BASE_URL/v1/assistants" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "name": "Weather helper",
@@ -1749,7 +5712,8 @@ In Postman this request saves `{{assistant_id}}`.
   },
   "temperature": 0.3,
   "top_p": null,
-  "response_format": null
+  "response_format": null,
+  "parallel_tool_calls": true
 }
 ```
 
@@ -1766,7 +5730,7 @@ In Postman this request saves `{{assistant_id}}`.
 }
 ```
 
-### 12.2 List assistants
+### 17.2 List assistants
 
 `GET /v1/assistants` · requires `Authorization: Bearer`
 
@@ -1785,7 +5749,7 @@ Assistants, newest first by default, with cursor pagination.
 
 ```bash
 curl -X GET "$BASE_URL/v1/assistants?limit=20&order=desc" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1840,7 +5804,8 @@ curl -X GET "$BASE_URL/v1/assistants?limit=20&order=desc" \
       },
       "temperature": 0.3,
       "top_p": null,
-      "response_format": null
+      "response_format": null,
+      "parallel_tool_calls": true
     }
   ],
   "first_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
@@ -1849,7 +5814,7 @@ curl -X GET "$BASE_URL/v1/assistants?limit=20&order=desc" \
 }
 ```
 
-### 12.3 Get assistant
+### 17.3 Get assistant
 
 `GET /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
 
@@ -1865,7 +5830,7 @@ One assistant.
 
 ```bash
 curl -X GET "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -1917,7 +5882,8 @@ curl -X GET "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
   },
   "temperature": 0.3,
   "top_p": null,
-  "response_format": null
+  "response_format": null,
+  "parallel_tool_calls": true
 }
 ```
 
@@ -1934,11 +5900,11 @@ curl -X GET "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
 }
 ```
 
-### 12.4 Update assistant
+### 17.4 Update assistant
 
 `POST /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
 
-Changes only the fields sent (OpenAI uses POST for updates).
+Changes only the fields sent (OpenAI uses POST for updates). A `function` named like a tool flow declares that flow: `{"name": "<tool>"}` is enough, and the server stores the flow's description and parameters instead of the ones sent (the response shows what was stored). A flow not published is left out of runs. With flows off, functions are stored as sent.
 
 **Path parameters**
 
@@ -1965,12 +5931,13 @@ Changes only the fields sent (OpenAI uses POST for updates).
 | `temperature` | number, nullable |  |  |
 | `top_p` | number, nullable |  |  |
 | `response_format` | any |  | Kept as sent and ignored. |
+| `parallel_tool_calls` | boolean, nullable |  | Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object. |
 
 **Example request**
 
 ```bash
 curl -X POST "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "instructions": "Use get_weather when asked about the weather. Answer in Portuguese."
@@ -2026,7 +5993,8 @@ curl -X POST "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
   },
   "temperature": 0.3,
   "top_p": null,
-  "response_format": null
+  "response_format": null,
+  "parallel_tool_calls": true
 }
 ```
 
@@ -2043,7 +6011,7 @@ curl -X POST "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
 }
 ```
 
-### 12.5 Delete assistant
+### 17.5 Delete assistant
 
 `DELETE /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
 
@@ -2059,7 +6027,7 @@ Deletes the assistant.
 
 ```bash
 curl -X DELETE "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -2087,11 +6055,11 @@ curl -X DELETE "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
 }
 ```
 
-## 13. Threads (/v1)
+## 18. Threads (/v1)
 
 Conversations in the OpenAI format; the same conversations as the sync API's `/threads`.
 
-### 13.1 Create thread
+### 18.1 Create thread
 
 `POST /v1/threads` · requires `Authorization: Bearer`
 
@@ -2111,7 +6079,7 @@ Creates a thread, optionally with initial messages and metadata.
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "metadata": {
@@ -2157,7 +6125,7 @@ In Postman this request saves `{{thread_id}}`.
 }
 ```
 
-### 13.2 Get thread
+### 18.2 Get thread
 
 `GET /v1/threads/{threadId}` · requires `Authorization: Bearer`
 
@@ -2173,7 +6141,7 @@ One thread.
 
 ```bash
 curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -2205,7 +6173,7 @@ curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
 }
 ```
 
-### 13.3 Update thread
+### 18.3 Update thread
 
 `POST /v1/threads/{threadId}` · requires `Authorization: Bearer`
 
@@ -2227,7 +6195,7 @@ Replaces the metadata (other fields are ignored).
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "metadata": {
@@ -2267,7 +6235,7 @@ curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
 }
 ```
 
-### 13.4 Delete thread
+### 18.4 Delete thread
 
 `DELETE /v1/threads/{threadId}` · requires `Authorization: Bearer`
 
@@ -2283,7 +6251,7 @@ Deletes the thread, its messages and runs.
 
 ```bash
 curl -X DELETE "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -2311,11 +6279,11 @@ curl -X DELETE "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
 }
 ```
 
-## 14. Messages (/v1)
+## 19. Messages (/v1)
 
 Visible messages of a thread (user and assistant text). Adding a message while a run is active answers `400`.
 
-### 14.1 Add message
+### 19.1 Add message
 
 `POST /v1/threads/{threadId}/messages` · requires `Authorization: Bearer`
 
@@ -2339,7 +6307,7 @@ Adds a message to the thread. `content` is a string or a list of parts: text, an
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "role": "user",
@@ -2406,7 +6374,7 @@ In Postman this request saves `{{message_id}}`.
 }
 ```
 
-### 14.2 List messages
+### 19.2 List messages
 
 `GET /v1/threads/{threadId}/messages` · requires `Authorization: Bearer`
 
@@ -2432,7 +6400,7 @@ Messages of the thread, newest first by default.
 
 ```bash
 curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages?limit=20&order=desc" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 In Postman this request saves `{{message_id}}`.
@@ -2500,7 +6468,7 @@ In Postman this request saves `{{message_id}}`.
 }
 ```
 
-### 14.3 Get message
+### 19.3 Get message
 
 `GET /v1/threads/{threadId}/messages/{messageId}` · requires `Authorization: Bearer`
 
@@ -2517,7 +6485,7 @@ One message.
 
 ```bash
 curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages/msg_5izGudaDxQEqVUiHeEYHMLqi" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -2564,7 +6532,7 @@ curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages/msg_5
 }
 ```
 
-## 15. Runs (/v1)
+## 20. Runs (/v1)
 
 A run makes the assistant answer the thread. It runs in the background: poll `GET .../runs/{run_id}`
 until a terminal status (`completed`, `failed`, `cancelled`, `incomplete`, `expired`).
@@ -2573,7 +6541,7 @@ When the model calls a function tool the run stops in `requires_action`; send on
 `submit_tool_outputs` before `expires_at` (10 minutes by default) and keep polling. Streaming is not
 supported in `/v1`.
 
-### 15.1 Create run
+### 20.1 Create run
 
 `POST /v1/threads/{threadId}/runs` · requires `Authorization: Bearer`
 
@@ -2605,7 +6573,7 @@ Starts a run on the thread. Answers right away with `status: queued`.
 | `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
 | `tools[].function.strict` | boolean, nullable |  |  |
 | `tool_choice` | any |  | auto \| none \| required \| {type:function,function:{name}} |
-| `parallel_tool_calls` | boolean |  |  |
+| `parallel_tool_calls` | boolean |  | Default: the assistant's (on). Off asks for one tool per answer. |
 | `temperature` | number |  |  |
 | `top_p` | number |  |  |
 | `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
@@ -2615,7 +6583,7 @@ Starts a run on the thread. Answers right away with `status: queued`.
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs"
@@ -2718,7 +6686,7 @@ In Postman this request saves `{{run_id}}`.
 }
 ```
 
-### 15.2 Create thread and run
+### 20.2 Create thread and run
 
 `POST /v1/threads/runs` · requires `Authorization: Bearer`
 
@@ -2744,7 +6712,7 @@ Creates a thread (messages, metadata) and starts a run in one call. Nothing is c
 | `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
 | `tools[].function.strict` | boolean, nullable |  |  |
 | `tool_choice` | any |  | auto \| none \| required \| {type:function,function:{name}} |
-| `parallel_tool_calls` | boolean |  |  |
+| `parallel_tool_calls` | boolean |  | Default: the assistant's (on). Off asks for one tool per answer. |
 | `temperature` | number |  |  |
 | `top_p` | number |  |  |
 | `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
@@ -2760,7 +6728,7 @@ Creates a thread (messages, metadata) and starts a run in one call. Nothing is c
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/runs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
@@ -2858,7 +6826,7 @@ In Postman this request saves `{{run_id}}`, `{{thread_id}}`.
 }
 ```
 
-### 15.3 List runs
+### 20.3 List runs
 
 `GET /v1/threads/{threadId}/runs` · requires `Authorization: Bearer`
 
@@ -2883,7 +6851,7 @@ Runs of the thread, newest first by default.
 
 ```bash
 curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs?limit=20&order=desc" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -2966,7 +6934,7 @@ curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs?limit=20&
 }
 ```
 
-### 15.4 Get run (poll)
+### 20.4 Get run (poll)
 
 `GET /v1/threads/{threadId}/runs/{runId}` · requires `Authorization: Bearer`
 
@@ -2983,7 +6951,7 @@ Current state of the run. In `requires_action`, `required_action.submit_tool_out
 
 ```bash
 curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 In Postman, the test script polls the run every 2 s (up to ~40 s) until it leaves `queued`/`in_progress`, then saves `tool_call_id` and `run_status`.
@@ -3155,7 +7123,7 @@ In Postman this request saves `{{tool_call_id}}`.
 }
 ```
 
-### 15.5 Submit tool outputs
+### 20.5 Submit tool outputs
 
 `POST /v1/threads/{threadId}/runs/{runId}/submit_tool_outputs` · requires `Authorization: Bearer`
 
@@ -3180,7 +7148,7 @@ Answers the tool calls of a run in `requires_action`: one output per call, match
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/submit_tool_outputs" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
+  -H "Authorization: Bearer $API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
   "tool_outputs": [
@@ -3275,7 +7243,104 @@ In Postman, the test script polls the run every 2 s (up to ~40 s) until it leave
 }
 ```
 
-### 15.6 Cancel run
+### 20.6 List run steps
+
+`GET /v1/threads/{threadId}/runs/{runId}/steps` · requires `Authorization: Bearer`
+
+What the run did, as OpenAI run steps: a `tool_calls` step per round of tools (name, arguments, output) and a `message_creation` step for the answer. The server adds the model, tokens and latency of each model call, and the kind, duration and flow execution of each tool. Newest first by default; `order=asc` for a log.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `threadId` | `{{thread_id}}` | Thread id (thread_...). |
+| `runId` | `{{run_id}}` | Run id (run_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `limit` | integer | 1 to 100, default 20. |
+| `order` | string | desc (default) or asc, by creation time. |
+| `after` | string | Cursor: id to start after. |
+| `before` | string | Cursor: id to end before. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/steps?limit=20&order=desc" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "step_msg_2",
+      "object": "thread.run.step",
+      "created_at": 1794524506,
+      "run_id": "run_1",
+      "thread_id": "thread_1",
+      "assistant_id": "asst_1",
+      "type": "tool_calls",
+      "status": "completed",
+      "completed_at": 1794524506,
+      "step_details": {
+        "type": "tool_calls",
+        "tool_calls": [
+          {
+            "id": "call_1",
+            "type": "function",
+            "function": {
+              "name": "consultar_pedido",
+              "arguments": "{\"id\":\"A-1001\"}",
+              "output": "{\"status\":\"enviado\"}"
+            },
+            "kind": "flow",
+            "duration_ms": 95,
+            "flow_execution": {
+              "flow_id": "flow_1",
+              "id": "fexec_1",
+              "status": "success",
+              "duration_ms": 95
+            }
+          }
+        ]
+      },
+      "model": "openai:gpt-4.1-mini",
+      "usage": {
+        "prompt_tokens": 410,
+        "completion_tokens": 22,
+        "total_tokens": 432
+      },
+      "latency_ms": 820
+    }
+  ],
+  "first_id": "step_msg_2",
+  "last_id": "step_msg_2",
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No run found with id 'run_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 20.7 Cancel run
 
 `POST /v1/threads/{threadId}/runs/{runId}/cancel` · requires `Authorization: Bearer`
 
@@ -3292,7 +7357,7 @@ Cancels a run that has not finished.
 
 ```bash
 curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cKgF1BotHLiThX1gkBi1w/cancel" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
+  -H "Authorization: Bearer $API_KEY"
 ```
 
 **Responses**
@@ -3380,2639 +7445,13 @@ curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2c
 }
 ```
 
-## 16. Channels
-
-A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
-when turned on, audio, images and PDF), runs the assistant
-in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
-in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
-it generates in the data directory. Every message shows its three steps:
-`message`, `run` and `output`.
-
-### 16.1 Create channel
-
-`POST /channels` · requires `Authorization: Bearer`
-
-Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string |  | Up to 100 characters. |
-| `bot_token` | string |  | Token given by @BotFather. Write only: stored encrypted, never returned. In an update, missing or empty keeps the current one. |
-| `assistant_id` | string |  |  |
-| `required_group_id` | string, nullable |  | Telegram group id (or @name): only its members are answered. null answers anyone. The bot should be an administrator of the group. |
-| `refusal_text` | string |  | Sent to who is not in the required group. |
-| `typing` | boolean |  | Shows the bot typing while the assistant answers. Default true. |
-| `failure_text` | string |  | Sent when there is no answer (run failed, cancelled, expired...). |
-| `transcription_model` | string, nullable |  | Turns received audio into text, as `openai:model` (only the `openai` provider). null ignores audio. |
-| `image_model` | string, nullable |  | Turns received images into text, as `provider:model`; it must read images. null ignores images. |
-| `audio_reply` | string |  | When the answer also goes as a voice message: never (default), only to who sent audio, or always. The text is always sent. One of: `never`, `on_audio`, `always`. |
-| `speech_model` | string, nullable |  | Turns the answer into voice, as `openai:model`. Required unless audio_reply is never. |
-| `speech_voice` | string, nullable |  | Voice of the speech model, such as alloy. Required unless audio_reply is never. |
-| `read_pdf` | boolean |  | Reads received PDFs, up to 10 MB; scanned pages need image_model. Default false (PDFs are ignored). |
-| `keep_files` | boolean |  | Stores the files received until their message is deleted. Default false (only the text is kept). |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/channels" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "name": "Support",
-  "bot_token": "<token from @BotFather>",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs"
-}'
-```
-
-In Postman this request saves `{{channel_id}}`.
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
-  "object": "channel",
-  "type": "telegram",
-  "created_at": 1794524506,
-  "name": "Support",
-  "bot": {
-    "id": 123456789,
-    "username": "example_support_bot"
-  },
-  "bot_token_set": true,
-  "bot_token_hint": "123456…WXYZ",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "required_group_id": null,
-  "refusal_text": "You do not have access to this service.",
-  "failure_text": "Sorry, I could not answer now. Please try again.",
-  "typing": true,
-  "transcription_model": "openai:gpt-4o-mini-transcribe",
-  "image_model": null,
-  "audio_reply": "never",
-  "speech_model": null,
-  "speech_voice": null,
-  "read_pdf": false,
-  "keep_files": false,
-  "active": false,
-  "connection": {
-    "status": "inactive",
-    "error": null
-  }
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "bot_token was refused by Telegram: Unauthorized",
-    "code": "invalid_request"
-  }
-}
-```
-
-`409` Conflict
-
-```json
-{
-  "error": {
-    "message": "The bot @example_support_bot is already used by the channel 'Support'.",
-    "code": "conflict"
-  }
-}
-```
-
-### 16.2 List channels
-
-`GET /channels` · requires `Authorization: Bearer`
-
-Every channel, in creation order.
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/channels" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-[
-  {
-    "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
-    "object": "channel",
-    "type": "telegram",
-    "created_at": 1794524506,
-    "name": "Support",
-    "bot": {
-      "id": 123456789,
-      "username": "example_support_bot"
-    },
-    "bot_token_set": true,
-    "bot_token_hint": "123456…WXYZ",
-    "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-    "required_group_id": null,
-    "refusal_text": "You do not have access to this service.",
-    "failure_text": "Sorry, I could not answer now. Please try again.",
-    "typing": true,
-    "transcription_model": "openai:gpt-4o-mini-transcribe",
-    "image_model": null,
-    "audio_reply": "never",
-    "speech_model": null,
-    "speech_voice": null,
-    "read_pdf": false,
-    "keep_files": false,
-    "active": true,
-    "connection": {
-      "status": "connected",
-      "error": null
-    }
-  }
-]
-```
-
-### 16.3 Get channel
-
-`GET /channels/{channelId}` · requires `Authorization: Bearer`
-
-One channel, with the state of its connection.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
-  "object": "channel",
-  "type": "telegram",
-  "created_at": 1794524506,
-  "name": "Support",
-  "bot": {
-    "id": 123456789,
-    "username": "example_support_bot"
-  },
-  "bot_token_set": true,
-  "bot_token_hint": "123456…WXYZ",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "required_group_id": null,
-  "refusal_text": "You do not have access to this service.",
-  "failure_text": "Sorry, I could not answer now. Please try again.",
-  "typing": true,
-  "transcription_model": "openai:gpt-4o-mini-transcribe",
-  "image_model": null,
-  "audio_reply": "never",
-  "speech_model": null,
-  "speech_voice": null,
-  "read_pdf": false,
-  "keep_files": false,
-  "active": true,
-  "connection": {
-    "status": "connected",
-    "error": null
-  }
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No channel found with id 'channel_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 16.4 Update channel
-
-`POST /channels/{channelId}` · requires `Authorization: Bearer`
-
-Changes only the fields sent. The token can only be changed while the channel is inactive.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string |  | Up to 100 characters. |
-| `bot_token` | string |  | Token given by @BotFather. Write only: stored encrypted, never returned. In an update, missing or empty keeps the current one. |
-| `assistant_id` | string |  |  |
-| `required_group_id` | string, nullable |  | Telegram group id (or @name): only its members are answered. null answers anyone. The bot should be an administrator of the group. |
-| `refusal_text` | string |  | Sent to who is not in the required group. |
-| `typing` | boolean |  | Shows the bot typing while the assistant answers. Default true. |
-| `failure_text` | string |  | Sent when there is no answer (run failed, cancelled, expired...). |
-| `transcription_model` | string, nullable |  | Turns received audio into text, as `openai:model` (only the `openai` provider). null ignores audio. |
-| `image_model` | string, nullable |  | Turns received images into text, as `provider:model`; it must read images. null ignores images. |
-| `audio_reply` | string |  | When the answer also goes as a voice message: never (default), only to who sent audio, or always. The text is always sent. One of: `never`, `on_audio`, `always`. |
-| `speech_model` | string, nullable |  | Turns the answer into voice, as `openai:model`. Required unless audio_reply is never. |
-| `speech_voice` | string, nullable |  | Voice of the speech model, such as alloy. Required unless audio_reply is never. |
-| `read_pdf` | boolean |  | Reads received PDFs, up to 10 MB; scanned pages need image_model. Default false (PDFs are ignored). |
-| `keep_files` | boolean |  | Stores the files received until their message is deleted. Default false (only the text is kept). |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "failure_text": "Sorry, I could not answer now. Please try again."
-}'
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
-  "object": "channel",
-  "type": "telegram",
-  "created_at": 1794524506,
-  "name": "Support",
-  "bot": {
-    "id": 123456789,
-    "username": "example_support_bot"
-  },
-  "bot_token_set": true,
-  "bot_token_hint": "123456…WXYZ",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "required_group_id": null,
-  "refusal_text": "You do not have access to this service.",
-  "failure_text": "Sorry, I could not answer now. Please try again.",
-  "typing": true,
-  "transcription_model": "openai:gpt-4o-mini-transcribe",
-  "image_model": null,
-  "audio_reply": "never",
-  "speech_model": null,
-  "speech_voice": null,
-  "read_pdf": false,
-  "keep_files": false,
-  "active": true,
-  "connection": {
-    "status": "connected",
-    "error": null
-  }
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No channel found with id 'channel_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-`409` Conflict
-
-```json
-{
-  "error": {
-    "message": "Deactivate the channel before changing bot_token.",
-    "code": "conflict"
-  }
-}
-```
-
-### 16.5 Activate channel
-
-`POST /channels/{channelId}/activate` · requires `Authorization: Bearer`
-
-Starts receiving messages. A bot with a webhook (another integration) is refused, unless `replace_webhook` is true: the webhook is removed and that integration stops receiving.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `replace_webhook` | boolean |  |  |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/activate" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "replace_webhook": false
-}'
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
-  "object": "channel",
-  "type": "telegram",
-  "created_at": 1794524506,
-  "name": "Support",
-  "bot": {
-    "id": 123456789,
-    "username": "example_support_bot"
-  },
-  "bot_token_set": true,
-  "bot_token_hint": "123456…WXYZ",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "required_group_id": null,
-  "refusal_text": "You do not have access to this service.",
-  "failure_text": "Sorry, I could not answer now. Please try again.",
-  "typing": true,
-  "transcription_model": "openai:gpt-4o-mini-transcribe",
-  "image_model": null,
-  "audio_reply": "never",
-  "speech_model": null,
-  "speech_voice": null,
-  "read_pdf": false,
-  "keep_files": false,
-  "active": true,
-  "connection": {
-    "status": "connecting",
-    "error": null
-  }
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No channel found with id 'channel_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-`409` Conflict
-
-```json
-{
-  "error": {
-    "message": "Another integration receives the messages of this bot through a webhook. Send replace_webhook: true to remove it and activate the channel.",
-    "code": "conflict"
-  }
-}
-```
-
-### 16.6 List channel contacts
-
-`GET /channels/{channelId}/contacts` · requires `Authorization: Bearer`
-
-Who wrote to the channel, the latest first, with the thread of each one.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
-
-**Query parameters**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `limit` | integer | 1 to 100, default 20. |
-| `after` | string | Cursor: id to start after. |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts?limit=20" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "object": "list",
-  "data": [
-    {
-      "id": "987654321",
-      "name": "Ana Lima",
-      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E"
-    }
-  ],
-  "first_id": "987654321",
-  "last_id": "987654321",
-  "has_more": false
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No channel found with id 'channel_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 16.7 Choose contact thread
-
-`POST /channels/{channelId}/contacts/{contactId}` · requires `Authorization: Bearer`
-
-Sets the thread of the contact's next messages; null starts a new one. The contact can be told anything that is in the thread. A message being answered ends in its own thread.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
-| `contactId` | `{{contact_id}}` | Contact id: the Telegram user id. |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `thread_id` | string, nullable | yes | An existing thread, or null to start a new one. |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts/987654321" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "thread_id": null
-}'
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "987654321",
-  "name": "Ana Lima",
-  "thread_id": null
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "No thread found with id 'thread_x'.",
-    "code": "invalid_request"
-  }
-}
-```
-
-`409` Conflict
-
-```json
-{
-  "error": {
-    "message": "This thread is used by the contact 'Ana Lima' of the channel 'Support'.",
-    "code": "conflict"
-  }
-}
-```
-
-### 16.8 List channel messages
-
-`GET /channels/{channelId}/messages` · requires `Authorization: Bearer`
-
-Messages received, newest first, with the state of each step. Finished messages are kept for `AGENT_CHANNELS_RETENTION` (30 days by default).
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
-
-**Query parameters**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `limit` | integer | 1 to 100, default 20. |
-| `after` | string | Cursor: id to start after. |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages?limit=20" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "object": "list",
-  "data": [
-    {
-      "id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F",
-      "object": "channel.message",
-      "created_at": 1794524506,
-      "contact": {
-        "id": "987654321",
-        "name": "Ana Lima"
-      },
-      "text": "How is the weather in Campinas?",
-      "media": {
-        "type": "audio",
-        "duration": 4,
-        "name": null,
-        "url": null
-      },
-      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-      "message": {
-        "status": "accepted",
-        "error": null
-      },
-      "run": {
-        "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-        "status": "completed",
-        "error": null,
-        "tool_calls": []
-      },
-      "output": {
-        "status": "sent",
-        "error": null
-      },
-      "audio": null,
-      "can_cancel": false,
-      "can_retry": false
-    }
-  ],
-  "first_id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F",
-  "last_id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F",
-  "has_more": false
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No channel found with id 'channel_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 16.9 Cancel channel message
-
-`POST /channels/{channelId}/messages/{channelMessageId}/cancel` · requires `Authorization: Bearer`
-
-Cancels a message waiting or with an active run. The contact gets the failure text.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
-| `channelMessageId` | `{{channel_message_id}}` | Channel message id (chm_...). |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8PqLs5TzXv3KbRm9YcD7F/cancel" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F",
-  "object": "channel.message",
-  "created_at": 1794524506,
-  "contact": {
-    "id": "987654321",
-    "name": "Ana Lima"
-  },
-  "text": "How is the weather in Campinas?",
-  "media": {
-    "type": "audio",
-    "duration": 4,
-    "name": null,
-    "url": null
-  },
-  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "message": {
-    "status": "accepted",
-    "error": null
-  },
-  "run": {
-    "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-    "status": "cancelling",
-    "error": null,
-    "tool_calls": []
-  },
-  "output": {
-    "status": "pending",
-    "error": null
-  },
-  "audio": null,
-  "can_cancel": false,
-  "can_retry": false
-}
-```
-
-`409` Conflict
-
-```json
-{
-  "error": {
-    "message": "This message can no longer be cancelled.",
-    "code": "conflict"
-  }
-}
-```
-
-### 16.10 Try channel message again
-
-`POST /channels/{channelId}/messages/{channelMessageId}/retry` · requires `Authorization: Bearer`
-
-Repeats only what failed: the delivery, when the run completed; otherwise a new run (only for the last message of the contact).
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
-| `channelMessageId` | `{{channel_message_id}}` | Channel message id (chm_...). |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8PqLs5TzXv3KbRm9YcD7F/retry" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F",
-  "object": "channel.message",
-  "created_at": 1794524506,
-  "contact": {
-    "id": "987654321",
-    "name": "Ana Lima"
-  },
-  "text": "How is the weather in Campinas?",
-  "media": {
-    "type": "audio",
-    "duration": 4,
-    "name": null,
-    "url": null
-  },
-  "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-  "message": {
-    "status": "accepted",
-    "error": null
-  },
-  "run": {
-    "id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-    "status": "in_progress",
-    "error": null,
-    "tool_calls": []
-  },
-  "output": {
-    "status": "pending",
-    "error": null
-  },
-  "audio": null,
-  "can_cancel": true,
-  "can_retry": false
-}
-```
-
-`409` Conflict
-
-```json
-{
-  "error": {
-    "message": "Only a message that ended without an answer can be tried again.",
-    "code": "conflict"
-  }
-}
-```
-
-### 16.11 Deactivate channel
-
-`POST /channels/{channelId}/deactivate` · requires `Authorization: Bearer`
-
-Stops receiving. Messages already received are still answered.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/deactivate" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
-  "object": "channel",
-  "type": "telegram",
-  "created_at": 1794524506,
-  "name": "Support",
-  "bot": {
-    "id": 123456789,
-    "username": "example_support_bot"
-  },
-  "bot_token_set": true,
-  "bot_token_hint": "123456…WXYZ",
-  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-  "required_group_id": null,
-  "refusal_text": "You do not have access to this service.",
-  "failure_text": "Sorry, I could not answer now. Please try again.",
-  "typing": true,
-  "transcription_model": "openai:gpt-4o-mini-transcribe",
-  "image_model": null,
-  "audio_reply": "never",
-  "speech_model": null,
-  "speech_voice": null,
-  "read_pdf": false,
-  "keep_files": false,
-  "active": false,
-  "connection": {
-    "status": "inactive",
-    "error": null
-  }
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No channel found with id 'channel_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 16.12 Delete channel
-
-`DELETE /channels/{channelId}` · requires `Authorization: Bearer`
-
-Deletes the channel, its contacts and messages. The threads are kept.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
-
-**Example request**
-
-```bash
-curl -X DELETE "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj",
-  "object": "channel.deleted",
-  "deleted": true
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No channel found with id 'channel_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-## 17. Tool flows
-
-A tool flow is a tool the server runs itself: when the model calls it, the server runs its nodes (HTTP request,
-Postgres, Switch, Set, Tool output) and gives the result back to the model in the same run, with no
-`requires_action`. Saving changes the draft; publishing freezes it as a new version, puts the tool in the catalog
-(`kind: "flow"`) and runs it for every assistant that declares a `function` with its name. Turned off with
-`AGENT_FLOWS_ENABLED=false`: every route then answers 404. Guide: `docs/guide/tool-flows.md`.
-
-### 17.1 Create flow
-
-`POST /flows` · requires `Authorization: Bearer`
-
-Creates a draft. The whole graph is checked: node configs, wires to existing outputs, connections that exist, `{{env.X}}` only for variables in `AGENT_FLOWS_ENV`, and no `{{` in SQL. A draft does not reserve the tool name.
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string |  |  |
-| `trigger` | object | yes |  |
-| `trigger.name` | string | yes | The tool name the model calls: 1 to 64 letters, digits, '_' or '-'. |
-| `trigger.description` | string |  |  |
-| `trigger.parameters` | object |  | JSON Schema of the arguments (type: object). |
-| `trigger.position` | object |  |  |
-| `nodes` | array of object | yes |  |
-| `nodes[].id` | string | yes |  |
-| `nodes[].type` | string | yes | One of: `http-request`, `postgres`, `switch`, `set`, `tool-output`. |
-| `nodes[].config` | object |  | Per type. http-request: method, connection or url, path, headers, body, timeout_seconds. postgres: connection, sql (with :name), params (name → expression), read_only (default true). switch: property, mode (first or all), rules [{op, value, value2}]. set: operations [{op: set\|delete, path, value}]. tool-output: path (default msg.payload). |
-| `nodes[].error_port` | boolean |  | Adds the error output: a failure goes out through it with msg.error. |
-| `nodes[].position` | object |  | {x, y} on the editor canvas; the engine ignores it. |
-| `edges` | array of object | yes |  |
-| `edges[].source` | string | yes | Node id, or trigger. |
-| `edges[].source_port` | string | yes | "0", "1"… (one per output; a Switch has one per rule) or "error". |
-| `edges[].target` | string | yes |  |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/flows" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "name": "Order lookup",
-  "trigger": {
-    "name": "get_order",
-    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "order_id": {
-          "type": "string",
-          "description": "Order code, like A1001"
-        }
-      },
-      "required": [
-        "order_id"
-      ]
-    }
-  },
-  "nodes": [
-    {
-      "id": "set_1",
-      "type": "set",
-      "config": {
-        "operations": [
-          {
-            "op": "set",
-            "path": "msg.payload",
-            "value": {
-              "order_id": "{{msg.payload.order_id}}",
-              "status": "shipped"
-            }
-          }
-        ]
-      }
-    },
-    {
-      "id": "output_1",
-      "type": "tool-output",
-      "config": {
-        "path": "msg.payload"
-      }
-    }
-  ],
-  "edges": [
-    {
-      "source": "trigger",
-      "source_port": "0",
-      "target": "set_1"
-    },
-    {
-      "source": "set_1",
-      "source_port": "0",
-      "target": "output_1"
-    }
-  ]
-}'
-```
-
-In Postman this request saves `{{flow_id}}`.
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-  "object": "flow",
-  "name": "Order lookup",
-  "status": "draft",
-  "published_version": null,
-  "tool_name": "get_order",
-  "draft_changed": true,
-  "trigger": {
-    "name": "get_order",
-    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "order_id": {
-          "type": "string",
-          "description": "Order code, like A1001"
-        }
-      },
-      "required": [
-        "order_id"
-      ]
-    },
-    "position": {
-      "x": 0.0,
-      "y": 0.0
-    }
-  },
-  "nodes": [
-    {
-      "id": "set_1",
-      "type": "set",
-      "config": {
-        "operations": [
-          {
-            "op": "set",
-            "path": "msg.payload",
-            "value": {
-              "order_id": "{{msg.payload.order_id}}",
-              "status": "shipped"
-            }
-          }
-        ]
-      },
-      "error_port": false,
-      "position": {
-        "x": 300.0,
-        "y": 0.0
-      }
-    },
-    {
-      "id": "output_1",
-      "type": "tool-output",
-      "config": {
-        "path": "msg.payload"
-      },
-      "error_port": false,
-      "position": {
-        "x": 600.0,
-        "y": 0.0
-      }
-    }
-  ],
-  "edges": [
-    {
-      "source": "trigger",
-      "source_port": "0",
-      "target": "set_1"
-    },
-    {
-      "source": "set_1",
-      "source_port": "0",
-      "target": "output_1"
-    }
-  ],
-  "versions": [],
-  "last_test_arguments": null,
-  "created_at": 1794524506,
-  "updated_at": 1794524506
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "Node 'http_1' (http-request): needs url, or a connection and path",
-    "code": "invalid_request"
-  }
-}
-```
-
-### 17.2 List flows
-
-`GET /flows` · requires `Authorization: Bearer`
-
-Every flow, without nodes and edges.
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/flows" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "object": "list",
-  "data": [
-    {
-      "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-      "object": "flow",
-      "name": "Order lookup",
-      "status": "draft",
-      "published_version": null,
-      "tool_name": "get_order",
-      "draft_changed": true,
-      "trigger": {
-        "name": "get_order",
-        "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "order_id": {
-              "type": "string",
-              "description": "Order code, like A1001"
-            }
-          },
-          "required": [
-            "order_id"
-          ]
-        },
-        "position": {
-          "x": 0.0,
-          "y": 0.0
-        }
-      },
-      "versions": [],
-      "last_test_arguments": null,
-      "created_at": 1794524506,
-      "updated_at": 1794524506
-    }
-  ],
-  "first_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-  "last_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-  "has_more": false
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No flow found with id 'flow_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 17.3 Get flow
-
-`GET /flows/{flowId}` · requires `Authorization: Bearer`
-
-One flow with its draft graph.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-  "object": "flow",
-  "name": "Order lookup",
-  "status": "draft",
-  "published_version": null,
-  "tool_name": "get_order",
-  "draft_changed": true,
-  "trigger": {
-    "name": "get_order",
-    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "order_id": {
-          "type": "string",
-          "description": "Order code, like A1001"
-        }
-      },
-      "required": [
-        "order_id"
-      ]
-    },
-    "position": {
-      "x": 0.0,
-      "y": 0.0
-    }
-  },
-  "nodes": [
-    {
-      "id": "set_1",
-      "type": "set",
-      "config": {
-        "operations": [
-          {
-            "op": "set",
-            "path": "msg.payload",
-            "value": {
-              "order_id": "{{msg.payload.order_id}}",
-              "status": "shipped"
-            }
-          }
-        ]
-      },
-      "error_port": false,
-      "position": {
-        "x": 300.0,
-        "y": 0.0
-      }
-    },
-    {
-      "id": "output_1",
-      "type": "tool-output",
-      "config": {
-        "path": "msg.payload"
-      },
-      "error_port": false,
-      "position": {
-        "x": 600.0,
-        "y": 0.0
-      }
-    }
-  ],
-  "edges": [
-    {
-      "source": "trigger",
-      "source_port": "0",
-      "target": "set_1"
-    },
-    {
-      "source": "set_1",
-      "source_port": "0",
-      "target": "output_1"
-    }
-  ],
-  "versions": [],
-  "last_test_arguments": null,
-  "created_at": 1794524506,
-  "updated_at": 1794524506
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No flow found with id 'flow_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 17.4 Update flow
-
-`PUT /flows/{flowId}` · requires `Authorization: Bearer`
-
-Replaces the draft. The published version keeps running until the next publish.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string |  |  |
-| `trigger` | object | yes |  |
-| `trigger.name` | string | yes | The tool name the model calls: 1 to 64 letters, digits, '_' or '-'. |
-| `trigger.description` | string |  |  |
-| `trigger.parameters` | object |  | JSON Schema of the arguments (type: object). |
-| `trigger.position` | object |  |  |
-| `nodes` | array of object | yes |  |
-| `nodes[].id` | string | yes |  |
-| `nodes[].type` | string | yes | One of: `http-request`, `postgres`, `switch`, `set`, `tool-output`. |
-| `nodes[].config` | object |  | Per type. http-request: method, connection or url, path, headers, body, timeout_seconds. postgres: connection, sql (with :name), params (name → expression), read_only (default true). switch: property, mode (first or all), rules [{op, value, value2}]. set: operations [{op: set\|delete, path, value}]. tool-output: path (default msg.payload). |
-| `nodes[].error_port` | boolean |  | Adds the error output: a failure goes out through it with msg.error. |
-| `nodes[].position` | object |  | {x, y} on the editor canvas; the engine ignores it. |
-| `edges` | array of object | yes |  |
-| `edges[].source` | string | yes | Node id, or trigger. |
-| `edges[].source_port` | string | yes | "0", "1"… (one per output; a Switch has one per rule) or "error". |
-| `edges[].target` | string | yes |  |
-
-**Example request**
-
-```bash
-curl -X PUT "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "name": "Order lookup",
-  "trigger": {
-    "name": "get_order",
-    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "order_id": {
-          "type": "string",
-          "description": "Order code, like A1001"
-        }
-      },
-      "required": [
-        "order_id"
-      ]
-    }
-  },
-  "nodes": [
-    {
-      "id": "set_1",
-      "type": "set",
-      "config": {
-        "operations": [
-          {
-            "op": "set",
-            "path": "msg.payload",
-            "value": {
-              "order_id": "{{msg.payload.order_id}}",
-              "status": "shipped"
-            }
-          }
-        ]
-      }
-    },
-    {
-      "id": "output_1",
-      "type": "tool-output",
-      "config": {
-        "path": "msg.payload"
-      }
-    }
-  ],
-  "edges": [
-    {
-      "source": "trigger",
-      "source_port": "0",
-      "target": "set_1"
-    },
-    {
-      "source": "set_1",
-      "source_port": "0",
-      "target": "output_1"
-    }
-  ]
-}'
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-  "object": "flow",
-  "name": "Order lookup",
-  "status": "draft",
-  "published_version": null,
-  "tool_name": "get_order",
-  "draft_changed": true,
-  "trigger": {
-    "name": "get_order",
-    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "order_id": {
-          "type": "string",
-          "description": "Order code, like A1001"
-        }
-      },
-      "required": [
-        "order_id"
-      ]
-    },
-    "position": {
-      "x": 0.0,
-      "y": 0.0
-    }
-  },
-  "nodes": [
-    {
-      "id": "set_1",
-      "type": "set",
-      "config": {
-        "operations": [
-          {
-            "op": "set",
-            "path": "msg.payload",
-            "value": {
-              "order_id": "{{msg.payload.order_id}}",
-              "status": "shipped"
-            }
-          }
-        ]
-      },
-      "error_port": false,
-      "position": {
-        "x": 300.0,
-        "y": 0.0
-      }
-    },
-    {
-      "id": "output_1",
-      "type": "tool-output",
-      "config": {
-        "path": "msg.payload"
-      },
-      "error_port": false,
-      "position": {
-        "x": 600.0,
-        "y": 0.0
-      }
-    }
-  ],
-  "edges": [
-    {
-      "source": "trigger",
-      "source_port": "0",
-      "target": "set_1"
-    },
-    {
-      "source": "set_1",
-      "source_port": "0",
-      "target": "output_1"
-    }
-  ],
-  "versions": [],
-  "last_test_arguments": null,
-  "created_at": 1794524506,
-  "updated_at": 1794524506
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "Edge 'switch_1':3 -> 'set_1': node 'switch_1' (switch) has no output 3 (outputs 0 to 1)",
-    "code": "invalid_request"
-  }
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No flow found with id 'flow_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 17.5 Test flow
-
-`POST /flows/{flowId}/test` · requires `Authorization: Bearer`
-
-Runs the draft with these arguments and returns the execution with every step. Kept as the last test arguments, and listed in the executions as `draft`.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `arguments` | object |  | The tool arguments, checked against the trigger's schema. |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/test" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "arguments": {
-    "order_id": "A1001"
-  }
-}'
-```
-
-In Postman this request saves `{{execution_id}}`.
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
-  "object": "flow_execution",
-  "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-  "flow_version": "draft",
-  "status": "success",
-  "started_at": 1794524536,
-  "duration_ms": 3,
-  "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}",
-  "steps": [
-    {
-      "node_id": "trigger",
-      "node_type": "tool",
-      "port": "0",
-      "input": null,
-      "output": {
-        "payload": {
-          "order_id": "A1001"
-        }
-      },
-      "duration_ms": 0
-    },
-    {
-      "node_id": "set_1",
-      "node_type": "set",
-      "port": "0",
-      "input": {
-        "payload": {
-          "order_id": "A1001"
-        }
-      },
-      "output": {
-        "payload": {
-          "order_id": "A1001",
-          "status": "shipped"
-        }
-      },
-      "duration_ms": 1
-    },
-    {
-      "node_id": "output_1",
-      "node_type": "tool-output",
-      "port": null,
-      "input": {
-        "payload": {
-          "order_id": "A1001",
-          "status": "shipped"
-        }
-      },
-      "output": {
-        "order_id": "A1001",
-        "status": "shipped"
-      },
-      "duration_ms": 0
-    }
-  ]
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No flow found with id 'flow_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 17.6 Publish flow
-
-`POST /flows/{flowId}/publish` · requires `Authorization: Bearer`
-
-Freezes the draft as the next version. Needs a Tool output reachable from the trigger and a tool name no other tool or published flow uses.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/publish" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-  "object": "flow",
-  "name": "Order lookup",
-  "status": "published",
-  "published_version": 1,
-  "tool_name": "get_order",
-  "draft_changed": false,
-  "trigger": {
-    "name": "get_order",
-    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "order_id": {
-          "type": "string",
-          "description": "Order code, like A1001"
-        }
-      },
-      "required": [
-        "order_id"
-      ]
-    },
-    "position": {
-      "x": 0.0,
-      "y": 0.0
-    }
-  },
-  "nodes": [
-    {
-      "id": "set_1",
-      "type": "set",
-      "config": {
-        "operations": [
-          {
-            "op": "set",
-            "path": "msg.payload",
-            "value": {
-              "order_id": "{{msg.payload.order_id}}",
-              "status": "shipped"
-            }
-          }
-        ]
-      },
-      "error_port": false,
-      "position": {
-        "x": 300.0,
-        "y": 0.0
-      }
-    },
-    {
-      "id": "output_1",
-      "type": "tool-output",
-      "config": {
-        "path": "msg.payload"
-      },
-      "error_port": false,
-      "position": {
-        "x": 600.0,
-        "y": 0.0
-      }
-    }
-  ],
-  "edges": [
-    {
-      "source": "trigger",
-      "source_port": "0",
-      "target": "set_1"
-    },
-    {
-      "source": "set_1",
-      "source_port": "0",
-      "target": "output_1"
-    }
-  ],
-  "versions": [
-    {
-      "version": 1,
-      "published_at": 1794524566
-    }
-  ],
-  "last_test_arguments": null,
-  "created_at": 1794524506,
-  "updated_at": 1794524566
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "The flow has no path from the trigger to a Tool output node, so it would never return a result.",
-    "code": "invalid_request"
-  }
-}
-```
-
-`409` Conflict
-
-```json
-{
-  "error": {
-    "message": "A tool named 'get_order' already exists in the catalog; rename the trigger.",
-    "code": "conflict"
-  }
-}
-```
-
-### 17.7 List flow executions
-
-`GET /flows/{flowId}/executions` · requires `Authorization: Bearer`
-
-Executions of the flow, newest first, without steps: tests of the draft and calls from conversations (with `thread_id`, `run_id` and `tool_call_id`). Kept for `AGENT_FLOWS_EXECUTION_RETENTION` and deleted with their thread.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
-
-**Query parameters**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `status` | string | error = only errors and limits. |
-| `limit` | integer | 1 to 200, default 50. |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/executions?limit=50" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "object": "list",
-  "data": [
-    {
-      "id": "fexec_9pQw2LmZx4KcTn7RbVs1YhGd",
-      "object": "flow_execution",
-      "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-      "flow_version": 1,
-      "status": "success",
-      "started_at": 1794524626,
-      "duration_ms": 3,
-      "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}",
-      "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-      "run_id": "run_Po2cKgF1BotHLiThX1gkBi1w",
-      "tool_call_id": "call_SUpexq2oXWtvquUeqz0JkquK"
-    },
-    {
-      "id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
-      "object": "flow_execution",
-      "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-      "flow_version": "draft",
-      "status": "success",
-      "started_at": 1794524536,
-      "duration_ms": 3,
-      "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}"
-    }
-  ],
-  "first_id": "fexec_9pQw2LmZx4KcTn7RbVs1YhGd",
-  "last_id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
-  "has_more": false
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No flow found with id 'flow_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 17.8 Get flow execution
-
-`GET /flows/{flowId}/executions/{executionId}` · requires `Authorization: Bearer`
-
-One execution with its steps: the input and output of each node, cut at 64 KB, with connection secrets as `***`.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
-| `executionId` | `{{execution_id}}` | Flow execution id (fexec_...). |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/executions/fexec_rj1ZDSUVnTlOlVjBcqMOYn6i" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "fexec_rj1ZDSUVnTlOlVjBcqMOYn6i",
-  "object": "flow_execution",
-  "flow_id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-  "flow_version": "draft",
-  "status": "success",
-  "started_at": 1794524536,
-  "duration_ms": 3,
-  "result": "{\"order_id\":\"A1001\",\"status\":\"shipped\"}",
-  "steps": [
-    {
-      "node_id": "trigger",
-      "node_type": "tool",
-      "port": "0",
-      "input": null,
-      "output": {
-        "payload": {
-          "order_id": "A1001"
-        }
-      },
-      "duration_ms": 0
-    },
-    {
-      "node_id": "set_1",
-      "node_type": "set",
-      "port": "0",
-      "input": {
-        "payload": {
-          "order_id": "A1001"
-        }
-      },
-      "output": {
-        "payload": {
-          "order_id": "A1001",
-          "status": "shipped"
-        }
-      },
-      "duration_ms": 1
-    },
-    {
-      "node_id": "output_1",
-      "node_type": "tool-output",
-      "port": null,
-      "input": {
-        "payload": {
-          "order_id": "A1001",
-          "status": "shipped"
-        }
-      },
-      "output": {
-        "order_id": "A1001",
-        "status": "shipped"
-      },
-      "duration_ms": 0
-    }
-  ]
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No execution found with id 'fexec_nope' in flow 'flow_jzcFQaX7O9GctsgYIevCnAOW'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 17.9 Unpublish flow
-
-`POST /flows/{flowId}/unpublish` · requires `Authorization: Bearer`
-
-Takes the flow out of the catalog. Its versions are kept, and a function declared with its name goes back to being a client tool.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW/unpublish" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-  "object": "flow",
-  "name": "Order lookup",
-  "status": "draft",
-  "published_version": null,
-  "tool_name": "get_order",
-  "draft_changed": false,
-  "trigger": {
-    "name": "get_order",
-    "description": "Looks up an order by its code and returns its status. Use it when the customer asks about an order.",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "order_id": {
-          "type": "string",
-          "description": "Order code, like A1001"
-        }
-      },
-      "required": [
-        "order_id"
-      ]
-    },
-    "position": {
-      "x": 0.0,
-      "y": 0.0
-    }
-  },
-  "nodes": [
-    {
-      "id": "set_1",
-      "type": "set",
-      "config": {
-        "operations": [
-          {
-            "op": "set",
-            "path": "msg.payload",
-            "value": {
-              "order_id": "{{msg.payload.order_id}}",
-              "status": "shipped"
-            }
-          }
-        ]
-      },
-      "error_port": false,
-      "position": {
-        "x": 300.0,
-        "y": 0.0
-      }
-    },
-    {
-      "id": "output_1",
-      "type": "tool-output",
-      "config": {
-        "path": "msg.payload"
-      },
-      "error_port": false,
-      "position": {
-        "x": 600.0,
-        "y": 0.0
-      }
-    }
-  ],
-  "edges": [
-    {
-      "source": "trigger",
-      "source_port": "0",
-      "target": "set_1"
-    },
-    {
-      "source": "set_1",
-      "source_port": "0",
-      "target": "output_1"
-    }
-  ],
-  "versions": [
-    {
-      "version": 1,
-      "published_at": 1794524566
-    }
-  ],
-  "last_test_arguments": null,
-  "created_at": 1794524506,
-  "updated_at": 1794524566
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No flow found with id 'flow_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 17.10 Delete flow
-
-`DELETE /flows/{flowId}` · requires `Authorization: Bearer`
-
-Deletes the flow, published or not, with its executions. A function declared with its name goes back to being a client tool.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `flowId` | `{{flow_id}}` | Flow id (flow_...). |
-
-**Example request**
-
-```bash
-curl -X DELETE "$BASE_URL/flows/flow_jzcFQaX7O9GctsgYIevCnAOW" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "flow_jzcFQaX7O9GctsgYIevCnAOW",
-  "object": "flow",
-  "deleted": true
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No flow found with id 'flow_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-## 18. Flow connections
-
-The APIs and PostgreSQL databases that flows call. The secret (token, password or header value) is encrypted with
-`AGENT_SECRETS_KEY` (or `secrets.key`) and never returned: responses only say `secret_set`. A Postgres connection
-to the server's own database is refused. The HTTP node only calls public addresses, unless the host is in
-`AGENT_FLOWS_ALLOWED_HOSTS`.
-
-### 18.1 Create flow connection
-
-`POST /flow-connections` · requires `Authorization: Bearer`
-
-Creates an `http` or `postgres` connection. Names are unique.
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Unique. |
-| `type` | string | yes | One of: `http`, `postgres`. |
-| `http` | object |  |  |
-| `http.base_url` | string |  |  |
-| `http.auth` | object |  |  |
-| `http.auth.type` | string |  | One of: `none`, `bearer`, `basic`, `header`. |
-| `http.auth.username` | string |  | basic only. |
-| `http.auth.header_name` | string |  | header only. |
-| `http.auth.secret` | string |  | Token, password or header value. Write only; missing or empty keeps the current one. |
-| `http.headers` | object |  |  |
-| `postgres` | object |  |  |
-| `postgres.host` | string |  |  |
-| `postgres.port` | integer |  |  |
-| `postgres.database` | string |  |  |
-| `postgres.username` | string |  |  |
-| `postgres.password` | string |  | Write only; missing or empty keeps the current one. |
-| `postgres.ssl_mode` | string |  | One of: `disable`, `require`, `verify-full`. |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/flow-connections" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "name": "Shop API",
-  "type": "http",
-  "http": {
-    "base_url": "https://api.example.com",
-    "auth": {
-      "type": "bearer",
-      "secret": "<token>"
-    },
-    "headers": {
-      "Accept": "application/json"
-    }
-  }
-}'
-```
-
-In Postman this request saves `{{flow_connection_id}}`.
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
-  "object": "flow_connection",
-  "name": "Shop API",
-  "type": "http",
-  "http": {
-    "base_url": "https://api.example.com",
-    "auth": {
-      "type": "bearer",
-      "secret_set": true
-    },
-    "headers": {
-      "Accept": "application/json"
-    }
-  },
-  "secret_set": true,
-  "created_at": 1794524506,
-  "updated_at": 1794524506
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "The connection points to the Agent Server's own database (DATABASE_URL); flows cannot use it. Point it to another database.",
-    "code": "invalid_request"
-  }
-}
-```
-
-`409` Conflict
-
-```json
-{
-  "error": {
-    "message": "A flow connection named 'Shop API' already exists.",
-    "code": "conflict"
-  }
-}
-```
-
-### 18.2 List flow connections
-
-`GET /flow-connections` · requires `Authorization: Bearer`
-
-Every connection, without secrets.
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/flow-connections" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "object": "list",
-  "data": [
-    {
-      "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
-      "object": "flow_connection",
-      "name": "Shop API",
-      "type": "http",
-      "http": {
-        "base_url": "https://api.example.com",
-        "auth": {
-          "type": "bearer",
-          "secret_set": true
-        },
-        "headers": {
-          "Accept": "application/json"
-        }
-      },
-      "secret_set": true,
-      "created_at": 1794524506,
-      "updated_at": 1794524506
-    },
-    {
-      "id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s",
-      "object": "flow_connection",
-      "name": "Shop database",
-      "type": "postgres",
-      "postgres": {
-        "host": "db.example.com",
-        "port": 5432,
-        "database": "shop",
-        "username": "reader",
-        "ssl_mode": "require",
-        "secret_set": true
-      },
-      "secret_set": true,
-      "created_at": 1794524506,
-      "updated_at": 1794524506
-    }
-  ],
-  "first_id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
-  "last_id": "fconn_4Rt8WqLz2MnXk7PbYc5VdJ1s",
-  "has_more": false
-}
-```
-
-### 18.3 Get flow connection
-
-`GET /flow-connections/{connectionId}` · requires `Authorization: Bearer`
-
-One connection, without its secret.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
-  "object": "flow_connection",
-  "name": "Shop API",
-  "type": "http",
-  "http": {
-    "base_url": "https://api.example.com",
-    "auth": {
-      "type": "bearer",
-      "secret_set": true
-    },
-    "headers": {
-      "Accept": "application/json"
-    }
-  },
-  "secret_set": true,
-  "created_at": 1794524506,
-  "updated_at": 1794524506
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No flow connection found with id 'fconn_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 18.4 Update flow connection
-
-`PUT /flow-connections/{connectionId}` · requires `Authorization: Bearer`
-
-Replaces the connection. Without `secret` (or `password`), the current one is kept. Flows using it see the change on their next execution.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Unique. |
-| `type` | string | yes | One of: `http`, `postgres`. |
-| `http` | object |  |  |
-| `http.base_url` | string |  |  |
-| `http.auth` | object |  |  |
-| `http.auth.type` | string |  | One of: `none`, `bearer`, `basic`, `header`. |
-| `http.auth.username` | string |  | basic only. |
-| `http.auth.header_name` | string |  | header only. |
-| `http.auth.secret` | string |  | Token, password or header value. Write only; missing or empty keeps the current one. |
-| `http.headers` | object |  |  |
-| `postgres` | object |  |  |
-| `postgres.host` | string |  |  |
-| `postgres.port` | integer |  |  |
-| `postgres.database` | string |  |  |
-| `postgres.username` | string |  |  |
-| `postgres.password` | string |  | Write only; missing or empty keeps the current one. |
-| `postgres.ssl_mode` | string |  | One of: `disable`, `require`, `verify-full`. |
-
-**Example request**
-
-```bash
-curl -X PUT "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "name": "Shop API",
-  "type": "http",
-  "http": {
-    "base_url": "https://api.example.com/v2",
-    "auth": {
-      "type": "bearer"
-    },
-    "headers": {}
-  }
-}'
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
-  "object": "flow_connection",
-  "name": "Shop API",
-  "type": "http",
-  "http": {
-    "base_url": "https://api.example.com/v2",
-    "auth": {
-      "type": "bearer",
-      "secret_set": true
-    },
-    "headers": {}
-  },
-  "secret_set": true,
-  "created_at": 1794524506,
-  "updated_at": 1794524506
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No flow connection found with id 'fconn_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 18.5 Test flow connection
-
-`POST /flow-connections/{connectionId}/test` · requires `Authorization: Bearer`
-
-HTTP: a `GET` on `path`, with the same address checks as the node. Postgres: `select 1`. Returns the status and the time, never the body or the secret.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
-
-**Request body** (`application/json`)
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `path` | string |  | HTTP only: path after the base URL. |
-
-**Example request**
-
-```bash
-curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/test" \
-  -H "Authorization: Bearer $AGENT_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-  "path": "/health"
-}'
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "ok": true,
-  "status": 200,
-  "duration_ms": 174
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No flow connection found with id 'fconn_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-### 18.6 Delete flow connection
-
-`DELETE /flow-connections/{connectionId}` · requires `Authorization: Bearer`
-
-Deletes a connection no flow uses, in the draft or in any version.
-
-**Path parameters**
-
-| Name | Postman variable | Description |
-| --- | --- | --- |
-| `connectionId` | `{{flow_connection_id}}` | Flow connection id (fconn_...). |
-
-**Example request**
-
-```bash
-curl -X DELETE "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "id": "fconn_YZl7nd1EhfFu5PUNZjqHM1al",
-  "object": "flow_connection",
-  "deleted": true
-}
-```
-
-`404` Not found
-
-```json
-{
-  "error": {
-    "message": "No flow connection found with id 'fconn_nope'.",
-    "code": "not_found"
-  }
-}
-```
-
-`409` Conflict
-
-```json
-{
-  "error": {
-    "message": "The connection is used by the flow(s) Order lookup; change them before deleting it.",
-    "code": "conflict"
-  }
-}
-```
-
-## 19. Audit
-
-Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
-
-### 19.1 List audit events
-
-`GET /audit/events` · requires `Authorization: Bearer`
-
-Audit events with optional filters. Events never carry message text, tool arguments or results, instructions or keys.
-
-**Query parameters**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `thread_id` | string | Filter by thread. |
-| `run_id` | string | Filter by run. |
-| `assistant_id` | string | Filter by assistant. |
-| `type` | string | Filter by type, e.g. llm_call, tool_call, run_status. |
-| `since` | string | ISO-8601 instant, e.g. 2026-11-01T12:00:00Z. |
-| `limit` | integer | 1 to 500, default 50. |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/audit/events?limit=50" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-[
-  {
-    "id": 136,
-    "at": "2026-11-12T18:04:44.145Z",
-    "type": "llm_call",
-    "thread_id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-    "run_id": null,
-    "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-    "api_key_hash": "77a5efc608e0",
-    "model": "openai:gpt-5.4-mini-2026-03-17",
-    "latency_ms": 2465,
-    "ttft_ms": 2266,
-    "prompt_tokens": 1547,
-    "completion_tokens": 30,
-    "total_tokens": 1577,
-    "tool_name": null,
-    "outcome": "message",
-    "error_code": null,
-    "detail": {},
-    "cost_usd": 0.0004318,
-    "input_cost_usd": 0.00038675,
-    "output_cost_usd": 4.5e-05
-  }
-]
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "since must be an ISO-8601 instant, like 2026-11-01T12:00:00Z",
-    "code": "invalid_request"
-  }
-}
-```
-
-### 19.2 Usage costs
-
-`GET /usage/costs` · requires `Authorization: Bearer`
-
-What the model calls cost (FinOps for AI): totals of a period and the same sums by model, thread and assistant, most expensive first. Each call is priced when it is made, with the model's public price; a model without a known price counts in `unpriced_calls`, never as zero. Without `since`, the last 30 days; with `thread_id` and no `since`, the whole thread.
-
-**Query parameters**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| `since` | string | ISO-8601 instant, inclusive. Default: 30 days ago (none with thread_id). |
-| `until` | string | ISO-8601 instant, exclusive. Default: now. |
-| `thread_id` | string | Only the calls of this thread. |
-
-**Example request**
-
-```bash
-curl -X GET "$BASE_URL/usage/costs" \
-  -H "Authorization: Bearer $AGENT_API_KEY"
-```
-
-**Responses**
-
-`200` OK
-
-```json
-{
-  "total": {
-    "cost_usd": 0.0123,
-    "input_cost_usd": 0.0081,
-    "output_cost_usd": 0.0042,
-    "prompt_tokens": 18240,
-    "completion_tokens": 1650,
-    "calls": 14,
-    "unpriced_calls": 1,
-    "cost_per_million_tokens": 0.65
-  },
-  "by_model": [
-    {
-      "id": "anthropic:claude-haiku-5-5",
-      "cost_usd": 0.0098,
-      "input_cost_usd": 0.0064,
-      "output_cost_usd": 0.0034,
-      "prompt_tokens": 12000,
-      "completion_tokens": 1100,
-      "calls": 9,
-      "unpriced_calls": 0,
-      "cost_per_million_tokens": 0.748092
-    }
-  ],
-  "by_thread": [
-    {
-      "id": "thread_8fK2mQ1xZr7LpA3sVb9nCd4E",
-      "cost_usd": 0.0123,
-      "input_cost_usd": 0.0081,
-      "output_cost_usd": 0.0042,
-      "prompt_tokens": 18240,
-      "completion_tokens": 1650,
-      "calls": 14,
-      "unpriced_calls": 1,
-      "cost_per_million_tokens": 0.65
-    }
-  ],
-  "by_assistant": [
-    {
-      "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
-      "cost_usd": 0.0123,
-      "input_cost_usd": 0.0081,
-      "output_cost_usd": 0.0042,
-      "prompt_tokens": 18240,
-      "completion_tokens": 1650,
-      "calls": 14,
-      "unpriced_calls": 1,
-      "cost_per_million_tokens": 0.65
-    }
-  ],
-  "store": "postgres"
-}
-```
-
-`400` Invalid request
-
-```json
-{
-  "error": {
-    "message": "since must not be after until",
-    "code": "invalid_request"
-  }
-}
-```
-
-## 20. Node-RED E2E flows (local)
+## 21. Node-RED E2E flows (local)
 
 Flows of the end-to-end suite, reachable while the E2E stack runs
 (`docker compose -f docker-compose.e2e.yml up`, see `e2e/README.md`). Each flow drives the Agent Server
 with a mock model and answers PASS/FAIL details. They use `{{nodeRedUrl}}` and need no API key.
 
-### 20.1 E2E orders flow
+### 21.1 E2E orders flow
 
 `POST /e2e/orders` · no API key
 
@@ -6024,7 +7463,7 @@ Orders support: client tool cycle with `get_order_status`.
 curl -X POST "$NODE_RED_URL/e2e/orders"
 ```
 
-### 20.2 E2E weather flow
+### 21.2 E2E weather flow
 
 `POST /e2e/weather` · no API key
 
@@ -6036,7 +7475,7 @@ Weather assistant: `/v1` run with `requires_action` and `submit_tool_outputs`.
 curl -X POST "$NODE_RED_URL/e2e/weather"
 ```
 
-### 20.3 E2E retry flow
+### 21.3 E2E retry flow
 
 `POST /e2e/retry` · no API key
 

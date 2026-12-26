@@ -26,6 +26,8 @@ public class StubProviderFactory implements LlmProviderFactory {
 
     private final StubChatModel model;
     private final StubStreamingChatModel streaming;
+    /** The options of the last call, to check what the execution asked for (one tool at a time or not). */
+    private volatile CallOptions lastOptions;
 
     public StubProviderFactory(StubChatModel model, StubStreamingChatModel streaming) {
         this.model = model;
@@ -35,6 +37,10 @@ public class StubProviderFactory implements LlmProviderFactory {
     @Override
     public String type() {
         return TYPE;
+    }
+
+    public CallOptions lastOptions() {
+        return lastOptions;
     }
 
     /** Fixed published list: two chat models (one also the default, one that also draws and takes no tools) and an embedding model. */
@@ -74,6 +80,7 @@ public class StubProviderFactory implements LlmProviderFactory {
 
             @Override
             public ChatRequestParameters parameters(CallOptions options) {
+                lastOptions = options;
                 return ChatRequestParameters.builder()
                         .temperature(options.temperature())
                         .topP(options.topP())

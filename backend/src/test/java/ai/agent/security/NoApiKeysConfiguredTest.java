@@ -28,7 +28,7 @@ class NoApiKeysConfiguredTest {
     void startsAndRejectsProtectedRoutesButKeepsHealthOpen() throws Exception {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(securityFilterChain).build();
 
-        mvc.perform(get("/tools").header(HttpHeaders.AUTHORIZATION, "Bearer test-api-key"))
+        mvc.perform(get("/tools").header(HttpHeaders.AUTHORIZATION, "Bearer test-api-key-0123456789abcdef"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("invalid_api_key"))
                 .andExpect(jsonPath("$.error.message").value("No API keys are configured on the server."));

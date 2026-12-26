@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Plus, Table2, Trash2 } from 'lucide-react';
+import SqlRun from './SqlRun';
 import JsonEditor from '../JsonEditor';
 import type { FlowConnection, FlowTrigger } from '../../types';
 import {
-  ARG_TYPES, ArgType, FlowNode, StepState, ToolArgument, TriggerNode, argumentsOf, labelOf, schemaOf, supportsErrorPort,
+  ARG_TYPES, ArgType, EditorNode, FlowNode, StepState, ToolArgument, TriggerNode, argumentsOf, labelOf, msgFieldsOf, parameterValue, schemaOf,
+  supportsErrorPort, unknownExpressions,
 } from '../../services/flows';
+import { sqlParameterNames } from '../../services/databases';
 import ConnectionField from './ConnectionField';
 import { EXPRESSION_HINT, Field, JsonView, KeyValueEditor, VALUE_HINT, ValueInput, iconButton, input, inputBase, mono, monoBase } from './ui';
 
@@ -86,11 +89,12 @@ export const ToolArguments: React.FC<{ value: Record<string, any>; onChange: (sc
   );
 };
 
-const TriggerPanel: React.FC<{ trigger: FlowTrigger; onChange: (t: FlowTrigger) => void }> = ({ trigger, onChange }) => (
+const TriggerPanel: React.FC<{ trigger: FlowTrigger; onChange: (t: FlowTrigger) => void; nameTaken?: boolean }> = ({ trigger, onChange, nameTaken }) => (
   <div className="space-y-3">
     <Field label="Tool name" hint="The name of the function the model calls. Letters, digits, _ and -.">
-      <input className={mono} value={trigger.name} maxLength={64}
+      <input className={`${mono} ${nameTaken ? 'border-red-500 focus:ring-red-500' : ''}`} value={trigger.name} maxLength={64} aria-invalid={nameTaken}
              onChange={(e) => onChange({ ...trigger, name: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} />
+      {nameTaken && <p role="alert" className="mt-1 text-xs text-red-400">Another flow already uses this name. Each tool needs its own name.</p>}
     </Field>
     <Field label="Description" hint="When the model should call it, and what it returns.">
       <textarea className={input} rows={3} value={trigger.description} onChange={(e) => onChange({ ...trigger, description: e.target.value })} />
@@ -104,6 +108,7 @@ const TriggerPanel: React.FC<{ trigger: FlowTrigger; onChange: (t: FlowTrigger) 
 
 type Config = Record<string, any>;
 interface ConfigProps {
+  onViewTables?: (connectionId: string) => void;
   config: Config;
   set: (patch: Config) => void;
   connections: FlowConnection[];
@@ -172,18 +177,40 @@ const HttpPanel: React.FC<ConfigProps> = ({ config, set, connections, onConnecti
   );
 };
 
-const PostgresPanel: React.FC<ConfigProps> = ({ config, set, connections, onConnectionSaved }) => {
+const PostgresPanel: React.FC<ConfigProps & { trigger: FlowTrigger | null }> = ({ config, set, connections, onConnectionSaved, onViewTables, trigger }) => {
   const readOnly = config.read_only !== false;
+  const connection = connections.find((c) => c.id === config.connection && c.type === 'postgres');
+  const params = config.params ?? {};
+  const missing = sqlParameterNames(config.sql ?? '').filter((name) => !Object.hasOwn(params, name));
   return (
     <div className="space-y-3">
       <ConnectionField kind="postgres" value={config.connection ?? ''} connections={connections} onSaved={onConnectionSaved} onChange={(connection) => set({ connection })} />
+      {onViewTables && (
+        <button type="button" className="inline-flex items-center gap-1.5 text-xs text-violet-300 hover:text-violet-200 disabled:opacity-40 disabled:pointer-events-none"
+                disabled={!connection} onClick={() => connection && onViewTables(connection.id)}
+                title={connection ? 'Open the tables of this connection' : 'Choose a connection first'}>
+          <Table2 className="w-3.5 h-3.5" />View tables
+        </button>
+      )}
       <Field label="SQL" hint="Use :name for each value, from the parameters below. {{ }} is not allowed here: it would let the model write SQL.">
         <textarea className={`${mono} text-xs leading-5`} rows={7} value={config.sql ?? ''} spellCheck={false}
                   placeholder="select status, total from orders where id = :id" onChange={(e) => set({ sql: e.target.value })} />
       </Field>
+      <SqlRun connectionId={connection?.id ?? null} sql={config.sql ?? ''} params={config.params ?? {}} writes={!readOnly} />
       <Field label="Parameters" hint={EXPRESSION_HINT}>
         <KeyValueEditor value={config.params ?? {}} onChange={(params) => set({ params })} keyPlaceholder="name" valuePlaceholder="{{msg.payload.id}}" addLabel="Add parameter" />
       </Field>
+      {missing.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-amber-400">
+          <span>The SQL uses parameters that are not in the list:</span>
+          {missing.map((name) => (
+            <button key={name} type="button" className="px-1.5 py-0.5 rounded border border-amber-500/40 font-mono hover:bg-amber-500/10"
+                    onClick={() => set({ params: { ...params, [name]: parameterValue(name, trigger) } })}>
+              Add :{name}
+            </button>
+          ))}
+        </div>
+      )}
       <label className="flex items-start gap-2 text-sm text-gray-200">
         <input type="checkbox" className="mt-0.5 accent-emerald-500" checked={readOnly} onChange={(e) => set({ read_only: e.target.checked })} />
         <span>
@@ -285,7 +312,7 @@ const SetPanel: React.FC<ConfigProps> = ({ config, set }) => {
 };
 
 const OutputPanel: React.FC<ConfigProps> = ({ config, set }) => (
-  <Field label="Result" hint="The value the model receives as the result of the tool, written as JSON. The first Tool output reached ends the flow.">
+  <Field label="Result" hint="The value the model receives as the result of the tool, written as JSON. The first Tool (output) reached ends the flow.">
     <input className={mono} value={config.path ?? 'msg.payload'} onChange={(e) => set({ path: e.target.value })} />
   </Field>
 );
@@ -294,6 +321,8 @@ const OutputPanel: React.FC<ConfigProps> = ({ config, set }) => (
 
 export interface NodePanelProps {
   node: TriggerNode | FlowNode;
+  /** Every node of the flow, to know the arguments of the tool and the fields msg can have. */
+  nodes: EditorNode[];
   state: StepState | null;
   connections: FlowConnection[];
   onConnectionSaved: (c: FlowConnection) => void;
@@ -302,9 +331,12 @@ export interface NodePanelProps {
   onErrorPort: (id: string, on: boolean) => void;
   onRemoveRule: (id: string, index: number) => void;
   onDelete: (id: string) => void;
+  onViewTables?: (connectionId: string) => void;
+  /** The tool name is used by another flow. */
+  nameTaken?: boolean;
 }
 
-const NodePanel: React.FC<NodePanelProps> = ({ node, state, connections, onConnectionSaved, onTrigger, onConfig, onErrorPort, onRemoveRule, onDelete }) => {
+const NodePanel: React.FC<NodePanelProps> = ({ node, nodes, state, connections, onConnectionSaved, onTrigger, onConfig, onErrorPort, onRemoveRule, onDelete, onViewTables, nameTaken }) => {
   const header = (title: string, subtitle: string, deletable: boolean) => (
     <div className="flex items-center gap-2 mb-3">
       <div className="flex-1 min-w-0">
@@ -331,23 +363,33 @@ const NodePanel: React.FC<NodePanelProps> = ({ node, state, connections, onConne
   if (node.type === 'trigger') {
     return (
       <div>
-        {header('Tool', 'Starts the flow when the model calls the tool', false)}
-        <TriggerPanel trigger={node.data.trigger} onChange={onTrigger} />
+        {header('Tool (input)', 'Starts the flow when the model calls the tool: its name, description and arguments', false)}
+        <TriggerPanel trigger={node.data.trigger} onChange={onTrigger} nameTaken={nameTaken} />
         {run}
       </div>
     );
   }
 
   const { nodeType, config, errorPort } = node.data;
-  const props: ConfigProps = { config, connections, onConnectionSaved, set: (patch) => onConfig(node.id, { ...config, ...patch }) };
+  const trigger = nodes.find((n): n is TriggerNode => n.type === 'trigger')?.data.trigger ?? null;
+  const unknown = unknownExpressions(config, msgFieldsOf(nodes));
+  const props: ConfigProps = { config, connections, onConnectionSaved, onViewTables, set: (patch) => onConfig(node.id, { ...config, ...patch }) };
   return (
     <div>
       {header(labelOf(nodeType), node.id, true)}
       {nodeType === 'http-request' && <HttpPanel key={node.id} {...props} />}
-      {nodeType === 'postgres' && <PostgresPanel {...props} />}
+      {nodeType === 'postgres' && <PostgresPanel {...props} trigger={trigger} />}
       {nodeType === 'switch' && <SwitchPanel {...props} onRemoveRule={(i) => onRemoveRule(node.id, i)} />}
       {nodeType === 'set' && <SetPanel {...props} />}
       {nodeType === 'tool-output' && <OutputPanel {...props} />}
+      {unknown.length > 0 && (
+        <p role="alert" className="flex gap-1.5 mt-3 text-xs text-amber-400">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
+          <span>
+            Nothing in this flow writes <span className="font-mono break-all">{unknown.join(', ')}</span>, so it will be empty. The arguments of the tool are in msg.payload.
+          </span>
+        </p>
+      )}
       {supportsErrorPort(nodeType) && (
         <label className="flex items-start gap-2 mt-4 text-sm text-gray-200">
           <input type="checkbox" className="mt-0.5 accent-emerald-500" checked={errorPort} onChange={(e) => onErrorPort(node.id, e.target.checked)} />

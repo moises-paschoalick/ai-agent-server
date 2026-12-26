@@ -20,6 +20,11 @@ public interface FlowTools {
     /** A published flow has this tool name (false when flows are off). */
     boolean isFlow(String name);
 
+    /** A flow exists with this tool name but is not published: the function stays out of the run (false when flows are off). */
+    default boolean isDraftFlow(String name) {
+        return false;
+    }
+
     /** Runs the flow (or returns the result of the execution already made for this tool call): the tool result. */
     String execute(String name, String argumentsJson, Call call);
 

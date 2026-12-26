@@ -14,13 +14,15 @@ export type StepNode = Node<
     /** State of the selected message in this step; null without one. */
     status: string | null;
     error: string | null;
+    /** Run only: the flows the assistant declares, by tool name; null when the server has flows turned off. */
+    flows?: { name: string; published: boolean }[] | null;
   },
   'step'
 >;
 
 const OK = ['accepted', 'completed', 'sent', 'connected'];
 const ACTIVE = ['queued', 'reading', 'in_progress', 'requires_action', 'cancelling', 'sending', 'connecting'];
-const ERROR = ['failed', 'rejected', 'cancelled', 'expired', 'incomplete', 'notice_sent', 'error'];
+const ERROR = ['failed', 'rejected', 'cancelled', 'expired', 'incomplete', 'notice_sent', 'notice_skipped', 'error'];
 
 export function toneOf(status: string | null): Tone {
   if (!status) return 'idle';
@@ -67,13 +69,16 @@ export const flowsLine = (count: number) => (count === 0 ? 'No flows' : count ==
  * assistant declares; null when the server has flows turned off, and the line is not shown.
  */
 export function toFlow(channel: Channel, assistantName: string | null, message: ChannelMessage | null,
-                       flowCount: number | null = null): { nodes: StepNode[]; edges: Edge[] } {
+                       flowCount: number | null = null,
+                       flows: { name: string; published: boolean }[] | null = null): { nodes: StepNode[]; edges: Edge[] } {
   const steps = message && stepsOf(message);
   const node = (step: Step, index: number, title: string, lines: string[]): StepNode => ({
     id: step,
     type: 'step',
-    position: { x: index * 340, y: 0 },
-    data: { step, title, lines, status: steps?.[step].status ?? null, error: steps?.[step].error ?? null },
+    // The Run node is wider: Output goes a bit further right
+    position: { x: index === 2 ? 720 : index * 340, y: 0 },
+    data: { step, title, lines, status: steps?.[step].status ?? null, error: steps?.[step].error ?? null,
+      ...(step === 'run' ? { flows } : {}) },
   });
   const edge = (source: Step, target: Step, travelled: boolean, moving: boolean): Edge => ({
     id: `${source}-${target}`,
@@ -99,14 +104,14 @@ export function toFlow(channel: Channel, assistantName: string | null, message: 
         ...(channel.keep_files ? ['Keeps the files received'] : []),
         channel.typing ? 'Shows "typing…"' : 'Does not show "typing…"',
       ]),
-      node('run', 1, '2. Run', [
+      { ...node('run', 1, '2. Run', [
         assistantName ?? `Assistant not found: ${channel.assistant_id}`,
         'One thread per contact',
         ...(flowCount === null ? [] : [flowsLine(flowCount)]),
-      ]),
+      ]), position: { x: 320, y: -14 } },
       node('output', 2, '3. Output', channel.type === 'web'
         ? [channel.quick_replies ? 'Text, with a menu of options when useful' : 'Text (markdown)', `Without one: "${channel.failure_text}"`]
-        : [ANSWERS[channel.audio_reply], `Without one: "${channel.failure_text}"`]),
+        : [ANSWERS[channel.audio_reply], channel.send_failure_text ? `Without one: "${channel.failure_text}"` : 'Without one: sends nothing']),
     ],
     edges: [
       edge('message', 'run', reachedRun, reachedRun && toneOf(steps!.run.status) === 'active'),
@@ -167,6 +172,7 @@ export function channelBody(form: ChannelForm): Record<string, unknown> {
     required_group_id: form.groupId.trim() || null,
     refusal_text: form.refusalText,
     failure_text: form.failureText,
+    send_failure_text: form.sendFailureText,
     typing: form.typing,
     transcription_model: form.transcriptionModel?.trim() || null,
     image_model: form.imageModel || null,
@@ -186,6 +192,7 @@ export interface ChannelForm {
   groupId: string;
   refusalText: string;
   failureText: string;
+  sendFailureText: boolean;
   typing: boolean;
   /** null: off. Empty: on, with the model still to be chosen. */
   transcriptionModel: string | null;
@@ -237,6 +244,7 @@ export function toChannelForm(channel: Channel | null, assistantId: string | nul
     groupId: channel?.required_group_id ?? '',
     refusalText: channel?.refusal_text ?? '',
     failureText: channel?.failure_text ?? '',
+    sendFailureText: channel?.send_failure_text ?? true,
     typing: channel?.typing ?? true,
     transcriptionModel: channel?.transcription_model ?? null,
     imageModel: channel?.image_model ?? null,

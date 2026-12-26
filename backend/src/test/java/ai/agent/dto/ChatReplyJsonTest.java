@@ -15,7 +15,7 @@ class ChatReplyJsonTest {
                 new java.math.BigDecimal("0.0011"))));
         assertThat(mapper.readTree(json)).isEqualTo(mapper.readTree(
                 "{\"type\":\"message\",\"content\":\"Olá\",\"metadata\":{\"latency_ms\":12,\"ttft_ms\":5,\"total_tokens\":30,\"model\":\"gpt\","
-                        + "\"prompt_tokens\":20,\"completion_tokens\":10,\"cost_usd\":0.0011}}"));
+                        + "\"prompt_tokens\":20,\"completion_tokens\":10,\"cost_usd\":0.0011},\"incomplete_reason\":null}"));
     }
 
     @Test

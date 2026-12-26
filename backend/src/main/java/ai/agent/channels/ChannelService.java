@@ -78,7 +78,7 @@ public class ChannelService {
         // The visitors' tokens of a web channel are signed with the secrets key too
         requireKey();
         Channel empty = new Channel(Ids.newId("chn_"), clock.instant().getEpochSecond(), null, 0, null, null, null, null,
-                DEFAULT_REFUSAL, DEFAULT_FAILURE, false, type == ChannelType.TELEGRAM, MediaSettings.NONE, type, WebSettings.EMPTY);
+                DEFAULT_REFUSAL, DEFAULT_FAILURE, false, type == ChannelType.TELEGRAM, MediaSettings.NONE, true, type, WebSettings.EMPTY);
         Channel channel = withFields(empty, json);
         if (type == ChannelType.WEB) {
             store.saveChannel(channel);
@@ -254,7 +254,8 @@ public class ChannelService {
         }
         return c.withMedia(media(json, c.media())).withTyping(flag(json, "typing", c.typing())).withName(name).withAssistantId(assistantId).withRequiredGroupId(group)
                 .withRefusalText(notice(json, "refusal_text", c.refusalText(), DEFAULT_REFUSAL))
-                .withFailureText(notice(json, "failure_text", c.failureText(), DEFAULT_FAILURE));
+                .withFailureText(notice(json, "failure_text", c.failureText(), DEFAULT_FAILURE))
+                .withSendFailureText(flag(json, "send_failure_text", c.sendFailureText()));
     }
 
     /** Only the chat settings; a bot token or a group would be a mistake (a Telegram channel was meant), so they are refused. */

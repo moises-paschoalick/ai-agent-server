@@ -23,6 +23,9 @@ import ai.agent.memory.ConversationStore;
 import ai.agent.memory.MessageImage;
 import ai.agent.memory.StoredMessage;
 import ai.agent.memory.ToolCall;
+import ai.agent.errors.ApiException;
+import ai.agent.runs.PlaygroundRuns;
+import ai.agent.runs.Run;
 import ai.agent.runs.RunGuard;
 import ai.agent.runs.ThreadLocks;
 import ai.agent.tools.ToolService;
@@ -52,10 +55,11 @@ public class ChatService {
     private final AssistantRepository assistants;
     private final AssistantToolPolicy toolPolicy;
     private final ChatFiles chatFiles;
+    private final PlaygroundRuns playgroundRuns;
 
     public ChatService(ConversationStore conversations, AgentRunner runner, ToolService tools, ChatSettings settings,
                        ThreadLocks locks, RunGuard guard, AssistantRepository assistants, AssistantToolPolicy toolPolicy,
-                       ChatFiles chatFiles) {
+                       ChatFiles chatFiles, PlaygroundRuns playgroundRuns) {
         this.conversations = conversations;
         this.runner = runner;
         this.tools = tools;
@@ -65,6 +69,7 @@ public class ChatService {
         this.assistants = assistants;
         this.toolPolicy = toolPolicy;
         this.chatFiles = chatFiles;
+        this.playgroundRuns = playgroundRuns;
     }
 
     /**
@@ -118,9 +123,15 @@ public class ChatService {
                                  String assistantId, Stream stream) {
         String id = blankToNull(assistantId);
         RunConfig config = configFor(id, missing(id));
+        playgroundRuns.closePaused(conversationId);
         conversations.closePendingToolCalls(conversationId, AgentRunner.NOT_EXECUTED);
-        conversations.append(conversationId, StoredMessage.user(conversationId, prompt, images, chatFiles.store(conversationId, files)));
-        return execute(conversationId, id, config, 0, stream);
+        StoredMessage user = StoredMessage.user(conversationId, prompt, images, chatFiles.store(conversationId, files));
+        conversations.append(conversationId, user);
+        // Every message of the playground is a run, so its steps (the tools called and how they went) can be read
+        Run run = playgroundRuns.start(conversationId, id, config.model(), config.instructions(),
+                id == null ? List.of() : assistants.find(id).map(Assistant::tools).orElse(List.of()),
+                config.options().temperature(), config.options().topP(), !config.options().oneToolAtATime(), user.id());
+        return execute(conversationId, id, config, 0, stream, run);
     }
 
     private static String blankToNull(String assistantId) {
@@ -144,7 +155,7 @@ public class ChatService {
         Assistant assistant = assistants.find(assistantId).orElseThrow(() -> new NotFoundException(notFoundMessage));
         AssistantToolPolicy.ExecutionTools executionTools = toolPolicy.resolve(assistant.tools());
         return new RunConfig(assistant.instructions(), assistant.model(), executionTools.clientTools(),
-                new CallOptions(assistant.temperature(), assistant.topP(), null, false), executionTools.systemTools(),
+                new CallOptions(assistant.temperature(), assistant.topP(), null, !assistant.parallel()), executionTools.systemTools(),
                 executionTools.internalTools(), executionTools.flowTools());
     }
 
@@ -175,26 +186,50 @@ public class ChatService {
 
         conversations.appendToolResult(conversationId, call, request.toolOutput());
 
+        // The run that asked for the tool goes on (none for a thread paused before playground runs existed)
+        Run run = playgroundRuns.paused(conversationId).orElse(null);
         List<ToolCall> remaining = conversations.pendingToolCalls(conversationId);
         if (!remaining.isEmpty()) {
+            if (run != null) {
+                playgroundRuns.stillWaiting(run, remaining);
+            }
             return toolCallReply(remaining.getFirst());
         }
-        return execute(conversationId, assistantId, config, conversations.toolRoundsSinceLastUserMessage(conversationId), stream);
+        return execute(conversationId, assistantId, config, conversations.toolRoundsSinceLastUserMessage(conversationId), stream,
+                run == null ? null : playgroundRuns.resume(run));
     }
 
     /**
      * Runs the agent; with a {@code stream}, model text goes to it as it is generated. TTFT is the
      * time from here to the first piece of text (the whole latency without streaming).
      */
-    private ChatReply execute(String conversationId, String assistantId, RunConfig config, int initialRounds, Stream stream) {
+    private ChatReply execute(String conversationId, String assistantId, RunConfig config, int initialRounds, Stream stream, Run run) {
         long start = System.nanoTime();
         AtomicLong firstPiece = new AtomicLong();
         StreamListener listener = stream == null ? null : piece -> {
             firstPiece.compareAndSet(0, System.nanoTime());
             stream.listener().onDelta(piece);
         };
-        RunOutcome outcome = runner.run(conversationId, config, new RunContext(null, assistantId, () -> false, initialRounds,
-                listener, stream == null ? null : stream.cancel()));
+        CancelSignal cancel = run == null ? new CancelSignal() : playgroundRuns.cancelSignal(run);
+        RunOutcome outcome;
+        // The client of the stream leaving stops the run, as Stop does
+        try (CancelSignal.Registration ignored = stream == null ? () -> { } : stream.gone().onCancel(cancel::cancel)) {
+            outcome = runner.run(conversationId, config, new RunContext(run == null ? null : run.id(), assistantId, cancel,
+                    initialRounds, listener));
+        } catch (ApiException e) {
+            if (run != null) {
+                playgroundRuns.fail(run, e.getCode(), e.getMessage());
+            }
+            throw e;
+        } catch (RuntimeException e) {
+            if (run != null) {
+                playgroundRuns.fail(run, "server_error", "Internal server error.");
+            }
+            throw e;
+        }
+        if (run != null) {
+            playgroundRuns.finish(run, outcome);
+        }
         long end = System.nanoTime();
         long latencyMs = (end - start) / 1_000_000;
         long ttftMs = ((firstPiece.get() == 0 ? end : firstPiece.get()) - start) / 1_000_000;
@@ -205,9 +240,15 @@ public class ChatService {
                             message.images().stream().map(MediaResolver::historyUrl).toList());
             case RunOutcome.ToolCallsOutcome calls -> toolCallReply(calls.pending().getFirst());
             case RunOutcome.IncompleteOutcome incomplete ->
-                    ChatReply.MessageReply.of(incomplete.text(), metadata(latencyMs, ttftMs, incomplete.usage(), incomplete.model(), incomplete.costUsd()));
+                    ChatReply.MessageReply.incomplete(incomplete.text(),
+                            metadata(latencyMs, ttftMs, incomplete.usage(), incomplete.model(), incomplete.costUsd()),
+                            // The round limit answers with a notice, not with a cut text
+                            StoredMessage.MAX_TOKENS.equals(incomplete.reason()) ? incomplete.reason() : null);
             case RunOutcome.FailedOutcome failed -> throw LlmFailures.toApiException(failed);
-            case RunOutcome.CancelledOutcome cancelled -> throw new IllegalStateException("Sync chat cannot be cancelled");
+            case RunOutcome.CancelledOutcome cancelled ->
+                    ChatReply.MessageReply.incomplete(cancelled.text(),
+                            metadata(latencyMs, ttftMs, cancelled.usage(), cancelled.model(), cancelled.costUsd()),
+                            StoredMessage.RUN_CANCELLED);
         };
     }
 
@@ -222,8 +263,8 @@ public class ChatService {
         return tokens == null ? 0 : tokens;
     }
 
-    /** Where the text of a streamed answer goes, and the signal that its reader is gone. */
-    public record Stream(StreamListener listener, CancelSignal cancel) {}
+    /** Where the text of a streamed answer goes, and the signal that its reader is {@code gone}. */
+    public record Stream(StreamListener listener, CancelSignal gone) {}
 
     private static ChatReply.ToolCallReply toolCallReply(ToolCall call) {
         return ChatReply.ToolCallReply.of(call.name(), toolInput(call.argumentsJson()), call.id());

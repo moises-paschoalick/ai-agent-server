@@ -5,7 +5,7 @@
 name: agent-server-e2e
 
 x-node: &node
-  image: node:22-alpine
+  image: node:26-alpine
   working_dir: /e2e
   volumes:
     - ./e2e:/e2e:ro
@@ -26,7 +26,7 @@ services:
       OPENAI_API_KEY: mock-key
       AGENT_LLM_BASE_URL: http://mock-llm:4010/v1
       AGENT_LLM_DEFAULT: openai:mock-model
-      AGENT_API_KEYS: e2e-key
+      AGENT_API_KEYS: e2e-key-0123456789abcdefghij
       AGENT_ASSISTANTS_PERSIST: "false"
     depends_on:
       mock-llm:
@@ -35,7 +35,7 @@ services:
   # Registers the fictitious assistants (setup.mjs), exports their ids and starts Node-RED with the flows.
   # Setup runs here and not in a one-shot service because --exit-code-from stops everything when any container exits.
   node-red:
-    image: nodered/node-red:5.0.9
+    image: nodered/node-red:5.0.10-24
     entrypoint:
       - /bin/bash
       - -c
@@ -49,7 +49,7 @@ services:
       FLOWS: e2e-flows.json  # the image ships a read-only /data/flows.json
       OUTPUT: /tmp/assistants.env
       ASSISTANTS_BASE_URL: http://agent-server:8080/v1
-      ASSISTANTS_API_KEY: e2e-key
+      ASSISTANTS_API_KEY: e2e-key-0123456789abcdefghij
     volumes:
       - ./e2e:/e2e:ro
     ports:

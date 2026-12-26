@@ -4,6 +4,8 @@ import ai.agent.flows.FlowConnectionStore;
 import ai.agent.flows.FlowExecutionStore;
 import ai.agent.flows.FlowStore;
 import ai.agent.flows.InMemoryFlowConnectionStore;
+import ai.agent.llm.keys.InMemoryProviderKeyStore;
+import ai.agent.llm.keys.ProviderKeyStore;
 import ai.agent.flows.InMemoryFlowExecutionStore;
 import ai.agent.flows.InMemoryFlowStore;
 import ai.agent.memory.ThreadDeletionConversationStore;
@@ -92,6 +94,11 @@ public class StoreConfiguration {
         }
 
         @Bean
+        ProviderKeyStore providerKeyStore(@Value("${agent.data-dir:./data}") String dataDir, Clock clock) {
+            return new InMemoryProviderKeyStore(dataDir, clock);
+        }
+
+        @Bean
         RunStore runStore(AuditLog audit) {
             return new AuditingRunStore(new InMemoryRunStore(), audit);
         }
@@ -159,6 +166,11 @@ public class StoreConfiguration {
         @Bean
         FlowConnectionStore flowConnectionStore(PostgresDatabase database) {
             return new PostgresFlowConnectionStore(database);
+        }
+
+        @Bean
+        ProviderKeyStore providerKeyStore(PostgresDatabase database) {
+            return new PostgresProviderKeyStore(database);
         }
 
         /** Deleting a thread deletes its executions by foreign key. */

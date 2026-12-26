@@ -20,9 +20,11 @@ Como funciona:
 - **Formatação:** negrito, itálico, código, títulos, listas, citações e links escritos em Markdown aparecem com a formatação do Telegram; tabelas continuam como texto.
 - **Digitando:** o contato vê "digitando…" enquanto o assistant responde; desligue em **1. Message**.
 - **Áudio, imagens e PDF:** desligados até você ligar (veja abaixo).
-- **Sem resposta** (run com falha, cancelada ou expirada): o contato recebe o texto de falha do canal, nunca o erro técnico, que fica na tela.
-- **Cancel** interrompe uma mensagem em espera ou em execução. **Retry** repete só o que falhou: a entrega ou a run (só na última mensagem do contato).
+- **Sem resposta** (run com falha, cancelada ou expirada): o contato recebe o texto de falha do canal, nunca o erro técnico, que fica na tela. Desligue em **3. Output** para não enviar nada. Uma resposta cortada pelo limite de tokens é enviada como está.
+- **Stop** para uma mensagem em espera ou em execução: o modelo para de escrever e o texto já gerado não é enviado. **Retry** repete só o que falhou: a entrega ou a run (só na última mensagem do contato).
+- **Log da run:** clicar numa mensagem abre, na linha dela, o que a run fez: cada chamada ao modelo (tempo, tokens) e as tools que ela pediu, com tipo, tempo, argumentos e resultado. Uma tool de fluxo mostra também os nós por onde passou, com a entrada e a saída de cada um. Enquanto a run anda, o log se atualiza.
 - **Tools do cliente:** a run espera em `requires_action`, e a tela pede os resultados, até `AGENT_RUN_EXPIRES`.
+- **Playground:** veja [abaixo](#playground).
 - **Restart:** com `AGENT_STORE=postgres`, as mensagens em espera são respondidas depois. Com `memory`, os canais são mantidos (`channels.json`), mas contatos e mensagens se perdem junto com as threads. O Telegram guarda as mensagens não recebidas por até 24 horas.
 - **Um servidor por bot:** dois servidores consultando o mesmo bot entram em conflito, e o canal mostra o erro.
 
@@ -42,3 +44,33 @@ Como funciona:
 - **Falhas:** um arquivo que não pôde ser lido envia o texto de falha, e **Retry** o lê de novo. Se só a voz falhar, o contato já tem o texto, e o motivo aparece na tela.
 
 **Como migrar um bot do Node-RED:** teste o canal primeiro com um bot separado. Depois, desligue o flow que usa o bot real e ative o canal com o token dele. Se o flow usava webhook, a tela pergunta antes de substituí-lo; se usava polling, desligue o flow primeiro, ou os dois disputam as mensagens. Os contatos começam threads novas. Para voltar, desative o canal e ligue o flow de novo.
+
+## Playground
+
+O item **Playground**, em violeta no topo da lista de canais, mostra o que foi enviado no chat, mais recente primeiro, como um canal mostra as mensagens dele: cada mensagem é uma run com o mesmo assistant e as mesmas tools. Cada linha tem o input numa caixa violeta (com quantas imagens e arquivos vieram junto), o assistant, a hora, o status da run, o modelo, as tools chamadas (falhas em vermelho, ou "no tools") e o começo da resposta ou o erro. Clicar numa linha abre o log da run, com argumentos, resultado e tempo de cada tool e, num fluxo, os nós dele. Filtre por assistant no topo; a lista se atualiza enquanto está aberta. Uma run esperando uma tool do cliente avisa: envie o resultado no chat, não aqui. Serve para conferir se uma mensagem chamou as tools certas e se elas funcionaram. Só o chat do playground fica aqui: um `POST /chat` que um programa faz com uma chave de `AGENT_API_KEYS` aparece em **API**. As mensagens enviadas antes de existir a lista **API** continuam aqui, inclusive as de programas, porque não gravavam a chave.
+
+## API
+
+O item **API**, em azul abaixo do **Playground**, mostra as runs que programas criaram, mais recente primeiro: todo `POST /chat` feito com uma chave de `AGENT_API_KEYS` e toda run do `/v1` (o SDK da OpenAI, n8n, Node-RED, qualquer cliente HTTP), qualquer que seja a chave. As linhas são as do **Playground**, com o mesmo log e o mesmo **Stop**, e cada uma diz também qual API foi chamada (`/chat` ou `/v1`) e qual chave: o final do hash dela, ou `playground key` para um script que usa a chave mostrada em **Configuration** › **API key**. Uma run do `/v1` responde a todas as mensagens do usuário adicionadas desde a última resposta: a linha mostra a última e, quando houve mais, quantas vieram antes ("+2 messages"); abrir a linha mostra essas mensagens acima da última. Filtre por chave e por assistant no topo. Uma run esperando uma tool do cliente espera o programa, que envia o resultado (`/tools/result` ou `submit_tool_outputs`). As runs do `/v1` criadas antes dessa lista não aparecem.
+
+A chave nunca aparece, só os 12 primeiros caracteres do SHA-256 dela, como na [auditoria](configuration.pt-BR.md#auditoria). Para saber qual programa é um hash, calcule o hash da chave dele:
+
+```bash
+printf %s "$KEY" | sha256sum | cut -c1-12
+```
+
+A lista termina nesses 12 caracteres; a tela mostra os 6 últimos.
+
+### Calls
+
+Abrir uma linha mostra também **Calls**, acima do log: o que o programa fez em volta da run, mais antigo primeiro, uma linha por chamada com a hora, o método, a rota (sem a parte da thread), o status HTTP (vermelho de 400 em diante) e a duração. Entram as chamadas com essa run, as feitas na thread desde a run anterior (a criação da thread, as mensagens adicionadas) e as leituras logo depois dela, até a próxima chamada que não é leitura (a leitura da resposta). Assim aparecem aqui uma run parada em `requires_action` porque o programa nunca enviou o resultado, ou mensagens que entraram em outra run. As consultas da run que um SDK repete enquanto espera viram uma linha só: "×14 · 7 s · last status requires_action". Esse grupo aparece quando o programa faz outra chamada na thread, depois de 10 s sem consulta ou quando o servidor desliga; enquanto a run anda, a seção é lida de novo a cada 3 s.
+
+A seção é uma cascata num eixo de tempo só, com uma barra por chamada na posição e no tamanho dela, para ver onde uma run lenta perdeu tempo. O que a run fez no servidor entra na mesma sequência, pela hora de início, marcado `LLM` ou `TOOL` na coluna do método:
+- cada chamada ao modelo, com a barra dividida no tempo até o primeiro token (mais clara) e no resto da resposta;
+- cada tool executada no servidor, com a duração;
+- uma tool executada pelo programa (`client`), tracejada do momento em que o modelo a pediu até o programa enviar o resultado, ou marcada "waiting for the program" enquanto ele não envia.
+
+Passe o mouse numa barra para ver os números (modelo, tokens, primeiro token, resposta). `GET /api-runs/{run_id}/timeline` devolve os mesmos dados. Uma run que perdeu os eventos da auditoria mostra só as chamadas, com "No server events kept".
+
+Só as chamadas às rotas de conversa são gravadas (`/v1/threads` e o que vem abaixo, `/threads` e o que vem abaixo, `POST /chat`, `POST /tools/result`), como eventos `api_call` da [auditoria](configuration.pt-BR.md#auditoria): nunca o corpo, as mensagens ou os resultados das tools. As chamadas da própria tela ficam de fora: o proxy dela as marca com o cabeçalho `X-Agent-Client: playground`. Um programa que mande esse cabeçalho também fica fora desta seção, sem outro efeito. Runs feitas antes desta versão não mostram chamadas.
+

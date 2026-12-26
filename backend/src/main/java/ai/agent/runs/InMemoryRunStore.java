@@ -1,11 +1,12 @@
 package ai.agent.runs;
 
+import ai.agent.llm.CancelSignal;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Runs in memory (lost on restart).
@@ -14,7 +15,9 @@ public class InMemoryRunStore implements RunStore {
 
     private final Map<String, Run> runs = new ConcurrentHashMap<>();
     private final Map<String, List<String>> byThread = new ConcurrentHashMap<>();
-    private final Map<String, AtomicBoolean> cancelFlags = new ConcurrentHashMap<>();
+    private final Map<String, CancelSignal> cancelSignals = new ConcurrentHashMap<>();
+    /** Ids in creation order. */
+    private final List<String> order = new ArrayList<>();
 
     @Override
     public void save(Run run) {
@@ -23,7 +26,12 @@ public class InMemoryRunStore implements RunStore {
             synchronized (ids) {
                 ids.add(run.id());
             }
-            cancelFlags.put(run.id(), new AtomicBoolean());
+            synchronized (order) {
+                order.add(run.id());
+            }
+        }
+        if (run.status().isTerminal()) {
+            cancelSignals.remove(run.id());
         }
     }
 
@@ -46,7 +54,16 @@ public class InMemoryRunStore implements RunStore {
     }
 
     @Override
-    public AtomicBoolean cancelFlag(String runId) {
-        return cancelFlags.computeIfAbsent(runId, id -> new AtomicBoolean());
+    public List<Run> byOrigin(OriginQuery query) {
+        List<Run> oldestFirst;
+        synchronized (order) {
+            oldestFirst = order.stream().map(runs::get).toList();
+        }
+        return RunStore.newestFirst(oldestFirst, query);
+    }
+
+    @Override
+    public CancelSignal cancelSignal(String runId) {
+        return cancelSignals.computeIfAbsent(runId, id -> new CancelSignal());
     }
 }

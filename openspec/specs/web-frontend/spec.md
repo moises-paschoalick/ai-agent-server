@@ -7,7 +7,7 @@ Playground web do Agent Server: uma interface para conversar com o agente pelo c
 ## Requirements
 
 ### Requirement: Acesso ao backend pela mesma origem
-O front SHALL chamar o backend só por caminhos relativos sob `/api` (por exemplo `/api/chat`), e um proxy na mesma origem SHALL repassar `/api/<caminho>` para `<BACKEND_URL>/<caminho>`, acrescentando `Authorization: Bearer <chave do playground>`. A chave é a de `AGENT_API_KEY` ou, sem ela, a que o backend gerou. Isso vale para o servidor de desenvolvimento e para a imagem publicada.
+O front SHALL chamar o backend só por caminhos relativos sob `/api` (por exemplo `/api/chat`), e um proxy na mesma origem SHALL repassar `/api/<caminho>` para `<BACKEND_URL>/<caminho>`, acrescentando `Authorization: Bearer <chave do playground>`. A chave é a de `AGENT_PLAYGROUND_KEY` ou, sem ela, a que o backend gerou. Isso vale para o servidor de desenvolvimento e para a imagem publicada.
 
 #### Scenario: Chamada pelo proxy
 - **WHEN** o front envia `POST /api/chat`
@@ -18,11 +18,11 @@ O front SHALL chamar o backend só por caminhos relativos sob `/api` (por exempl
 - **THEN** o front mostra uma mensagem de erro, sem travar a tela
 
 #### Scenario: Desenvolvimento sem chaves
-- **WHEN** o desenvolvedor roda `npm run dev` e depois inicia o backend em `backend/`, sem `AGENT_API_KEY` nem `AGENT_API_KEYS`
+- **WHEN** o desenvolvedor roda `npm run dev` e depois inicia o backend em `backend/`, sem `AGENT_PLAYGROUND_KEY` nem `AGENT_API_KEYS`
 - **THEN** o playground funciona sem reiniciar o servidor de desenvolvimento
 
 #### Scenario: Backend em outra máquina
-- **WHEN** `BACKEND_URL` do servidor de desenvolvimento aponta para outra máquina e `AGENT_API_KEY` não está definida
+- **WHEN** `BACKEND_URL` do servidor de desenvolvimento aponta para outra máquina e `AGENT_PLAYGROUND_KEY` não está definida
 - **THEN** a chave gerada pelo backend local não é enviada
 
 ### Requirement: Chave fora do navegador
@@ -95,14 +95,14 @@ Quando o backend responder com erro, o front SHALL mostrar a mensagem de `error.
 - **THEN** o front mostra a mensagem 404 devolvida pelo backend
 
 ### Requirement: Imagem do front
-O repositório SHALL ter uma imagem do front que constrói o app e o serve com o proxy de `/api`. A configuração vem por variáveis de ambiente (`BACKEND_URL`, `AGENT_API_KEY`, `FRONTEND_USER`, `FRONTEND_PASSWORD`). Sem `AGENT_API_KEY`, a imagem usa a chave gerada pelo backend, quando o arquivo dela está montado no container. A imagem roda sem acesso à internet: estilos e fontes saem do próprio build.
+O repositório SHALL ter uma imagem do front que constrói o app e o serve com o proxy de `/api`. A configuração vem por variáveis de ambiente (`BACKEND_URL`, `AGENT_PLAYGROUND_KEY`, `FRONTEND_USER`, `FRONTEND_PASSWORD`). `AGENT_PLAYGROUND_KEY` precisa ser uma das `AGENT_API_KEYS` do backend. Sem ela, a imagem usa a chave gerada pelo backend, quando o arquivo dela está montado no container. A imagem roda sem acesso à internet: estilos e fontes saem do próprio build.
 
 #### Scenario: Container do front
-- **WHEN** a imagem roda com `BACKEND_URL` e `AGENT_API_KEY` apontando para um backend no ar
+- **WHEN** a imagem roda com `BACKEND_URL` apontando para um backend no ar e `AGENT_PLAYGROUND_KEY` igual a uma das `AGENT_API_KEYS` dele
 - **THEN** a página abre e o ciclo de conversa funciona
 
 #### Scenario: Sem chave disponível
-- **WHEN** a imagem roda sem `AGENT_API_KEY` e sem o arquivo da chave
+- **WHEN** a imagem roda sem `AGENT_PLAYGROUND_KEY` e sem o arquivo da chave
 - **THEN** a página abre, o log do container avisa que falta a chave, e `/api` recebe o 401 do backend
 
 ### Requirement: Seleção de assistant na sidebar
@@ -133,26 +133,34 @@ A sidebar SHALL ter, no topo, um seletor (dropdown) com a opção "No assistant"
 - **THEN** a sidebar mostra o erro junto ao seletor de assistants e o chat continua enviando mensagens normalmente
 
 ### Requirement: Criação de assistant pelo front
-A ação criar SHALL abrir um editor vazio com nome, descrição, modelo (opções de `GET /v1/models`, no mesmo seletor com busca da sidebar), instructions, tools (lista no formato OpenAI, em JSON), metadata (JSON), `temperature` e `top_p`. Salvar envia `POST /v1/assistants`, e o assistant criado passa a ser o selecionado.
+A ação criar SHALL abrir o onboarding: nome, o que o assistant vai fazer, modelo (seletor com busca) e **More settings** fechado (metadata, `temperature`, `top_p`, **Parallel tool calls**). **Generate** mostra a revisão da proposta; **Create** envia `POST /v1/assistants` com esses campos e as instructions e tools da revisão, e seleciona o criado. **Start blank** cria sem instructions nem tools.
 
 #### Scenario: Criar
-- **WHEN** o usuário cria um assistant com nome "Weather", um modelo da lista e uma tool `get_weather`
-- **THEN** o front envia `POST /v1/assistants` com esses campos, fecha o editor e o seletor mostra "Weather" selecionado
+- **WHEN** o usuário preenche "Weather" e "diz o tempo de uma cidade", aciona **Generate** e depois **Create**
+- **THEN** o front envia `POST /v1/assistants` com as instructions e as tools da proposta, fecha o editor e o seletor mostra "Weather" selecionado
+
+#### Scenario: Começar em branco
+- **WHEN** o usuário preenche só o nome e aciona **Start blank**
+- **THEN** o front cria o assistant sem instructions e sem tools, sem chamar a geração
 
 #### Scenario: JSON inválido
-- **WHEN** o campo tools ou metadata não é JSON válido e o usuário tenta salvar
+- **WHEN** o metadata em **More settings** não é JSON válido e o usuário aciona **Create** ou **Start blank**
 - **THEN** nada é enviado ao backend e o editor indica o campo com erro
 
 #### Scenario: Erro de validação do backend
-- **WHEN** o backend responde 400 (por exemplo `Tool type 'file_search' is not supported.`)
+- **WHEN** o backend responde 400 ao criar
 - **THEN** o editor continua aberto, com o que foi digitado, e mostra a mensagem de `error.message`
 
 ### Requirement: Edição de assistant pelo front
-A ação editar SHALL abrir o editor com todos os campos do assistant selecionado, lidos de `GET /v1/assistants/{id}`, e o id com uma ação de copiar. Salvar envia `POST /v1/assistants/{id}` com os campos do editor; campos que o editor não mostra, como `response_format`, não são enviados e ficam como estavam.
+A ação editar SHALL abrir o editor com os campos do assistant selecionado, lidos de `GET /v1/assistants/{id}`, exceto as instructions, e o id com uma ação de copiar. Salvar envia `POST /v1/assistants/{id}` sem `instructions`; elas e os campos que o editor não mostra, como `response_format`, ficam como estavam. O editor tem a ação **Edit instructions**, que o fecha e abre o System prompt do assistant.
 
 #### Scenario: Editar instructions
-- **WHEN** o usuário muda as instructions de um assistant e salva
-- **THEN** o front envia `POST /v1/assistants/{id}`, e `GET /v1/assistants/{id}` passa a devolver as novas instructions com o mesmo id
+- **WHEN** o usuário quer mudar as instructions de um assistant
+- **THEN** o editor não tem esse campo, e salvar o editor envia `POST /v1/assistants/{id}` sem `instructions`, que continuam as mesmas
+
+#### Scenario: Ir para as instructions
+- **WHEN** o usuário aciona **Edit instructions** no editor
+- **THEN** o editor fecha e o System prompt abre com as instructions do assistant
 
 #### Scenario: Copiar o id
 - **WHEN** o usuário aciona copiar no editor
@@ -443,11 +451,11 @@ Abaixo do fluxo, a tela do canal SHALL listar cada mensagem em uma linha com tr�
 - **THEN** o chat abre com o histórico dessa thread
 
 ### Requirement: Ações sobre a mensagem
-Cada linha SHALL oferecer só as ações válidas para o seu estado: cancelar, quando está em fila ou com run ativa, e tentar de novo, quando a run ou o envio falhou. Com a run em `requires_action`, a linha mostra o nome e os argumentos de cada tool e um campo para o resultado.
+Cada linha SHALL oferecer só as ações válidas para o seu estado: **Stop**, quando está em fila ou com run ativa, e tentar de novo, quando a run ou o envio falhou. Com a run em `requires_action`, a linha mostra o nome e os argumentos de cada tool e um campo para o resultado.
 
 #### Scenario: Cancelar
-- **WHEN** o usuário cancela uma mensagem com run ativa
-- **THEN** a linha passa a `cancelled` e a ação de cancelar some
+- **WHEN** o usuário aciona **Stop** numa mensagem com run ativa
+- **THEN** o botão fica desativado enquanto a run para, a linha passa a `cancelled` e o **Stop** some
 
 #### Scenario: Tentar de novo
 - **WHEN** o usuário tenta de novo uma mensagem cuja run falhou
@@ -648,15 +656,19 @@ O editor de assistant SHALL oferecer `temperature` e `top_p` como listas de valo
 - **THEN** cada um dos dois campos tem um texto curto dizendo o que o parâmetro muda na resposta
 
 ### Requirement: Fechar o editor de assistant
-Cancel e o botão de fechar do editor de assistant SHALL fechar o editor sem pedir confirmação, descartando o que não foi salvo. A tecla Esc fecha o editor só quando nada foi alterado; com alterações, Esc não faz nada.
+Cancel e o botão de fechar do editor de assistant SHALL fechar o editor sem pedir confirmação, descartando o que não foi salvo, inclusive uma proposta gerada. A tecla Esc fecha o editor só quando nada foi alterado; com alterações ou com uma proposta na revisão, Esc não faz nada.
 
 #### Scenario: Cancelar com texto digitado
-- **WHEN** o usuário digita um nome no editor de criação e aciona Cancel
+- **WHEN** o usuário digita um nome no onboarding e aciona Cancel
 - **THEN** o editor fecha sem perguntar e nada é enviado ao backend
 
 #### Scenario: Esc com texto digitado
-- **WHEN** o usuário digita instructions no editor e aperta Esc
+- **WHEN** o usuário digita o que o assistant vai fazer no onboarding e aperta Esc
 - **THEN** o editor continua aberto, com o que foi digitado
+
+#### Scenario: Esc com proposta na revisão
+- **WHEN** o usuário gerou uma proposta e aperta Esc
+- **THEN** o editor continua aberto, com a proposta
 
 #### Scenario: Esc sem alterações
 - **WHEN** o editor está aberto sem alterações e o usuário aperta Esc
@@ -851,3 +863,223 @@ Cada nó do fluxo SHALL ter um botão de debug que liga ou desliga o nó na aba 
 #### Scenario: Arquivo inválido
 - **WHEN** o usuário importa um JSON sem `trigger.name`
 - **THEN** nenhum fluxo é criado, e a tela diz que o arquivo não é um fluxo e por quê
+
+### Requirement: Parar a resposta no chat
+Enquanto a resposta é gerada, o chat SHALL mostrar **Stop** no lugar do botão de enviar, com o streaming ligado ou desligado; Esc no chat faz o mesmo. Depois de parar, o texto recebido continua na tela e a caixa de mensagem volta a aceitar texto.
+
+#### Scenario: Parar com streaming
+- **WHEN** o usuário aciona **Stop** enquanto o texto chega
+- **THEN** o texto para, continua na tela marcado como interrompido, e o usuário consegue enviar outra mensagem
+
+#### Scenario: Parar sem streaming
+- **WHEN** **Stream responses** está desligado e o usuário aciona **Stop** durante a espera
+- **THEN** a espera termina e aparece o texto já gerado, ou o aviso de que a resposta foi parada quando não havia texto
+
+#### Scenario: Esc em outra janela
+- **WHEN** uma janela está aberta sobre o chat e o usuário aperta Esc durante a geração
+- **THEN** só a janela fecha, e a resposta continua
+
+### Requirement: Marca de resposta incompleta
+O chat SHALL marcar a resposta interrompida com **Stopped** e a cortada pelo limite com um aviso de que atingiu o limite de tokens, também ao reabrir a conversa.
+
+#### Scenario: Recarregar a página
+- **WHEN** o usuário para uma resposta e recarrega a página
+- **THEN** o texto recebido aparece com a marca **Stopped**
+
+#### Scenario: Resposta cortada
+- **WHEN** a resposta atinge o limite de tokens
+- **THEN** a mensagem mostra o texto e o aviso do limite
+
+### Requirement: Parar uma run do playground em Channels
+No item **Playground** da tela Channels, cada envio com run em andamento ou esperando uma tool SHALL oferecer **Stop** sem precisar abrir o log.
+
+#### Scenario: Parar pela lista
+- **WHEN** o usuário aciona **Stop** num envio em andamento
+- **THEN** o log não abre nem fecha, o botão fica desativado e o envio passa a `cancelled`
+
+### Requirement: Opção do texto de falha no canal
+A etapa **3. Output** SHALL ter uma opção para enviar ou não o texto de falha ao contato, ao lado do campo do texto. Com ela desligada, o texto continua guardado e a etapa do fluxo mostra que nada é enviado.
+
+#### Scenario: Desligar o aviso
+- **WHEN** o usuário desliga a opção e salva
+- **THEN** o campo do texto fica desativado, com o conteúdo mantido, e o nó mostra que o contato não recebe aviso
+
+### Requirement: Ordenação por custo-benefício, qualidade, popularidade e preço
+O seletor de modelo SHALL ter "Sort by" com "Best value" (padrão), "Quality", "Popular" e "Price". Em todas, os favoritos vêm primeiro e os modelos só de texto antes dos que também geram imagem. "Quality" ordena pela inteligência, da maior para a menor; "Best value" pela inteligência dividida pelo preço; "Popular" pela posição no top semanal; "Price" do mais barato ao mais caro. Os modelos sem a informação usada pela ordem vêm no fim do grupo. A escolha fica guardada no navegador.
+
+#### Scenario: Melhor custo-benefício
+- **WHEN** dois modelos têm a mesma inteligência e um custa metade do outro
+- **THEN** em "Best value" o mais barato vem antes
+
+#### Scenario: Sem nota
+- **WHEN** a ordem é "Quality" e um modelo não tem inteligência
+- **THEN** ele vem depois dos que têm, no seu grupo
+
+### Requirement: Gratuitos à parte
+Os modelos de preço zero SHALL ficar numa seção "Free (for testing)", fechada por padrão, depois dos pagos, com o aviso de que costumam ter limite de uso baixo e qualidade menor e de que alguns provedores podem usar as conversas.
+
+#### Scenario: Modelo gratuito
+- **WHEN** o provedor lista um modelo com preço de entrada e de saída zero
+- **THEN** ele aparece só na seção "Free (for testing)"
+
+### Requirement: Nota e crédito no seletor
+O card SHALL mostrar a inteligência, quando existe. Quando a listagem tiver `scores_info`, o rodapé do seletor SHALL creditar as fontes com link.
+
+#### Scenario: Crédito no rodapé
+- **WHEN** o seletor abre e a listagem tem `scores_info`
+- **THEN** o rodapé mostra "Scores: Artificial Analysis, via OpenRouter", com links
+
+### Requirement: Sugestões de áudio pela lista curada
+As sugestões de modelo de transcrição e de voz, no painel lateral e no canal, SHALL vir de `GET /models/audio`, com os recomendados primeiro e marcados; qualquer nome continua podendo ser digitado.
+
+#### Scenario: Recomendado primeiro
+- **WHEN** o usuário abre as sugestões de modelo de transcrição
+- **THEN** os recomendados aparecem primeiro, marcados
+
+### Requirement: Aba Text primeiro
+O seletor SHALL mostrar as abas na ordem **Text**, **Image**, **OCR** e **All**, e abrir em **Text**. **Text** SHALL reunir os modelos que respondem só em texto, aceitem ou não imagem na entrada; **All** inclui também os que geram imagem.
+
+#### Scenario: Modelo que lê imagem e responde em texto
+- **WHEN** o seletor abre com um modelo da Anthropic que aceita imagem na entrada
+- **THEN** o modelo aparece na aba Text, que já vem selecionada, e também na aba Image
+
+#### Scenario: Modelo que gera imagem
+- **WHEN** um modelo tem imagem na saída
+- **THEN** ele não aparece em Text e aparece em All
+
+### Requirement: Revisão da proposta de assistant
+A revisão SHALL mostrar as instructions geradas só para leitura, com a nota de que se editam no System prompt depois de criar, e as tools com nome, descrição e origem (nova, fluxo ou sistema), cada uma podendo ser tirada. **Back** volta ao onboarding com o que foi digitado; **Generate again** pede outra proposta. Erros da geração aparecem na tela, sem perder o digitado.
+
+#### Scenario: Tirar uma tool
+- **WHEN** o usuário tira uma tool na revisão e aciona **Create**
+- **THEN** o assistant é criado sem essa tool
+
+#### Scenario: Geração falha
+- **WHEN** a geração responde 502
+- **THEN** o onboarding mostra a mensagem do backend e mantém nome, descrição e modelo
+
+### Requirement: Aviso de conversa nova ao salvar instructions
+Ao salvar no System prompt instructions diferentes das do assistant selecionado, com uma conversa aberta, o front SHALL avisar que o modelo também segue a conversa e oferecer **New chat**, que abre uma conversa vazia. Sem conversa aberta, sem mudança no texto ou com "No assistant" selecionado, não há aviso.
+
+#### Scenario: Instructions trocadas com conversa aberta
+- **WHEN** há uma conversa aberta e o usuário salva instructions novas no System prompt do assistant
+- **THEN** o aviso aparece, e **New chat** abre uma conversa vazia com o mesmo assistant
+
+### Requirement: Chamadas paralelas no editor do assistant
+O editor do assistant SHALL ter a opção **Parallel tool calls**, ligada por padrão num assistant novo e com o valor do assistant na edição, explicando que ligada o modelo pode pedir várias tools numa resposta (menos chamadas ao modelo) e que se desliga para modelos que erram ao fazer isso. Salvar envia `parallel_tool_calls`.
+
+#### Scenario: Desligar no editor
+- **WHEN** o usuário desliga **Parallel tool calls** e salva
+- **THEN** o front envia `parallel_tool_calls` `false`, e ao reabrir o editor a opção aparece desligada
+
+### Requirement: Playground na tela de Channels
+A lista da tela **Channels** SHALL ter, no topo e separado dos canais, um item fixo **Playground** em violeta, que mostra os envios do playground, mais recentes primeiro, com filtro por assistant (todos, cada um, sem assistant) e **Load more**. Cada envio é uma linha com uma caixa violeta com o input (e quantas imagens e arquivos), o assistant, a hora, o status da run, as tools chamadas com as falhas em vermelho (ou "no tools") e o começo da resposta ou o erro.
+
+#### Scenario: Ver se a tool funcionou
+- **WHEN** o usuário manda "busque o pedido A1002" no playground e depois abre **Channels** › **Playground**
+- **THEN** a linha mostra a caixa violeta com a mensagem, o status `completed` e `consultar_pedido`; ao clicar, o log mostra os argumentos, o resultado e os nós do fluxo
+
+### Requirement: Log da run do playground
+Clicar numa linha do Playground SHALL expandir o log da run, o mesmo das mensagens dos canais. A lista se atualiza enquanto está aberta e a aba do navegador está visível. Uma run em `requires_action` mostra que espera o resultado da tool no playground; a tela não envia o resultado.
+
+#### Scenario: Tool que falhou
+- **WHEN** uma tool de fluxo devolve erro numa mensagem do playground
+- **THEN** a linha mostra a contagem de falhas em vermelho, e o log mostra a tool com o erro
+
+### Requirement: Versão no menu
+O menu do playground SHALL mostrar, no rodapé, a versão do frontend e a data e hora do build dele, no fuso de quem abre a tela (por exemplo `Agent Server v0.1.0 · built 2026-12-22 15:40`, no mesmo formato em qualquer idioma do navegador). A informação SHALL estar no menu com o login ligado e desligado.
+
+#### Scenario: Versão e data do build
+- **GIVEN** frontend e backend na versão `0.1.0`, o frontend construído em 2026-12-22 às 18:40 UTC
+- **WHEN** um usuário no fuso de São Paulo abre o menu
+- **THEN** o rodapé mostra a versão `v0.1.0` e `built 2026-12-22 15:40`, sem aviso
+
+### Requirement: Aviso de frontend e backend diferentes
+Quando a versão que o backend informa difere da do frontend, o menu SHALL mostrar também a do backend, com a data do build dele, em destaque, dizendo que um dos dois não foi reconstruído. A data do build sozinha não conta como diferença. Se o backend não responder a versão, o menu SHALL mostrar só a do frontend, sem aviso.
+
+#### Scenario: Backend antigo
+- **GIVEN** o frontend na versão `0.2.0` e o backend respondendo `0.1.0`
+- **WHEN** o usuário abre o menu
+- **THEN** o menu mostra a versão do frontend e, em destaque, `backend v0.1.0` com a data do build dele, e o aviso de que frontend e backend estão em versões diferentes
+
+#### Scenario: Mesma versão, builds em horas diferentes
+- **GIVEN** os dois na versão `0.1.0`, construídos com alguns segundos de diferença
+- **WHEN** o usuário abre o menu
+- **THEN** o rodapé mostra só a versão e a data do frontend, sem aviso
+
+#### Scenario: Backend sem resposta
+- **WHEN** o usuário abre o menu e `GET /version` falha
+- **THEN** o rodapé mostra a versão e a data do frontend, sem aviso e sem erro
+
+### Requirement: API na tela de Channels
+A lista da tela **Channels** SHALL ter, logo abaixo do **Playground** e separado dos canais, um item fixo **API**, que mostra as runs que chegaram pela API, mais recentes primeiro, com filtro por assistant e por chave e **Load more**. Cada run é uma linha como a do Playground (input, assistant, hora, status, tools e o começo da resposta ou o erro), com a entrada (`/chat` ou `/v1`) e os últimos caracteres do hash da chave, ou `playground key` quando a run foi criada com a chave do playground.
+
+#### Scenario: Integração que chama o /v1
+- **WHEN** um programa cria uma run pelo `/v1` com a mensagem "busque o pedido A1002" e o usuário abre **Channels** › **API**
+- **THEN** a linha mostra a mensagem, `/v1`, o final do hash da chave, o status e `consultar_pedido`
+
+#### Scenario: Filtrar por chave
+- **WHEN** dois programas, com chaves diferentes, criaram runs e o usuário escolhe a chave de um deles no filtro
+- **THEN** a lista mostra só as runs desse programa
+
+### Requirement: Log e Stop da run da API
+Clicar numa linha da API SHALL expandir o log da run, o mesmo do Playground e dos canais, e uma run em andamento ou esperando uma tool SHALL oferecer **Stop**. A lista se atualiza enquanto está aberta e a aba do navegador está visível. Uma run em `requires_action` mostra que espera o resultado da tool do programa cliente; a tela não envia o resultado.
+
+#### Scenario: Run esperando o programa
+- **WHEN** uma run do `/v1` está em `requires_action` esperando a tool do cliente
+- **THEN** a linha mostra que espera o resultado do programa e oferece **Stop**, e o log mostra a tool pedida com os argumentos
+
+### Requirement: Mensagens anteriores na linha da API
+Quando uma run da lista **API** responde a mais de uma mensagem do usuário, a linha SHALL mostrar, junto do input, quantas vieram antes dele ("+2 messages"), e a linha aberta SHALL mostrar o texto delas acima do input, mais antiga primeiro.
+
+#### Scenario: Três mensagens e uma run
+- **WHEN** um programa adiciona três mensagens a uma thread, cria uma run e o usuário abre **Channels** › **API**
+- **THEN** a linha mostra a terceira mensagem e "+2 messages", e aberta mostra também a primeira e a segunda
+
+### Requirement: Chamadas na run da API
+Ao abrir uma run em **Channels** › **API**, a tela SHALL mostrar, acima do log, uma seção **Calls** em cascata: as chamadas do programa em volta da run, mais antiga primeiro, com hora, método, rota, status HTTP e duração em colunas fixas e uma barra na posição e no tamanho de cada chamada, num eixo de tempo comum com o lado do servidor; num grupo de consultas, quantas foram e o último status lido, com a barra do primeiro ao último `GET`. A seção se atualiza enquanto a run não termina.
+
+#### Scenario: Programa que não enviou o resultado
+- **WHEN** uma run está em `requires_action` e o programa só a consultou depois disso
+- **THEN** a seção mostra o grupo de consultas com o último status `requires_action`, nenhum envio de resultado depois dele, e a tool do cliente como aguardando
+
+#### Scenario: Colunas alinhadas
+- **WHEN** a seção lista chamadas com rotas de tamanhos diferentes
+- **THEN** o status, a duração e o começo das barras ficam alinhados de uma linha para outra
+
+### Requirement: Log da run na lista de mensagens
+Clicar numa mensagem da lista do canal que tem run SHALL expandir a linha com o log da run: o resumo (modelo, duração e tokens) e, em ordem, cada chamada ao modelo com as tools que pediu (nome, tipo, duração e estado). Clicar de novo recolhe o log.
+
+#### Scenario: Ver as tools de uma mensagem
+- **WHEN** o usuário clica numa mensagem cuja run chamou `buscar_pedido` e respondeu
+- **THEN** a linha expande com a chamada ao modelo, a tool `buscar_pedido` com tipo, duração e estado, e a resposta
+
+### Requirement: Detalhes de uma tool no log
+Abrir uma tool no log SHALL mostrar os argumentos e o resultado. Uma tool que é um fluxo SHALL mostrar também os nós por onde passou (tipo, porta, duração, erro), e abrir um nó mostra a entrada e a saída.
+
+#### Scenario: Passos de um fluxo
+- **WHEN** o usuário abre a tool `buscar_pedido`, que é um fluxo
+- **THEN** aparecem os argumentos, o resultado e os nós por onde o fluxo passou, e abrir o nó Postgres mostra o que ele recebeu e devolveu
+
+#### Scenario: Run em andamento
+- **WHEN** o log está aberto e a run passa de `in_progress` para `completed`
+- **THEN** o log se atualiza com os passos novos, sem o usuário clicar de novo
+
+#### Scenario: Mensagem sem run
+- **WHEN** o usuário clica numa mensagem recusada no passo 1, que não criou run
+- **THEN** a linha expande só com os detalhes de hoje, sem log
+
+### Requirement: Lado do servidor na cascata
+A seção **Calls** SHALL mostrar, na mesma sequência das chamadas do programa e por ordem de início, o que o servidor fez na run, cada linha marcada com o seu lado (`LLM`, `TOOL`): cada chamada ao modelo com a barra dividida em "até o primeiro token" e "resposta", e cada tool com a sua duração. A tool do cliente aparece como espera do programa, ou como aguardando enquanto ele não envia o resultado. Ao passar o mouse numa barra, a tela mostra os números dela.
+
+#### Scenario: Sequência por horário
+- **WHEN** o programa criou a run, o modelo começou a responder e o programa passou a consultar a run
+- **THEN** a linha do modelo aparece entre a criação da run e o grupo de consultas, na ordem em que cada um começou
+
+#### Scenario: Tool do cliente aguardando
+- **WHEN** a run está em `requires_action` e o programa não enviou o resultado
+- **THEN** a tool do cliente aparece como aguardando, com a barra crescendo até a hora atual
+
+#### Scenario: Modelo lento para começar
+- **WHEN** uma chamada ao modelo levou 2 s até o primeiro token e 0,5 s para o resto
+- **THEN** a barra dessa chamada mostra a parte até o primeiro token maior que a da resposta, e ao passar o mouse mostra os dois tempos

@@ -1,16 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, ExternalLink, FileUp, Globe, KeyRound, Plus, Send, Workflow } from 'lucide-react';
 import Modal from './Modal';
-import ContactThreads from './ContactThreads';
 import ModelSelect from './ModelSelect';
 import { AssistantSummary, AudioReply, Channel, ChannelType, ModelInfo } from '../types';
 import { apiService } from '../services/api';
 import { ChannelForm, SPEECH_VOICES, Step, audioOptions, channelBody, embedSnippet, starterPrompts, toChannelForm, webChatUrl } from '../services/flow';
 import { useAudioModels } from '../hooks/useAudioModels';
 import { inCategory } from '../services/mappers';
-import { useContactThreads } from '../hooks/useContactThreads';
-import { AssistantFlows } from '../hooks/useAssistantFlows';
-import { flowState, importFlow } from '../services/flows';
 
 /** `all` creates or edits the whole channel; a step edits only its fields. */
 export type ChannelSection = 'all' | Step;
@@ -23,121 +19,7 @@ interface ChannelEditorProps {
   models: ModelInfo[];
   onClose: () => void;
   onSaved: (channel: Channel) => void;
-  onOpenThread: (threadId: string) => void;
-  /** The flows of the channel's assistant; not shown when the server has them turned off. */
-  flows?: AssistantFlows;
-  /** Opens the flow editor; null creates a flow. */
-  onOpenFlow?: (flowId: string | null) => void;
 }
-
-const STATE_STYLES = {
-  published: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30',
-  'draft changes': 'text-amber-300 bg-amber-500/10 border-amber-500/30',
-  'not published': 'text-gray-400 bg-[#262626] border-[#3d3d3d]',
-};
-
-/** Flows whose tool the assistant declares, with their state; the others can be opened too. */
-const FlowList: React.FC<{ flows: AssistantFlows; disabled: boolean; onOpen: (id: string | null) => void }> = ({ flows, disabled, onOpen }) => {
-  const others = flows.all.filter((f) => !flows.mine.includes(f));
-  const file = React.useRef<HTMLInputElement>(null);
-  const [importError, setImportError] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
-
-  /** A .flow.json becomes a new draft, opened in the editor. */
-  const importFile = async (chosen: File | undefined) => {
-    if (!chosen) return;
-    setImportError(null);
-    setImporting(true);
-    try {
-      let data: unknown;
-      try {
-        data = JSON.parse(await chosen.text());
-      } catch {
-        throw new Error(`${chosen.name} is not valid JSON.`);
-      }
-      const { draft, missing } = importFlow(data, await apiService.listFlowConnections());
-      if (missing.length) {
-        throw new Error(`Create ${missing.length === 1 ? 'this connection' : 'these connections'} first, with the same name, then import again: ${missing.join('; ')}.`);
-      }
-      const created = await apiService.createFlow(draft);
-      flows.reload();
-      onOpen(created.id);
-    } catch (err) {
-      setImportError(err instanceof Error && err.message ? err.message : 'Failed to import the flow.');
-    } finally {
-      setImporting(false);
-      if (file.current) file.current.value = '';
-    }
-  };
-  return (
-    <div>
-      <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Flows</span>
-      <p className="text-xs text-gray-500 mb-2">
-        Tools the server runs when the model calls them: they call a REST API or query Postgres. They count for every use of the assistant.
-      </p>
-      {flows.error && <p role="alert" className="text-xs text-red-400 mb-2">{flows.error}</p>}
-      <ul className="space-y-1.5">
-        {flows.mine.map((f) => {
-          const state = flowState(f);
-          return (
-            <li key={f.id}>
-              <button
-                type="button"
-                onClick={() => onOpen(f.id)}
-                disabled={disabled}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md bg-[#212121] border border-[#2d2d2d] text-left hover:border-emerald-500/50 disabled:opacity-50"
-              >
-                <Workflow className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-mono text-gray-200 truncate">{f.tool_name ?? f.trigger.name}</span>
-                  {f.name && f.name !== (f.tool_name ?? f.trigger.name) && <span className="block text-xs text-gray-500 truncate">{f.name}</span>}
-                </span>
-                <span className={`px-1.5 py-0.5 text-[11px] rounded border ${STATE_STYLES[state]}`}>{state}</span>
-              </button>
-            </li>
-          );
-        })}
-        {flows.mine.length === 0 && <li className="text-xs text-gray-500">The assistant declares no flow.</li>}
-      </ul>
-      <div className="flex items-center gap-2 mt-2">
-        <button
-          type="button"
-          onClick={() => onOpen(null)}
-          disabled={disabled}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md border border-[#3d3d3d] text-gray-300 hover:text-white hover:border-emerald-500/50 disabled:opacity-50"
-        >
-          <Plus className="w-4 h-4" />Add flow
-        </button>
-        <button
-          type="button"
-          onClick={() => file.current?.click()}
-          disabled={disabled || importing}
-          title="Create a flow from a .flow.json exported by the editor, or a body of POST /flows"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md border border-[#3d3d3d] text-gray-300 hover:text-white hover:border-emerald-500/50 disabled:opacity-50"
-        >
-          <FileUp className="w-4 h-4" />{importing ? 'Importing…' : 'Import'}
-        </button>
-        <input ref={file} type="file" accept=".json,application/json" className="hidden" aria-label="Flow file" onChange={(e) => importFile(e.target.files?.[0])} />
-        {others.length > 0 && (
-          <select
-            aria-label="Open another flow"
-            className="flex-1 min-w-0 bg-[#212121] border border-[#2d2d2d] rounded-md px-2 py-1.5 text-sm text-gray-300 disabled:opacity-50"
-            value=""
-            disabled={disabled}
-            onChange={(e) => e.target.value && onOpen(e.target.value)}
-          >
-            <option value="">Open another flow…</option>
-            {others.map((f) => (
-              <option key={f.id} value={f.id}>{f.tool_name ?? f.trigger.name} · {flowState(f)}</option>
-            ))}
-          </select>
-        )}
-      </div>
-      {importError && <p role="alert" className="text-xs text-red-400 mt-1">{importError}</p>}
-      {disabled && <p className="text-xs text-amber-400 mt-1">Save the change of assistant before editing its flows.</p>}
-    </div>
-  );
-};
 
 const TITLES: Record<ChannelSection, string> = { all: 'Edit channel', message: '1. Message', run: '2. Run', output: '3. Output' };
 
@@ -222,7 +104,7 @@ const EmbedBox: React.FC<{ channel: Channel }> = ({ channel }) => {
   );
 };
 
-const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assistants, models, onClose, onSaved, onOpenThread, flows, onOpenFlow }) => {
+const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assistants, models, onClose, onSaved }) => {
   const [form, setForm] = useState<ChannelForm>(() => toChannelForm(channel, null));
   const audio = useAudioModels();
   const [error, setError] = useState<string | null>(null);
@@ -241,8 +123,6 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
   const set = (patch: Partial<ChannelForm>) => setForm((prev) => ({ ...prev, ...patch }));
   const shows = (step: Step) => section === 'all' || section === step;
 
-  const contactThreads = useContactThreads(shows('run') && channel ? channel.id : null);
-  const changesAssistant = channel !== null && form.assistantId !== channel.assistant_id;
 
   const imageModels = useMemo(() => models.filter((m) => inCategory(m, 'image') || inCategory(m, 'ocr')), [models]);
 
@@ -260,7 +140,6 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
     try {
       const body = channelBody(form);
       const saved = channel ? await apiService.updateChannel(channel.id, body) : await apiService.createChannel(body);
-      if (!changesAssistant) await contactThreads.save();
       onSaved(saved);
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Failed to save the channel.');
@@ -482,11 +361,8 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
             </select>
           </Field>
         )}
-        {shows('run') && channel && flows?.enabled && onOpenFlow && (
-          <FlowList flows={flows} disabled={changesAssistant} onOpen={onOpenFlow} />
-        )}
         {shows('run') && channel && (
-          <ContactThreads channelId={channel.id} state={contactThreads} assistants={assistants} disabled={changesAssistant} onOpenThread={onOpenThread} />
+          <p className="text-xs text-gray-500">Flows, databases and the thread of each contact are edited in the Run step of the channel.</p>
         )}
         {shows('output') && (
           <>
@@ -506,9 +382,15 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
                 </Field>
               </div>
             )}
+            <Toggle
+              label="Tell the contact when there is no answer"
+              hint="When the run fails, is stopped or expires. Off, the contact gets nothing."
+              checked={form.sendFailureText}
+              onChange={(sendFailureText) => set({ sendFailureText })}
+            />
             </>)}
-            <Field label="Text when there is no answer" hint="Sent when the run fails, is cancelled or expires. Empty uses the default text.">
-              <textarea className={input} rows={2} maxLength={4096} value={form.failureText} onChange={(e) => set({ failureText: e.target.value })} />
+            <Field label="Text when there is no answer" hint={form.type === 'web' ? 'Shown to the visitor when the run fails, is stopped or expires. Empty uses the default text.' : 'Empty uses the default text.'}>
+              <textarea className={`${input} disabled:opacity-50`} disabled={form.type === 'telegram' && !form.sendFailureText} rows={2} maxLength={4096} value={form.failureText} onChange={(e) => set({ failureText: e.target.value })} />
             </Field>
           </>
         )}

@@ -39,8 +39,12 @@ public record AuditEvent(
     /** A transcription, image reading or speech of a channel; {@code detail} says which. */
     public static final String MEDIA_CALL = "media_call";
     public static final String TOOL_CALL = "tool_call";
+    /** A read of data by the table viewer: never the rows, the filter values or the SQL. */
+    public static final String DB_QUERY = "db_query";
     public static final String RUN_STATUS = "run_status";
     public static final String THREAD_DELETED = "thread_deleted";
+    /** A program's call to a conversation route ({@code detail}: method, route, status; count, last_at, run_status). */
+    public static final String API_CALL = "api_call";
 
     /** Without cost (events other than {@code llm_call}, and those stored before costs existed). */
     public AuditEvent(Long id, Instant at, String type, String threadId, String runId, String assistantId,

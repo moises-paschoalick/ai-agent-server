@@ -39,7 +39,7 @@ class WebChatLimiterTest {
     private final WebChatLimiter limiter = new WebChatLimiter(clock, 2, 3, 100, 2);
 
     private static Channel channel(Integer perMinute, Integer perHour, Integer perDay) {
-        return new Channel("chn_w", 1, "Web", 0, null, null, "asst_1", null, "r", "f", true, false, MediaSettings.NONE, ChannelType.WEB,
+        return new Channel("chn_w", 1, "Web", 0, null, null, "asst_1", null, "r", "f", true, false, MediaSettings.NONE, true, ChannelType.WEB,
                 new WebSettings(null, List.of(), false, List.of(), false, perMinute, perHour, perDay));
     }
 

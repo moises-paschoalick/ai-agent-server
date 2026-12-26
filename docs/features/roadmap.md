@@ -18,6 +18,8 @@ Para uma fintech, o que pesa é rodar o projeto na própria infraestrutura (self
 
 ### 1. Editor de tools nativo, executado no servidor
 
+**Situação (19/12/2026):** a base está pronta nos [fluxos de tools](023-tool-calling-edit-flow.md): HTTP e Postgres executados no servidor, com teste e debug de cada nó. Não foram feitos o JS no servidor e a geração da integração pela IA. O que vem a seguir no editor está nos PRDs [17](../prds/17-editor-assistants.md) e [21](../prds/21-flow-editor-without-channel.md).
+
 **Por quê.** Quem vê o assistant respondendo no Telegram (e depois no WhatsApp) quer que ele *faça* coisas: consultar um pedido, gravar um cadastro, chamar uma API. Hoje toda tool criada no editor é executada por fora: a run para em `requires_action` e alguém (Node-RED, n8n, um script) manda o resultado pela API. A ideia é não precisar subir outro serviço para isso: a IA gera a integração mais rápido do que montar um fluxo à mão.
 
 **Como seria.**
@@ -87,6 +89,8 @@ argumentos do modelo -> depois do JS de entrada -> requisição HTTP -> resposta
 
 ### 2. Conector de banco externo (Postgres e Supabase)
 
+**Situação (19/12/2026):** a conexão com Postgres e Supabase e o nó de consulta, só de leitura por padrão, estão prontos ([023](023-tool-calling-edit-flow.md) e [024](024-visualizador-de-tabelas.md)). O filtro do cliente imposto pelo servidor, descrito abaixo, ainda não existe: os valores da consulta vêm dos argumentos do modelo.
+
 O agente consulta um banco do usuário, usado pelas tools do item 1. O Supabase é Postgres, então um conector JDBC cobre os dois (ou a API REST do Supabase).
 
 **Prós**
@@ -109,6 +113,8 @@ O agente consulta um banco do usuário, usado pelas tools do item 1. O Supabase 
 **Depende de:** item 1. Para dados de cliente, do vínculo entre contato e conta. Com vários clientes, do item 6 (credenciais por tenant).
 
 ### 3. Editor de tabelas (estilo Supabase)
+
+**Situação (19/12/2026):** a versão só de leitura está pronta no [visualizador de tabelas](024-visualizador-de-tabelas.md), com a conferência na tela pendente. Editar dados continua só como ideia.
 
 Ver e editar as tabelas que o agente usa.
 
@@ -217,7 +223,7 @@ Para uma revisão de arquitetura de banco ou fintech, a alta disponibilidade vem
 ### 9. Outras ideias já citadas no repositório
 
 - **RAG com pgvector:** responder com base em documentos do usuário (citado na master-spec, Q-7, e no deployment).
-- **Streaming no `/v1` e run steps:** hoje só o `/chat` faz streaming (master-spec, fora do escopo).
+- **Streaming no `/v1`:** hoje só o `/chat` faz streaming (master-spec, fora do escopo). Os run steps já existem, pelo [log da run](025-log-da-run.md).
 - **Orçamento e alertas de custo:** limite por assistant ou por tenant, com aviso, e o custo do cache de prompt (fora do escopo da `ai-finops`).
 
 ### 10. Proteção de dados e modelos aprovados

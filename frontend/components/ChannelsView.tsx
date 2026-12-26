@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ExternalLink, Globe, Pencil, Plus, Power, Send, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ExternalLink, Globe, MessageSquare, Pencil, Plug, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { AssistantSummary, Channel, ChannelMessage, ModelInfo } from '../types';
 import { ApiError, apiService } from '../services/api';
 import { LoadedMessages, channelHandle, refreshMessages, webChatUrl } from '../services/flow';
@@ -7,8 +7,10 @@ import { useVisiblePolling } from '../hooks/useVisiblePolling';
 import ChannelEditor, { ChannelSection } from './ChannelEditor';
 import ChannelFlow from './ChannelFlow';
 import ChannelMessages from './ChannelMessages';
+import RunMessages, { RunListKind } from './RunMessages';
 import StatusBadge from './StatusBadge';
-import FlowEditor from './flows/FlowEditor';
+import RunWorkspace from './RunWorkspace';
+import { flowState } from '../services/flows';
 import { useAssistantFlows } from '../hooks/useAssistantFlows';
 
 interface ChannelsViewProps {
@@ -19,6 +21,8 @@ interface ChannelsViewProps {
   onBack: () => void;
   onOpenThread: (threadId: string) => void;
   onError: (message: string) => void;
+  /** Opened from the playground to edit a flow: the run of a channel of this assistant, on that flow's tab. */
+  openFlow?: { assistantId: string; flowId: string } | null;
 }
 
 const REFRESH_MS = 3000;
@@ -30,7 +34,7 @@ const primary = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-mediu
 const textOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
 /** Telegram channels: the list, and for the selected one its flow and the messages received. */
-const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloadAssistants, onBack, onOpenThread, onError }) => {
+const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloadAssistants, onBack, onOpenThread, onError, openFlow = null }) => {
   const [channels, setChannels] = useState<Channel[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -38,14 +42,23 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
   const [messageId, setMessageId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ section: ChannelSection; channel: Channel | null } | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  /** The flow open in the editor: an id, or 'new'. */
-  const [openFlow, setOpenFlow] = useState<string | null>(null);
+  /** The run workspace of the selected channel is open in place of the channel. */
+  const [runOpen, setRunOpen] = useState(false);
+  /** The Playground or the API item is selected in place of a channel. */
+  const [runList, setRunList] = useState<RunListKind | null>(null);
+  // A flow to open from the playground, until the channels are loaded; then the tab it starts on
+  const [target, setTarget] = useState(openFlow);
+  const [initialFlowId, setInitialFlowId] = useState<string | null>(null);
   // An answer that was requested before the last change or selection is old news
   const version = useRef(0);
 
   const channel = channels?.find((c) => c.id === selectedId) ?? channels?.[0] ?? null;
   const message = messages.items.find((m) => m.id === messageId) ?? null;
   const flows = useAssistantFlows(channel?.assistant_id ?? null);
+  const flowNames = useMemo(
+    () => (flows.enabled ? flows.mine.map((f) => ({ name: f.tool_name ?? f.trigger.name, published: flowState(f) === 'published' })) : null),
+    [flows.enabled, flows.mine],
+  );
   const assistantName = (c: Channel) => {
     const a = assistants.find((x) => x.id === c.assistant_id);
     return a ? a.name ?? '(unnamed)' : null;
@@ -67,6 +80,19 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
   };
   useVisiblePolling(refresh, REFRESH_MS, selectedId);
 
+  useEffect(() => {
+    if (!target || !channels) return;
+    setTarget(null);
+    const found = channels.find((c) => c.assistant_id === target.assistantId);
+    if (!found) {
+      onError('No channel uses this assistant yet: flows are edited in the 2. Run of a channel. Create a channel with it first.');
+      return;
+    }
+    if (found.id !== channel?.id) select(found.id);
+    setInitialFlowId(target.flowId);
+    setRunOpen(true);
+  }, [target, channels]);
+
   // When the screen opens and whenever a form with the list of assistants opens
   useEffect(() => {
     onReloadAssistants();
@@ -74,6 +100,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
 
   const select = (id: string) => {
     version.current++;
+    setRunList(null);
     setSelectedId(id);
     setMessages(EMPTY);
     setMessageId(null);
@@ -156,20 +183,23 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
     await refresh();
   };
 
-  if (openFlow && channel) {
+  if (runOpen && channel) {
     return (
-      <FlowEditor
-        key={openFlow}
-        flowId={openFlow === 'new' ? null : openFlow}
+      <RunWorkspace
+        // Another assistant has other flows: the tabs start again
+        key={`${channel.id}:${channel.assistant_id}`}
         channel={channel}
-        assistantName={assistantName(channel)}
+        assistants={assistants}
+        flows={flows}
+        initialFlowId={initialFlowId}
         onBack={() => {
-          setOpenFlow(null);
+          setRunOpen(false);
+          setInitialFlowId(null);
           flows.reload();
-          setEditor({ section: 'run', channel });
         }}
-        onChanged={flows.reload}
+        onChannelSaved={replaceChannel}
         onOpenThread={onOpenThread}
+        onError={onError}
       />
     );
   }
@@ -190,13 +220,32 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
           </button>
         </div>
         {loadError && <p role="alert" className="p-4 text-xs text-red-400">{loadError}</p>}
+        <div className="px-2 pt-2">
+          <button
+            onClick={() => setRunList('playground')}
+            aria-current={runList === 'playground'}
+            className={`w-full text-left p-3 rounded-lg border transition ${runList === 'playground' ? 'bg-violet-500/15 border-violet-500/50' : 'border-violet-500/20 hover:bg-violet-500/5'}`}
+          >
+            <span className="flex items-center gap-2 text-sm font-medium text-violet-200"><MessageSquare className="w-4 h-4 text-violet-300" />Playground</span>
+            <span className="block text-xs text-gray-500 mt-1">The messages sent in the chat, with their runs and tools</span>
+          </button>
+          <button
+            onClick={() => setRunList('api')}
+            aria-current={runList === 'api'}
+            className={`mt-2 w-full text-left p-3 rounded-lg border transition ${runList === 'api' ? 'bg-sky-500/15 border-sky-500/50' : 'border-sky-500/20 hover:bg-sky-500/5'}`}
+          >
+            <span className="flex items-center gap-2 text-sm font-medium text-sky-200"><Plug className="w-4 h-4 text-sky-300" />API</span>
+            <span className="block text-xs text-gray-500 mt-1">The calls of programs, by /chat or /v1, with the key of each</span>
+          </button>
+          <div className="mt-2 border-t border-[#2d2d2d]" />
+        </div>
         <nav aria-label="Channels" className="flex-1 overflow-y-auto p-2 space-y-1">
           {channels?.map((c) => (
             <button
               key={c.id}
               onClick={() => select(c.id)}
-              aria-current={c.id === channel?.id}
-              className={`w-full text-left p-3 rounded-lg border transition ${c.id === channel?.id ? 'bg-emerald-500/10 border-emerald-500/40' : 'border-transparent hover:bg-[#212121]'}`}
+              aria-current={!runList && c.id === channel?.id}
+              className={`w-full text-left p-3 rounded-lg border transition ${!runList && c.id === channel?.id ? 'bg-emerald-500/10 border-emerald-500/40' : 'border-transparent hover:bg-[#212121]'}`}
             >
               <span className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium truncate">{c.name}</span>
@@ -211,7 +260,9 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
       </aside>
 
       <main className="flex-1 min-w-0 flex flex-col bg-[#0b0b0b]">
-        {channel ? (
+        {runList ? (
+          <RunMessages key={runList} kind={runList} assistants={assistants} onOpenThread={onOpenThread} />
+        ) : channel ? (
           <>
             <header className="min-h-14 flex items-center gap-3 px-6 py-2 border-b border-[#2d2d2d] bg-[#111]">
               <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-sky-500/15">
@@ -247,7 +298,8 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
                 assistantName={assistantName(channel)}
                 message={message}
                 flowCount={flows.enabled ? flows.count : null}
-                onConfigure={(section) => setEditor({ section, channel })}
+                flows={flowNames}
+                onConfigure={(section) => (section === 'run' ? setRunOpen(true) : setEditor({ section, channel }))}
               />
             </section>
             <section aria-label="Messages" className="flex-1 overflow-y-auto">
@@ -257,7 +309,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
                 selectedId={messageId}
                 onSelect={setMessageId}
                 onLoadMore={loadMore}
-                onCancel={(m) => change(() => apiService.cancelChannelMessage(channel.id, m.id), 'Failed to cancel the message.')}
+                onCancel={(m) => change(() => apiService.cancelChannelMessage(channel.id, m.id), 'Failed to stop the message.')}
                 onRetry={(m) => change(() => apiService.retryChannelMessage(channel.id, m.id), 'Failed to try again.')}
                 onToolOutputs={sendToolOutputs}
                 onOpenThread={onOpenThread}
@@ -285,12 +337,6 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
         assistants={assistants}
         models={models}
         onClose={() => setEditor(null)}
-        onOpenThread={onOpenThread}
-        flows={flows}
-        onOpenFlow={(id) => {
-          setEditor(null);
-          setOpenFlow(id ?? 'new');
-        }}
         onSaved={(saved) => {
           setEditor(null);
           replaceChannel(saved);

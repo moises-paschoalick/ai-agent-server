@@ -40,7 +40,7 @@ Testado com Node-RED 5.0.9, `node-red-contrib-postgresql` 0.16.2 e `node-red-con
    ```
 3. **Assistant:** cadastre-o e guarde o `id` que voltar.
    ```bash
-   curl -s -X POST http://localhost:8080/v1/assistants -H "Authorization: Bearer $KEY" \
+   curl -s -X POST http://localhost:8947/v1/assistants -H "Authorization: Bearer $KEY" \
      -H "Content-Type: application/json" -d @examples/node-red/book-keeper-assistant.json
    ```
 4. **Variáveis do Node-RED:** em **Menu → Configuration nodes → global → env**, ou como variáveis de sistema do container:

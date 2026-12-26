@@ -9,8 +9,9 @@ import lombok.With;
  * {@code type} existed are Telegram.
  * <p>Telegram: {@code encryptedToken} never leaves the server;
  * {@code requiredGroupId} null means anyone is answered. {@code typing}: the contact sees the bot typing
- * while the run goes on. In channels saved before they existed, {@code typing} (true) and {@code media}
- * (nothing on) are null.
+ * while the run goes on. {@code sendFailureText}: the contact gets {@code failureText} when there is no answer.
+ * In channels saved before they existed, {@code typing} (true), {@code media} (nothing on) and
+ * {@code sendFailureText} (true) are null.
  */
 @With
 public record Channel(
@@ -27,11 +28,13 @@ public record Channel(
         boolean active,
         Boolean typing,
         MediaSettings media,
+        Boolean sendFailureText,
         ChannelType type,
         WebSettings web) {
 
     public Channel {
         typing = typing == null || typing;
+        sendFailureText = sendFailureText == null || sendFailureText;
         media = media == null ? MediaSettings.NONE : media;
         type = type == null ? ChannelType.TELEGRAM : type;
         web = web == null ? WebSettings.EMPTY : web;

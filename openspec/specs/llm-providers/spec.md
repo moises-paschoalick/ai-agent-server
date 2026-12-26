@@ -73,7 +73,7 @@ O sistema SHALL aplicar a temperatura na ordem: valor da chamada, temperatura do
 - **THEN** o provedor recebe temperatura 0.9
 
 ### Requirement: Uma tool por vez em cada tipo de provedor
-O sistema SHALL pedir ao provedor uma tool por vez quando a chamada exigir: parâmetro de chamadas paralelas desligado nos provedores `openai-compatible`, uso paralelo de tools desabilitado nos provedores `anthropic`; provedores `gemini` não têm esse controle e recebem a chamada sem ele.
+O sistema SHALL pedir ao provedor uma tool por vez quando a chamada tem tools e a execução desliga as chamadas paralelas: parâmetro de chamadas paralelas desligado nos provedores `openai-compatible`, uso paralelo de tools desabilitado nos provedores `anthropic`; provedores `gemini` não têm esse controle e recebem a chamada sem ele. Com as chamadas paralelas ligadas, ou sem tools, a requisição vai sem esse parâmetro e vale o padrão do provedor.
 
 #### Scenario: Provedor compatível com OpenAI
 - **WHEN** uma chamada com uma tool por vez é enviada a um provedor `openai-compatible`
@@ -82,6 +82,10 @@ O sistema SHALL pedir ao provedor uma tool por vez quando a chamada exigir: par�
 #### Scenario: Provedor Anthropic
 - **WHEN** uma chamada com uma tool por vez é enviada a um provedor `anthropic`
 - **THEN** a requisição ao provedor leva o uso paralelo de tools desabilitado
+
+#### Scenario: Chamadas paralelas ligadas
+- **WHEN** uma chamada com tools e chamadas paralelas ligadas é enviada a um provedor `openai-compatible` ou `anthropic`
+- **THEN** a requisição não leva o parâmetro de chamadas paralelas nem o de uso paralelo desabilitado
 
 ### Requirement: Resposta do modelo em streaming
 Os tipos de provedor `openai-compatible`, `anthropic` e `gemini` SHALL responder em streaming quando o servidor pede, com:
@@ -171,3 +175,33 @@ Quando o provedor informa os parâmetros aceitos por um modelo, a descoberta SHA
 #### Scenario: Provedor que não informa
 - **WHEN** o provedor não informa os parâmetros aceitos
 - **THEN** o suporte a tools do modelo fica desconhecido
+
+### Requirement: Limite de tokens por resposta
+Toda chamada ao modelo feita por uma conversa, seja pelo `/chat`, pelo `/v1` ou por um canal, SHALL levar o limite de tokens de saída de `AGENT_LLM_MAX_TOKENS`, com padrão 4096, em todos os tipos de provedor. O valor `0` desliga esse limite, e então vale o do provedor. Um valor negativo impede a inicialização, com uma mensagem que cita a variável.
+
+#### Scenario: Padrão
+- **WHEN** a variável não foi definida e uma conversa chama um modelo de cada tipo de provedor
+- **THEN** as três requisições levam o limite de 4096 tokens
+
+#### Scenario: Modelo da OpenAI que raciocina
+- **WHEN** a conversa usa um modelo da OpenAI que recusa `max_tokens`
+- **THEN** o limite vai em `max_completion_tokens` e a chamada é aceita
+
+#### Scenario: Limite desligado
+- **WHEN** `AGENT_LLM_MAX_TOKENS` é `0`
+- **THEN** a requisição usa o limite próprio do provedor, quando houver
+
+#### Scenario: Geração de assistants e tools
+- **WHEN** o servidor gera um assistant ou uma tool com o modelo
+- **THEN** o limite das conversas não se aplica a essa chamada
+
+### Requirement: Novas tentativas no streaming
+Uma chamada em streaming que falhar com erro passageiro antes do primeiro pedaço SHALL ser repetida até o número de vezes de `AGENT_LLM_MAX_RETRIES`, como na chamada sem streaming. Depois do primeiro pedaço, a falha não é repetida. Um cancelamento encerra as tentativas.
+
+#### Scenario: Falha passageira
+- **WHEN** o provedor responde 503 e depois aceita a chamada
+- **THEN** a resposta chega normalmente
+
+#### Scenario: Falha no meio do texto
+- **WHEN** a conexão cai depois do primeiro pedaço
+- **THEN** a chamada falha, sem repetir o texto já enviado

@@ -1,5 +1,5 @@
 # --- build: static files of the playground ------------------------------------------------
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -7,22 +7,22 @@ COPY . .
 RUN npm run build
 
 # --- runtime: nginx serves the build and proxies /api to the backend with the API key -------
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 # nginx's entrypoint renders /etc/nginx/templates/*.template with these variables (envsubst);
 # NGINX_ENTRYPOINT_LOCAL_RESOLVERS makes it also give the container's DNS servers as NGINX_LOCAL_RESOLVERS
-# Without AGENT_API_KEY, the key the backend generated is read from AGENT_PLAYGROUND_KEY_FILE (a read-only volume)
+# Without AGENT_PLAYGROUND_KEY (one of the backend's AGENT_API_KEYS), the key the backend generated is read from AGENT_PLAYGROUND_KEY_FILE (a read-only volume)
 ENV PORT=80 \
     BACKEND_URL=http://backend:8080 \
-    AGENT_API_KEY= \
+    AGENT_PLAYGROUND_KEY= \
     AGENT_PLAYGROUND_KEY_FILE=/run/playground-key/playground.key \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY docker/10-playground-key.envsh /docker-entrypoint.d/10-playground-key.envsh
-COPY docker/15-basic-auth.sh /docker-entrypoint.d/15-basic-auth.sh
+COPY docker/15-login.sh /docker-entrypoint.d/15-login.sh
 # Files checked out on Windows may have CRLF and no execute permission
 RUN sed -i 's/\r$//' /etc/nginx/templates/default.conf.template /docker-entrypoint.d/10-playground-key.envsh \
-        /docker-entrypoint.d/15-basic-auth.sh \
-    && chmod +x /docker-entrypoint.d/10-playground-key.envsh /docker-entrypoint.d/15-basic-auth.sh
+        /docker-entrypoint.d/15-login.sh \
+    && chmod +x /docker-entrypoint.d/10-playground-key.envsh /docker-entrypoint.d/15-login.sh
 COPY --from=build /app/dist /usr/share/nginx/html
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=5 \
     CMD wget -qO- "http://127.0.0.1:${PORT}/healthz" > /dev/null || exit 1

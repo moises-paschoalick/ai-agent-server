@@ -14,6 +14,10 @@ import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
+import java.util.Locale;
+import java.util.stream.Stream;
+
 /**
  * Any API that speaks the OpenAI chat format: OpenAI, OpenRouter, Grok, Groq, Ollama, vLLM...
  */
@@ -30,6 +34,19 @@ public class OpenAiCompatibleProviderFactory implements LlmProviderFactory {
     @Override
     public ModelLister modelLister(ProviderSettings settings) {
         return new OpenAiCompatibleModelLister(settings);
+    }
+
+    /**
+     * OpenAI and Azure want the limit in {@code max_completion_tokens} (their reasoning models refuse
+     * {@code max_tokens}); many compatible servers only know {@code max_tokens}.
+     */
+    static boolean takesCompletionTokens(String baseUrl) {
+        if (baseUrl == null) {
+            return true;
+        }
+        String host = URI.create(baseUrl.strip()).getHost();
+        return host != null && Stream.of("openai.com", "openai.azure.com")
+                .anyMatch(known -> host.equalsIgnoreCase(known) || host.toLowerCase(Locale.ROOT).endsWith("." + known));
     }
 
     @Override
@@ -54,15 +71,22 @@ public class OpenAiCompatibleProviderFactory implements LlmProviderFactory {
                         .apiKey(settings.apiKey())
                         .modelName(modelName)
                         .timeout(settings.timeout())
+                        // The reasoning text only tells that the call is alive, and gives the handle that closes it
+                        .returnThinking(true)
                         .build();
             }
 
             @Override
             public ChatRequestParameters parameters(CallOptions options) {
-                return OpenAiChatRequestParameters.builder()
+                OpenAiChatRequestParameters.Builder parameters = OpenAiChatRequestParameters.builder();
+                if (takesCompletionTokens(settings.baseUrl())) {
+                    parameters.maxCompletionTokens(options.maxTokens());
+                } else {
+                    parameters.maxOutputTokens(options.maxTokens());
+                }
+                return parameters
                         .temperature(options.temperature())
                         .topP(options.topP())
-                        .maxOutputTokens(options.maxTokens())
                         .parallelToolCalls(options.oneToolAtATime() ? Boolean.FALSE : null)
                         .build();
             }

@@ -45,7 +45,7 @@ API_KEY=<a key from AGENT_API_KEYS> e2e/smoke-providers.sh \
 # FAIL anthropic:claude-sonnet-4-5: run not created: {"message":"Provider 'anthropic' is not configured.", ...}
 ```
 
-`BASE_URL` defaults to `http://localhost:8080/v1`. The script needs `curl` and `jq` and exits with `1` if any model fails.
+`BASE_URL` defaults to `http://localhost:8947/v1`. The script needs `curl` and `jq` and exits with `1` if any model fails.
 
 ## Project Structure
 
@@ -82,7 +82,7 @@ frontend/
 ├── services/flow.ts       channel and message → nodes and edges of the flow (tested with Vitest)
 ├── services/mappers.ts    backend responses → UI types (tested with Vitest)
 ├── vite.config.ts         dev server and its /api proxy with the API key
-├── nginx.conf.template    container: static files + /api proxy (+ optional basic auth)
+├── nginx.conf.template    container: static files + /api proxy (+ optional login page)
 └── Dockerfile
 ```
 

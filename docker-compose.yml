@@ -1,24 +1,35 @@
-# Runs the whole monorepo locally:  docker compose up --build
-#   frontend  http://localhost:3000   (playground; calls /api, proxied to the backend with the playground key)
-#   backend   http://localhost:8080   (sync API and OpenAI-compatible /v1)
+# Runs the whole monorepo locally:  docker compose up -d  (rebuilds the images each time; unchanged code comes from the cache)
+#   frontend  http://localhost:3947   (playground; calls /api, proxied to the backend with the playground key)
+#   backend   http://localhost:8947   (sync API and OpenAI-compatible /v1)
+# Both ports are published on 127.0.0.1 only: AGENT_BIND=0.0.0.0 in .env opens them to the network (change
+# FRONTEND_PASSWORD first). FRONTEND_PORT and AGENT_PORT change the ports on this machine.
 # Settings come from the root .env (see .env.example); only a provider key is needed. Tools, assistants and
-# channels survive restarts in the agent-server-data volume. Without AGENT_API_KEY, the backend generates the
-# playground key in the agent-server-playground-key volume, which the frontend reads (and nothing else of the backend).
-# PostgreSQL (everything in the database, AGENT_STORE=postgres):  docker compose --profile postgres up --build
+# channels survive restarts in the agent-server-data volume. The backend generates the playground key in the
+# agent-server-playground-key volume, which the frontend reads (and nothing else of the backend).
+# PostgreSQL (everything in the database, AGENT_STORE=postgres):  docker compose --profile postgres up -d
 #   with AGENT_STORE=postgres and DATABASE_URL=postgresql://agent:agent@postgres:5432/agent in .env
 services:
   backend:
     build: ./backend
     image: agent-server:local
+    # Rebuilt on every `up`, also without --build, so a pulled update never runs on an old image (cached when unchanged)
+    pull_policy: build
     env_file:
       - path: .env
         required: false
     environment:
-      # Same value as the frontend's, also when exported in the shell; empty = generated in the key volume
-      AGENT_API_KEY: ${AGENT_API_KEY:-}
+      # The playground key, generated in the key volume (the backend image alone leaves it off)
+      AGENT_PLAYGROUND_KEY_GENERATE: "true"
+      # The playground's login page: the backend checks the password and the session, the frontend asks it.
+      # admin/admin unless set in .env; change it before exposing the port, or set both empty to turn it off
+      FRONTEND_USER: ${FRONTEND_USER-admin}
+      FRONTEND_PASSWORD: ${FRONTEND_PASSWORD-admin}
       AGENT_PLAYGROUND_KEY_FILE: /app/playground-key/playground.key
+      # "Try it" of the project's API docs reaches this local server; set it in .env to change, or empty for none
+      AGENT_CORS_ALLOWED_ORIGINS: ${AGENT_CORS_ALLOWED_ORIGINS-https://moises-paschoalick.github.io}
     ports:
-      - "${AGENT_PORT:-8080}:8080"
+      # This machine only by default; AGENT_BIND=0.0.0.0 opens the port to the network (see the top of the file)
+      - "${AGENT_BIND:-127.0.0.1}:${AGENT_PORT:-8947}:8080"
     volumes:
       - agent-server-data:/app/data
       - agent-server-playground-key:/app/playground-key
@@ -48,15 +59,19 @@ services:
   frontend:
     build: ./frontend
     image: agent-server-frontend:local
+    # Rebuilt on every `up`, also without --build, so a pulled update never runs on an old image (cached when unchanged)
+    pull_policy: build
     environment:
       BACKEND_URL: http://backend:8080
-      # Added by the frontend's proxy, never sent to the browser; empty = the key the backend generated
-      AGENT_API_KEY: ${AGENT_API_KEY:-}
-      # Optional basic auth for the whole frontend (set both to turn it on)
-      FRONTEND_USER: ${FRONTEND_USER:-}
-      FRONTEND_PASSWORD: ${FRONTEND_PASSWORD:-}
+      # Always the key the backend generated, added by the frontend's proxy and never sent to the browser;
+      # empty here so a value in .env or in the shell does not reach it
+      AGENT_PLAYGROUND_KEY: ""
+      # Login page for the whole frontend, same values as the backend's (admin/admin unless set in .env)
+      FRONTEND_USER: ${FRONTEND_USER-admin}
+      FRONTEND_PASSWORD: ${FRONTEND_PASSWORD-admin}
     ports:
-      - "${FRONTEND_PORT:-3000}:80"
+      # This machine only by default; AGENT_BIND=0.0.0.0 opens the port to the network (change the password first)
+      - "${AGENT_BIND:-127.0.0.1}:${FRONTEND_PORT:-3947}:80"
     volumes:
       # Only the playground key, read-only: never the backend's data nor the secrets key
       - agent-server-playground-key:/run/playground-key:ro

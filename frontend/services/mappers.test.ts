@@ -42,6 +42,8 @@ import {
   toTools,
   failStream,
   finishStream,
+  incompleteLabel,
+  toMessages,
   toggleSystemTool,
 } from './mappers';
 import { Message, MessageRole, Thread } from '../types';
@@ -347,7 +349,7 @@ describe('mappers', () => {
     expect(detail.tools).toEqual([{ name: 'ping', description: undefined, parameters: undefined }]);
   });
 
-  it('assistant form goes back to the same /v1 fields', () => {
+  it('assistant form goes back to the same /v1 fields, without the instructions (edited in the System prompt)', () => {
     const result = fromAssistantForm(toAssistantForm(weather));
 
     expect(result).toEqual({
@@ -356,13 +358,21 @@ describe('mappers', () => {
         name: 'Weather',
         description: 'Answers about the weather',
         model: 'openai:gpt-5.4-mini',
-        instructions: 'Use get_weather.',
         temperature: 0.2,
         top_p: 0.9,
+        parallel_tool_calls: true,
         tools: weather.tools,
         metadata: { suite: 'e2e' },
       },
     });
+  });
+
+  it('parallel tool calls are on unless the assistant turned them off', () => {
+    expect(toAssistantForm(null, 'm').parallelToolCalls).toBe(true);
+    expect(toAssistantForm({ ...weather, parallel_tool_calls: false }).parallelToolCalls).toBe(false);
+    expect(toAssistantDetail({ ...weather, parallel_tool_calls: false }).parallelToolCalls).toBe(false);
+    const off = fromAssistantForm({ ...toAssistantForm(weather), parallelToolCalls: false });
+    expect(off.ok && off.body.parallel_tool_calls).toBe(false);
   });
 
   it('new assistant form starts empty with the default model, and empty fields become null', () => {
@@ -371,7 +381,7 @@ describe('mappers', () => {
     expect(form).toMatchObject({ name: '', model: 'openai:gpt-5.4-mini', tools: '[]', metadata: '{}', temperature: '' });
     expect(fromAssistantForm(form)).toEqual({
       ok: true,
-      body: { name: null, description: null, model: 'openai:gpt-5.4-mini', instructions: null, temperature: null, top_p: null, tools: [], metadata: {} },
+      body: { name: null, description: null, model: 'openai:gpt-5.4-mini', temperature: null, top_p: null, parallel_tool_calls: true, tools: [], metadata: {} },
     });
   });
 
@@ -453,6 +463,17 @@ describe('streamed answers', () => {
   it('the final message brings the generated images', () => {
     const after = finishStream([user, draft], 'a1', { type: 'message', content: 'Pronto.', images: ['/media/med_x'] });
     expect(after[1]).toMatchObject({ content: 'Pronto.', images: ['/api/media/med_x'] });
+  });
+
+  it('a stopped or cut answer is marked, also when the conversation is opened again', () => {
+    const stopped = finishStream([user, { ...draft, content: 'Era uma' }], 'a1', { type: 'message', content: 'Era uma', incomplete_reason: 'run_cancelled' });
+    expect(stopped[1]).toMatchObject({ content: 'Era uma', streaming: false, incompleteReason: 'run_cancelled' });
+    expect(finishStream([user, draft], 'a1', { type: 'message', content: '', incomplete_reason: 'run_cancelled' })).toHaveLength(2);
+    const [, cut, whole] = toMessages([{ role: 'user', content: 'oi' }, { role: 'assistant', content: 'Um', incomplete_reason: 'max_completion_tokens' },
+      { role: 'assistant', content: 'ok', incomplete_reason: null }]);
+    expect(incompleteLabel(cut.incompleteReason)).toContain('token limit');
+    expect(incompleteLabel('run_cancelled')).toBe('Stopped');
+    expect(incompleteLabel(whole.incompleteReason)).toBeNull();
   });
 
   it('a tool call drops the empty draft, or keeps the text that came before it', () => {

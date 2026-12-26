@@ -1,17 +1,24 @@
 
-import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Sidebar from './components/Sidebar';
+import AppMenu from './components/AppMenu';
+import SettingsModal from './components/SettingsModal';
+import { anyProviderKey } from './components/ProvidersPanel';
 import ChatContainer from './components/ChatContainer';
 import Toast from './components/Toast';
+import NewChatNotice from './components/NewChatNotice';
 import HistoryView from './components/HistoryView';
 import AssistantPicker from './components/AssistantPicker';
 import ThreadMenu from './components/ThreadMenu';
 import { useAssistants } from './hooks/useAssistants';
 import { AssistantConfig, CostTotals, Message, MessageRole, ModelInfo, Thread, ToolDefinition } from './types';
 import { ApiError, apiService, StreamError } from './services/api';
+import { stopAnswer } from './services/stopAnswer';
 import { applyDelta, failStream, finishStream, modelOptions, replyImages, toThreads, toTools, mergeHistory, toMessages } from './services/mappers';
 import { Attachment, ReadingModels, attachmentsBody, loadReadingModels, saveReadingModels, sentFiles, storedMessage } from './services/files';
 import { useVisiblePolling } from './hooks/useVisiblePolling';
+import { useAssistantFlows } from './hooks/useAssistantFlows';
+import { flowToolStates } from './services/flows';
 
 // Loaded only when opened: it brings the flow library
 const ChannelsView = lazy(() => import('./components/ChannelsView'));
@@ -55,6 +62,10 @@ const App: React.FC = () => {
   const [view, setView] = useState<'chat' | 'channels' | 'costs'>('chat');
   const [threadCost, setThreadCost] = useState<CostTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The assistant whose instructions were just saved, while a conversation is open: suggests a new chat. */
+  const [newChatFor, setNewChatFor] = useState<string | null>(null);
+  /** Bumped to open the System prompt of the selected assistant from its editor. */
+  const [openInstructions, setOpenInstructions] = useState(0);
   const [isDebugMode, setIsDebugMode] = useState(false);
   // Stream answers as they are generated (remembered in this browser; on by default)
   const [streamResponses, setStreamResponses] = useState<boolean>(() => {
@@ -65,6 +76,9 @@ const App: React.FC = () => {
     }
   });
   const streamAbort = useRef<AbortController | null>(null);
+  /** The thread of the answer being waited for (a new chat has no open thread when it is sent). */
+  const answeringThread = useRef<string | null>(null);
+  const [isStopping, setIsStopping] = useState(false);
 
   const toggleStreamResponses = (on: boolean) => {
     setStreamResponses(on);
@@ -82,10 +96,11 @@ const App: React.FC = () => {
     saveReadingModels(models);
   };
 
-  // Leaving the thread stops an answer still streaming; the backend then stops generating it
+  // Leaving the thread drops the answer it waits for; when it was streaming, the backend stops generating it
   const stopStream = () => {
     streamAbort.current?.abort();
     streamAbort.current = null;
+    setIsStopping(false);
   };
 
   // History View State
@@ -98,6 +113,24 @@ const App: React.FC = () => {
 
   // /v1 assistants: the selected one scopes the sidebar fields and new threads
   const assistants = useAssistants();
+  // Functions of the assistant that declare a flow: read only in the sidebar (the flow decides its tool)
+  const assistantFlows = useAssistantFlows(assistants.selectedId);
+  const flowTools = useMemo(() => (assistantFlows.enabled ? flowToolStates(assistantFlows.all) : {}), [assistantFlows.enabled, assistantFlows.all]);
+  // Back from the channels, where flows are created and published: the assistant's tools may have changed
+  const reloadFlows = assistantFlows.reload;
+  const refreshAssistant = assistants.refreshSelected;
+  const [returned, setReturned] = useState(false);
+  // A flow to open in the channels screen, from the Edit of a flow tool in the sidebar
+  const [flowTarget, setFlowTarget] = useState<{ assistantId: string; flowId: string } | null>(null);
+  useEffect(() => {
+    if (view !== 'chat') {
+      setReturned(true);
+      return;
+    }
+    if (!returned) return;
+    reloadFlows();
+    refreshAssistant();
+  }, [view, reloadFlows, refreshAssistant]);
 
   // Left panel, remembered per browser
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
@@ -144,27 +177,38 @@ const App: React.FC = () => {
     }
   }, []);
 
-  // Load models and tools independently: a failure in one does not hide the other
+  // Load models and tools independently: a failure in one does not hide the other.
+  // Loaded again when a provider key is saved or removed in the settings.
+  const loadModels = useCallback(async () => {
+    let models: ModelInfo[] = [];
+    try {
+      models = await apiService.listModels();
+    } catch (err) {
+      console.error("Failed to load models", err);
+    }
+    try {
+      const { model } = await apiService.getCurrentModel();
+      setAvailableModels(modelOptions(models, model));
+      setConfig(prev => ({ ...prev, model }));
+    } catch (err) {
+      setAvailableModels(models);
+      console.error("Failed to load current model", err);
+    }
+  }, []);
+
   useEffect(() => {
-    const loadModels = async () => {
-      let models: ModelInfo[] = [];
-      try {
-        models = await apiService.listModels();
-      } catch (err) {
-        console.error("Failed to load models", err);
-      }
-      try {
-        const { model } = await apiService.getCurrentModel();
-        setAvailableModels(modelOptions(models, model));
-        setConfig(prev => ({ ...prev, model }));
-      } catch (err) {
-        setAvailableModels(models);
-        console.error("Failed to load current model", err);
-      }
-    };
     loadModels();
     fetchTools();
-  }, [fetchTools]);
+  }, [loadModels, fetchTools]);
+
+  // The app menu: who signed in (login page on), and the settings, opened by itself while no provider has a key
+  const [sessionUser, setSessionUser] = useState<string | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  useEffect(() => {
+    apiService.getSession().then((s) => setSessionUser(s.login_required ? s.user ?? null : null), () => {});
+    apiService.listProviderKeys().then((keys) => { if (!anyProviderKey(keys)) setIsSettingsOpen(true); }, () => {});
+  }, []);
+  const appMenu = <AppMenu user={sessionUser} onOpenSettings={() => setIsSettingsOpen(true)} />;
 
   const handleSaveSystemPrompt = async (prompt: string) => {
     try {
@@ -184,8 +228,14 @@ const App: React.FC = () => {
   };
 
   const handleUpdateAssistant = async (patch: Record<string, unknown>) => {
+    const before = assistants.assistant;
     try {
       await assistants.update(patch);
+      // New instructions while a conversation is open: the model also follows that conversation, so suggest a new chat
+      if ('instructions' in patch && before && (before.instructions ?? '').trim() !== String(patch.instructions ?? '').trim()
+          && messages.length > 0) {
+        setNewChatFor(before.name ?? before.id);
+      }
     } catch (err) {
       setError(errorMessage(err, 'Failed to save the assistant.'));
     }
@@ -442,8 +492,9 @@ const App: React.FC = () => {
     try {
       // The selected assistant answers this message (null: the global settings)
       await answer(
+        threadId,
         (onDelta, signal) => apiService.sendMessageStream(threadId, prompt, assistants.selectedId, onDelta, signal, extra),
-        () => apiService.sendMessage(threadId, prompt, assistants.selectedId, extra),
+        (signal) => apiService.sendMessage(threadId, prompt, assistants.selectedId, extra, signal),
         'The request failed. Check the backend.');
       return userMessage.files ? await settleFiles(threadId, userMessage) : true;
     } finally {
@@ -466,27 +517,52 @@ const App: React.FC = () => {
     }
   };
 
+  /** The Stop button: the answer ends on the server and arrives as it was. */
+  const handleStop = async () => {
+    const waiting = streamAbort.current;
+    if (!waiting || !answeringThread.current || isStopping) return;
+    const threadId = answeringThread.current;
+    setIsStopping(true);
+    await stopAnswer({
+      stop: () => apiService.stopThread(threadId),
+      ended: () => streamAbort.current !== waiting,
+      abort: () => waiting.abort(),
+    });
+  };
+
   /**
    * Gets the answer streamed (text shown as it arrives) or whole, as the switch says. An error
    * after part of the text keeps that text and shows the error on the message itself.
    */
   const answer = async (
+    threadId: string,
     streamed: (onDelta: (text: string) => void, signal: AbortSignal) => Promise<any>,
-    whole: () => Promise<any>,
+    whole: (signal: AbortSignal) => Promise<any>,
     fallback: string,
   ) => {
+    const controller = new AbortController();
+    stopStream();
+    streamAbort.current = controller;
+    answeringThread.current = threadId;
+    setIsStopping(false);
+    const finished = () => {
+      if (streamAbort.current === controller) {
+        streamAbort.current = null;
+        setIsStopping(false);
+      }
+    };
     if (!streamResponses) {
       try {
-        handleApiResponse(await whole());
-      } catch (err) {
-        setError(errorMessage(err, fallback));
+        const reply = await whole(controller.signal);
+        if (!controller.signal.aborted) handleApiResponse(reply);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') setError(errorMessage(err, fallback));
+      } finally {
+        finished();
       }
       return;
     }
     const id = `assistant-${Date.now()}`;
-    const controller = new AbortController();
-    stopStream();
-    streamAbort.current = controller;
     setMessages(prev => [...prev, { id, role: MessageRole.ASSISTANT, content: '', timestamp: Date.now(), streaming: true }]);
     try {
       const reply = await streamed(text => setMessages(prev => applyDelta(prev, id, text)), controller.signal);
@@ -504,9 +580,7 @@ const App: React.FC = () => {
         setError(errorMessage(err, fallback));
       }
     } finally {
-      if (streamAbort.current === controller) {
-        streamAbort.current = null;
-      }
+      finished();
     }
   };
 
@@ -529,7 +603,8 @@ const App: React.FC = () => {
       const assistantMessage: Message = {
         id: `assistant-${Date.now()}`,
         role: MessageRole.ASSISTANT,
-        content: response.content || response.text || "No answer from the server.",
+        content: response.content || response.text || (response.incomplete_reason ? '' : "No answer from the server."),
+        incompleteReason: response.incomplete_reason ?? undefined,
         timestamp: Date.now(),
         metadata: response.metadata,
         images: replyImages(response)
@@ -559,8 +634,9 @@ const App: React.FC = () => {
 
     try {
       await answer(
+        currentThreadId,
         (onDelta, signal) => apiService.sendToolResultStream(currentThreadId, toolName, output, toolCallId, onDelta, signal),
-        () => apiService.sendToolResult(currentThreadId, toolName, output, toolCallId),
+        (signal) => apiService.sendToolResult(currentThreadId, toolName, output, toolCallId, signal),
         'Failed to send the tool result.');
     } finally {
       setIsLoading(false);
@@ -590,10 +666,21 @@ const App: React.FC = () => {
             onSelect={handleSelectAssistant}
             onReload={assistants.reload}
             onSaved={assistants.saved}
+            onEditInstructions={() => {
+              setIsSidebarOpen(true);
+              setOpenInstructions((n) => n + 1);
+            }}
           />
         }
         assistant={assistants.assistant}
+        flowTools={flowTools}
+        onEditFlow={(flowId) => {
+          if (!assistants.selectedId) return;
+          setFlowTarget({ assistantId: assistants.selectedId, flowId });
+          setView('channels');
+        }}
         onUpdateAssistant={handleUpdateAssistant}
+        openInstructions={openInstructions}
         onRegisterTool={handleRegisterTool}
         onUpdateTool={handleUpdateTool}
         onDeleteTool={handleDeleteTool}
@@ -605,6 +692,7 @@ const App: React.FC = () => {
         availableModels={availableModels}
         onModelChange={handleModelChange}
         onClose={() => setIsSidebarOpen(false)}
+        menu={appMenu}
       />
       </div>
 
@@ -620,6 +708,9 @@ const App: React.FC = () => {
           }}
           onToolSubmit={handleToolSubmit}
           isLoading={isLoading}
+          isStopping={isStopping}
+          onStop={handleStop}
+          isVisible={view === 'chat'}
           currentThreadId={currentThreadId}
           isDebugMode={isDebugMode}
           onToggleDebug={() => setIsDebugMode(!isDebugMode)}
@@ -637,7 +728,10 @@ const App: React.FC = () => {
             />
           }
           onOpenSidebar={isSidebarOpen ? undefined : () => setIsSidebarOpen(true)}
-          onOpenChannels={() => setView('channels')}
+          onOpenChannels={() => {
+            setFlowTarget(null);
+            setView('channels');
+          }}
           onOpenCosts={() => setView('costs')}
           threadCost={threadCost}
         />
@@ -657,6 +751,7 @@ const App: React.FC = () => {
       {view === 'channels' && (
         <Suspense fallback={<p className="m-auto text-sm text-gray-500">Loading...</p>}>
           <ChannelsView
+            openFlow={flowTarget}
             assistants={assistants.assistants}
             models={availableModels}
             onReloadAssistants={assistants.reload}
@@ -679,8 +774,14 @@ const App: React.FC = () => {
         </Suspense>
       )}
 
+      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} onProvidersChanged={loadModels} />
+
       {/* Error Toasts */}
       {error && <Toast message={error} onClose={() => setError(null)} />}
+      {newChatFor && view === 'chat' && (
+        <NewChatNotice assistantName={newChatFor} onClose={() => setNewChatFor(null)}
+                       onNewChat={() => { setNewChatFor(null); handleNewThread(); }} />
+      )}
     </div>
   );
 };

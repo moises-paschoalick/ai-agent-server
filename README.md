@@ -6,7 +6,7 @@
 <p align="center">One API for assistants, conversations and tools, compatible with the OpenAI Assistants API.<br/>With a web playground and Telegram bots built in.</p>
 
 <p align="center">
-  <a href="https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml"><img src="https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/moises-paschoalick/ai-agent-server/actions/workflows/ci.yml"><img src="https://github.com/moises-paschoalick/ai-agent-server/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="Apache 2.0 License" /></a>
   <img src="https://img.shields.io/badge/Java-21-e76f00?style=flat-square" alt="Java 21" />
   <img src="https://img.shields.io/badge/Spring%20Boot-4.1-6db33f?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.1" />
@@ -45,19 +45,20 @@
 
 ## Quick start
 
-You need Docker with Compose v2 and the key of one model provider (OpenAI by default).
+You need Docker with Compose v2 and the key of one model provider: OpenAI, Anthropic or OpenRouter.
 
 ```bash
-cp .env.example .env     # set OPENAI_API_KEY
 docker compose up --build
 ```
 
-That is all: the server generates the playground's key itself. For your own programs to call the API, add a key to `AGENT_API_KEYS` (any long random text). The playground is open to anyone who reaches port 3000: before exposing it, set `FRONTEND_USER` and `FRONTEND_PASSWORD`.
+Open the playground and sign in with **admin** / **admin**. On the first run it asks for the provider's key (**Settings**, in the menu of the Configuration panel) and keeps it encrypted on the server. You can also put it in `.env` (`cp .env.example .env`, then `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a key there wins. The server generates the playground's key itself. For your own programs to call the API, add a key to `AGENT_API_KEYS` (at least 24 random characters: `openssl rand -hex 24`). Compose publishes both ports on this machine only; to open them to the network, set `AGENT_BIND=0.0.0.0` in `.env`, and change `FRONTEND_PASSWORD` first (empty `FRONTEND_USER` and `FRONTEND_PASSWORD` turn the login off).
 
 | | |
 | --- | --- |
-| **Playground** | http://localhost:3000 |
-| **API** | http://localhost:8080 |
+| **Playground** | http://localhost:3947 |
+| **API** | http://localhost:8947 |
+
+The menu in the top-left corner of the **Configuration** panel has **Settings** (the providers' keys and the playground's API key) and **Sign out**.
 
 <details>
 <summary>Run without Docker</summary>
@@ -88,6 +89,8 @@ More in [Telegram channels](docs/guide/telegram.md).
 
 **Tool flows:** in **2. Run**, a flow turns a tool into nodes the server runs itself (HTTP request, Postgres, Switch, Set), so the model gets API and database data with no `requires_action`. See [Tool flows](docs/guide/tool-flows.md).
 
+**Run log and databases:** clicking a message of a channel shows what its run did: each model call, the tools with arguments and results, and the nodes of a flow. The **Databases** tab of **2. Run** shows the tables of the flows' Postgres connections (Supabase included), read only. Messages sent from the playground are listed under **Playground** in **Channels**, with the same log, and the calls of programs (`/chat` and `/v1`) under **API**, with the key of each.
+
 ## API
 
 Every route but `/health` takes `Authorization: Bearer <one of AGENT_API_KEYS>`.
@@ -96,13 +99,13 @@ Every route but `/health` takes `Authorization: Bearer <one of AGENT_API_KEYS>`.
 
 ```bash
 export KEY=<one of AGENT_API_KEYS>
-ID=$(curl -s -X POST localhost:8080/threads -H "Authorization: Bearer $KEY" | jq -r .conversation_id)
+ID=$(curl -s -X POST localhost:8947/threads -H "Authorization: Bearer $KEY" | jq -r .conversation_id)
 
-curl -s localhost:8080/chat -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+curl -s localhost:8947/chat -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"prompt\":\"What is the status of order A-1001?\"}"
 # {"type":"tool_call","tool":"get_order_status","tool_input":{"order_id":"A-1001"},"tool_call_id":"call_..."}
 
-curl -s localhost:8080/tools/result -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+curl -s localhost:8947/tools/result -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"tool_name\":\"get_order_status\",\"tool_output\":\"shipped\"}"
 # {"type":"message","content":"Your order A-1001 has been shipped.", ...}
 ```
@@ -114,7 +117,7 @@ Add `"stream": true` to get the text as it is written. See the [sync API](docs/g
 1. Register the assistant: send its OpenAI export to `POST /v1/assistants`.
 2. In your client, change the address to `https://<your-host>/v1`, the key to one of `AGENT_API_KEYS` and the `assistant_id` to the new one.
 
-Runs work by polling, with `requires_action` and `submit_tool_outputs`. There is no streaming or run steps on `/v1`, and only `function` tools are accepted. See the [`/v1` API](docs/guide/assistants-api.md).
+Runs work by polling, with `requires_action` and `submit_tool_outputs`. `GET /v1/threads/{thread_id}/runs/{run_id}/steps` shows what a run did. There is no streaming on `/v1`, and only `function` tools are accepted. See the [`/v1` API](docs/guide/assistants-api.md).
 
 ## Providers
 
@@ -168,13 +171,14 @@ The root `Dockerfile` puts the backend and the playground in one container, on o
 
 ```bash
 docker build -t agent-server .
-docker run -p 8080:8080 -v agent-server-data:/data \
+docker run -p 127.0.0.1:3947:8080 -v agent-server-data:/data \
   -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... \
   -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=... \
   agent-server
 ```
 
-- **Protect the playground:** set `FRONTEND_USER` and `FRONTEND_PASSWORD` before exposing it. Whoever opens it can read, change and delete every assistant.
+- **Port:** `127.0.0.1:3947` keeps it on this machine, for a reverse proxy with https in front. To publish it directly, drop `127.0.0.1:`.
+- **Protect the playground:** set `FRONTEND_USER` and `FRONTEND_PASSWORD` before exposing it: it then opens on a login page. Whoever opens it can read, change and delete every assistant, and replace the providers' keys.
 - **Keep the conversations:** use `AGENT_STORE=postgres`. With the default `memory`, a restart loses threads and runs.
 - **Run one instance only:** more replicas are not supported yet.
 
@@ -188,13 +192,13 @@ Railway, PostgreSQL and scaling: [Deployment](docs/deployment.md).
 | [Running and deploying](docs/guide/running.md) | local run, playground, Docker, Node-RED network, Railway |
 | [Telegram channels](docs/guide/telegram.md) | setup, threads, audio, images and PDF, moving a bot from Node-RED |
 | [Web channel](docs/guide/web-channel.md) | chat widget for a site, how it works, public API, allowed sites and rate limits |
-| [Tool flows](docs/guide/tool-flows.md) | tools the server runs: HTTP and Postgres nodes, connections, publishing, executions, limits, coming from Node-RED |
+| [Tool flows](docs/guide/tool-flows.md) | tools the server runs: HTTP and Postgres nodes, connections, publishing, executions, table viewer, limits, coming from Node-RED |
 | [Sync API](docs/guide/sync-api.md) | `/chat`, streaming, files, tools, errors |
 | [`/v1` API](docs/guide/assistants-api.md) | routes, migration, runs, differences from OpenAI |
 | [API reference](docs/collection/) | OpenAPI file and Postman collection |
 | [Deployment](docs/deployment.md) | single image, PostgreSQL, scaling |
 | [Development](docs/guide/development.md) | tech stack, tests, packages, roadmap |
-| [Examples](examples/) | Java, n8n and Node-RED clients |
+| [Examples](examples/) | Python, Java, n8n and Node-RED clients |
 
 ## License
 

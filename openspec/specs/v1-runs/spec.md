@@ -93,7 +93,7 @@ Quando o modelo pedir tools dinâmicas, a run SHALL ir para `requires_action` co
 - **THEN** a resposta é 400 com a mensagem `Runs in status "completed" do not accept tool outputs.`
 
 ### Requirement: Cancelamento
-`POST /v1/threads/{id}/runs/{run_id}/cancel` SHALL levar uma run `queued` ou `requires_action` direto a `cancelled` (com `cancelled_at`), e uma run `in_progress` a `cancelling` e depois a `cancelled` quando a execução terminar, descartando a resposta do modelo que chegar depois do pedido; tool calls pendentes recebem o resultado `Tool call cancelled.`. Run terminal → 400 `Cannot cancel run with status '<status>'.`
+`POST /v1/threads/{id}/runs/{run_id}/cancel` SHALL levar uma run `queued` ou `requires_action` direto a `cancelled` (com `cancelled_at`), e uma run `in_progress` a `cancelling` e depois a `cancelled`, interrompendo a geração do modelo; o texto recebido antes do pedido é gravado como mensagem incompleta, e o que chegar depois é descartado; tool calls pendentes recebem o resultado `Tool call cancelled.`. Run terminal → 400 `Cannot cancel run with status '<status>'.`
 
 #### Scenario: Cancelar em requires_action
 - **WHEN** o cliente cancela uma run em `requires_action`
@@ -102,6 +102,14 @@ Quando o modelo pedir tools dinâmicas, a run SHALL ir para `requires_action` co
 #### Scenario: Cancelar run terminal
 - **WHEN** o cliente cancela uma run `completed`
 - **THEN** a resposta é 400 com a mensagem `Cannot cancel run with status 'completed'.`
+
+#### Scenario: Cancelar durante a geração
+- **WHEN** o cliente cancela uma run `in_progress` enquanto o modelo gera uma resposta longa
+- **THEN** a resposta é 200 com `status` `cancelling`, e a run chega a `cancelled` em até 2 segundos, sem esperar o fim da geração
+
+#### Scenario: Cancelar uma run do playground
+- **WHEN** o cliente cancela uma run do playground enquanto o modelo gera a resposta
+- **THEN** a resposta é 200 sem esperar a geração, e a run chega a `cancelled`
 
 ### Requirement: Expiração
 Uma run em `requires_action` por mais de `agent.runs.expires-after` (padrão 10 minutos) SHALL ir para `expired`, e suas tool calls pendentes recebem o resultado `Tool call expired.`; `expires_at` informa quando isso acontecerá.
@@ -137,3 +145,47 @@ Além dos campos do objeto da run, a run SHALL trazer `max_prompt_tokens` e `max
 #### Scenario: Campos sem efeito
 - **WHEN** o cliente cria uma run
 - **THEN** a resposta tem `max_prompt_tokens` e `max_completion_tokens` `null`, `truncation_strategy` `{"type":"auto","last_messages":null}` e `response_format` `"auto"`
+
+### Requirement: Run cortada pelo limite de tokens
+Quando a resposta do modelo parar no limite de tokens, a run SHALL terminar em `incomplete` com `incomplete_details.reason` `max_completion_tokens`, e o texto recebido fica na thread com o `run_id` da run.
+
+#### Scenario: Limite de tokens
+- **WHEN** o modelo para por atingir o limite de tokens da resposta
+- **THEN** a run chega a `incomplete` com `incomplete_details.reason` `max_completion_tokens`, e a mensagem com o texto recebido tem o `run_id` da run
+
+### Requirement: Chamadas paralelas de tools da run
+O `parallel_tool_calls` da run SHALL valer, nesta ordem: o enviado na criação da run, o do assistant, ou `true`. A run SHALL ser executada com esse valor: `true` deixa o modelo pedir várias tools na mesma resposta; `false` pede uma tool por vez. O objeto da run devolve o valor usado.
+
+#### Scenario: Padrão do assistant
+- **WHEN** o assistant tem `parallel_tool_calls` `false` e o cliente cria uma run sem o campo
+- **THEN** a run traz `parallel_tool_calls` `false` e o modelo é chamado com uma tool por vez
+
+#### Scenario: A run manda
+- **WHEN** o assistant tem `parallel_tool_calls` `false` e a run é criada com `parallel_tool_calls` `true`
+- **THEN** a run traz `true` e o modelo pode pedir várias tools na mesma resposta
+
+### Requirement: Passos da run
+`GET /v1/threads/{thread_id}/runs/{run_id}/steps` SHALL devolver uma lista (`object: "list"`) de passos `thread.run.step`, montados das mensagens que a run gravou na thread: um passo `tool_calls` por rodada em que o modelo pediu tools (cada tool com `id`, `type: "function"` e `function` com `name`, `arguments` e `output`) e um passo `message_creation` para a resposta. `order` aceita `asc` e `desc` (padrão `desc`). Run ou thread inexistente: 404.
+
+#### Scenario: Run que chamou uma tool
+- **WHEN** a run chamou `buscar_pedido` com `{"id":"A1"}`, recebeu o resultado e respondeu
+- **THEN** com `order=asc` vêm um passo `tool_calls` com `buscar_pedido`, os argumentos e o resultado, e depois um passo `message_creation`
+
+#### Scenario: Tool do cliente aguardando
+- **WHEN** a run está em `requires_action` esperando o resultado de uma tool do cliente
+- **THEN** o passo `tool_calls` vem com `status: "in_progress"` e a tool sem `output`
+
+#### Scenario: Run inexistente
+- **WHEN** o cliente pede os passos de uma run que não existe na thread
+- **THEN** a resposta é 404
+
+### Requirement: Detalhes do servidor nos passos
+Além do formato da OpenAI, cada passo SHALL trazer `model`, `usage` (tokens) e `latency_ms` da chamada ao modelo que o produziu, quando a auditoria tem esse dado, e cada tool SHALL trazer `kind` (`flow`, `client`, `system`, `internal` ou `unknown`) e `duration_ms`. Uma tool que é um fluxo SHALL trazer `flow_execution` com `flow_id`, `id`, `status` e `duration_ms`. Um `output` com mais de 16 000 caracteres SHALL vir cortado, com `output_truncated: true`.
+
+#### Scenario: Tool que é um fluxo
+- **WHEN** a run chamou o fluxo publicado `buscar_pedido`
+- **THEN** a tool vem com `kind: "flow"`, a duração e `flow_execution` com o id da execução, que `GET /flows/{flow_id}/executions/{id}` abre com os passos dos nós
+
+#### Scenario: Resultado longo
+- **WHEN** uma tool devolveu 50 000 caracteres
+- **THEN** `output` vem com 16 000 caracteres e `output_truncated: true`

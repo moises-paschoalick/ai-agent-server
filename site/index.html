@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Server — self-hosted OpenAI Assistants API in Java</title>
+<meta name="description" content="Open-source runtime with an OpenAI Assistants-compatible API. Tools run on your server or in your flows, conversations live in your Postgres, and any LLM sits behind one string.">
+<link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/">
+<meta property="og:title" content="Agent Server — run your assistants on your own server">
+<meta property="og:description" content="OpenAI Assistants-compatible API, any model, tools in your flows, data in your Postgres. Java 21, Spring Boot, Apache 2.0.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://moises-paschoalick.github.io/ai-agent-server/">
+<meta property="og:image" content="https://moises-paschoalick.github.io/ai-agent-server/assets/agent-server-ui.png">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Space+Grotesk:wght@500;600;700&amp;family=Kalam:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0a0a0a;background:#ffffff}
+a{color:inherit}
+.as-blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3;pointer-events:none}
+.as-b1{animation:as-d1 14s ease-in-out infinite}.as-b2{animation:as-d2 17s ease-in-out infinite}.as-b3{animation:as-d3 12s ease-in-out infinite}
+@keyframes as-d1{0%,100%{transform:translate(0,0)}50%{transform:translate(140px,60px)}}
+@keyframes as-d2{0%,100%{transform:translate(0,0)}50%{transform:translate(-120px,50px)}}
+@keyframes as-d3{0%,100%{transform:translate(0,0)}50%{transform:translate(70px,-60px)}}
+.as-grad{background:linear-gradient(90deg,#3ECFB0,#A78BFA 55%,#FB7185);-webkit-background-clip:text;background-clip:text;color:transparent}
+.as-panel{border:1px solid #2a2a2a;border-radius:16px;background:#0a0a0a;box-sizing:border-box}
+.as-gb{border:1.5px solid transparent;border-radius:12px;background:linear-gradient(#0d0d0d,#0d0d0d) padding-box,linear-gradient(135deg,#3ECFB0,#A78BFA 55%,#FB7185) border-box;box-sizing:border-box}
+.as-gb2{border:1.5px solid transparent;border-radius:12px;background:linear-gradient(#0d0d0d,#0d0d0d) padding-box,linear-gradient(135deg,#60A5FA,#A78BFA 60%,#FB7185) border-box;box-sizing:border-box}
+.as-hl{border:1.5px solid transparent;border-radius:12px;background:linear-gradient(160deg,#10231f,#1d1230 55%,#2a0f17) padding-box,linear-gradient(90deg,#3ECFB0,#A78BFA,#FB7185) border-box;box-shadow:0 0 40px rgba(167,139,250,.32),0 0 90px rgba(62,207,176,.14);box-sizing:border-box}
+.as-flare{position:absolute;top:14%;bottom:14%;width:6px;border-radius:6px;background:#ffffff;filter:blur(5px);animation:as-fl 3.2s ease-in-out infinite}
+.as-flare2{position:absolute;width:5px;border-radius:5px;background:#93C5FD;filter:blur(5px);animation:as-fl 4s ease-in-out infinite}
+@keyframes as-fl{0%,100%{opacity:.35}50%{opacity:.95}}
+.as-chip{border:1px solid #3a3a3a;border-radius:8px;background:#121212;color:#f5f5f5;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;font-family:'JetBrains Mono',monospace;font-size:12px}
+.as-soon{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.04em;color:#FB7185;border:1px solid #FB7185;border-radius:999px;padding:1px 6px}
+.as-tag{font-family:'JetBrains Mono',monospace;font-size:13px;color:#525252}
+@keyframes an-g-cli{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}0.00%{box-shadow:0 0 0 0 rgba(0,0,0,0)}0.00%{box-shadow:0 0 0 2px #3ECFB0, 0 0 26px rgba(62,207,176,.6)}3.98%{box-shadow:0 0 0 2px #3ECFB0, 0 0 26px rgba(62,207,176,.6)}4.73%{box-shadow:0 0 0 0 rgba(0,0,0,0)}43.45%{box-shadow:0 0 0 0 rgba(0,0,0,0)}43.82%{box-shadow:0 0 0 2px #3ECFB0, 0 0 26px rgba(62,207,176,.6)}48.55%{box-shadow:0 0 0 2px #3ECFB0, 0 0 26px rgba(62,207,176,.6)}49.30%{box-shadow:0 0 0 0 rgba(0,0,0,0)}93.15%{box-shadow:0 0 0 0 rgba(0,0,0,0)}93.53%{box-shadow:0 0 0 2px #3ECFB0, 0 0 26px rgba(62,207,176,.6)}100.00%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100.00%{box-shadow:0 0 0 2px #3ECFB0, 0 0 26px rgba(62,207,176,.6)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-cli{animation:an-g-cli 40.17s linear infinite}
+@keyframes an-g-v1{0%{box-shadow:0 0 40px rgba(167,139,250,.32), 0 0 90px rgba(62,207,176,.14)}10.79%{box-shadow:0 0 40px rgba(167,139,250,.32), 0 0 90px rgba(62,207,176,.14)}11.16%{box-shadow:0 0 60px rgba(62,207,176,.75), 0 0 120px rgba(167,139,250,.4)}15.64%{box-shadow:0 0 60px rgba(62,207,176,.75), 0 0 120px rgba(167,139,250,.4)}16.39%{box-shadow:0 0 40px rgba(167,139,250,.32), 0 0 90px rgba(62,207,176,.14)}49.21%{box-shadow:0 0 40px rgba(167,139,250,.32), 0 0 90px rgba(62,207,176,.14)}49.58%{box-shadow:0 0 60px rgba(62,207,176,.75), 0 0 120px rgba(167,139,250,.4)}53.57%{box-shadow:0 0 60px rgba(62,207,176,.75), 0 0 120px rgba(167,139,250,.4)}54.31%{box-shadow:0 0 40px rgba(167,139,250,.32), 0 0 90px rgba(62,207,176,.14)}89.14%{box-shadow:0 0 40px rgba(167,139,250,.32), 0 0 90px rgba(62,207,176,.14)}89.51%{box-shadow:0 0 60px rgba(62,207,176,.75), 0 0 120px rgba(167,139,250,.4)}92.50%{box-shadow:0 0 60px rgba(62,207,176,.75), 0 0 120px rgba(167,139,250,.4)}93.24%{box-shadow:0 0 40px rgba(167,139,250,.32), 0 0 90px rgba(62,207,176,.14)}100%{box-shadow:0 0 40px rgba(167,139,250,.32), 0 0 90px rgba(62,207,176,.14)}}.an-v1{animation:an-g-v1 40.17s linear infinite}
+@keyframes an-g-mr{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}10.79%{box-shadow:0 0 0 0 rgba(0,0,0,0)}11.16%{box-shadow:0 0 0 1px #A78BFA, 0 0 30px rgba(167,139,250,.55)}15.64%{box-shadow:0 0 0 1px #A78BFA, 0 0 30px rgba(167,139,250,.55)}16.39%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-mr{animation:an-g-mr 40.17s linear infinite}
+@keyframes an-g-rw{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}15.80%{box-shadow:0 0 0 0 rgba(0,0,0,0)}16.18%{box-shadow:0 0 0 1px #3ECFB0, 0 0 34px rgba(62,207,176,.55)}19.41%{box-shadow:0 0 0 1px #3ECFB0, 0 0 34px rgba(62,207,176,.55)}20.16%{box-shadow:0 0 0 0 rgba(0,0,0,0)}53.73%{box-shadow:0 0 0 0 rgba(0,0,0,0)}54.10%{box-shadow:0 0 0 1px #3ECFB0, 0 0 34px rgba(62,207,176,.55)}56.59%{box-shadow:0 0 0 1px #3ECFB0, 0 0 34px rgba(62,207,176,.55)}57.34%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-rw{animation:an-g-rw 40.17s linear infinite}
+@keyframes an-g-key{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}6.37%{box-shadow:0 0 0 0 rgba(0,0,0,0)}6.75%{box-shadow:0 0 0 1px #3ECFB0, 0 0 26px rgba(62,207,176,.7)}9.98%{box-shadow:0 0 0 1px #3ECFB0, 0 0 26px rgba(62,207,176,.7)}10.73%{box-shadow:0 0 0 0 rgba(0,0,0,0)}49.21%{box-shadow:0 0 0 0 rgba(0,0,0,0)}49.58%{box-shadow:0 0 0 1px #3ECFB0, 0 0 26px rgba(62,207,176,.7)}53.57%{box-shadow:0 0 0 1px #3ECFB0, 0 0 26px rgba(62,207,176,.7)}54.31%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-key{animation:an-g-key 40.17s linear infinite}
+@keyframes an-g-exp{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}33.40%{box-shadow:0 0 0 0 rgba(0,0,0,0)}33.78%{box-shadow:0 0 0 1px #FB7185, 0 0 24px rgba(251,113,133,.7)}38.01%{box-shadow:0 0 0 1px #FB7185, 0 0 24px rgba(251,113,133,.7)}38.75%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-exp{animation:an-g-exp 40.17s linear infinite}
+@keyframes an-g-aud2{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}27.55%{box-shadow:0 0 0 0 rgba(0,0,0,0)}27.93%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}32.41%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}33.15%{box-shadow:0 0 0 0 rgba(0,0,0,0)}61.25%{box-shadow:0 0 0 0 rgba(0,0,0,0)}61.62%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}66.10%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}66.85%{box-shadow:0 0 0 0 rgba(0,0,0,0)}67.59%{box-shadow:0 0 0 0 rgba(0,0,0,0)}67.97%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}72.45%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}73.20%{box-shadow:0 0 0 0 rgba(0,0,0,0)}73.94%{box-shadow:0 0 0 0 rgba(0,0,0,0)}74.32%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}78.80%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}79.54%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-aud2{animation:an-g-aud2 40.17s linear infinite}
+@keyframes an-g-al{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}21.70%{box-shadow:0 0 0 0 rgba(0,0,0,0)}22.07%{box-shadow:0 0 0 1px #A78BFA, 0 0 34px rgba(167,139,250,.6)}25.56%{box-shadow:0 0 0 1px #A78BFA, 0 0 34px rgba(167,139,250,.6)}26.31%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-al{animation:an-g-al 40.17s linear infinite}
+@keyframes an-g-st{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}67.59%{box-shadow:0 0 0 0 rgba(0,0,0,0)}67.97%{box-shadow:0 0 0 1px #A78BFA, 0 0 40px rgba(167,139,250,.75)}72.45%{box-shadow:0 0 0 1px #A78BFA, 0 0 40px rgba(167,139,250,.75)}73.20%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-st{animation:an-g-st 40.17s linear infinite}
+@keyframes an-g-ct{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}33.40%{box-shadow:0 0 0 0 rgba(0,0,0,0)}33.78%{box-shadow:0 0 0 1px #FB7185, 0 0 40px rgba(251,113,133,.7)}38.01%{box-shadow:0 0 0 1px #FB7185, 0 0 40px rgba(251,113,133,.7)}38.75%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-ct{animation:an-g-ct 40.17s linear infinite}
+@keyframes an-g-llm{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}27.55%{box-shadow:0 0 0 0 rgba(0,0,0,0)}27.93%{box-shadow:0 0 0 1px #60A5FA, 0 0 36px rgba(96,165,250,.6)}32.41%{box-shadow:0 0 0 1px #60A5FA, 0 0 36px rgba(96,165,250,.6)}33.15%{box-shadow:0 0 0 0 rgba(0,0,0,0)}61.25%{box-shadow:0 0 0 0 rgba(0,0,0,0)}61.62%{box-shadow:0 0 0 1px #60A5FA, 0 0 36px rgba(96,165,250,.6)}66.10%{box-shadow:0 0 0 1px #60A5FA, 0 0 36px rgba(96,165,250,.6)}66.85%{box-shadow:0 0 0 0 rgba(0,0,0,0)}73.94%{box-shadow:0 0 0 0 rgba(0,0,0,0)}74.32%{box-shadow:0 0 0 1px #60A5FA, 0 0 36px rgba(96,165,250,.6)}78.80%{box-shadow:0 0 0 1px #60A5FA, 0 0 36px rgba(96,165,250,.6)}79.54%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-llm{animation:an-g-llm 40.17s linear infinite}
+@keyframes an-g-db{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}80.59%{box-shadow:0 0 0 0 rgba(0,0,0,0)}80.96%{box-shadow:0 0 0 1px #4ADE80, 0 0 36px rgba(74,222,128,.55)}85.44%{box-shadow:0 0 0 1px #4ADE80, 0 0 36px rgba(74,222,128,.55)}86.19%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-db{animation:an-g-db 40.17s linear infinite}
+@keyframes an-g-aud{0%{box-shadow:0 0 0 0 rgba(0,0,0,0)}27.55%{box-shadow:0 0 0 0 rgba(0,0,0,0)}27.93%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}32.41%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}33.15%{box-shadow:0 0 0 0 rgba(0,0,0,0)}61.25%{box-shadow:0 0 0 0 rgba(0,0,0,0)}61.62%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}66.10%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}66.85%{box-shadow:0 0 0 0 rgba(0,0,0,0)}67.59%{box-shadow:0 0 0 0 rgba(0,0,0,0)}67.97%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}72.45%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}73.20%{box-shadow:0 0 0 0 rgba(0,0,0,0)}73.94%{box-shadow:0 0 0 0 rgba(0,0,0,0)}74.32%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}78.80%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}79.54%{box-shadow:0 0 0 0 rgba(0,0,0,0)}80.59%{box-shadow:0 0 0 0 rgba(0,0,0,0)}80.96%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}85.44%{box-shadow:0 0 0 1px #FCD34D, 0 0 20px rgba(252,211,77,.55)}86.19%{box-shadow:0 0 0 0 rgba(0,0,0,0)}100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}}.an-aud{animation:an-g-aud 40.17s linear infinite}
+@keyframes an-t0{0%,6.45%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#3ECFB0}6.75%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#3ECFB0}}.an-t0{animation:an-t0 40.17s linear infinite}
+@keyframes an-p0{0%,6.35%{opacity:1}6.75%,99.4%{opacity:0}100%{opacity:1}}.an-p0{animation:an-p0 40.17s linear infinite}
+@keyframes an-t1{0%,6.55%{opacity:.35;background:transparent;border-left-color:#262626}6.75%,10.86%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#3ECFB0}11.16%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t1{animation:an-t1 40.17s linear infinite}
+@keyframes an-p1{0%,6.45%{opacity:0;transform:translateY(6px)}6.75%,10.76%{opacity:1;transform:translateY(0)}11.16%,100%{opacity:0;transform:translateY(-4px)}}.an-p1{animation:an-p1 40.17s linear infinite}
+@keyframes an-t2{0%,10.96%{opacity:.35;background:transparent;border-left-color:#262626}11.16%,15.88%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#3ECFB0}16.18%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t2{animation:an-t2 40.17s linear infinite}
+@keyframes an-p2{0%,10.86%{opacity:0;transform:translateY(6px)}11.16%,15.78%{opacity:1;transform:translateY(0)}16.18%,100%{opacity:0;transform:translateY(-4px)}}.an-p2{animation:an-p2 40.17s linear infinite}
+@keyframes an-t3{0%,15.98%{opacity:.35;background:transparent;border-left-color:#262626}16.18%,21.77%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#3ECFB0}22.07%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t3{animation:an-t3 40.17s linear infinite}
+@keyframes an-p3{0%,15.88%{opacity:0;transform:translateY(6px)}16.18%,21.67%{opacity:1;transform:translateY(0)}22.07%,100%{opacity:0;transform:translateY(-4px)}}.an-p3{animation:an-p3 40.17s linear infinite}
+@keyframes an-t4{0%,21.87%{opacity:.35;background:transparent;border-left-color:#262626}22.07%,27.63%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#A78BFA}27.93%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t4{animation:an-t4 40.17s linear infinite}
+@keyframes an-p4{0%,21.77%{opacity:0;transform:translateY(6px)}22.07%,27.53%{opacity:1;transform:translateY(0)}27.93%,100%{opacity:0;transform:translateY(-4px)}}.an-p4{animation:an-p4 40.17s linear infinite}
+@keyframes an-t5{0%,27.73%{opacity:.35;background:transparent;border-left-color:#262626}27.93%,33.48%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#A78BFA}33.78%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t5{animation:an-t5 40.17s linear infinite}
+@keyframes an-p5{0%,27.63%{opacity:0;transform:translateY(6px)}27.93%,33.38%{opacity:1;transform:translateY(0)}33.78%,100%{opacity:0;transform:translateY(-4px)}}.an-p5{animation:an-p5 40.17s linear infinite}
+@keyframes an-t6{0%,33.58%{opacity:.35;background:transparent;border-left-color:#262626}33.78%,43.52%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#FB7185}43.82%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t6{animation:an-t6 40.17s linear infinite}
+@keyframes an-p6{0%,33.48%{opacity:0;transform:translateY(6px)}33.78%,43.42%{opacity:1;transform:translateY(0)}43.82%,100%{opacity:0;transform:translateY(-4px)}}.an-p6{animation:an-p6 40.17s linear infinite}
+@keyframes an-t7{0%,43.62%{opacity:.35;background:transparent;border-left-color:#262626}43.82%,49.28%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#FB7185}49.58%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t7{animation:an-t7 40.17s linear infinite}
+@keyframes an-p7{0%,43.52%{opacity:0;transform:translateY(6px)}43.82%,49.18%{opacity:1;transform:translateY(0)}49.58%,100%{opacity:0;transform:translateY(-4px)}}.an-p7{animation:an-p7 40.17s linear infinite}
+@keyframes an-t8{0%,49.38%{opacity:.35;background:transparent;border-left-color:#262626}49.58%,53.80%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#3ECFB0}54.10%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t8{animation:an-t8 40.17s linear infinite}
+@keyframes an-p8{0%,49.28%{opacity:0;transform:translateY(6px)}49.58%,53.70%{opacity:1;transform:translateY(0)}54.10%,100%{opacity:0;transform:translateY(-4px)}}.an-p8{animation:an-p8 40.17s linear infinite}
+@keyframes an-t9{0%,53.90%{opacity:.35;background:transparent;border-left-color:#262626}54.10%,61.32%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#3ECFB0}61.62%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t9{animation:an-t9 40.17s linear infinite}
+@keyframes an-p9{0%,53.80%{opacity:0;transform:translateY(6px)}54.10%,61.22%{opacity:1;transform:translateY(0)}61.62%,100%{opacity:0;transform:translateY(-4px)}}.an-p9{animation:an-p9 40.17s linear infinite}
+@keyframes an-t10{0%,61.42%{opacity:.35;background:transparent;border-left-color:#262626}61.62%,67.67%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#A78BFA}67.97%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t10{animation:an-t10 40.17s linear infinite}
+@keyframes an-p10{0%,61.32%{opacity:0;transform:translateY(6px)}61.62%,67.57%{opacity:1;transform:translateY(0)}67.97%,100%{opacity:0;transform:translateY(-4px)}}.an-p10{animation:an-p10 40.17s linear infinite}
+@keyframes an-t11{0%,67.77%{opacity:.35;background:transparent;border-left-color:#262626}67.97%,74.02%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#A78BFA}74.32%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t11{animation:an-t11 40.17s linear infinite}
+@keyframes an-p11{0%,67.67%{opacity:0;transform:translateY(6px)}67.97%,73.92%{opacity:1;transform:translateY(0)}74.32%,100%{opacity:0;transform:translateY(-4px)}}.an-p11{animation:an-p11 40.17s linear infinite}
+@keyframes an-t12{0%,74.12%{opacity:.35;background:transparent;border-left-color:#262626}74.32%,80.66%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#A78BFA}80.96%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t12{animation:an-t12 40.17s linear infinite}
+@keyframes an-p12{0%,74.02%{opacity:0;transform:translateY(6px)}74.32%,80.56%{opacity:1;transform:translateY(0)}80.96%,100%{opacity:0;transform:translateY(-4px)}}.an-p12{animation:an-p12 40.17s linear infinite}
+@keyframes an-t13{0%,80.76%{opacity:.35;background:transparent;border-left-color:#262626}80.96%,89.21%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#4ADE80}89.51%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t13{animation:an-t13 40.17s linear infinite}
+@keyframes an-p13{0%,80.66%{opacity:0;transform:translateY(6px)}80.96%,89.11%{opacity:1;transform:translateY(0)}89.51%,100%{opacity:0;transform:translateY(-4px)}}.an-p13{animation:an-p13 40.17s linear infinite}
+@keyframes an-t14{0%,89.31%{opacity:.35;background:transparent;border-left-color:#262626}89.51%,93.23%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#4ADE80}93.53%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t14{animation:an-t14 40.17s linear infinite}
+@keyframes an-p14{0%,89.21%{opacity:0;transform:translateY(6px)}89.51%,93.13%{opacity:1;transform:translateY(0)}93.53%,100%{opacity:0;transform:translateY(-4px)}}.an-p14{animation:an-p14 40.17s linear infinite}
+@keyframes an-t15{0%,93.33%{opacity:.35;background:transparent;border-left-color:#262626}93.53%,99.70%{opacity:1;background:rgba(255,255,255,.07);border-left-color:#4ADE80}100.00%,99.4%{opacity:.8;background:transparent;border-left-color:#262626}100%{opacity:.35;background:transparent;border-left-color:#262626}}.an-t15{animation:an-t15 40.17s linear infinite}
+@keyframes an-p15{0%,93.23%{opacity:0;transform:translateY(6px)}93.53%,99.60%{opacity:1;transform:translateY(0)}100.00%,100%{opacity:0;transform:translateY(-4px)}}.an-p15{animation:an-p15 40.17s linear infinite}
+@keyframes an-s-queued{0%{color:#737373;background:transparent;border-color:#333333}11.15%{color:#737373;background:transparent;border-color:#333333}11.16%{color:#0a0a0a;background:#FCD34D;border-color:#FCD34D}16.17%{color:#0a0a0a;background:#FCD34D;border-color:#FCD34D}16.18%{color:#737373;background:transparent;border-color:#333333}49.57%{color:#737373;background:transparent;border-color:#333333}49.58%{color:#0a0a0a;background:#FCD34D;border-color:#FCD34D}54.09%{color:#0a0a0a;background:#FCD34D;border-color:#FCD34D}54.10%{color:#737373;background:transparent;border-color:#333333}100%{color:#737373;background:transparent;border-color:#333333}}.an-s-queued{animation:an-s-queued 40.17s steps(1,end) infinite}
+@keyframes an-s-in_progress{0%{color:#737373;background:transparent;border-color:#333333}16.17%{color:#737373;background:transparent;border-color:#333333}16.18%{color:#0a0a0a;background:#60A5FA;border-color:#60A5FA}33.77%{color:#0a0a0a;background:#60A5FA;border-color:#60A5FA}33.78%{color:#737373;background:transparent;border-color:#333333}54.09%{color:#737373;background:transparent;border-color:#333333}54.10%{color:#0a0a0a;background:#60A5FA;border-color:#60A5FA}80.95%{color:#0a0a0a;background:#60A5FA;border-color:#60A5FA}80.96%{color:#737373;background:transparent;border-color:#333333}100%{color:#737373;background:transparent;border-color:#333333}}.an-s-in_progress{animation:an-s-in_progress 40.17s steps(1,end) infinite}
+@keyframes an-s-requires_action{0%{color:#737373;background:transparent;border-color:#333333}33.77%{color:#737373;background:transparent;border-color:#333333}33.78%{color:#0a0a0a;background:#FB7185;border-color:#FB7185}49.57%{color:#0a0a0a;background:#FB7185;border-color:#FB7185}49.58%{color:#737373;background:transparent;border-color:#333333}100%{color:#737373;background:transparent;border-color:#333333}}.an-s-requires_action{animation:an-s-requires_action 40.17s steps(1,end) infinite}
+@keyframes an-s-completed{0%{color:#737373;background:transparent;border-color:#333333}80.95%{color:#737373;background:transparent;border-color:#333333}80.96%{color:#0a0a0a;background:#4ADE80;border-color:#4ADE80}99.99%{color:#0a0a0a;background:#4ADE80;border-color:#4ADE80}100.00%{color:#737373;background:transparent;border-color:#333333}100%{color:#737373;background:transparent;border-color:#333333}}.an-s-completed{animation:an-s-completed 40.17s steps(1,end) infinite}
+@keyframes an-prog{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}.an-prog{transform-origin:left center;animation:an-prog 40.17s linear infinite}
+.an-ti{display:flex;gap:12px;padding:5px 12px;border-left:3px solid #262626;font-size:13px;line-height:1.35;color:#e5e5e5;opacity:.35}
+.an-pay{position:absolute;left:0;right:0;top:0;margin:0;padding:18px 20px;font-family:'JetBrains Mono',monospace;font-size:13.5px;line-height:1.7;color:#e5e5e5;white-space:pre-wrap;opacity:0}
+.an-pill{font-family:'JetBrains Mono',monospace;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid #333333;color:#737373}
+@keyframes an-dash{to{stroke-dashoffset:-120}}.an-route{animation:an-dash 6s linear infinite}
+@media (prefers-reduced-motion: reduce){.an-packet{display:none}[class*="an-"]{animation:none!important}.an-pay{opacity:0}.an-p0{opacity:1}.an-ti{opacity:1}}
+@keyframes sk-hl-thread{0%,0.00%{opacity:0}1.25%,8.75%{opacity:1}10.62%,100%{opacity:0}}.sk-hl-thread{animation:sk-hl-thread 16.0s linear infinite}
+@keyframes sk-hl-run{0%,14.69%{opacity:0}16.25%,35.00%{opacity:1}36.88%,100%{opacity:0}}.sk-hl-run{animation:sk-hl-run 16.0s linear infinite}
+@keyframes sk-hl-run2{0%,75.94%{opacity:0}77.50%,92.50%{opacity:1}94.38%,100%{opacity:0}}.sk-hl-run2{animation:sk-hl-run2 16.0s linear infinite}
+@keyframes sk-hl-call{0%,39.69%{opacity:0}41.25%,50.00%{opacity:1}51.88%,100%{opacity:0}}.sk-hl-call{animation:sk-hl-call 16.0s linear infinite}
+@keyframes sk-hl-exec{0%,54.06%{opacity:0}55.62%,68.75%{opacity:1}70.62%,100%{opacity:0}}.sk-hl-exec{animation:sk-hl-exec 16.0s linear infinite}
+@keyframes sk-user{0%,0.00%{opacity:0;transform:translateX(-14px)}1.25%,96.25%{opacity:1;transform:translateX(0)}98.12%,100%{opacity:0;transform:translateX(-14px)}}.sk-user{animation:sk-user 16.0s linear infinite}
+@keyframes sk-asst{0%,83.44%{opacity:0;transform:translateX(14px)}85.00%,96.25%{opacity:1;transform:translateX(0)}98.12%,100%{opacity:0;transform:translateX(14px)}}.sk-asst{animation:sk-asst 16.0s linear infinite}
+@keyframes sk-s-queued{0%{fill:#868e96;font-weight:400}16.15%{fill:#868e96;font-weight:400}16.25%,22.30%{fill:#d97706;font-weight:700}22.50%{fill:#868e96;font-weight:400}77.40%{fill:#868e96;font-weight:400}77.50%,81.05%{fill:#d97706;font-weight:700}81.25%{fill:#868e96;font-weight:400}100%{fill:#868e96;font-weight:400}}.sk-s-queued{animation:sk-s-queued 16.0s linear infinite}
+@keyframes sk-d-queued{0%{opacity:0}16.15%{opacity:0}16.25%,22.30%{opacity:1}22.50%{opacity:0}77.40%{opacity:0}77.50%,81.05%{opacity:1}81.25%{opacity:0}100%{opacity:0}}.sk-d-queued{animation:sk-d-queued 16.0s linear infinite}
+@keyframes sk-s-inprog{0%{fill:#868e96;font-weight:400}22.40%{fill:#868e96;font-weight:400}22.50%,28.55%{fill:#2563eb;font-weight:700}28.75%{fill:#868e96;font-weight:400}81.15%{fill:#868e96;font-weight:400}81.25%,84.80%{fill:#2563eb;font-weight:700}85.00%{fill:#868e96;font-weight:400}100%{fill:#868e96;font-weight:400}}.sk-s-inprog{animation:sk-s-inprog 16.0s linear infinite}
+@keyframes sk-d-inprog{0%{opacity:0}22.40%{opacity:0}22.50%,28.55%{opacity:1}28.75%{opacity:0}81.15%{opacity:0}81.25%,84.80%{opacity:1}85.00%{opacity:0}100%{opacity:0}}.sk-d-inprog{animation:sk-d-inprog 16.0s linear infinite}
+@keyframes sk-s-ra{0%{fill:#868e96;font-weight:400}28.65%{fill:#868e96;font-weight:400}28.75%,77.30%{fill:#e11d48;font-weight:700}77.50%{fill:#868e96;font-weight:400}100%{fill:#868e96;font-weight:400}}.sk-s-ra{animation:sk-s-ra 16.0s linear infinite}
+@keyframes sk-d-ra{0%{opacity:0}28.65%{opacity:0}28.75%,77.30%{opacity:1}77.50%{opacity:0}100%{opacity:0}}.sk-d-ra{animation:sk-d-ra 16.0s linear infinite}
+@keyframes sk-s-done{0%{fill:#868e96;font-weight:400}84.90%{fill:#868e96;font-weight:400}85.00%,96.05%{fill:#16a34a;font-weight:700}96.25%{fill:#868e96;font-weight:400}100%{fill:#868e96;font-weight:400}}.sk-s-done{animation:sk-s-done 16.0s linear infinite}
+@keyframes sk-d-done{0%{opacity:0}84.90%{opacity:0}85.00%,96.05%{opacity:1}96.25%{opacity:0}100%{opacity:0}}.sk-d-done{animation:sk-d-done 16.0s linear infinite}
+@keyframes sk-a-ra{0%,27.19%{opacity:.75;font-weight:400;fill:#1e1e1e}28.75%,41.25%{opacity:1;font-weight:700;fill:#e11d48}43.12%,100%{opacity:.75;font-weight:400;fill:#1e1e1e}}.sk-a-ra{animation:sk-a-ra 16.0s linear infinite}
+@keyframes sk-n-func{0%,39.69%{fill:#1e1e1e;font-weight:400}41.25%,68.75%{fill:#e11d48;font-weight:700}70.62%,100%{fill:#1e1e1e;font-weight:400}}.sk-n-func{animation:sk-n-func 16.0s linear infinite}
+@keyframes sk-e1{0%,54.06%{opacity:0}55.62%,77.50%{opacity:1}79.38%,100%{opacity:0}}.sk-e1{animation:sk-e1 16.0s linear infinite}
+@keyframes sk-e2{0%,57.50%{opacity:0}59.06%,77.50%{opacity:1}79.38%,100%{opacity:0}}.sk-e2{animation:sk-e2 16.0s linear infinite}
+@keyframes sk-e3{0%,60.94%{opacity:0}62.50%,77.50%{opacity:1}79.38%,100%{opacity:0}}.sk-e3{animation:sk-e3 16.0s linear infinite}
+@keyframes sk-to{0%,67.19%{opacity:.8;font-weight:400;fill:#1e1e1e}68.75%,77.50%{opacity:1;font-weight:700;fill:#2f9e44}79.38%,100%{opacity:.8;font-weight:400;fill:#1e1e1e}}.sk-to{animation:sk-to 16.0s linear infinite}
+@keyframes sk-flow{to{stroke-dashoffset:-60}}.sk-flow{animation:sk-flow 1.2s linear infinite}
+@keyframes sk-c0{0%,0.00%{opacity:0;transform:translateY(6px)}1.25%,16.25%{opacity:1;transform:translateY(0)}17.50%,100%{opacity:0;transform:translateY(6px)}}.sk-c0{animation:sk-c0 16.0s linear infinite}
+@keyframes sk-c1{0%,15.00%{opacity:0;transform:translateY(6px)}16.25%,28.75%{opacity:1;transform:translateY(0)}30.00%,100%{opacity:0;transform:translateY(6px)}}.sk-c1{animation:sk-c1 16.0s linear infinite}
+@keyframes sk-c2{0%,27.50%{opacity:0;transform:translateY(6px)}28.75%,41.25%{opacity:1;transform:translateY(0)}42.50%,100%{opacity:0;transform:translateY(6px)}}.sk-c2{animation:sk-c2 16.0s linear infinite}
+@keyframes sk-c3{0%,40.00%{opacity:0;transform:translateY(6px)}41.25%,55.62%{opacity:1;transform:translateY(0)}56.88%,100%{opacity:0;transform:translateY(6px)}}.sk-c3{animation:sk-c3 16.0s linear infinite}
+@keyframes sk-c4{0%,54.38%{opacity:0;transform:translateY(6px)}55.62%,68.75%{opacity:1;transform:translateY(0)}70.00%,100%{opacity:0;transform:translateY(6px)}}.sk-c4{animation:sk-c4 16.0s linear infinite}
+@keyframes sk-c5{0%,67.50%{opacity:0;transform:translateY(6px)}68.75%,81.25%{opacity:1;transform:translateY(0)}82.50%,100%{opacity:0;transform:translateY(6px)}}.sk-c5{animation:sk-c5 16.0s linear infinite}
+@keyframes sk-c6{0%,80.00%{opacity:0;transform:translateY(6px)}81.25%,96.25%{opacity:1;transform:translateY(0)}97.50%,100%{opacity:0;transform:translateY(6px)}}.sk-c6{animation:sk-c6 16.0s linear infinite}
+.sk-cap{position:absolute;left:0;right:0;top:0;text-align:center;opacity:0}
+@media (prefers-reduced-motion: reduce){[class*="sk-"]{animation:none!important}.sk-user,.sk-asst,.sk-e1,.sk-e2,.sk-e3,.sk-c0{opacity:1!important}}
+.pk-rise{animation:pk-rise 11s ease-in-out infinite}
+.pk-hands{animation:pk-hands 11s ease-in-out infinite}
+.pk-look{transform-origin:200px 250px;animation:pk-look 11s ease-in-out infinite}
+.pk-eyes{animation:pk-eyes 11s ease-in-out infinite}
+.pk-blink{transform-box:fill-box;transform-origin:center;animation:pk-blink 11s linear infinite}
+.pk-glow{animation:pk-glow 11s ease-in-out infinite}
+.pk2-rise{animation:pk2-rise 11s ease-in-out infinite}
+.pk2-hands{animation:pk2-hands 11s ease-in-out infinite}
+.pk2-look{transform-origin:150px 185px;animation:pk2-look 11s ease-in-out infinite}
+.pk2-eyes{animation:pk2-eyes 11s ease-in-out infinite}
+.pk2-blink{transform-box:fill-box;transform-origin:center;animation:pk2-blink 11s linear infinite}
+.pk2-glow{animation:pk2-glow 11s ease-in-out infinite}
+.pk3-rise{animation:pk3-rise 11s linear infinite}
+.pk3-shake{animation:pk3-shake 11s linear infinite}
+.pk3-eyes{animation:pk3-eyes 11s steps(1,end) infinite}
+.pk3-blink{transform-box:fill-box;transform-origin:center;animation:pk3-blink 11s linear infinite}
+.pk3-sweat{animation:pk3-sweat 11s ease-in infinite}
+.pk3-handL{animation:pk3-handL 11s ease-in-out infinite}
+.pk3-handR{animation:pk3-handR 11s ease-in-out infinite}
+.pk3-glow{animation:pk3-glow 11s ease-in-out infinite}
+@keyframes pk-rise{0%,8%{transform:translateY(150px)}16%{transform:translateY(-10px)}19%{transform:translateY(4px)}22%,84%{transform:translateY(0)}88%{transform:translateY(-6px)}96%,100%{transform:translateY(150px)}}
+@keyframes pk-hands{0%,13%{opacity:0;transform:translateY(10px)}17%,84%{opacity:1;transform:translateY(0)}88%,100%{opacity:0;transform:translateY(10px)}}
+@keyframes pk-look{0%,26%{transform:rotate(0)}32%,42%{transform:rotate(-7deg)}50%,60%{transform:rotate(7deg)}66%{transform:rotate(0)}70%,78%{transform:rotate(-7deg)}82%,100%{transform:rotate(0)}}
+@keyframes pk-eyes{0%,26%{transform:translateX(0)}32%,42%{transform:translateX(-12px)}50%,60%{transform:translateX(12px)}66%{transform:translateX(0)}70%,78%{transform:translateX(-12px)}82%,100%{transform:translateX(0)}}
+@keyframes pk-blink{0%,23%,25%,63%,65%,100%{transform:scaleY(1)}24%,64%{transform:scaleY(.1)}}
+@keyframes pk-glow{0%,10%,92%,100%{opacity:.2}22%,84%{opacity:.55}}
+@keyframes pk2-rise{0%,22%{transform:translateY(130px)}30%{transform:translateY(-8px)}33%{transform:translateY(3px)}36%,82%{transform:translateY(0)}86%{transform:translateY(-5px)}94%,100%{transform:translateY(130px)}}
+@keyframes pk2-hands{0%,27%{opacity:0;transform:translateY(10px)}31%,82%{opacity:1;transform:translateY(0)}86%,100%{opacity:0;transform:translateY(10px)}}
+@keyframes pk2-look{0%,38%{transform:rotate(0)}43%,50%{transform:rotate(7deg)}56%,63%{transform:rotate(-7deg)}67%{transform:rotate(0)}70%,78%{transform:rotate(7deg)}82%,100%{transform:rotate(0)}}
+@keyframes pk2-eyes{0%,38%{transform:translateX(0)}43%,50%{transform:translateX(10px)}56%,63%{transform:translateX(-10px)}67%{transform:translateX(0)}70%,78%{transform:translateX(10px)}82%,100%{transform:translateX(0)}}
+@keyframes pk2-blink{0%,36%,38%,79%,81%,100%{transform:scaleY(1)}37%,80%{transform:scaleY(.1)}}
+@keyframes pk2-glow{0%,24%,90%,100%{opacity:.1}36%,82%{opacity:.45}}
+@keyframes pk3-rise{0%,12%{transform:translateY(140px)}16%{transform:translateY(70px)}17.5%{transform:translateY(72px)}20%{transform:translateY(140px)}23%{transform:translateY(140px)}25.5%{transform:translateY(-24px)}28%{transform:translateY(9px)}30%{transform:translateY(-5px)}32%,79%{transform:translateY(0)}80.5%{transform:translateY(-8px)}84%,100%{transform:translateY(140px)}}
+@keyframes pk3-shake{0%,33%{transform:translateX(0)}34%{transform:translateX(-3px)}35%{transform:translateX(3px)}36%{transform:translateX(-2px)}37%{transform:translateX(2px)}38%,69%{transform:translateX(0)}70%{transform:translateX(-3px)}71%{transform:translateX(3px)}72%{transform:translateX(-3px)}73%{transform:translateX(3px)}74%{transform:translateX(-3px)}75%{transform:translateX(3px)}76%{transform:translateX(-3px)}77%{transform:translateX(3px)}78%{transform:translateX(-2px)}79%,100%{transform:translateX(0)}}
+@keyframes pk3-eyes{0%,35%{transform:translate(0,0)}36%{transform:translate(-11px,0)}38%{transform:translate(11px,0)}40%{transform:translate(-11px,0)}42%{transform:translate(11px,0)}44%,51%{transform:translate(0,0)}52%{transform:translate(-11px,-3px)}54%{transform:translate(11px,-3px)}56%,69%{transform:translate(0,0)}70%{transform:translate(-11px,0)}72%{transform:translate(11px,0)}74%{transform:translate(-11px,0)}76%{transform:translate(11px,0)}78%,100%{transform:translate(0,0)}}
+@keyframes pk3-blink{0%,45%,46.5%,47.5%,49%,100%{transform:scaleY(1)}45.7%,48.2%{transform:scaleY(.1)}}
+@keyframes pk3-sweat{0%,66%{opacity:0;transform:translateY(0)}68%{opacity:1;transform:translateY(0)}79%{opacity:1;transform:translateY(16px)}81%,100%{opacity:0;transform:translateY(20px)}}
+@keyframes pk3-handL{0%,24%{opacity:0;transform:translateY(10px)}28%,44%{opacity:1;transform:translateY(0)}46%{opacity:1;transform:translateY(6px) rotate(-12deg)}47.5%{opacity:0;transform:translateY(22px) rotate(-25deg)}50%{opacity:0;transform:translateY(12px)}52%,79%{opacity:1;transform:translateY(0)}82%,100%{opacity:0;transform:translateY(12px)}}
+@keyframes pk3-handR{0%,24%{opacity:0;transform:translateY(10px)}28%,79%{opacity:1;transform:translateY(0)}82%,100%{opacity:0;transform:translateY(12px)}}
+@keyframes pk3-glow{0%,22%,86%,100%{opacity:.08}30%,80%{opacity:.4}}
+</style>
+</head>
+<body>
+<div style="width: 100%; font-family: Inter, system-ui, sans-serif; color: #0a0a0a; background: #ffffff">
+
+<header style="background: #000000; border-bottom: 1px solid #1f1f1f">
+<div style="max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<a href="https://moises-paschoalick.github.io/" style="display: flex; align-items: center; gap: 12px; color: #ffffff; text-decoration: none">
+<svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="10" fill="#ffffff"></rect><path d="M13 30 V10" fill="none" stroke="#000000" stroke-width="3" stroke-linecap="round"></path><circle cx="19.5" cy="9.5" r="1.5" fill="#000000"></circle><circle cx="24.1" cy="11.4" r="1.9" fill="#000000"></circle><circle cx="26" cy="16" r="2.4" fill="#000000"></circle><circle cx="24.1" cy="20.6" r="1.9" fill="#000000"></circle><circle cx="19.5" cy="22.5" r="1.5" fill="#000000"></circle></svg>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -0.02em">paschoalick</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #3ECFB0; border: 1px solid #245e53; border-radius: 6px; padding: 2px 8px">agent server</span>
+</a>
+<nav aria-label="Agent Server" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<a href="#architecture" style="color: #d4d4d4; text-decoration: none; font-size: 15px; padding: 12px">Architecture</a>
+<a href="#features" style="color: #d4d4d4; text-decoration: none; font-size: 15px; padding: 12px">Features</a>
+<a href="#compare" style="color: #d4d4d4; text-decoration: none; font-size: 15px; padding: 12px">Why self-host</a>
+<a href="docs/" style="color: #d4d4d4; text-decoration: none; font-size: 15px; padding: 12px">Docs</a>
+<a href="https://github.com/moises-paschoalick/ai-agent-server" style="color: #d4d4d4; text-decoration: none; font-size: 15px; padding: 12px">GitHub</a>
+<a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/running.md" style="margin-left: 8px; background: #ffffff; color: #000000; text-decoration: none; font-size: 15px; font-weight: 600; padding: 12px 18px; border-radius: 8px">Get started</a>
+</nav>
+</div>
+</header>
+
+<section style="position: relative; background: #000000; color: #ffffff; overflow: hidden">
+<div class="as-blob as-b1" style="left: -120px; top: 40px; width: 520px; height: 420px; background: #3ECFB0"></div>
+<div class="as-blob as-b2" style="right: -140px; top: 80px; width: 560px; height: 440px; background: #A78BFA"></div>
+<div class="as-blob as-b3" style="left: 38%; top: 520px; width: 480px; height: 360px; background: #FB7185"></div>
+<div style="position: relative; max-width: 1200px; margin: 0 auto; padding: 88px 24px 40px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 26px">
+<span style="display: inline-flex; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #e5e5e5; border: 1px solid #3a3a3a; background: rgba(255,255,255,.04); border-radius: 999px; padding: 7px 16px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #3ECFB0; box-shadow: 0 0 10px #3ECFB0"></span>Java · Spring · LangChain4j</span>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 68px; line-height: 1.02; font-weight: 600; letter-spacing: -0.04em; max-width: 960px">AI runs on assistants.<br><span class="as-grad">Run yours on your own server.</span></h1>
+<p style="margin: 0; font-size: 20px; line-height: 1.6; color: #a3a3a3; max-width: 680px">Agent Server is an open-source runtime with an OpenAI Assistants-compatible API. Tools run on your server or in your flows, conversations live in your Postgres, and any LLM sits behind one string.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px">
+<a href="https://github.com/moises-paschoalick/ai-agent-server" style="background: #ffffff; color: #000000; text-decoration: none; font-weight: 600; font-size: 16px; padding: 15px 24px; border-radius: 10px">Deploy on Railway</a>
+<a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/running.md" style="color: #ffffff; text-decoration: none; font-weight: 600; font-size: 16px; padding: 15px 24px; border-radius: 10px; border: 1px solid #525252">Read the quick start</a>
+</div>
+<div style="margin-top: 8px; width: 760px; max-width: 100%; height: 560px; position: relative">
+<div style="position: relative; width: 760px; height: 600px; background: transparent; overflow: visible; font-family: Inter, system-ui, sans-serif">
+<div class="pk-glow" style="position: absolute; left: 330px; top: -60px; width: 480px; height: 340px; background: radial-gradient(closest-side, rgba(62,207,176,.35), rgba(62,207,176,0)); z-index: 0"></div>
+<div class="pk2-glow" style="position: absolute; left: -40px; top: -40px; width: 400px; height: 300px; background: radial-gradient(closest-side, rgba(167,139,250,.35), rgba(167,139,250,0)); z-index: 0"></div>
+<div class="pk3-glow" style="position: absolute; left: 160px; top: -50px; width: 380px; height: 300px; background: radial-gradient(closest-side, rgba(251,113,133,.35), rgba(251,113,133,0)); z-index: 0"></div>
+
+<div class="pk2-rise" style="position: absolute; left: 80px; top: 55px; width: 160px; height: 171px; z-index: 1">
+<svg width="160" height="171" viewBox="0 0 300 320" role="img" aria-label="Robô pixel violeta saindo de trás da tela" shape-rendering="crispEdges">
+<defs><linearGradient id="pkgB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C4B5FD"></stop><stop offset="1" stop-color="#7C3AED"></stop></linearGradient></defs>
+<rect x="130" y="180" width="40" height="10" fill="#6D28D9"></rect>
+<rect x="100" y="190" width="100" height="70" fill="url(#pkgB)"></rect>
+<rect x="120" y="210" width="60" height="20" fill="#1e1340"></rect>
+<g class="pk2-look">
+<rect x="70" y="40" width="160" height="10" fill="#5b21b6"></rect>
+<rect x="60" y="50" width="10" height="40" fill="#5b21b6"></rect>
+<rect x="230" y="50" width="10" height="40" fill="#5b21b6"></rect>
+<rect x="80" y="60" width="140" height="120" fill="url(#pkgB)"></rect>
+<rect x="70" y="70" width="160" height="100" fill="url(#pkgB)"></rect>
+<rect x="50" y="90" width="20" height="50" fill="#6D28D9"></rect>
+<rect x="230" y="90" width="20" height="50" fill="#6D28D9"></rect>
+<g class="pk2-eyes"><g class="pk2-blink"><rect x="110" y="100" width="20" height="30" fill="#ffffff"></rect><rect x="170" y="100" width="20" height="30" fill="#ffffff"></rect></g></g>
+<rect x="140" y="150" width="20" height="10" fill="#1e1340"></rect>
+</g>
+</svg>
+</div>
+
+<div class="pk3-rise" style="position: absolute; left: 266px; top: 35px; width: 170px; height: 181px; z-index: 1">
+<div class="pk3-shake" style="width: 170px; height: 181px">
+<svg width="170" height="181" viewBox="0 0 300 320" role="img" aria-label="Robô coral atrapalhado e ansioso saindo de trás da tela">
+<defs><linearGradient id="pkgD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDA4AF"></stop><stop offset="1" stop-color="#E11D48"></stop></linearGradient></defs>
+<path d="M72 150 V110 Q72 60 150 60 Q228 60 228 110 V150" fill="none" stroke="#9f1239" stroke-width="10" stroke-linecap="round"></path>
+<rect x="70" y="80" width="160" height="160" rx="44" fill="url(#pkgD)"></rect>
+<rect x="54" y="126" width="26" height="52" rx="11" fill="#BE123C"></rect>
+<rect x="220" y="126" width="26" height="52" rx="11" fill="#BE123C"></rect>
+<path d="M108 124 L136 115" stroke="#3f0a18" stroke-width="6" stroke-linecap="round"></path>
+<path d="M164 115 L192 124" stroke="#3f0a18" stroke-width="6" stroke-linecap="round"></path>
+<g class="pk3-eyes"><g class="pk3-blink"><circle cx="124" cy="148" r="14" fill="#ffffff"></circle><circle cx="176" cy="148" r="14" fill="#ffffff"></circle></g></g>
+<path d="M128 202 L136 196 L144 202 L152 196 L160 202 L168 196 L174 201" fill="none" stroke="#3f0a18" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path>
+<g class="pk3-sweat"><path d="M214 92 Q206 104 210 112 Q214 118 220 112 Q224 104 214 92 Z" fill="#93C5FD" stroke="#ffffff" stroke-width="2"></path></g>
+</svg>
+</div>
+</div>
+
+<div class="pk-rise" style="position: absolute; left: 470px; top: 30px; width: 200px; height: 240px; z-index: 1">
+<svg width="200" height="240" viewBox="0 0 400 480" role="img" aria-label="Robô teal saindo de trás da tela e olhando em volta">
+<rect x="184" y="232" width="32" height="40" rx="8" fill="#2A9D8F"></rect>
+<rect x="148" y="262" width="104" height="98" rx="26" fill="#3ECFB0"></rect>
+<rect x="170" y="284" width="60" height="36" rx="9" fill="#0f2a27"></rect>
+<g class="pk-look">
+<path d="M106 150 V112 Q106 56 200 56 Q294 56 294 112 V150" fill="none" stroke="#247A6F" stroke-width="12" stroke-linecap="round"></path>
+<rect x="112" y="82" width="176" height="158" rx="36" fill="#3ECFB0"></rect>
+<rect x="136" y="92" width="44" height="6" rx="3" fill="#ffffff" opacity=".35"></rect>
+<rect x="130" y="108" width="140" height="104" rx="22" fill="#0f2a27"></rect>
+<rect x="90" y="132" width="30" height="58" rx="12" fill="#2A9D8F"></rect>
+<rect x="280" y="132" width="30" height="58" rx="12" fill="#2A9D8F"></rect>
+<g class="pk-eyes"><g class="pk-blink"><circle cx="172" cy="156" r="13" fill="#ffffff"></circle><circle cx="228" cy="156" r="13" fill="#ffffff"></circle></g></g>
+</g>
+</svg>
+</div>
+
+<img src="assets/agent-server-ui.png" alt="Agent Server playground" style="position: absolute; left: 60px; top: 160px; width: 640px; border-radius: 14px; border: 1px solid #333333; box-shadow: 0 24px 70px rgba(0,0,0,.6); display: block; z-index: 2">
+
+<div class="pk2-hands" style="position: absolute; left: 0; top: 0; width: 760px; height: 200px; z-index: 3; pointer-events: none">
+<svg width="760" height="200" viewBox="0 0 760 200" aria-hidden="true" shape-rendering="crispEdges">
+<rect x="100" y="151" width="24" height="16" fill="#8B5CF6" stroke="#6D28D9" stroke-width="3"></rect>
+<rect x="194" y="151" width="24" height="16" fill="#8B5CF6" stroke="#6D28D9" stroke-width="3"></rect>
+</svg>
+</div>
+<div class="pk3-handL" style="position: absolute; left: 288px; top: 150px; width: 28px; height: 20px; z-index: 3; pointer-events: none; transform-origin: 50% 0">
+<svg width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><rect x="1.5" y="1.5" width="25" height="17" rx="8.5" fill="#F43F5E" stroke="#BE123C" stroke-width="3"></rect></svg>
+</div>
+<div class="pk3-handR" style="position: absolute; left: 388px; top: 150px; width: 28px; height: 20px; z-index: 3; pointer-events: none">
+<svg width="28" height="20" viewBox="0 0 28 20" aria-hidden="true"><rect x="1.5" y="1.5" width="25" height="17" rx="8.5" fill="#F43F5E" stroke="#BE123C" stroke-width="3"></rect></svg>
+</div>
+<div class="pk-hands" style="position: absolute; left: 0; top: 0; width: 760px; height: 200px; z-index: 3; pointer-events: none">
+<svg width="760" height="200" viewBox="0 0 760 200" aria-hidden="true">
+<rect x="502" y="150" width="30" height="18" rx="9" fill="#3ECFB0" stroke="#2A9D8F" stroke-width="3"></rect>
+<rect x="608" y="150" width="30" height="18" rx="9" fill="#3ECFB0" stroke="#2A9D8F" stroke-width="3"></rect>
+</svg>
+</div>
+</div>
+</div>
+</div>
+<div style="position: relative; border-top: 1px solid #1f1f1f">
+<div style="max-width: 1200px; margin: 0 auto; padding: 22px 24px; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 40px; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #a3a3a3">
+<span style="align-self: center">Works with</span><span style="display: inline-flex; align-items: center; gap: 10px; color: #e5e5e5; font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff" role="img" aria-hidden="true"><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg>OpenAI</span><span style="display: inline-flex; align-items: center; gap: 10px; color: #e5e5e5; font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff" role="img" aria-hidden="true"><path d="M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z"/></svg>Anthropic</span><span style="display: inline-flex; align-items: center; gap: 10px; color: #e5e5e5; font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="#ffffff" role="img" aria-hidden="true"><path d="M16.778 1.844v1.919q-.569-.026-1.138-.032-.708-.008-1.415.037c-1.93.126-4.023.728-6.149 2.237-2.911 2.066-2.731 1.95-4.14 2.75-.396.223-1.342.574-2.185.798-.841.225-1.753.333-1.751.333v4.229s.768.108 1.61.333c.842.224 1.789.575 2.185.799 1.41.798 1.228.683 4.14 2.75 2.126 1.509 4.22 2.11 6.148 2.236.88.058 1.716.041 2.555.005v1.918l7.222-4.168-7.222-4.17v2.176c-.86.038-1.611.065-2.278.021-1.364-.09-2.417-.357-3.979-1.465-2.244-1.593-2.866-2.027-3.68-2.508.889-.518 1.449-.906 3.822-2.59 1.56-1.109 2.614-1.377 3.978-1.466.667-.044 1.418-.017 2.278.02v2.176L24 6.014Z"/></svg>OpenRouter</span>
+</div>
+</div>
+</section>
+
+<section id="architecture" style="background: #050505; color: #ffffff">
+<div style="max-width: 1240px; margin: 0 auto; padding: 104px 24px 112px; display: flex; flex-direction: column; gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 14px; max-width: 760px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #a3a3a3">ARCHITECTURE</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 46px; line-height: 1.08; font-weight: 600; letter-spacing: -0.03em">One server between your flows and every model.</h2>
+<p style="margin: 0; font-size: 18px; line-height: 1.6; color: #a3a3a3">Follow one real request below: a Node-RED flow asks about an order, the model calls a client tool and a system tool, and the answer comes back. Clients call two APIs. The control plane authenticates, queues runs and picks the model. The runtime runs the agent loop and its tools, and writes everything to your store.</p>
+</div>
+
+<div style="overflow-x: auto; padding: 8px 0 8px">
+<div style="position: relative; width: 1180px; margin: 0 auto; display: flex; gap: 24px; align-items: stretch">
+
+<div style="width: 170px; display: flex; flex-direction: column">
+<div style="height: 52px"></div>
+<div class="as-panel" style="flex: 1; padding: 16px 14px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #e5e5e5; text-align: center; padding-bottom: 4px">Clients</span>
+<div class="as-chip an-cli" style="height: 64px; justify-content: flex-start; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="9" width="7" height="6" rx="1.5"></rect><rect x="15" y="4" width="7" height="6" rx="1.5"></rect><rect x="15" y="14" width="7" height="6" rx="1.5"></rect><path d="M9 12h3M12 7v10M12 7h3M12 17h3"></path></svg><span style="text-align: left">Node-RED<br>n8n flows</span></div>
+<div class="as-chip" style="height: 64px; justify-content: flex-start; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"></path></svg><span style="text-align: left">OpenAI SDKs<br>Java · Python</span></div>
+<div class="as-chip" style="height: 64px; justify-content: flex-start; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 18v3"></path></svg><span style="text-align: left">Playground<br>React</span></div>
+<div class="as-chip" style="height: 64px; justify-content: flex-start; padding: 0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><span style="text-align: left">Bots<br>Telegram · WA</span></div>
+<span style="text-align: center; color: #737373; font-family: 'JetBrains Mono', monospace; font-size: 12px">any HTTP client</span>
+</div>
+</div>
+
+<div style="width: 470px; display: flex; flex-direction: column">
+<div style="height: 52px; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 600">Control</div>
+<div class="as-panel" style="flex: 1; padding: 16px; display: flex; gap: 0">
+<div style="width: 290px; display: flex; flex-direction: column; gap: 14px">
+<div class="as-hl an-v1" style="position: relative; height: 98px; display: flex; align-items: center; justify-content: center; gap: 12px">
+<span class="as-flare" style="left: -4px"></span><span class="as-flare" style="right: -4px; animation-delay: -1.6s"></span>
+<svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="10" fill="#ffffff"></rect><path d="M13 30 V10" fill="none" stroke="#000000" stroke-width="3" stroke-linecap="round"></path><circle cx="19.5" cy="9.5" r="1.5" fill="#000000"></circle><circle cx="24.1" cy="11.4" r="1.9" fill="#000000"></circle><circle cx="26" cy="16" r="2.4" fill="#000000"></circle><circle cx="24.1" cy="20.6" r="1.9" fill="#000000"></circle><circle cx="19.5" cy="22.5" r="1.5" fill="#000000"></circle></svg>
+<span style="display: flex; flex-direction: column; text-align: left; line-height: 1.25"><span style="font-size: 12px; color: #d4d4d4">OpenAI-compatible</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600">/v1 Assistants API</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #a3a3a3">assistants · threads · runs · polling</span></span>
+</div>
+<div class="as-gb" style="height: 98px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 600">Sync API</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #a3a3a3">/chat · /tools/result · SSE stream</span></div>
+<div class="as-gb an-rw" style="height: 98px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 600">Run worker</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #a3a3a3">virtual threads · one run per thread</span></div>
+<div class="as-gb an-mr" style="height: 98px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 600">Model router</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #a3a3a3">provider:model · aliases · default</span></div>
+</div>
+<svg width="30" height="434" viewBox="0 0 30 434" aria-hidden="true" style="flex: 0 0 auto">
+<path d="M0 49 H30 M0 161 H15 V273 M0 273 H15 M15 217 H30 M0 385 H30" fill="none" stroke="#d4d4d4" stroke-width="1.5"></path>
+<circle cx="30" cy="49" r="3" fill="#ffffff"></circle><circle cx="15" cy="161" r="2.5" fill="#ffffff"></circle><circle cx="15" cy="273" r="2.5" fill="#ffffff"></circle><circle cx="30" cy="217" r="3" fill="#ffffff"></circle><circle cx="30" cy="385" r="3" fill="#ffffff"></circle>
+</svg>
+<div style="width: 118px; border: 1px solid #2563EB; border-radius: 12px; padding: 12px 8px; box-sizing: border-box; display: flex; flex-direction: column; gap: 9px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #e5e5e5; text-align: center; line-height: 1.3">Governance</span>
+<div class="as-chip an-key" style="height: 50px; border-color: #3ECFB0; background: #0f2a27; flex-direction: column; gap: 2px; font-size: 11px">API keys<span style="font-size: 9px; color: #a3a3a3">Bearer</span></div>
+<div class="as-chip an-aud2" style="height: 50px; flex-direction: column; gap: 2px; font-size: 11px">audit trail<span style="font-size: 9px; color: #a3a3a3">no text, no keys</span></div>
+<div class="as-chip an-exp" style="height: 50px; flex-direction: column; gap: 2px; font-size: 11px">run expiry<span style="font-size: 9px; color: #a3a3a3">600 s</span></div>
+<div class="as-chip" style="height: 50px; flex-direction: column; gap: 2px; font-size: 11px">tool rounds<span style="font-size: 9px; color: #a3a3a3">max 10</span></div>
+<div class="as-chip" style="height: 50px; flex-direction: column; gap: 2px; font-size: 11px">recovery<span style="font-size: 9px; color: #a3a3a3">after restart</span></div>
+<div class="as-chip" style="height: 50px; flex-direction: column; gap: 2px; font-size: 11px">retention<span style="font-size: 9px; color: #a3a3a3">90 days</span></div>
+</div>
+</div>
+</div>
+
+<div style="width: 470px; display: flex; flex-direction: column">
+<div style="height: 52px; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 600">Runtime</div>
+<div class="as-panel" style="flex: 1; padding: 16px; display: flex; gap: 16px">
+<div style="position: relative; width: 210px; border: 1px solid #6D28D9; border-radius: 12px; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<span class="as-flare2" style="left: -3px; top: 20%; height: 22%"></span><span class="as-flare2" style="right: -3px; top: 62%; height: 18%; animation-delay: -2s"></span>
+<div class="as-gb an-al" style="height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg><span style="font-family: 'JetBrains Mono', monospace; font-size: 14px">Agent Loop</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #a3a3a3">model ↔ tools</span></div>
+<div class="as-gb an-st" style="height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18M8 2v4M16 2v4"></path></svg><span style="font-family: 'JetBrains Mono', monospace; font-size: 14px">System Tools</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #a3a3a3">run on the server</span></div>
+<div class="as-gb an-ct" style="height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"></path></svg><span style="font-family: 'JetBrains Mono', monospace; font-size: 14px">Client Tools</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #a3a3a3">requires_action</span></div>
+<div class="as-gb2" style="height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px"><span style="display: flex; align-items: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"></rect><path d="M12 3v4M9 12h.01M15 12h.01"></path></svg><span style="color:#d4d4d4">›</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"></rect><path d="M12 3v4M9 12h.01M15 12h.01"></path></svg></span><span style="font-family: 'JetBrains Mono', monospace; font-size: 14px">MCP · A2A</span><span class="as-soon">SOON</span></div>
+</div>
+<div style="width: 212px; display: flex; flex-direction: column; gap: 12px">
+<div class="as-panel an-db" style="border-color: #333333; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #e5e5e5; text-align: center; padding-bottom: 2px">Store</span>
+<div class="as-chip" style="height: 32px; background: #0a0a0a; border-color: #4a4a4a">PostgreSQL · Flyway</div>
+<div class="as-chip" style="height: 32px; background: #0a0a0a; border-color: #4a4a4a">or memory + JSON</div>
+<div class="as-chip an-aud" style="height: 32px; background: #0a0a0a; border-color: #4a4a4a">audit events</div>
+<div class="as-chip" style="height: 32px; background: #0a0a0a; border-color: #4a4a4a; gap: 6px">pgvector <span class="as-soon">RAG SOON</span></div>
+</div>
+<div class="as-panel an-llm" style="border-color: #333333; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #e5e5e5; text-align: center; padding-bottom: 2px">LLM Providers</span>
+<div class="as-chip" style="height: 30px; background: #0a0a0a; border-color: #4a4a4a; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600">OpenAI</div>
+<div class="as-chip" style="height: 30px; background: #0a0a0a; border-color: #4a4a4a; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600; letter-spacing: .08em">ANTHROPIC</div>
+<div class="as-chip" style="height: 30px; background: #0a0a0a; border-color: #4a4a4a; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600">Gemini · xAI</div>
+<div class="as-chip" style="height: 30px; background: #0a0a0a; border-color: #4a4a4a; font-family: Inter, sans-serif; font-size: 13px; font-weight: 600">OpenRouter</div>
+<div class="as-chip" style="height: 30px; background: #0a0a0a; border-color: #4a4a4a; font-family: Inter, sans-serif; font-size: 12px; font-weight: 600">any OpenAI-compatible</div>
+</div>
+</div>
+</div>
+</div>
+
+<svg width="1180" height="530" viewBox="0 0 1180 530" aria-hidden="true" style="position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible">
+<defs><filter id="anBlur" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="6"></feGaussianBlur></filter></defs>
+<path d="M155,132 L155,132 L182,132 L182,60 L590,60 L590,130 L590,130 L516,130 L516,118 L356,118 L356,118 L356,230 L356,230 L676,230 L676,128 L810,128 L810,128 L923,128 L923,395 L1037,395 L1037,395 L923,395 L923,336 L810,336 L810,336 L676,336 L676,514 L182,514 L182,132 L155,132 L155,132 L182,132 L182,118 L356,118 L356,118 L356,230 L356,230 L676,230 L676,128 L810,128 L923,128 L923,395 L1037,395 L1037,395 L923,395 L923,232 L810,232 L810,232 L923,232 L923,395 L1037,395 L1037,395 L923,395 L923,171 L1037,171 L1037,171 L923,171 L923,60 L356,60 L356,118 L356,118 L182,118 L182,132 L155,132 L155,132" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="1.5" stroke-dasharray="4 8" class="an-route"></path>
+<g class="an-packet">
+<circle r="15" fill="#3ECFB0" opacity=".6" filter="url(#anBlur)"><animate attributeName="fill" dur="40.17s" repeatCount="indefinite" calcMode="discrete" values="#3ECFB0;#3ECFB0;#3ECFB0;#3ECFB0;#A78BFA;#A78BFA;#FB7185;#FB7185;#3ECFB0;#3ECFB0;#A78BFA;#A78BFA;#A78BFA;#4ADE80;#4ADE80;#4ADE80" keyTimes="0.00000;0.03983;0.09982;0.15641;0.19413;0.25560;0.32406;0.38007;0.48554;0.53567;0.56592;0.66100;0.72448;0.78796;0.85441;0.92498"></animate><animateMotion dur="40.17s" repeatCount="indefinite" calcMode="linear" keyPoints="0.00000;0.00000;0.00377;0.01383;0.07081;0.08059;0.08059;0.09092;0.09260;0.11494;0.11494;0.13059;0.13059;0.17528;0.18953;0.20824;0.20824;0.22402;0.26131;0.27723;0.27723;0.29316;0.30140;0.31718;0.31718;0.33589;0.36075;0.42975;0.48310;0.48687;0.48687;0.49064;0.49260;0.51690;0.51690;0.53254;0.53254;0.57723;0.59148;0.61020;0.62598;0.66327;0.67919;0.67919;0.69511;0.71788;0.73366;0.73366;0.74944;0.77221;0.78813;0.78813;0.80405;0.83534;0.85126;0.85126;0.86718;0.88268;0.96187;0.96997;0.96997;0.99427;0.99623;1.00000;1.00000" keyTimes="0.00000;0.03983;0.04112;0.04457;0.06410;0.06745;0.09982;0.10336;0.10394;0.11160;0.15641;0.16177;0.19413;0.20945;0.21433;0.22075;0.25560;0.26101;0.27379;0.27925;0.32406;0.32952;0.33234;0.33775;0.38007;0.38649;0.39501;0.41866;0.43695;0.43824;0.48554;0.48683;0.48750;0.49583;0.53567;0.54103;0.56592;0.58124;0.58613;0.59254;0.59795;0.61073;0.61619;0.66100;0.66646;0.67426;0.67967;0.72448;0.72989;0.73770;0.74315;0.78796;0.79342;0.80415;0.80960;0.85441;0.85987;0.86519;0.89233;0.89511;0.92498;0.93331;0.93398;0.93527;1.00000" path="M155,132 L155,132 L182,132 L182,60 L590,60 L590,130 L590,130 L516,130 L516,118 L356,118 L356,118 L356,230 L356,230 L676,230 L676,128 L810,128 L810,128 L923,128 L923,395 L1037,395 L1037,395 L923,395 L923,336 L810,336 L810,336 L676,336 L676,514 L182,514 L182,132 L155,132 L155,132 L182,132 L182,118 L356,118 L356,118 L356,230 L356,230 L676,230 L676,128 L810,128 L923,128 L923,395 L1037,395 L1037,395 L923,395 L923,232 L810,232 L810,232 L923,232 L923,395 L1037,395 L1037,395 L923,395 L923,171 L1037,171 L1037,171 L923,171 L923,60 L356,60 L356,118 L356,118 L182,118 L182,132 L155,132 L155,132"></animateMotion></circle>
+<circle r="5.5" fill="#3ECFB0" stroke="#ffffff" stroke-width="2"><animate attributeName="fill" dur="40.17s" repeatCount="indefinite" calcMode="discrete" values="#3ECFB0;#3ECFB0;#3ECFB0;#3ECFB0;#A78BFA;#A78BFA;#FB7185;#FB7185;#3ECFB0;#3ECFB0;#A78BFA;#A78BFA;#A78BFA;#4ADE80;#4ADE80;#4ADE80" keyTimes="0.00000;0.03983;0.09982;0.15641;0.19413;0.25560;0.32406;0.38007;0.48554;0.53567;0.56592;0.66100;0.72448;0.78796;0.85441;0.92498"></animate><animateMotion dur="40.17s" repeatCount="indefinite" calcMode="linear" keyPoints="0.00000;0.00000;0.00377;0.01383;0.07081;0.08059;0.08059;0.09092;0.09260;0.11494;0.11494;0.13059;0.13059;0.17528;0.18953;0.20824;0.20824;0.22402;0.26131;0.27723;0.27723;0.29316;0.30140;0.31718;0.31718;0.33589;0.36075;0.42975;0.48310;0.48687;0.48687;0.49064;0.49260;0.51690;0.51690;0.53254;0.53254;0.57723;0.59148;0.61020;0.62598;0.66327;0.67919;0.67919;0.69511;0.71788;0.73366;0.73366;0.74944;0.77221;0.78813;0.78813;0.80405;0.83534;0.85126;0.85126;0.86718;0.88268;0.96187;0.96997;0.96997;0.99427;0.99623;1.00000;1.00000" keyTimes="0.00000;0.03983;0.04112;0.04457;0.06410;0.06745;0.09982;0.10336;0.10394;0.11160;0.15641;0.16177;0.19413;0.20945;0.21433;0.22075;0.25560;0.26101;0.27379;0.27925;0.32406;0.32952;0.33234;0.33775;0.38007;0.38649;0.39501;0.41866;0.43695;0.43824;0.48554;0.48683;0.48750;0.49583;0.53567;0.54103;0.56592;0.58124;0.58613;0.59254;0.59795;0.61073;0.61619;0.66100;0.66646;0.67426;0.67967;0.72448;0.72989;0.73770;0.74315;0.78796;0.79342;0.80415;0.80960;0.85441;0.85987;0.86519;0.89233;0.89511;0.92498;0.93331;0.93398;0.93527;1.00000" path="M155,132 L155,132 L182,132 L182,60 L590,60 L590,130 L590,130 L516,130 L516,118 L356,118 L356,118 L356,230 L356,230 L676,230 L676,128 L810,128 L810,128 L923,128 L923,395 L1037,395 L1037,395 L923,395 L923,336 L810,336 L810,336 L676,336 L676,514 L182,514 L182,132 L155,132 L155,132 L182,132 L182,118 L356,118 L356,118 L356,230 L356,230 L676,230 L676,128 L810,128 L923,128 L923,395 L1037,395 L1037,395 L923,395 L923,232 L810,232 L810,232 L923,232 L923,395 L1037,395 L1037,395 L923,395 L923,171 L1037,171 L1037,171 L923,171 L923,60 L356,60 L356,118 L356,118 L182,118 L182,132 L155,132 L155,132"></animateMotion></circle>
+</g>
+</svg>
+</div>
+</div>
+<div style="width: 1180px; margin: 22px auto 0; display: grid; grid-template-columns: 400px 1fr; gap: 16px">
+<div class="as-panel" style="padding: 16px 6px 16px 8px; display: flex; flex-direction: column; gap: 3px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #a3a3a3; padding: 0 12px 8px">SIMULATION · order status via Node-RED</span>
+<div class="an-ti an-t0"><span style="color:#737373">01</span><span>Node-RED receives a customer message</span></div>
+<div class="an-ti an-t1"><span style="color:#737373">02</span><span>ApiKeyAuthFilter checks the Bearer key</span></div>
+<div class="an-ti an-t2"><span style="color:#737373">03</span><span>RunService resolves the model, saves the run</span></div>
+<div class="an-ti an-t3"><span style="color:#737373">04</span><span>RunWorker takes it on a virtual thread</span></div>
+<div class="an-ti an-t4"><span style="color:#737373">05</span><span>AgentRunner loads history and tools</span></div>
+<div class="an-ti an-t5"><span style="color:#737373">06</span><span>Model asks for get_order_status</span></div>
+<div class="an-ti an-t6"><span style="color:#737373">07</span><span>Client tool → run requires_action</span></div>
+<div class="an-ti an-t7"><span style="color:#737373">08</span><span>Node-RED polls and runs the tool</span></div>
+<div class="an-ti an-t8"><span style="color:#737373">09</span><span>submit_tool_outputs → queued again</span></div>
+<div class="an-ti an-t9"><span style="color:#737373">10</span><span>Worker resumes the run</span></div>
+<div class="an-ti an-t10"><span style="color:#737373">11</span><span>Model asks for date_calc</span></div>
+<div class="an-ti an-t11"><span style="color:#737373">12</span><span>date_calc runs on the server</span></div>
+<div class="an-ti an-t12"><span style="color:#737373">13</span><span>Model answers in text</span></div>
+<div class="an-ti an-t13"><span style="color:#737373">14</span><span>Answer saved · run completed</span></div>
+<div class="an-ti an-t14"><span style="color:#737373">15</span><span>Node-RED polls: completed</span></div>
+<div class="an-ti an-t15"><span style="color:#737373">16</span><span>Flow reads the answer and replies</span></div>
+</div>
+<div class="as-gb" style="border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #262626"><span style="width: 10px; height: 10px; border-radius: 50%; background: #FB7185"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #FBBF24"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #3ECFB0"></span><span style="margin-left: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #737373">run_1 · thr_8f2 · asst_orders</span>
+<span style="margin-left: auto; display: flex; gap: 6px"><span class="an-pill an-s-queued">queued</span><span class="an-pill an-s-in_progress">in_progress</span><span class="an-pill an-s-requires_action">requires_action</span><span class="an-pill an-s-completed">completed</span></span></div>
+<div style="position: relative; flex: 1; min-height: 250px">
+<pre class="an-pay an-p0"><span style="color:#737373"># Telegram → Node-RED flow</span>
+<span style="color:#93C5FD">POST</span> /v1/threads/thr_8f2/messages
+{ "role": "user",
+  "content": <span style="color:#FCD34D">"Where is order A-1001? When will it arrive?"</span> }</pre>
+<pre class="an-pay an-p1"><span style="color:#93C5FD">POST</span> /v1/threads/thr_8f2/runs
+Authorization: Bearer sk-lo***xyz
+{ "assistant_id": <span style="color:#FCD34D">"asst_orders"</span> }
+
+<span style="color:#737373"># key found in AGENT_API_KEYS → allowed</span></pre>
+<pre class="an-pay an-p2"><span style="color:#737373"># ModelRouter: assistant model → openai:gpt-5.4-mini</span>
+<span style="color:#3ECFB0">200 OK</span>  <span style="color:#737373">— answers at once</span>
+{ "id": "run_1", "object": "thread.run",
+  "status": <span style="color:#FCD34D">"queued"</span>,
+  "model": "openai:gpt-5.4-mini" }</pre>
+<pre class="an-pay an-p3"><span style="color:#737373"># RunWorker.execute(run_1)</span>
+locks.withLock(thr_8f2)
+run_1: queued → <span style="color:#FCD34D">in_progress</span>
+<span style="color:#737373"># lock released while the model is called</span></pre>
+<pre class="an-pay an-p4"><span style="color:#737373"># AgentRunner.run(thr_8f2)</span>
+history : 2 messages + instructions
+tools   : get_order_status <span style="color:#737373">(client)</span>
+          calculate, date_calc,
+          convert_timezone… <span style="color:#737373">(system)</span></pre>
+<pre class="an-pay an-p5">→ gateway.chat(<span style="color:#FCD34D">"openai:gpt-5.4-mini"</span>)
+← <span style="color:#A78BFA">tool_call</span> get_order_status
+   { "order_id": "A-1001" }
+
+<span style="color:#737373">audit  llm_call · 912 ms · 640 tokens · tool_call</span></pre>
+<pre class="an-pay an-p6"><span style="color:#737373"># pending client tool, nothing runs here</span>
+run_1 → <span style="color:#FB7185">requires_action</span>
+required_action.submit_tool_outputs
+  .tool_calls[0] = get_order_status
+expires_at = now + 600 s</pre>
+<pre class="an-pay an-p7"><span style="color:#93C5FD">GET</span> /v1/threads/thr_8f2/runs/run_1
+← { "status": <span style="color:#FB7185">"requires_action"</span> … }
+
+<span style="color:#737373"># the flow runs it against its own database</span>
+SELECT status FROM orders WHERE id = 'A-1001'
+→ shipped on 2026-11-25</pre>
+<pre class="an-pay an-p8"><span style="color:#93C5FD">POST</span> …/runs/run_1/submit_tool_outputs
+{ "tool_outputs": [{
+    "tool_call_id": "call_7Qx",
+    "output": <span style="color:#FCD34D">"shipped on 2026-11-25"</span> }] }
+← { "status": <span style="color:#FCD34D">"queued"</span> }</pre>
+<pre class="an-pay an-p9">run_1: queued → <span style="color:#FCD34D">in_progress</span>
+<span style="color:#737373"># tool rounds continue from the last user message</span></pre>
+<pre class="an-pay an-p10">→ model, now with the tool result
+← <span style="color:#A78BFA">tool_call</span> date_calc
+   { "operation": "add", "date": "2026-11-25",
+     "amount": 3, "unit": "business_days" }</pre>
+<pre class="an-pay an-p11"><span style="color:#737373"># system tool: no round trip to the client</span>
+SystemToolExecutor.execute(date_calc) · 1 ms
+→ { "result": "2026-11-30", "weekday": "monday" }
+
+<span style="color:#737373">audit  tool_call · date_calc · system</span></pre>
+<pre class="an-pay an-p12">→ model with the date_calc result
+← <span style="color:#3ECFB0">message</span>
+  <span style="color:#FCD34D">"Order A-1001 shipped on Nov 25 and should arrive by Monday, Nov 30."</span>
+
+<span style="color:#737373">audit  llm_call · 1.1 s · 1,102 tokens · message</span></pre>
+<pre class="an-pay an-p13"><span style="color:#737373"># PostgreSQL</span>
+INSERT message (assistant, run_1, asst_orders)
+usage   : 1,742 tokens · 2 model calls
+run_1 → <span style="color:#3ECFB0">completed</span></pre>
+<pre class="an-pay an-p14"><span style="color:#93C5FD">GET</span> /v1/threads/thr_8f2/runs/run_1
+← { "status": <span style="color:#3ECFB0">"completed"</span>,
+    "usage": { "total_tokens": 1742 } }</pre>
+<pre class="an-pay an-p15"><span style="color:#93C5FD">GET</span> /v1/threads/thr_8f2/messages?limit=1
+← <span style="color:#FCD34D">"Order A-1001 shipped on Nov 25 and should arrive by Monday, Nov 30."</span>
+
+<span style="color:#737373"># Node-RED → Telegram: message sent</span></pre>
+</div>
+<div style="height: 3px; background: #1a1a1a"><div class="an-prog" style="width: 100%; height: 100%; background: linear-gradient(90deg,#3ECFB0,#A78BFA,#FB7185,#4ADE80)"></div></div>
+</div>
+</div>
+<div style="width: 1180px; margin: 14px auto 0; display: flex; justify-content: center; gap: 20px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #a3a3a3">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #3ECFB0"></span>request</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #A78BFA"></span>model + system tools</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #FB7185"></span>handed to the client</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4ADE80"></span>answer</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<a href="architecture.html" style="color: #ffffff; text-decoration: none; font-weight: 600; font-size: 15px; padding: 12px 20px; border: 1px solid #3a3a3a; border-radius: 8px">Detailed architecture →</a>
+<a href="run-lifecycle.html" style="color: #ffffff; text-decoration: none; font-weight: 600; font-size: 15px; padding: 12px 20px; border: 1px solid #3a3a3a; border-radius: 8px">Lifecycle of a run →</a>
+</div>
+</div>
+</section>
+
+<section id="model" style="background: #ffffff; border-bottom: 1px solid #e5e5e5">
+<div style="max-width: 1200px; margin: 0 auto; padding: 104px 24px; display: flex; flex-direction: column; gap: 36px">
+<div style="display: flex; flex-direction: column; gap: 14px; max-width: 720px">
+<span class="as-tag">THE MODEL</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em">Threads, runs and tools — on one napkin.</h2>
+<p style="margin: 0; font-size: 18px; line-height: 1.6; color: #525252">The same mental model as the OpenAI Assistants API. A thread keeps the messages, a run executes it, and when the model needs a tool the run pauses until the output comes back.</p>
+</div>
+<div style="border: 1px solid #e5e5e5; border-radius: 18px; background: #ffffff; background-image: radial-gradient(#e9ecef 1px, transparent 1px); background-size: 22px 22px; padding: 28px 20px 20px; display: flex; flex-direction: column; align-items: center; gap: 18px; overflow-x: auto">
+<svg viewBox="0 0 1100 460" width="1100" style="display: block; max-width: 100%; height: auto" role="img" aria-label="Animated diagram: a thread holds user and assistant messages; a run executes it; when the run requires action, a tool call is made, the client runs the function and sends the tool output back to the run, which completes and adds the assistant message to the thread.">
+<rect class="sk-hl-thread" x="40" y="128" width="200" height="320" rx="6" fill="#d3f9d8" opacity="0"></rect>
+<rect class="sk-hl-run" x="352" y="198" width="172" height="96" rx="6" fill="#ffe3e3" opacity="0"></rect>
+<rect class="sk-hl-run2" x="352" y="198" width="172" height="96" rx="6" fill="#d3f9d8" opacity="0"></rect>
+<rect class="sk-hl-call" x="602" y="40" width="176" height="90" rx="6" fill="#ffd8a8" opacity="0"></rect>
+<rect class="sk-hl-exec" x="742" y="196" width="180" height="88" rx="6" fill="#ffd8a8" opacity="0"></rect>
+<g class=""><path d="M41.5,132.5 Q140.7,131.0 236.7,132.1 Q235.2,286.5 236.2,441.4 Q141.1,440.6 44.1,442.0 Q43.8,287.6 45.2,132.5" fill="none" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" opacity="1"></path><path d="M44.9,134.3 Q141.2,136.2 235.5,136.1 Q233.8,290.1 234.0,443.6 Q140.0,441.6 45.1,440.4 Q46.7,286.1 48.0,134.3" fill="none" stroke="#1e1e1e" stroke-width="1.2" stroke-linecap="round" opacity="0.7"></path></g>
+<text x="141" y="180" font-family="Kalam, cursive" font-size="30" font-weight="400" fill="#1e1e1e" text-anchor="middle" class="">Thread</text>
+<g class="sk-user"><g class=""><rect x="66" y="204" width="158" height="48" fill="#ffffff"></rect><path d="M66.4,202.7 Q145.0,202.4 224.8,203.7 Q224.2,228.1 223.2,252.4 Q145.6,252.4 65.8,251.1 Q64.3,228.4 64.1,202.7" fill="none" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" opacity="1"></path><path d="M64.9,203.6 Q145.9,202.5 225.1,202.5 Q225.1,226.5 224.0,250.0 Q145.6,251.4 66.7,253.2 Q66.5,229.7 64.3,203.6" fill="none" stroke="#1e1e1e" stroke-width="1.2" stroke-linecap="round" opacity="0.7"></path></g><text x="145" y="237" font-family="Kalam, cursive" font-size="27" font-weight="400" fill="#1e1e1e" text-anchor="middle" class="">User</text></g>
+<g class="sk-asst"><g class=""><rect x="76" y="268" width="158" height="48" fill="#ebfbee"></rect><path d="M75.0,268.7 Q154.5,267.4 232.1,268.9 Q233.2,292.5 234.6,318.2 Q154.9,315.3 77.4,315.1 Q77.5,290.8 75.9,268.7" fill="none" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" opacity="1"></path><path d="M77.8,267.5 Q154.6,266.6 235.6,266.2 Q234.3,292.3 233.8,316.2 Q157.1,315.8 77.7,317.4 Q75.3,291.7 74.9,267.5" fill="none" stroke="#1e1e1e" stroke-width="1.2" stroke-linecap="round" opacity="0.7"></path></g><text x="155" y="301" font-family="Kalam, cursive" font-size="27" font-weight="400" fill="#1e1e1e" text-anchor="middle" class="">Assistant</text></g>
+<text x="141" y="350" font-family="Kalam, cursive" font-size="16" font-weight="400" fill="#868e96" text-anchor="middle" class="">messages in order,</text>
+<text x="141" y="372" font-family="Kalam, cursive" font-size="16" font-weight="400" fill="#868e96" text-anchor="middle" class="">kept in your Postgres</text>
+<g class=""><path d="M358.5,201.9 Q438.2,201.5 520.4,201.0 Q519.5,245.8 517.8,289.6 Q435.3,291.2 355.4,290.3 Q356.0,247.2 354.8,201.9" fill="none" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" opacity="1"></path><path d="M354.6,201.5 Q438.0,199.5 519.6,200.3 Q518.6,243.1 520.6,288.1 Q436.1,288.0 354.1,288.7 Q354.3,246.2 357.3,201.5" fill="none" stroke="#1e1e1e" stroke-width="1.2" stroke-linecap="round" opacity="0.7"></path></g>
+<text x="438" y="256" font-family="Kalam, cursive" font-size="30" font-weight="400" fill="#1e1e1e" text-anchor="middle" class="">Run</text>
+<circle class="sk-d-queued" cx="352" cy="25" r="4" fill="#e11d48" opacity="0"></circle>
+<text x="362" y="30" font-family="Kalam, cursive" font-size="16" font-weight="400" fill="#868e96" text-anchor="start" class="sk-s-queued">- queued</text>
+<circle class="sk-d-ra" cx="352" cy="43" r="4" fill="#e11d48" opacity="0"></circle>
+<text x="362" y="48" font-family="Kalam, cursive" font-size="16" font-weight="400" fill="#868e96" text-anchor="start" class="sk-s-ra">- requires_action</text>
+<circle class="sk-d-inprog" cx="352" cy="61" r="4" fill="#e11d48" opacity="0"></circle>
+<text x="362" y="66" font-family="Kalam, cursive" font-size="16" font-weight="400" fill="#868e96" text-anchor="start" class="sk-s-inprog">- in_progress</text>
+<circle class="sk-d-done" cx="352" cy="79" r="4" fill="#e11d48" opacity="0"></circle>
+<text x="362" y="84" font-family="Kalam, cursive" font-size="16" font-weight="400" fill="#868e96" text-anchor="start" class="sk-s-done">- completed</text>
+<text x="362" y="102" font-family="Kalam, cursive" font-size="16" font-weight="400" fill="#adb5bd" text-anchor="start" class="">- expired</text>
+<text x="362" y="120" font-family="Kalam, cursive" font-size="16" font-weight="400" fill="#adb5bd" text-anchor="start" class="">- cancelling</text>
+<text x="362" y="138" font-family="Kalam, cursive" font-size="16" font-weight="400" fill="#adb5bd" text-anchor="start" class="">- cancelled</text>
+<text x="362" y="156" font-family="Kalam, cursive" font-size="16" font-weight="400" fill="#adb5bd" text-anchor="start" class="">- failed</text>
+<text x="362" y="174" font-family="Kalam, cursive" font-size="16" font-weight="400" fill="#adb5bd" text-anchor="start" class="">- incomplete</text>
+<path d="M246.2,257.3 L347.5,257.7" fill="none" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class=""></path><path d="M348.0,258.0 L334.3,266.2" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" class=""></path><path d="M348.0,258.0 L334.3,249.8" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" class=""></path>
+<path d="M523.7,213.2 L600.7,121.0" fill="none" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class=""></path><path d="M527.9,216.0 L603.2,121.2" fill="none" stroke="#1e1e1e" stroke-width="1.6" stroke-linecap="round" class=""></path><path d="M600.0,120.0 L597.8,135.8" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" class=""></path><path d="M600.0,120.0 L585.0,125.5" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" class=""></path>
+<text x="520" y="182" font-family="Kalam, cursive" font-size="17" font-weight="400" fill="#1e1e1e" text-anchor="start" class="sk-a-ra">requires_action?</text>
+<g><g class=""><rect x="606" y="44" width="168" height="82" fill="#ffec99"></rect><path d="M605.7,43.0 Q689.0,42.8 775.4,42.5 Q775.1,86.3 771.9,128.0 Q689.6,125.5 606.1,124.4 Q605.3,82.7 605.3,43.0" fill="none" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" opacity="1"></path><path d="M609.6,44.1 Q692.2,44.4 775.2,43.3 Q773.2,85.4 772.8,127.4 Q690.0,126.0 608.1,127.6 Q606.2,85.2 607.2,44.1" fill="none" stroke="#1e1e1e" stroke-width="1.2" stroke-linecap="round" opacity="0.7"></path></g></g>
+<text x="690" y="94" font-family="Kalam, cursive" font-size="28" font-weight="400" fill="#1e1e1e" text-anchor="middle" class="">Tool Call</text>
+<text x="800" y="64" font-family="Kalam, cursive" font-size="17" font-weight="400" fill="#1e1e1e" text-anchor="start" class="">- System tools · inside the server</text>
+<text x="800" y="90" font-family="Kalam, cursive" font-size="17" font-weight="400" fill="#868e96" text-anchor="start" class="">- file_search (RAG) · inside · soon</text>
+<text x="800" y="116" font-family="Kalam, cursive" font-size="17" font-weight="400" fill="#1e1e1e" text-anchor="start" class="sk-n-func">- Functions · outside (your client)</text>
+<path d="M755.5,132.4 L818.9,193.9" fill="none" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class=""></path><path d="M760.9,135.0 L822.9,195.7" fill="none" stroke="#1e1e1e" stroke-width="1.6" stroke-linecap="round" class=""></path><path d="M818.0,194.0 L802.5,190.1" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" class=""></path><path d="M818.0,194.0 L814.1,178.5" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" class=""></path>
+<g class=""><rect x="746" y="200" width="172" height="80" fill="#ffec99"></rect><path d="M746.0,198.8 Q831.6,197.5 916.7,198.7 Q918.1,241.5 918.5,281.8 Q833.9,281.6 747.5,279.9 Q746.1,238.4 744.8,198.8" fill="none" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="9 7" opacity="1"></path><path d="M744.6,199.3 Q832.2,199.6 919.3,202.1 Q919.6,241.7 917.5,279.6 Q831.7,281.3 748.0,281.0 Q749.1,240.6 747.3,199.3" fill="none" stroke="#1e1e1e" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="9 7" opacity="0.7"></path></g>
+<text x="832" y="248" font-family="Kalam, cursive" font-size="26" font-weight="400" fill="#1e1e1e" text-anchor="middle" class="">Run the tool</text>
+<g class="sk-e1"><text x="772" y="318" font-family="Kalam, cursive" font-size="17" font-weight="400" fill="#1e1e1e" text-anchor="start" class="">- function: get_order_status</text></g>
+<g class="sk-e2"><text x="772" y="344" font-family="Kalam, cursive" font-size="17" font-weight="400" fill="#1e1e1e" text-anchor="start" class="">- arguments: { order_id: A-1001 }</text></g>
+<g class="sk-e3"><text x="772" y="370" font-family="Kalam, cursive" font-size="17" font-weight="400" fill="#1e1e1e" text-anchor="start" class="">- give me the answer → "shipped"</text></g>
+<path d="M742,262 L530,262" fill="none" stroke="#1e1e1e" stroke-width="1.8" stroke-dasharray="9 7" class="sk-flow"></path><path d="M530,262 L545,254 M530,262 L545,270" stroke="#1e1e1e" stroke-width="1.8" stroke-linecap="round"></path>
+<rect x="580" y="250" width="116" height="24" fill="#ffffff"></rect>
+<text x="638" y="268" font-family="Kalam, cursive" font-size="19" font-weight="400" fill="#1e1e1e" text-anchor="middle" class="sk-to">Tool Output</text>
+<circle r="7" fill="#3ECFB0" stroke="#1e1e1e" stroke-width="1.5" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.0845;0.0875;0.1625;0.1685;1"></animate><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.0875;0.1625;1" path="M246,258 L348,258"></animateMotion></circle>
+<circle r="7" fill="#FB7185" stroke="#1e1e1e" stroke-width="1.5" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3470;0.3500;0.4125;0.4185;1"></animate><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.3500;0.4125;1" path="M524,214 L600,120"></animateMotion></circle>
+<circle r="7" fill="#FB7185" stroke="#1e1e1e" stroke-width="1.5" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.4970;0.5000;0.5563;0.5623;1"></animate><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.5000;0.5563;1" path="M756,132 L818,194"></animateMotion></circle>
+<circle r="7" fill="#4ADE80" stroke="#1e1e1e" stroke-width="1.5" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6845;0.6875;0.7750;0.7810;1"></animate><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.6875;0.7750;1" path="M742,262 L530,262"></animateMotion></circle>
+<circle r="7" fill="#4ADE80" stroke="#1e1e1e" stroke-width="1.5" opacity="0"><animate attributeName="opacity" dur="16.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.8095;0.8125;0.8500;0.8560;1"></animate><animateMotion dur="16.0s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.8125;0.8500;1" path="M356,246 L246,290"></animateMotion></circle>
+</svg>
+<div style="position: relative; width: 100%; max-width: 900px; height: 30px; font-family: Kalam, cursive; font-size: 20px; color: #1e1e1e">
+<span class="sk-cap sk-c0">1 · The user message is added to the thread</span>
+<span class="sk-cap sk-c1">2 · A run starts: queued → in_progress</span>
+<span class="sk-cap sk-c2">3 · The model needs a tool: requires_action</span>
+<span class="sk-cap sk-c3">4 · Tool call — system tools run inside the server, functions run outside</span>
+<span class="sk-cap sk-c4">5 · Your client runs the function with its arguments</span>
+<span class="sk-cap sk-c5">6 · submit_tool_outputs sends the tool output back to the run</span>
+<span class="sk-cap sk-c6">7 · in_progress → completed: the assistant answer lands in the thread</span>
+</div>
+</div>
+</div>
+</section>
+
+<section id="features">
+<div style="max-width: 1200px; margin: 0 auto; padding: 104px 24px; display: flex; flex-direction: column; gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 14px; max-width: 720px">
+<span class="as-tag">WHAT'S INSIDE</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em">Keep the API you know. Own everything behind it.</h2>
+<p style="margin: 0; font-size: 18px; line-height: 1.6; color: #525252">Java 21, Spring Boot 4 and LangChain4j, checked field by field against OpenAI's object format.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 20px">
+
+<div style="border: 1px solid #e5e5e5; border-radius: 16px; padding: 30px; display: flex; flex-direction: column; gap: 12px">
+<span style="width: 44px; height: 44px; border-radius: 12px; background: #0f2a27; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3ECFB0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"></path></svg></span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 21px; font-weight: 600">OpenAI-compatible /v1</span>
+<span style="font-size: 15px; line-height: 1.6; color: #525252">Assistants, threads, messages and runs with polling and <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">submit_tool_outputs</span>. Import an assistant straight from an OpenAI export.</span>
+</div>
+
+<div style="border: 1px solid #e5e5e5; border-radius: 16px; padding: 30px; display: flex; flex-direction: column; gap: 12px">
+<span style="width: 44px; height: 44px; border-radius: 12px; background: #0a1c3f; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"></path></svg></span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 21px; font-weight: 600">Sync API with streaming</span>
+<span style="font-size: 15px; line-height: 1.6; color: #525252"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">/chat</span> answers in one call, or token by token over SSE with <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">"stream": true</span>. Client tools come back as <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">tool_call</span>.</span>
+</div>
+
+<div style="border: 1px solid #e5e5e5; border-radius: 16px; padding: 30px; display: flex; flex-direction: column; gap: 12px">
+<span style="width: 44px; height: 44px; border-radius: 12px; background: #1e1340; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg></span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 21px; font-weight: 600">Any model, one string</span>
+<span style="font-size: 15px; line-height: 1.6; color: #525252"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">openai:gpt-5.4-mini</span>, <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">anthropic:…</span> or an alias like <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">fast</span>. OpenAI, Anthropic, Gemini, OpenRouter, xAI — any OpenAI-compatible API with config only.</span>
+</div>
+
+<div style="border: 1px solid #e5e5e5; border-radius: 16px; padding: 30px; display: flex; flex-direction: column; gap: 12px">
+<span style="width: 44px; height: 44px; border-radius: 12px; background: #3a2807; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"></path></svg></span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 21px; font-weight: 600">Server and client tools</span>
+<span style="font-size: 15px; line-height: 1.6; color: #525252">Built in: current date, exact calculator, date math with Brazilian business days, time zones. Your tools run in your flow. Describe one and the model drafts its JSON Schema.</span>
+</div>
+
+<div style="border: 1px solid #e5e5e5; border-radius: 16px; padding: 30px; display: flex; flex-direction: column; gap: 12px">
+<span style="width: 44px; height: 44px; border-radius: 12px; background: #3f0a18; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"></ellipse><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg></span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 21px; font-weight: 600">Your data, kept honest</span>
+<span style="font-size: 15px; line-height: 1.6; color: #525252">Everything in PostgreSQL, surviving redeploys. An audit trail of latency, tokens and time to first token — never message text, arguments or keys.</span>
+</div>
+
+<div style="border: 1px solid #e5e5e5; border-radius: 16px; padding: 30px; display: flex; flex-direction: column; gap: 12px">
+<span style="width: 44px; height: 44px; border-radius: 12px; background: #07260f; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 18v3"></path></svg></span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 21px; font-weight: 600">A playground included</span>
+<span style="font-size: 15px; line-height: 1.6; color: #525252">Create and edit assistants, chat with each one, browse every thread — Node-RED ones too — and open debug mode to see each tool call.</span>
+</div>
+
+</div>
+</div>
+</section>
+
+<section style="background: #000000; color: #ffffff">
+<div style="max-width: 1200px; margin: 0 auto; padding: 104px 24px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 56px">
+<div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 18px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #a3a3a3">MIGRATION</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em">Leaving the OpenAI Assistants API? <span class="as-grad">Four changes.</span></h2>
+<div style="display: flex; flex-direction: column; gap: 14px; margin-top: 6px">
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #3ECFB0; color: #3ECFB0; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 13px">1</span><span style="font-size: 16px; line-height: 1.55; color: #d4d4d4"><b style="color:#fff">Register the assistant</b> — send its OpenAI export to <span style="font-family: 'JetBrains Mono', monospace; font-size: 14px">POST /v1/assistants</span>.</span></div>
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #A78BFA; color: #A78BFA; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 13px">2</span><span style="font-size: 16px; line-height: 1.55; color: #d4d4d4"><b style="color:#fff">Change the base URL</b> to your server's <span style="font-family: 'JetBrains Mono', monospace; font-size: 14px">/v1</span>.</span></div>
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #FB7185; color: #FB7185; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 13px">3</span><span style="font-size: 16px; line-height: 1.55; color: #d4d4d4"><b style="color:#fff">Change the key</b> to one of your <span style="font-family: 'JetBrains Mono', monospace; font-size: 14px">AGENT_API_KEYS</span>.</span></div>
+<div style="display: flex; gap: 14px"><span style="flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #60A5FA; color: #60A5FA; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 13px">4</span><span style="font-size: 16px; line-height: 1.55; color: #d4d4d4"><b style="color:#fff">Change the assistant_id</b> to the new <span style="font-family: 'JetBrains Mono', monospace; font-size: 14px">asst_</span> id.</span></div>
+</div>
+<p style="margin: 4px 0 0; font-size: 15px; line-height: 1.6; color: #a3a3a3">Same calls, same polling, same <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">submit_tool_outputs</span>.</p>
+</div>
+<div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div class="as-gb" style="border-radius: 16px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #262626"><span style="width: 10px; height: 10px; border-radius: 50%; background: #FB7185"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #FBBF24"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #3ECFB0"></span><span style="margin-left: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #737373">client.py</span></div>
+<pre style="margin: 0; padding: 22px; font-family: 'JetBrains Mono', monospace; font-size: 14px; line-height: 1.75; color: #e5e5e5; white-space: pre; overflow-x: auto">from openai import OpenAI
+
+client = OpenAI(
+<span style="color:#737373">-   base_url="https://api.openai.com/v1",</span>
+<span style="color:#3ECFB0">+   base_url="https://your-host/v1",</span>
+<span style="color:#737373">-   api_key=OPENAI_API_KEY,</span>
+<span style="color:#3ECFB0">+   api_key=API_KEY,</span>
+)
+
+run = client.beta.threads.runs.create(
+    thread_id=thread.id,
+<span style="color:#3ECFB0">    assistant_id="asst_...",  # the new id</span>
+)</pre>
+</div>
+<div style="border: 1px solid #333333; border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #FBBF24">KNOWN DIFFERENCES</span>
+<span style="font-size: 14px; line-height: 1.6; color: #a3a3a3">No streaming or run steps on /v1 runs (the sync <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">/chat</span> streams). Only <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">function</span> tools — no code_interpreter or file_search yet. Text messages only. One instance.</span>
+</div>
+</div>
+</div>
+</section>
+
+<section id="compare" style="background: #fafafa; border-bottom: 1px solid #e5e5e5">
+<div style="max-width: 1200px; margin: 0 auto; padding: 104px 24px; display: flex; flex-direction: column; gap: 44px">
+<div style="display: flex; flex-direction: column; gap: 14px; max-width: 680px">
+<span class="as-tag">WHY SELF-HOST</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em">Same assistants. Different ground under them.</h2>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px">
+<div style="background: #ffffff; border: 1px solid #e5e5e5; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 18px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; color: #737373">Without Agent Server</span>
+<div style="display: flex; flex-direction: column; gap: 14px; font-size: 15px; line-height: 1.5; color: #525252">
+<span style="display: flex; gap: 12px"><span style="color: #E11D48; font-weight: 700">✕</span>Locked to one vendor's API and its retirement schedule</span>
+<span style="display: flex; gap: 12px"><span style="color: #E11D48; font-weight: 700">✕</span>Conversations stored on someone else's servers</span>
+<span style="display: flex; gap: 12px"><span style="color: #E11D48; font-weight: 700">✕</span>Changing model means changing code</span>
+<span style="display: flex; gap: 12px"><span style="color: #E11D48; font-weight: 700">✕</span>Little visibility into latency and token spend</span>
+<span style="display: flex; gap: 12px"><span style="color: #E11D48; font-weight: 700">✕</span>Tool calls need custom glue in every flow</span>
+<span style="display: flex; gap: 12px"><span style="color: #E11D48; font-weight: 700">✕</span>A rewrite when the API you built on is retired</span>
+</div>
+</div>
+<div style="background: #000000; color: #ffffff; border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 20px 60px rgba(62,207,176,.12)">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">With <span class="as-grad">Agent Server</span></span>
+<div style="display: flex; flex-direction: column; gap: 14px; font-size: 15px; line-height: 1.5; color: #d4d4d4">
+<span style="display: flex; gap: 12px"><span style="color: #3ECFB0; font-weight: 700">✓</span>Any provider behind one <span style="font-family: 'JetBrains Mono', monospace; font-size: 14px">provider:model</span> string</span>
+<span style="display: flex; gap: 12px"><span style="color: #3ECFB0; font-weight: 700">✓</span>Threads, runs and audit in your own PostgreSQL</span>
+<span style="display: flex; gap: 12px"><span style="color: #3ECFB0; font-weight: 700">✓</span>Swap models with config, not code</span>
+<span style="display: flex; gap: 12px"><span style="color: #3ECFB0; font-weight: 700">✓</span>Audit trail: latency, tokens, time to first token</span>
+<span style="display: flex; gap: 12px"><span style="color: #3ECFB0; font-weight: 700">✓</span>Server tools built in; your tools return via requires_action</span>
+<span style="display: flex; gap: 12px"><span style="color: #3ECFB0; font-weight: 700">✓</span>The same /v1 contract, open source under Apache 2.0</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section>
+<div style="max-width: 1200px; margin: 0 auto; padding: 104px 24px; display: flex; flex-direction: column; gap: 44px">
+<div style="display: flex; flex-direction: column; gap: 14px; max-width: 680px">
+<span class="as-tag">BUILT FROM REAL FLOWS</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em">What runs on it.</h2>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px">
+<div style="border: 1px solid #e5e5e5; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 12px; border-top: 4px solid #3ECFB0">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #525252">NODE-RED · TELEGRAM · POSTGRES</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Book Keeper</span>
+<span style="font-size: 15px; line-height: 1.6; color: #525252">A bookstore attendant: the run stops at requires_action, the flow runs get_books against the catalog and submits the output.</span>
+<a href="https://github.com/moises-paschoalick/ai-agent-server/tree/main/examples/node-red" style="margin-top: auto; font-weight: 600; font-size: 14px; text-decoration: none">Node-RED flow →</a>
+</div>
+<div style="border: 1px solid #e5e5e5; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 12px; border-top: 4px solid #A78BFA">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #525252">N8N · WHATSAPP · BASEROW</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Book Keeper on WhatsApp</span>
+<span style="font-size: 15px; line-height: 1.6; color: #525252">The same assistant in n8n: one thread per user, cancel the active run, poll every 4 s, answer back on WhatsApp.</span>
+<a href="https://github.com/moises-paschoalick/ai-agent-server/tree/main/examples/n8n-flows" style="margin-top: auto; font-weight: 600; font-size: 14px; text-decoration: none">n8n flow →</a>
+</div>
+<div style="border: 1px solid #e5e5e5; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 12px; border-top: 4px solid #FB7185">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #525252">JAVA · OFFICIAL OPENAI SDK</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Existing SDK code</span>
+<span style="font-size: 15px; line-height: 1.6; color: #525252">Code written for the Assistants API with <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">openai-java</span> talks to Agent Server by changing only the base URL and the key.</span>
+<a href="https://github.com/moises-paschoalick/ai-agent-server/tree/main/examples/java" style="margin-top: auto; font-weight: 600; font-size: 14px; text-decoration: none">Java example →</a>
+</div>
+</div>
+</div>
+</section>
+
+<section style="background: #fafafa; border-top: 1px solid #e5e5e5; border-bottom: 1px solid #e5e5e5">
+<div style="max-width: 1200px; margin: 0 auto; padding: 104px 24px; display: flex; flex-direction: column; gap: 44px">
+<div style="display: flex; flex-direction: column; gap: 14px; max-width: 680px">
+<span class="as-tag">GET STARTED</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em">Running in minutes, your way.</h2>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px">
+<a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/running.md" style="text-decoration: none; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 16px; padding: 26px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600">Docker Compose</span>
+<span style="font-size: 14px; line-height: 1.6; color: #525252"><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">docker compose up</span> — API on :8947, playground on :3947. Add <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">--profile postgres</span> to keep everything.</span>
+<span style="margin-top: auto; font-weight: 600; font-size: 14px">Quick start →</span>
+</a>
+<a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/deployment.md" style="text-decoration: none; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 16px; padding: 26px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600">Single image</span>
+<span style="font-size: 14px; line-height: 1.6; color: #525252">API and playground behind one nginx on one port. The cheapest way to run it: a small VPS or a home server.</span>
+<span style="margin-top: auto; font-weight: 600; font-size: 14px">Deployment guide →</span>
+</a>
+<a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/deployment.md" style="text-decoration: none; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 16px; padding: 26px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600">Railway</span>
+<span style="font-size: 14px; line-height: 1.6; color: #525252">One service from the repo, plus a PostgreSQL service so conversations survive every redeploy.</span>
+<span style="margin-top: auto; font-weight: 600; font-size: 14px">Deploy on Railway →</span>
+</a>
+<a href="https://github.com/moises-paschoalick/ai-agent-server/tree/main/examples" style="text-decoration: none; background: #ffffff; border: 1px solid #e5e5e5; border-radius: 16px; padding: 26px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600">Examples</span>
+<span style="font-size: 14px; line-height: 1.6; color: #525252">Ready-to-import clients for n8n, Node-RED and Java.</span>
+<span style="margin-top: auto; font-weight: 600; font-size: 14px">Browse →</span>
+</a>
+</div>
+</div>
+</section>
+
+<section style="position: relative; background: #000000; color: #ffffff; overflow: hidden">
+<div class="as-blob as-b2" style="left: 8%; top: 30px; width: 460px; height: 300px; background: #A78BFA; opacity: .22"></div>
+<div class="as-blob as-b1" style="right: 6%; bottom: -40px; width: 460px; height: 300px; background: #3ECFB0; opacity: .2"></div>
+<div style="position: relative; max-width: 1200px; margin: 0 auto; padding: 112px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 22px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #a3a3a3">ROADMAP</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 50px; line-height: 1.06; font-weight: 600; letter-spacing: -0.035em; max-width: 860px">Next: agents that use tools through MCP <span class="as-grad">and work together through A2A.</span></h2>
+<p style="margin: 0; font-size: 18px; line-height: 1.6; color: #a3a3a3; max-width: 680px">Also on the way: streaming and run steps on /v1 runs, file_search with pgvector, OpenTelemetry, a Responses API–compatible endpoint and a database panel in the playground.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px">
+<span class="as-chip" style="padding: 10px 16px; border-color: #3ECFB0">MCP tools</span>
+<span class="as-chip" style="padding: 10px 16px; border-color: #A78BFA">Agent to Agent</span>
+<span class="as-chip" style="padding: 10px 16px; border-color: #FB7185">/v1 streaming</span>
+<span class="as-chip" style="padding: 10px 16px; border-color: #FBBF24">file_search · pgvector</span>
+<span class="as-chip" style="padding: 10px 16px; border-color: #60A5FA">OpenTelemetry</span>
+<span class="as-chip" style="padding: 10px 16px; border-color: #4ADE80">Responses API</span>
+</div>
+<a href="https://github.com/moises-paschoalick/ai-agent-server" style="margin-top: 10px; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 16px; padding: 14px 22px; border-radius: 10px; border: 1px solid #525252">Follow on GitHub</a>
+</div>
+</section>
+
+<section>
+<div style="max-width: 1200px; margin: 0 auto; padding: 88px 24px; display: flex; flex-direction: column; gap: 32px; align-items: center">
+<span class="as-tag">WORKS WITH</span>
+<div style="width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; background: #e5e5e5; border: 1px solid #e5e5e5; border-radius: 16px; overflow: hidden">
+<span style="background: #ffffff; padding: 28px 12px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600; color: #262626">OpenAI</span>
+<span style="background: #ffffff; padding: 28px 12px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600; color: #262626">Anthropic</span>
+<span style="background: #ffffff; padding: 28px 12px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600; color: #262626">Gemini</span>
+<span style="background: #ffffff; padding: 28px 12px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600; color: #262626">OpenRouter</span>
+<span style="background: #ffffff; padding: 28px 12px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600; color: #262626">xAI</span>
+<span style="background: #ffffff; padding: 28px 12px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600; color: #262626">Node-RED</span>
+<span style="background: #ffffff; padding: 28px 12px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600; color: #262626">n8n</span>
+<span style="background: #ffffff; padding: 28px 12px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600; color: #262626">PostgreSQL</span>
+<span style="background: #ffffff; padding: 28px 12px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600; color: #262626">Docker</span>
+<span style="background: #ffffff; padding: 28px 12px; text-align: center; font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 600; color: #262626">Railway</span>
+</div>
+</div>
+</section>
+
+<section id="blog">
+<div style="max-width: 1200px; margin: 0 auto; padding: 104px 24px; display: flex; flex-direction: column; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #525252">BLOG</span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em">Notes from the build.</h2>
+</div>
+<div style="display: flex; flex-direction: column; border-top: 1px solid #e5e5e5">
+<a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/blog/clone-assistants-api-python.md" style="text-decoration: none; color: #0a0a0a; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding: 28px 0; border-bottom: 1px solid #e5e5e5">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Testing an Assistants API clone with Python</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #525252">Dec 2026 · EN / PT</span>
+</a>
+<a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/blog/idioma-do-system-prompt.md" style="text-decoration: none; color: #0a0a0a; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding: 28px 0; border-bottom: 1px solid #e5e5e5">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">System prompt em português ou em inglês? Testamos 6 idiomas</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #525252">Dec 2026 · PT</span>
+</a>
+<a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/blog/qual-modelo-gera-melhores-assistants.md" style="text-decoration: none; color: #0a0a0a; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding: 28px 0; border-bottom: 1px solid #e5e5e5">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Qual modelo escreve os melhores assistants? Comparamos 9</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #525252">Dec 2026 · PT</span>
+</a>
+<a href="https://medium.com/@moisescomp" style="text-decoration: none; color: #0a0a0a; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; padding: 28px 0; border-bottom: 1px solid #e5e5e5">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">Running Node-RED in the cloud with MCP</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #525252">Aug 2025 · Medium</span>
+</a>
+</div>
+</div>
+</section>
+
+<section style="padding: 0 24px 104px">
+<div style="position: relative; overflow: hidden; max-width: 1200px; margin: 0 auto; background: #000000; color: #ffffff; border-radius: 22px; padding: 76px 48px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 22px">
+<div class="as-blob as-b3" style="left: 30%; top: -60px; width: 420px; height: 260px; background: #3ECFB0; opacity: .25"></div>
+<h2 style="position: relative; margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 46px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; max-width: 720px">Host your own assistants today.</h2>
+<p style="position: relative; margin: 0; font-size: 18px; line-height: 1.6; color: #a3a3a3; max-width: 560px">One Docker image, one Postgres, any LLM key. Apache 2.0.</p>
+<div style="position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px">
+<a href="https://github.com/moises-paschoalick/ai-agent-server" style="background: #ffffff; color: #000000; text-decoration: none; font-weight: 600; font-size: 16px; padding: 14px 22px; border-radius: 10px">Deploy on Railway</a>
+<a href="https://github.com/moises-paschoalick/ai-agent-server" style="color: #ffffff; text-decoration: none; font-weight: 600; font-size: 16px; padding: 14px 22px; border-radius: 10px; border: 1px solid #525252">Star on GitHub</a>
+</div>
+</div>
+</section>
+
+<footer style="border-top: 1px solid #e5e5e5">
+<div style="max-width: 1200px; margin: 0 auto; padding: 40px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px">
+<a href="https://moises-paschoalick.github.io/" style="display: flex; align-items: center; gap: 10px; text-decoration: none">
+<svg width="28" height="28" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="10" fill="#000000"></rect><path d="M13 30 V10" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"></path><circle cx="19.5" cy="9.5" r="1.5" fill="#ffffff"></circle><circle cx="24.1" cy="11.4" r="1.9" fill="#ffffff"></circle><circle cx="26" cy="16" r="2.4" fill="#ffffff"></circle><circle cx="24.1" cy="20.6" r="1.9" fill="#ffffff"></circle><circle cx="19.5" cy="22.5" r="1.5" fill="#ffffff"></circle></svg>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 600">paschoalick</span>
+</a>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; font-size: 14px">
+<a href="https://moises-paschoalick.github.io/" style="color: #525252; text-decoration: none">Home</a>
+<a href="docs/" style="color: #525252; text-decoration: none">Docs</a>
+<a href="architecture.html" style="color: #525252; text-decoration: none">Architecture</a>
+<a href="https://github.com/moises-paschoalick/ai-agent-server" style="color: #525252; text-decoration: none">GitHub</a>
+</div>
+<span style="font-size: 13px; color: #525252">© 2026 paschoalick · Apache 2.0</span>
+</div>
+<div style="max-width: 1200px; margin: 0 auto; padding: 0 24px 32px; font-size: 12px; color: #737373">Agent Server is an independent project, not affiliated with or endorsed by OpenAI. OpenAI and Assistants API are trademarks of OpenAI.
+</div>
+</footer>
+
+</div>
+</body>
+</html>

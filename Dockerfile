@@ -14,7 +14,7 @@ RUN ./gradlew --no-daemon bootJar -x test \
     && find build/libs -name '*.jar' ! -name '*-plain.jar' -exec cp {} /workspace/app.jar \;
 
 # --- build: static files of the playground ---------------------------------------------
-FROM node:22-alpine AS frontend
+FROM node:26-alpine AS frontend
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -22,7 +22,7 @@ COPY frontend/ .
 RUN npm run build
 
 # --- runtime: JRE + nginx, non-root -----------------------------------------------------
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN apt-get update \
     && apt-get install -y --no-install-recommends nginx gettext-base curl \
     && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/* \
@@ -39,6 +39,7 @@ USER app
 ENV PORT=8080 \
     BACKEND_PORT=8081 \
     AGENT_DATA_DIR=/data \
+    AGENT_PLAYGROUND_KEY_GENERATE=false \
     JAVA_OPTS="-XX:MaxRAMPercentage=60"
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \

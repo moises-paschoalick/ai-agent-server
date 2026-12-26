@@ -18,7 +18,7 @@ class WebChatGuardTest {
     private final WebChatGuard guard = new WebChatGuard(1);
 
     private static Channel channel(List<String> origins, boolean blockBots) {
-        return new Channel("chn_w", 1, "Web", 0, null, null, "asst_1", null, "r", "f", true, false, MediaSettings.NONE, ChannelType.WEB,
+        return new Channel("chn_w", 1, "Web", 0, null, null, "asst_1", null, "r", "f", true, false, MediaSettings.NONE, true, ChannelType.WEB,
                 new WebSettings(null, List.of(), false, origins, blockBots, null, null, null));
     }
 

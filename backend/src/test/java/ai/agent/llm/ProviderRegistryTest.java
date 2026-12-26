@@ -47,10 +47,10 @@ class ProviderRegistryTest {
     }
 
     @Test
-    void inactiveDefaultProviderFailsStartup() {
-        assertThatThrownBy(() -> registry(properties("off:m", Map.of("off", inactive("fake")), Map.of())))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("'off'");
+    void inactiveDefaultProviderStartsWithoutADefault() {
+        ProviderRegistry registry = registry(properties("off:m", Map.of("off", inactive("fake")), Map.of()));
+        assertThat(registry.hasDefault()).isFalse();
+        assertThatThrownBy(registry::defaultModel).isInstanceOf(ValidationException.class).hasMessageContaining("No LLM provider");
     }
 
     @Test
@@ -87,7 +87,7 @@ class ProviderRegistryTest {
     void globalDiscoveryOffLeavesNoListers() {
         AgentLlmProperties base = properties("main:m", Map.of("main", active("fake")), Map.of());
         AgentLlmProperties off = new AgentLlmProperties(base.defaultModel(), base.temperature(), base.timeout(),
-                base.maxRetries(), base.providers(), base.aliases(),
+                base.maxRetries(), base.maxTokens(), base.providers(), base.aliases(),
                 new AgentLlmProperties.Discovery(false, Duration.ofHours(1), Duration.ofMinutes(1), Duration.ofSeconds(5)));
 
         assertThat(new ProviderRegistry(off, List.of(new LlmTestFixtures.RecordingFactory())).modelListers()).isEmpty();

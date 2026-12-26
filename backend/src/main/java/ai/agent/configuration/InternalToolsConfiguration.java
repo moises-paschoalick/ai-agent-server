@@ -1,5 +1,6 @@
 package ai.agent.configuration;
 
+import ai.agent.llm.keys.LlmSettings;
 import ai.agent.tools.internal.GenerateImageTool;
 import ai.agent.tools.internal.InternalTool;
 import ai.agent.tools.internal.InternalToolExecutor;
@@ -10,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * The internal tools turned on by configuration. A bad configuration stops the startup with a
@@ -22,15 +24,20 @@ public class InternalToolsConfiguration {
     static final String IMAGE_PROVIDER = "openai";
 
     @Bean
-    InternalToolExecutor internalToolExecutor(ImageProperties image, AgentLlmProperties llm) {
+    InternalToolExecutor internalToolExecutor(ImageProperties image, LlmSettings llm) {
         List<InternalTool> tools = new ArrayList<>();
         if (image.enabled()) {
-            tools.add(generateImage(image, llm));
+            tools.add(generateImage(image, llm::current));
         }
         return new InternalToolExecutor(tools);
     }
 
     static GenerateImageTool generateImage(ImageProperties image, AgentLlmProperties llm) {
+        return generateImage(image, () -> llm);
+    }
+
+    /** The key is read at each image: one saved later in the playground is used. */
+    static GenerateImageTool generateImage(ImageProperties image, Supplier<AgentLlmProperties> llm) {
         String value = image.model().strip();
         int colon = value.indexOf(':');
         if (colon <= 0 || colon == value.length() - 1) {
@@ -43,7 +50,7 @@ public class InternalToolsConfiguration {
             throw new IllegalStateException("AGENT_IMAGE_MODEL: only the '" + IMAGE_PROVIDER
                     + "' provider can generate images for now, got '" + providerId + "'");
         }
-        AgentLlmProperties.Provider provider = llm.providers().get(providerId);
+        AgentLlmProperties.Provider provider = llm.get().providers().get(providerId);
         if (provider == null || !provider.active()) {
             throw new IllegalStateException("AGENT_IMAGE_MODEL uses the '" + providerId
                     + "' provider, which has no API key (OPENAI_API_KEY)");
@@ -57,6 +64,9 @@ public class InternalToolsConfiguration {
             throw new IllegalStateException("AGENT_IMAGE_MAX_PER_MESSAGE must be at least 1, got " + image.maxPerMessage());
         }
         return new GenerateImageTool(size, image.maxPerMessage(), image.timeout(),
-                s -> OpenAiImageModels.create(provider.apiKey(), provider.baseUrl(), modelName, s, image.timeout()));
+                s -> {
+                    AgentLlmProperties.Provider now = llm.get().providers().get(providerId);
+                    return OpenAiImageModels.create(now.apiKey(), now.baseUrl(), modelName, s, image.timeout());
+                });
     }
 }

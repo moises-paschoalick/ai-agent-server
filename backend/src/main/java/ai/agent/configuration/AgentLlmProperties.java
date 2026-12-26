@@ -1,5 +1,6 @@
 package ai.agent.configuration;
 
+import ai.agent.llm.RecommendedModels;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.boot.context.properties.bind.Name;
@@ -9,7 +10,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * LLM providers, default model and aliases ({@code agent.llm.*}).
+ * LLM providers, default model and aliases ({@code agent.llm.*}). A {@code default} that is empty or
+ * names no model ({@code openai:}) becomes the recommended model of the first provider with a key ({@link RecommendedModels});
+ * empty when none has one. {@code maxTokens} limits each answer of a conversation; 0 turns the limit off, and
+ * the provider's own ({@link Provider#maxTokens}) is used.
  */
 @ConfigurationProperties(prefix = "agent.llm")
 public record AgentLlmProperties(
@@ -17,14 +21,29 @@ public record AgentLlmProperties(
         @DefaultValue("0.3") Double temperature,
         @DefaultValue("60s") Duration timeout,
         @DefaultValue("2") Integer maxRetries,
+        @DefaultValue("4096") Integer maxTokens,
         Map<String, Provider> providers,
         Map<String, Alias> aliases,
         Discovery discovery) {
 
+    static final int DEFAULT_MAX_TOKENS = 4096;
+
     public AgentLlmProperties {
+        maxTokens = maxTokens == null ? DEFAULT_MAX_TOKENS : maxTokens;
+        if (maxTokens < 0) {
+            throw new IllegalArgumentException("agent.llm.max-tokens (AGENT_LLM_MAX_TOKENS) must be 0 (no limit) or more, got " + maxTokens);
+        }
         providers = providers == null ? Map.of() : Map.copyOf(providers);
         aliases = aliases == null ? Map.of() : Map.copyOf(aliases);
+        if (defaultModel == null || defaultModel.isBlank() || defaultModel.strip().endsWith(":")) {
+            defaultModel = RecommendedModels.defaultModel(providers).orElse("");
+        }
         discovery = discovery == null ? Discovery.DEFAULTS : discovery;
+    }
+
+    /** The same settings with other providers and default model: the keys saved from the playground are added this way. */
+    public AgentLlmProperties with(Map<String, Provider> otherProviders, String otherDefault) {
+        return new AgentLlmProperties(otherDefault, temperature, timeout, maxRetries, maxTokens, otherProviders, aliases, discovery);
     }
 
     /** Whether the model list of this provider is fetched from its API (its own flag, else the global one). */
@@ -50,6 +69,10 @@ public record AgentLlmProperties(
 
         public boolean active() {
             return apiKey != null && !apiKey.isBlank();
+        }
+
+        public Provider withApiKey(String key) {
+            return new Provider(type, key, baseUrl, timeout, maxRetries, maxTokens, models, discover);
         }
     }
 

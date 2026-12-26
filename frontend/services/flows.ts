@@ -1,5 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
-import type { FlowConnection, FlowDraft, FlowGraphEdge, FlowNodeType, FlowStep, FlowTrigger, FlowView } from '../types';
+import type { FlowAuthType, FlowConnection, FlowPgProvider, FlowSslMode, FlowDraft, FlowGraphEdge, FlowNodeType, FlowStep, FlowTrigger, FlowView } from '../types';
 import type { Tone } from './flow';
 
 /** Id of the Tool trigger, as the API names it in the edges. */
@@ -11,7 +11,7 @@ export const NODE_TYPES: { type: FlowNodeType; label: string; hint: string }[] =
   { type: 'postgres', label: 'Postgres', hint: 'Runs a SQL query' },
   { type: 'switch', label: 'Switch', hint: 'Sends msg by rules' },
   { type: 'set', label: 'Set', hint: 'Changes fields of msg' },
-  { type: 'tool-output', label: 'Tool output', hint: 'What the model receives' },
+  { type: 'tool-output', label: 'Tool (output)', hint: 'Ends the flow: what the model receives' },
 ];
 
 export const labelOf = (type: string) => NODE_TYPES.find((t) => t.type === type)?.label ?? type;
@@ -152,6 +152,46 @@ export function citedNode(message: string): string | null {
   return m ? m[1] : null;
 }
 
+// --- Fields of msg ---
+
+/** The fields of msg the engine writes: the arguments and results, the HTTP and Postgres details, and a failure. */
+const MSG_FIELDS = ['payload', 'statusCode', 'headers', 'rowCount', 'truncated', 'error'];
+
+/** The fields msg can have in this flow: the engine's, and the ones a Set node writes. */
+export function msgFieldsOf(nodes: EditorNode[]): string[] {
+  const fields = new Set(MSG_FIELDS);
+  for (const n of nodes) {
+    if (n.type !== 'flow') continue;
+    const { nodeType, config } = n.data as FlowNodeData;
+    if (nodeType !== 'set' || !Array.isArray(config.operations)) continue;
+    for (const o of config.operations) {
+      const m = o?.op === 'set' ? /^\s*msg\.([\w$-]+)/.exec(String(o.path ?? '')) : null;
+      if (m) fields.add(m[1]);
+    }
+  }
+  return [...fields];
+}
+
+/**
+ * The {{msg.field...}} of a config whose field nothing in the flow writes, such as a misspelled {{msg.playload.id}}:
+ * the engine reads them as empty, without an error.
+ */
+export function unknownExpressions(config: unknown, fields: string[]): string[] {
+  const found = new Set<string>();
+  const walk = (value: unknown) => {
+    if (typeof value === 'string') {
+      for (const m of value.matchAll(/\{\{\s*msg\.([\w$-]+).*?\}\}/g)) if (!fields.includes(m[1])) found.add(m[0]);
+    } else if (value && typeof value === 'object') Object.values(value).forEach(walk);
+  };
+  walk(config);
+  return [...found];
+}
+
+/** The value a new SQL parameter comes with: the tool argument of the same name, when there is one. */
+export function parameterValue(name: string, trigger: Pick<FlowTrigger, 'parameters'> | null | undefined): string {
+  return Object.hasOwn(trigger?.parameters?.properties ?? {}, name) ? `{{msg.payload.${name}}}` : '';
+}
+
 // --- Arguments of the tool: list <-> JSON Schema ---
 
 export type ArgType = 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array';
@@ -249,9 +289,32 @@ export function declaredNames(tools: any[] | null | undefined): string[] {
   return (tools ?? []).filter((t) => t?.type === 'function' && t.function?.name).map((t) => t.function.name as string);
 }
 
-/** Flows whose tool the assistant declares: by the published name, or by the trigger of the draft. */
+/** Flows whose tool the assistant declares: by the declared name, the published name, or the trigger of the draft. */
 export function flowsOf(flows: FlowView[], declared: string[]): FlowView[] {
-  return flows.filter((f) => declared.includes(f.tool_name ?? '') || declared.includes(f.trigger.name));
+  return flows.filter((f) => declared.includes(f.declared_name ?? '') || declared.includes(f.tool_name ?? '') || declared.includes(f.trigger.name));
+}
+
+export type FlowToolState = 'published' | 'not published';
+
+/** A function of an assistant that declares a flow: the flow's state, and the flow to open in the editor. */
+export interface FlowToolInfo {
+  state: FlowToolState;
+  flowId: string;
+}
+
+/**
+ * The names a function of an assistant can declare a flow by, with the flow's state; a published flow wins over a
+ * draft with the same name (as on the server). The assistant cannot edit these: the flow decides its tool.
+ */
+export function flowToolStates(flows: FlowView[]): Record<string, FlowToolInfo> {
+  const states: Record<string, FlowToolInfo> = {};
+  for (const f of flows) {
+    const name = f.tool_name ?? f.declared_name ?? f.trigger.name;
+    if (!name) continue;
+    if (f.tool_name) states[name] = { state: 'published', flowId: f.id };
+    else if (!states[name]) states[name] = { state: 'not published', flowId: f.id };
+  }
+  return states;
 }
 
 /** What the Run node shows: the published flows the assistant declares. */
@@ -259,10 +322,13 @@ export function publishedCount(flows: FlowView[], declared: string[]): number {
   return flows.filter((f) => f.status === 'published' && f.tool_name && declared.includes(f.tool_name)).length;
 }
 
-/** The tools of the assistant with the function of the trigger, or null when it is already declared (D12). */
-export function withFunction(tools: any[], trigger: FlowTrigger): any[] | null {
-  if (declaredNames(tools).includes(trigger.name)) return null;
-  return [...tools, { type: 'function', function: { name: trigger.name, description: trigger.description, parameters: trigger.parameters } }];
+/**
+ * The tools of the assistant declaring the flow by name, or null when it is already declared. The server writes the
+ * flow's description and arguments in it: the flow decides its tool.
+ */
+export function withFunction(tools: any[], name: string): any[] | null {
+  if (!name || declaredNames(tools).includes(name)) return null;
+  return [...tools, { type: 'function', function: { name } }];
 }
 
 /** The tools of the assistant without that function. */
@@ -358,13 +424,51 @@ export function debugEntries(steps: FlowStep[], debugIds: Set<string>): DebugEnt
 
 export const EXPORT_FORMAT = 'agent-server.flow';
 
-/** A flow as a file: the draft, and the connections it names (id, name and type; never a secret). */
+/**
+ * A connection in a file: what recreates it, never a secret (password, token or the value of the auth header).
+ * Files exported before have only id, name and type.
+ */
+export interface ExportedConnection {
+  id: string;
+  name: string;
+  type: 'http' | 'postgres';
+  postgres?: { host: string; port: number; database: string; username: string; ssl_mode: FlowSslMode; provider: FlowPgProvider; transaction_pooler: boolean };
+  http?: { base_url: string; auth: { type: FlowAuthType; username: string | null; header_name: string | null }; headers: Record<string, string> };
+}
+
+/** A flow as a file: the draft, and the connections it names. */
 export interface FlowExport {
   format: typeof EXPORT_FORMAT;
   version: 1;
   exported_at: string;
   flow: FlowDraft;
-  connections: { id: string; name: string; type: 'http' | 'postgres' }[];
+  connections: ExportedConnection[];
+}
+
+/** A connection of the file that does not exist here: chosen or created before the import (design D8). */
+export interface MissingConnection {
+  /** The id in the file, which the nodes cite. */
+  ref: string;
+  name: string;
+  type: 'http' | 'postgres';
+  /** What the file says about it; null in a file that names only the id. */
+  exported: ExportedConnection | null;
+  /** Nodes that use it. */
+  nodes: string[];
+}
+
+function exported(c: FlowConnection): ExportedConnection {
+  const out: ExportedConnection = { id: c.id, name: c.name, type: c.type };
+  if (c.type === 'postgres' && c.postgres) {
+    const p = c.postgres;
+    out.postgres = { host: p.host, port: p.port, database: p.database, username: p.username, ssl_mode: p.ssl_mode, provider: p.provider,
+      transaction_pooler: p.transaction_pooler };
+  }
+  if (c.type === 'http' && c.http) {
+    const h = c.http;
+    out.http = { base_url: h.base_url, auth: { type: h.auth.type, username: h.auth.username, header_name: h.auth.header_name }, headers: { ...h.headers } };
+  }
+  return out;
 }
 
 const connectionKind = (type: string) => (type === 'postgres' ? 'postgres' : type === 'http-request' ? 'http' : null);
@@ -376,7 +480,7 @@ export function exportFlow(draft: FlowDraft, connections: FlowConnection[], now 
     version: 1,
     exported_at: now.toISOString(),
     flow: draft,
-    connections: connections.filter((c) => used.has(c.id)).map((c) => ({ id: c.id, name: c.name, type: c.type })),
+    connections: connections.filter((c) => used.has(c.id)).map(exported),
   };
 }
 
@@ -385,10 +489,11 @@ export const exportFileName = (draft: FlowDraft) => `${(draft.trigger.name || 'f
 
 /**
  * The draft in a file: an export of this editor, or the body of POST /flows. The connection of each node becomes the
- * local one with the same name and type (or the same id). `missing` lists the connections that do not exist here: the
- * server refuses a flow that names one, so they must be created before the import.
+ * one `chosen` for its id in the file, or else the local one with the same name and type (or the same id). `missing`
+ * lists the connections that do not exist here: the server refuses a flow that names one, so they are chosen or
+ * created first, and the import is made again with `chosen`.
  */
-export function importFlow(data: unknown, connections: FlowConnection[]): { draft: FlowDraft; missing: string[] } {
+export function importFlow(data: unknown, connections: FlowConnection[], chosen: Record<string, string> = {}): { draft: FlowDraft; missing: MissingConnection[] } {
   if (!data || typeof data !== 'object') throw new Error('The file is not a flow: expected a JSON object.');
   const root = data as any;
   if (root.format !== undefined && root.format !== EXPORT_FORMAT) throw new Error(`Unknown format "${root.format}".`);
@@ -397,17 +502,20 @@ export function importFlow(data: unknown, connections: FlowConnection[]): { draf
     throw new Error('The file is not a flow: trigger.name is missing.');
   }
   if (!Array.isArray(flow.nodes) || !Array.isArray(flow.edges)) throw new Error('The file is not a flow: nodes and edges must be lists.');
-  const named: { id: string; name: string; type: string }[] = Array.isArray(root.connections) ? root.connections : [];
-  const missing: string[] = [];
+  const named: ExportedConnection[] = Array.isArray(root.connections) ? root.connections : [];
+  const missing: MissingConnection[] = [];
   const nodes = flow.nodes.map((n: any) => {
     const kind = connectionKind(n?.type);
     const ref = n?.config?.connection;
     if (!kind || !ref) return n;
-    const exported = named.find((c) => c.id === ref);
-    const local = (exported && connections.find((c) => c.type === kind && c.name.toLowerCase() === exported.name.toLowerCase()))
+    const file = named.find((c) => c.id === ref) ?? null;
+    const local = connections.find((c) => c.type === kind && c.id === chosen[ref])
+      ?? (file && connections.find((c) => c.type === kind && c.name.toLowerCase() === file.name.toLowerCase()))
       ?? connections.find((c) => c.type === kind && c.id === ref);
     if (local) return { ...n, config: { ...n.config, connection: local.id } };
-    missing.push(`${kind === 'http' ? 'HTTP' : 'Postgres'} connection "${exported?.name ?? ref}" (node ${n.id})`);
+    const known = missing.find((m) => m.ref === ref);
+    if (known) known.nodes.push(n.id);
+    else missing.push({ ref, name: file?.name ?? ref, type: kind, exported: file && file.type === kind ? file : null, nodes: [n.id] });
     return n;
   });
   return {

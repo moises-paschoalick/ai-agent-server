@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Without client keys nor AGENT_API_KEY, the generated playground key is the only one accepted. */
+/** Without client keys, the generated playground key is the only one accepted. */
 @SpringBootTest(properties = "agent.api-keys=")
 class PlaygroundKeyOnlyTest {
 
@@ -42,7 +42,7 @@ class PlaygroundKeyOnlyTest {
         String key = Files.readString(KEY_FILE);
 
         mvc.perform(get("/tools").header(HttpHeaders.AUTHORIZATION, "Bearer " + key)).andExpect(status().isOk());
-        mvc.perform(get("/tools").header(HttpHeaders.AUTHORIZATION, "Bearer test-api-key"))
+        mvc.perform(get("/tools").header(HttpHeaders.AUTHORIZATION, "Bearer test-api-key-0123456789abcdef"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("invalid_api_key"));
         mvc.perform(get("/health")).andExpect(status().isOk());

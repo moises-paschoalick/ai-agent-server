@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { ExternalLink, FileText, Image, Mic, RotateCcw, XCircle } from 'lucide-react';
+import { ExternalLink, FileText, Image, Mic, RotateCcw, Square } from 'lucide-react';
 import { ChannelMessage } from '../types';
 import { Step, mediaLabel, stepsOf } from '../services/flow';
 import { mediaSrc } from '../services/mappers';
 import AudioPlayer from './AudioPlayer';
+import RunLog from './RunLog';
 import StatusBadge from './StatusBadge';
 
 interface ChannelMessagesProps {
@@ -12,7 +13,8 @@ interface ChannelMessagesProps {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onLoadMore: () => void;
-  onCancel: (message: ChannelMessage) => void;
+  /** Ends when the server has answered, well or not. */
+  onCancel: (message: ChannelMessage) => Promise<void>;
   onRetry: (message: ChannelMessage) => void;
   onToolOutputs: (message: ChannelMessage, outputs: { tool_call_id: string; output: string }[]) => Promise<void>;
   onOpenThread: (threadId: string) => void;
@@ -68,6 +70,13 @@ const ToolOutputs: React.FC<{ message: ChannelMessage; onSubmit: ChannelMessages
 const ChannelMessages: React.FC<ChannelMessagesProps> = ({
   messages, hasMore, selectedId, onSelect, onLoadMore, onCancel, onRetry, onToolOutputs, onOpenThread,
 }) => {
+  const [stopping, setStopping] = useState<string | null>(null);
+  const stop = async (m: ChannelMessage) => {
+    setStopping(m.id);
+    await onCancel(m);
+    setStopping(null);
+  };
+
   if (messages.length === 0) {
     return <p className="p-6 text-sm text-gray-500">No messages yet. Activate the channel and write to the bot on Telegram.</p>;
   }
@@ -93,6 +102,7 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
             const Icon = m.media ? ICONS[m.media.type] : null;
             const details = errors.length > 0 || !!m.audio?.error || (!!media && !!m.text) || !!m.media?.url;
             const waiting = m.run.status === 'requires_action';
+            const hasLog = !!m.thread_id && !!m.run.id;
             return (
               <React.Fragment key={m.id}>
                 <tr
@@ -100,7 +110,7 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
                   className={`border-t border-[#222] cursor-pointer ${selected ? 'bg-emerald-500/10' : 'hover:bg-[#181818]'}`}
                 >
                   <td className="px-4 py-2 whitespace-nowrap">
-                    <button aria-pressed={selected} title="Show in the flow" className="text-left text-gray-200 focus-visible:outline-2 focus-visible:outline-emerald-500">
+                    <button aria-pressed={selected} title="Show in the flow and open the run log" className="text-left text-gray-200 focus-visible:outline-2 focus-visible:outline-emerald-500">
                       {m.contact.name || m.contact.id}
                       <span className="block text-[11px] text-gray-500">{new Date(m.created_at * 1000).toLocaleString()}</span>
                     </button>
@@ -127,7 +137,11 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
                   ))}
                   <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
                     <div className="flex justify-end gap-1.5">
-                      {m.can_cancel && <button className={action} onClick={() => onCancel(m)}><XCircle className="w-3.5 h-3.5" />Cancel</button>}
+                      {(m.can_cancel || m.run.status === 'cancelling') && (
+                        <button className={`${action} disabled:opacity-60 whitespace-nowrap`} disabled={!m.can_cancel || stopping === m.id} onClick={() => stop(m)}>
+                          <Square className="w-3 h-3 fill-current text-red-400" />{!m.can_cancel || stopping === m.id ? 'Stopping…' : 'Stop'}
+                        </button>
+                      )}
                       {m.can_retry && <button className={action} onClick={() => onRetry(m)}><RotateCcw className="w-3.5 h-3.5" />Retry</button>}
                       {m.thread_id && (
                         <button className={action} onClick={() => onOpenThread(m.thread_id!)} title="Open the conversation in the chat">
@@ -137,7 +151,7 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
                     </div>
                   </td>
                 </tr>
-                {(waiting || (selected && details)) && (
+                {(waiting || (selected && (details || hasLog))) && (
                   <tr className={selected ? 'bg-emerald-500/10' : ''}>
                     <td colSpan={6} className="px-4 pb-3 space-y-2">
                       {selected && m.media?.url && <KeptFile media={m.media} />}
@@ -145,6 +159,7 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
                       {selected && m.audio?.error && <p className="text-xs text-amber-300 break-words">audio: {m.audio.error}</p>}
                       {selected && errors.map((s) => <p key={s} className="text-xs text-red-300 break-words">{s}: {steps[s].error}</p>)}
                       {waiting && <ToolOutputs key={m.run.tool_calls.map((c) => c.id).join()} message={m} onSubmit={onToolOutputs} />}
+                      {selected && hasLog && <RunLog threadId={m.thread_id!} runId={m.run.id!} runStatus={m.run.status} />}
                     </td>
                   </tr>
                 )}

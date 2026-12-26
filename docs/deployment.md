@@ -22,7 +22,7 @@ The `Dockerfile` at the repository root builds the backend and the playground in
 
 ```bash
 docker build -t agent-server .
-docker run -d --name agent-server -p 8080:8080 \
+docker run -d --name agent-server -p 127.0.0.1:3947:8080 \
   -e OPENAI_API_KEY=sk-... \
   -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=$(openssl rand -hex 12) \
   -v agent-server-data:/data \
@@ -30,20 +30,23 @@ docker run -d --name agent-server -p 8080:8080 \
   agent-server
 ```
 
-The playground is at `http://localhost:8080`, and the API is on the same address.
+The playground is at `http://localhost:3947`, and the API is on the same address. Inside the container nginx stays on `8080`; `127.0.0.1:3947` keeps the port on this machine, for a reverse proxy with https (Caddy, nginx, Traefik) in front of it. To publish it directly, use `-p 3947:8080`, with a strong `FRONTEND_PASSWORD`.
 
 ### Routes
 
 | Path | Goes to | Authentication |
 | --- | --- | --- |
-| `/` (pages) | playground | basic auth, when `FRONTEND_USER` and `FRONTEND_PASSWORD` are set |
-| `/api/*` | backend, called by the playground | basic auth; nginx adds the playground's key |
+| `/` (pages) | playground | login page, when `FRONTEND_USER` and `FRONTEND_PASSWORD` are set |
+| `/api/*` | backend, called by the playground | login session; nginx adds the playground's key |
 | `/v1/*` | backend (OpenAI-compatible API) | the client's `Authorization: Bearer <key>` |
 | any request with `Authorization: Bearer ...` (`/chat`, `/tools`, `/audit/events`...) | backend, unchanged | the client's key |
 | `/health` | backend | open |
+| `/version` | backend: version and build time | the client's key |
 | `/healthz` | nginx only | open |
 
 So clients use the same URLs as on a standalone backend: `https://<host>/v1` for an OpenAI SDK, and `https://<host>/chat` for the sync API.
+
+To check which version is deployed, open the playground's menu (version and build time at the bottom) or call `GET /version` with a key. See [Which version is running](guide/running.md#which-version-is-running).
 
 ### Variables
 
@@ -53,9 +56,9 @@ Every backend variable from the [configuration guide](guide/configuration.md#gen
 | --- | --- | --- |
 | `PORT` | `8080` | public port (nginx); platforms such as Railway set it |
 | `BACKEND_PORT` | `8081` | internal port of the backend; change it only if it clashes with `PORT` |
-| `AGENT_API_KEYS` | (empty) | keys for **external clients** (SDK, n8n, Node-RED), comma-separated; any long random text. The playground does not need one |
-| `AGENT_API_KEY` | generated at each start | key the playground's proxy uses; it is added to the accepted keys automatically and never leaves the container |
-| `FRONTEND_USER` / `FRONTEND_PASSWORD` | (empty) | basic auth on the playground. **Set both before exposing the container**: anyone who opens the playground can read, change and delete every assistant |
+| `AGENT_API_KEYS` | (empty) | keys for **external clients** (SDK, n8n, Node-RED), comma-separated; random text of at least 24 characters (`openssl rand -hex 24`). The playground does not need one |
+| playground key | generated in memory at each start | key the playground's proxy uses; it is added to the accepted keys and marked as the playground's (`AGENT_PLAYGROUND_KEY`) automatically, is never written to `/data` and never leaves the container. `AGENT_API_KEY` from older setups is ignored with a warning |
+| `FRONTEND_USER` / `FRONTEND_PASSWORD` | (empty) | login page of the playground. **Set both before exposing the container**: anyone who opens the playground can read, change and delete every assistant |
 | `AGENT_DATA_DIR` | `/data` | where `assistants.json`, `tools.json`, `channels.json` and the generated `secrets.key` are saved. Back up the whole directory: the key goes with the encrypted bot tokens |
 | `AGENT_SECRETS_KEY` | generated in `/data/secrets.key` with the first channel | key of the Telegram bot tokens. Set it (with the content of `secrets.key`) when `/data` does not persist, or to keep it out of the backups |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=60` | JVM options; the rest of the memory is left to nginx and the OS |
@@ -73,6 +76,10 @@ If conversations must survive restarts, use [PostgreSQL](#with-postgresql).
 
 Backup: copy the volume while the container is running, e.g. `docker run --rm -v agent-server-data:/data -v "$PWD":/backup alpine tar czf /backup/agent-server-data.tgz -C /data .`.
 
+### The repository's compose on another machine
+
+The repository's `docker-compose.yml` publishes the playground (`3947`) and the API (`8947`) on `127.0.0.1` only. Opened from another machine, by its IP, it does not answer. To reach it, either put a reverse proxy on the same machine, or set `AGENT_BIND=0.0.0.0` in `.env` after changing `FRONTEND_PASSWORD` (the default `admin` would be open to the whole network).
+
 ---
 
 ## With PostgreSQL
@@ -81,7 +88,7 @@ With `AGENT_STORE=postgres` and `DATABASE_URL`, **everything** goes to PostgreSQ
 
 `DATABASE_URL` takes `postgresql://user:password@host:port/db` or `jdbc:postgresql://...`. Query parameters pass through to the JDBC driver, e.g. `?sslmode=require` for managed databases. The password is never logged.
 
-**Moving from `/data` to PostgreSQL:** on the first start against an empty database, `assistants.json` and `tools.json` from `AGENT_DATA_DIR` are imported with the same ids, so the `assistant_id` in existing clients keeps working. Keep the `/data` volume mounted on that first start. After that, `/data` is no longer used.
+**Moving from `/data` to PostgreSQL:** on the first start against an empty database, `assistants.json`, `tools.json`, the flows, their connections and the provider keys saved in the playground from `AGENT_DATA_DIR` are imported with the same ids, so the `assistant_id` in existing clients keeps working. Keep the `/data` volume mounted on that first start. The secrets and the provider keys come over still encrypted: keep the same secrets key (`secrets.key` in `/data`, or `AGENT_SECRETS_KEY`). After that, `/data` is no longer used.
 
 ### PostgreSQL next to the container
 
@@ -92,7 +99,7 @@ services:
   agent-server:
     image: agent-server        # built with: docker build -t agent-server .
     restart: unless-stopped
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:3947:8080"]   # reverse proxy in front; "3947:8080" publishes it directly
     environment:
       AGENT_STORE: postgres
       DATABASE_URL: postgresql://agent:${POSTGRES_PASSWORD}@postgres:5432/agent
@@ -126,7 +133,7 @@ The database has no published port: only the container on the same network reach
 
 ### Your own PostgreSQL server
 
-Agent Server needs a database of its own. It only uses the `public` schema of that database, so it doesn't touch any other database on the server. As a superuser on your server:
+The simplest is a database of its own: Agent Server then uses its `public` schema and touches no other database on the server. To share one database with other systems, give it a schema instead: see [A shared database](#a-shared-database-one-schema-for-agent-server). As a superuser on your server:
 
 ```sql
 CREATE USER agent WITH PASSWORD '<strong password>';
@@ -146,9 +153,36 @@ Then start the container with:
 - **Permissions:** the owner of the database is enough, since Flyway creates and changes the tables at startup.
 - **Database down:** the server does not start; while running, routes that need it answer 503 and `GET /health` stays up.
 
+### A shared database: one schema for Agent Server
+
+To keep one database, such as the company's, Agent Server gets a schema of its own. It does not create the schema: the DBA does, once, and no superuser or extension is needed afterwards.
+
+```sql
+CREATE ROLE agent_user LOGIN PASSWORD '<strong password>';
+CREATE SCHEMA agent AUTHORIZATION agent_user;
+```
+
+Then point `DATABASE_URL` at the schema with `currentSchema`:
+
+```bash
+-e AGENT_STORE=postgres \
+-e DATABASE_URL='postgresql://agent_user:<password>@db.example.com:5432/company?currentSchema=agent&sslmode=require' \
+-e AGENT_SECRETS_KEY='<32 bytes in base64: openssl rand -base64 32>'
+```
+
+- **Every table goes to `agent`**, the Flyway history included (`agent.flyway_schema_history`). The other schemas are not read nor changed, so the company's tables can have the same names as Agent Server's (`messages`, `tools`, `runs`...).
+- **Without `currentSchema`** the server does not start: Flyway finds the company's tables in `public` and stops with `Found non-empty schema(s) "public" but no schema history table`, before creating anything.
+- **A schema that does not exist** also stops the start, with `permission denied for database`: Flyway tries to create it and the user may not.
+- **`agent_user` needs no rights on `public`** nor on any other schema.
+- **`AGENT_SECRETS_KEY`:** the data is in the database, but the key that encrypts the bot tokens, the flow connection secrets and the provider keys saved in the playground is a file in the container (`secrets.key`). Set it, so a new container still reads them. When the playground runs as another service, it also needs a key of its own in `AGENT_API_KEYS` and `AGENT_PLAYGROUND_KEY` ([Two services](#two-services-the-api-alone-or-with-the-playground)).
+
+Tested with PostgreSQL 16: a company table `public.messages` stayed untouched while the 15 tables of Agent Server were created in `agent`.
+
 ---
 
 ## Railway
+
+The local ports (`3947` and `8947`) do not apply here: Railway sets `PORT`, and the images listen on it.
 
 **Single image:** one service from this repository, root directory `/`. The root [`railway.json`](../railway.json) tells Railway to build the root `Dockerfile` (not to guess the build), to check `/health` and to restart on failure.
 
@@ -160,6 +194,24 @@ Then start the container with:
 
 Keep one replica (see below).
 
+### Two services: the API alone, or with the playground
+
+The backend image (`backend/Dockerfile`, root directory `backend`) accepts only `AGENT_API_KEYS`: `AGENT_PLAYGROUND_KEY_GENERATE` is `false` in it, so it never creates a key that no one asked for.
+
+**API only** (programs, no playground):
+
+- Backend: the provider key, `AGENT_API_KEYS` with one key per program, and the storage (`AGENT_STORE=postgres` and `DATABASE_URL`, or a volume at `/app/data`).
+- No `FRONTEND_USER` or `FRONTEND_PASSWORD`: there is no login page to protect.
+
+**API with the playground in another service** (`frontend/Dockerfile`, root directory `frontend`). Railway mounts a volume in one service only, so the frontend cannot read a key file of the backend: it gets the key by a variable.
+
+1. Create a key only for the playground (`openssl rand -hex 24`). Do not reuse a program's key: the two would mix in the audit trail, and revoking one would cut the other.
+2. Backend: add it to `AGENT_API_KEYS` (`AGENT_API_KEYS=<program key>,<playground key>`) and set `AGENT_PLAYGROUND_KEY=<playground key>`. On the backend this variable only marks which key of the list is the playground's, so its runs show under Channels › **Playground** and **Settings** can show the key; it adds no accepted key.
+3. Frontend: `AGENT_PLAYGROUND_KEY=<playground key>` and `BACKEND_URL` with the backend's private address (`http://<backend service>.railway.internal:8080`).
+4. Both: the same `FRONTEND_USER` and `FRONTEND_PASSWORD`, since the backend checks the login.
+
+**Moving an older deploy:** on the backend, add the old `AGENT_API_KEY` value to `AGENT_API_KEYS`, set it as `AGENT_PLAYGROUND_KEY` and remove `AGENT_API_KEY`; on the frontend, rename `AGENT_API_KEY` to `AGENT_PLAYGROUND_KEY`. Until then the playground gets 401, and both logs warn about the old name. Programs that call the API are not affected.
+
 ### Template (MVP)
 
 A Railway template with two services gives a working install in one click: **Agent Server** (this repository, root `/`) and **Postgres** (Railway's PostgreSQL). Conversations survive redeploys, and the volume keeps the key of the encrypted bot tokens.
@@ -168,7 +220,7 @@ A Railway template with two services gives a working install in one click: **Age
 | --- | --- | --- |
 | `OPENAI_API_KEY` | asked at deploy | or the key of another provider (`OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`...) with `AGENT_LLM_DEFAULT` |
 | `AGENT_LLM_DEFAULT` | `openai:gpt-5.4-mini` | default model, `provider:model` |
-| `FRONTEND_USER` | `admin` | basic auth on the playground |
+| `FRONTEND_USER` | `admin` | user of the playground's login page |
 | `FRONTEND_PASSWORD` | `${{secret(24)}}` | generated; shown in the service's variables |
 | `AGENT_API_KEYS` | `${{secret(48)}}` | key for programs that call the API (SDK, n8n, Node-RED) |
 | `AGENT_STORE` | `postgres` | |
@@ -198,7 +250,7 @@ Give the one instance more CPU and memory:
 
 ### Separating frontend and backend
 
-To put the playground on another host or domain, or to restart the backend without the playground, use the two images of [`docker-compose.yml`](../docker-compose.yml) (`backend/Dockerfile` and `frontend/Dockerfile`). The data is the same, so the switch only needs the same `/data` volume or the same `DATABASE_URL`.
+To put the playground on another host or domain, or to restart the backend without the playground, use the two images of [`docker-compose.yml`](../docker-compose.yml) (`backend/Dockerfile` and `frontend/Dockerfile`). The data is the same, so the switch only needs the same `/data` volume or the same `DATABASE_URL`, plus a key only for the playground in both services ([Two services](#two-services-the-api-alone-or-with-the-playground)).
 
 ### Horizontal: not supported yet
 

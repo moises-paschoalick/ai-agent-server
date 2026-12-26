@@ -41,6 +41,48 @@ public abstract class RunStoreContract {
                 "stub:m", null, List.of(), Map.of(), null, null, null, null, null);
     }
 
+    private static RunStore.OriginQuery query(String origin, String assistantId, boolean none, String caller, String before, int limit) {
+        return new RunStore.OriginQuery(origin, assistantId, none, caller, before, limit);
+    }
+
+    private static List<String> ids(List<Run> runs) {
+        return runs.stream().map(Run::id).toList();
+    }
+
+    @Test
+    void findsTheRunsOfAnOriginNewestFirstByAssistantKeyAndPage() {
+        Map<String, String> playground = Map.of("source", "playground");
+        // Stored before the origin existed: a /chat run (playground by its metadata) and a /v1 one (in no list)
+        store.save(run("run_old", threadA, RunStatus.COMPLETED).withMetadata(playground));
+        store.save(run("run_v1old", threadA, RunStatus.COMPLETED));
+        store.save(run("run_p1", threadA, RunStatus.COMPLETED).withMetadata(playground)
+                .withOrigin(Run.ORIGIN_PLAYGROUND).withEntry(Run.ENTRY_CHAT).withCaller("pppppppppppp"));
+        store.save(run("run_a1", threadB, RunStatus.COMPLETED).withMetadata(playground)
+                .withOrigin(Run.ORIGIN_API).withEntry(Run.ENTRY_CHAT).withCaller("aaaaaaaaaaaa"));
+        store.save(run("run_c1", threadB, RunStatus.COMPLETED).withOrigin(Run.ORIGIN_CHANNEL).withEntry(Run.ENTRY_V1));
+        store.save(run("run_a2", threadA, RunStatus.FAILED).withAssistantId("asst_2")
+                .withOrigin(Run.ORIGIN_API).withEntry(Run.ENTRY_V1).withCaller("bbbbbbbbbbbb"));
+        store.save(run("run_p2", threadA, RunStatus.COMPLETED).withAssistantId(null).withMetadata(playground)
+                .withOrigin(Run.ORIGIN_PLAYGROUND).withEntry(Run.ENTRY_CHAT));
+        store.save(run("run_a1", threadB, RunStatus.COMPLETED).withMetadata(playground)
+                .withOrigin(Run.ORIGIN_API).withEntry(Run.ENTRY_CHAT).withCaller("aaaaaaaaaaaa").withModel("updated"));
+
+        RunStore reopened = reopen();
+        String pg = Run.ORIGIN_PLAYGROUND;
+        String api = Run.ORIGIN_API;
+        assertThat(ids(reopened.byOrigin(query(pg, null, false, null, null, 10)))).containsExactly("run_p2", "run_p1", "run_old");
+        assertThat(ids(reopened.byOrigin(query(api, null, false, null, null, 10)))).containsExactly("run_a2", "run_a1");
+        assertThat(ids(reopened.byOrigin(query(Run.ORIGIN_CHANNEL, null, false, null, null, 10)))).containsExactly("run_c1");
+        assertThat(ids(reopened.byOrigin(query(api, "asst_1", false, null, null, 10)))).containsExactly("run_a1");
+        assertThat(ids(reopened.byOrigin(query(pg, null, true, null, null, 10)))).containsExactly("run_p2");
+        assertThat(ids(reopened.byOrigin(query(api, null, false, "bbbbbbbbbbbb", null, 10)))).containsExactly("run_a2");
+        assertThat(ids(reopened.byOrigin(query(api, null, false, "cccccccccccc", null, 10)))).isEmpty();
+        assertThat(ids(reopened.byOrigin(query(pg, null, false, null, null, 2)))).containsExactly("run_p2", "run_p1");
+        assertThat(ids(reopened.byOrigin(query(pg, null, false, null, "run_p1", 10)))).containsExactly("run_old");
+        assertThat(ids(reopened.byOrigin(query(api, null, false, null, "run_a2", 10)))).containsExactly("run_a1");
+        assertThat(reopened.byOrigin(query(api, null, false, null, null, 10)).get(1).model()).isEqualTo("updated");
+    }
+
     @Test
     void indexesByThreadInCreationOrderAndFindsTheActiveRun() {
         store.save(run("run_1", threadA, RunStatus.COMPLETED));
@@ -67,7 +109,7 @@ public abstract class RunStoreContract {
                         Map.of("type", "object", "properties", Map.of("order_id", Map.of("type", "string"))), true)),
                 Map.of("user", "u-1"), new RunUsage(3, 4, 7), 0.2, 0.9,
                 JsonMapper.builder().build().readTree("{\"type\":\"function\",\"function\":{\"name\":\"get_order_status\"}}"),
-                false);
+                false, Run.ORIGIN_API, Run.ENTRY_V1, "0123456789ab", "msg_1");
         store.save(full);
 
         assertThat(reopen().find("run_full")).contains(full);
@@ -84,11 +126,15 @@ public abstract class RunStoreContract {
     }
 
     @Test
-    void cancelFlagPerRun() {
+    void cancelSignalPerRunUntilItEnds() {
         store.save(run("run_1", threadA, RunStatus.IN_PROGRESS));
-        store.cancelFlag("run_1").set(true);
+        store.cancelSignal("run_1").cancel();
+        store.save(run("run_1", threadA, RunStatus.CANCELLING));
 
-        assertThat(store.cancelFlag("run_1").get()).isTrue();
-        assertThat(store.cancelFlag("run_2").get()).isFalse();
+        assertThat(store.cancelSignal("run_1").isCancelled()).isTrue();
+        assertThat(store.cancelSignal("run_2").isCancelled()).isFalse();
+
+        store.save(run("run_1", threadA, RunStatus.CANCELLED));
+        assertThat(store.cancelSignal("run_1").isCancelled()).isFalse();
     }
 }

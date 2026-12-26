@@ -58,7 +58,7 @@ Hoje quem cadastra um assistant (Node-RED, `curl`, script de setup) não tem com
  clique      ──GET /api/v1/assistants/{id}──►  /v1/assistants/{id}
 ```
 
-O proxy injeta `Authorization: Bearer <AGENT_API_KEY>`. O header `OpenAI-Beta` não é necessário: o backend o aceita e ignora (D-3).
+O proxy injeta `Authorization: Bearer <AGENT_PLAYGROUND_KEY>`. O header `OpenAI-Beta` não é necessário: o backend o aceita e ignora (D-3).
 
 **Tipos no front (`types.ts`):**
 

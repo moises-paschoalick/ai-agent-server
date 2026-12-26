@@ -64,6 +64,10 @@ export function useAssistants() {
     reload();
   }, [reload]);
 
+  // Bumped to read the selected assistant again: its tools change when a flow is saved or published elsewhere
+  const [detailVersion, setDetailVersion] = useState(0);
+  const refreshSelected = useCallback(() => setDetailVersion((v) => v + 1), []);
+
   // Full object of the selected assistant, for the sidebar fields
   useEffect(() => {
     if (!selectedId) {
@@ -83,7 +87,7 @@ export function useAssistants() {
     return () => {
       cancelled = true;
     };
-  }, [selectedId, reload]);
+  }, [selectedId, reload, detailVersion]);
 
   /** Partial update of the selected assistant (POST /v1/assistants/{id}); throws on error. */
   const update = useCallback(
@@ -105,5 +109,5 @@ export function useAssistants() {
     [reload],
   );
 
-  return { assistants, selectedId, assistant, isLoading, error, setError, select, reload, update, saved };
+  return { assistants, selectedId, assistant, isLoading, error, setError, select, reload, refreshSelected, update, saved };
 }

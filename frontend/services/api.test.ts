@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, StreamError, apiService, statusMessage } from './api';
+import { ApiError, StreamError, apiService, isLoginRequired, statusMessage } from './api';
 
 function answer(status: number, body?: unknown) {
   return vi.fn().mockImplementation(async () => new Response(body === undefined ? '' : JSON.stringify(body), { status }));
@@ -19,6 +19,35 @@ describe('apiService', () => {
     expect(init.method).toBe('POST');
     expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
     expect(JSON.parse(init.body)).toEqual({ conversation_id: 'thread_1', prompt: 'hello' });
+  });
+
+  it('lists the API runs with the assistant, the key and the cursor', async () => {
+    const fetchMock = answer(200, { data: [], last_id: null, has_more: false });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiService.listApiRuns();
+    await apiService.listApiRuns('asst_1', '3f9a0c2b7d41', 'run_9');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/api-runs?limit=50');
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/api-runs?limit=50&assistant_id=asst_1&caller=3f9a0c2b7d41&before=run_9');
+  });
+
+  it('reads the calls of an API run', async () => {
+    const fetchMock = answer(200, { data: [] });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiService.listApiRunCalls('run_9');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/api-runs/run_9/calls');
+  });
+
+  it('reads the timeline of an API run', async () => {
+    const fetchMock = answer(200, { run_id: 'run_9', start: null, end: null, calls: [], server: [] });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiService.getApiRunTimeline('run_9');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/api-runs/run_9/timeline');
   });
 
   it('sends the tool_call_id with the tool result when it is known', async () => {
@@ -84,7 +113,7 @@ describe('apiService', () => {
   it('says the backend did not answer for an empty 5xx, and names the key for 401', () => {
     expect(statusMessage(500)).toBe('The backend did not answer (HTTP 500). Check that it is running and that the playground can reach it.');
     expect(statusMessage(504)).toContain('did not answer (HTTP 504)');
-    expect(statusMessage(401)).toContain('AGENT_API_KEY');
+    expect(statusMessage(401)).toContain('AGENT_PLAYGROUND_KEY');
     expect(statusMessage(418)).toBe('The backend answered HTTP 418 without details.');
   });
 
@@ -167,16 +196,14 @@ describe('apiService', () => {
     ]);
   });
 
-  it('asks the backend to generate a tool, with the model only when there is one', async () => {
+  it('asks the backend to generate a tool, leaving the model to it', async () => {
     const fetchMock = answer(200, { name: 'get_order_status', description: 'Status', parameters: { type: 'object' } });
     vi.stubGlobal('fetch', fetchMock);
 
-    const tool = await apiService.generateTool('status do pedido', 'openai:gpt-4.1-mini');
-    await apiService.generateTool('status do pedido', null);
+    const tool = await apiService.generateTool('status do pedido');
 
     expect(tool.name).toBe('get_order_status');
     expect(fetchMock.mock.calls.map(([url, init]: any[]) => [url, init.method, JSON.parse(init.body)])).toEqual([
-      ['/api/tools/generate', 'POST', { description: 'status do pedido', model: 'openai:gpt-4.1-mini' }],
       ['/api/tools/generate', 'POST', { description: 'status do pedido' }],
     ]);
   });
@@ -266,5 +293,48 @@ describe('apiService', () => {
 
       expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal);
     });
+  });
+});
+
+describe('isLoginRequired', () => {
+  it('is the 401 of nginx when the session of the login page ended', () => {
+    expect(isLoginRequired(401, { error: { code: 'login_required' } })).toBe(true);
+    expect(isLoginRequired(401, { error: { code: 'invalid_api_key' } })).toBe(false);
+    expect(isLoginRequired(403, { error: { code: 'login_required' } })).toBe(false);
+    expect(isLoginRequired(401, undefined)).toBe(false);
+  });
+  it('lists, saves and removes provider keys, sending the key only in the PUT body', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ object: 'list', data: [{ id: 'openai', source: 'none', masked_key: null }] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'openai', source: 'stored', masked_key: 'sk-test…WXYZ' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'openai', source: 'none', masked_key: null }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await apiService.listProviderKeys()).toEqual([{ id: 'openai', source: 'none', masked_key: null }]);
+    expect((await apiService.saveProviderKey('openai', 'sk-test-key')).masked_key).toBe('sk-test…WXYZ');
+    expect((await apiService.removeProviderKey('openai')).source).toBe('none');
+
+    expect(fetchMock.mock.calls.map(([url, init]) => [init.method, url])).toEqual([
+      ['GET', '/api/providers'],
+      ['PUT', '/api/providers/openai/key'],
+      ['DELETE', '/api/providers/openai/key'],
+    ]);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ api_key: 'sk-test-key' });
+    expect(fetchMock.mock.calls[1][0]).not.toContain('sk-test-key');
+  });
+
+  it('reads the backend version', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ version: '0.1.0', built_at: '2026-12-22T18:40:00Z' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await apiService.getVersion()).toEqual({ version: '0.1.0', built_at: '2026-12-22T18:40:00Z' });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/version');
+  });
+
+  it('turns a key set by an environment variable into a conflict error with its message', async () => {
+    vi.stubGlobal('fetch', answer(409, { error: { message: "The key of 'openai' comes from an environment variable; change it there.", code: 'conflict' } }));
+
+    await expect(apiService.saveProviderKey('openai', 'sk-test-key')).rejects.toThrow(/environment variable/);
   });
 });

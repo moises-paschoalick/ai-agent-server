@@ -66,8 +66,10 @@ Por isso o cliente deve olhar o status e o `Content-Type` antes de ler o stream.
 
 ## 4. Gravação e desconexão
 
-- Só a resposta completa é gravada na thread. Os pedaços não são gravados.
-- Se o cliente fecha a conexão no meio, o servidor cancela a geração no modelo, não grava a resposta incompleta e libera a thread para a próxima mensagem. A mensagem do usuário continua no histórico.
+- A resposta é gravada na thread de uma vez, no fim. Os pedaços não são gravados um a um.
+- **Parar:** `POST /threads/{id}/stop` para a resposta em andamento. O stream termina com um `message` normal, com o texto recebido até ali e `incomplete_reason` `run_cancelled`.
+- **Desconexão:** se o cliente fecha a conexão no meio, o servidor também para a geração, grava o texto recebido e libera a thread para a próxima mensagem.
+- Um texto interrompido aparece no histórico com `incomplete_reason` `run_cancelled`, mas não é enviado ao modelo nas mensagens seguintes.
 
 ## 5. Exemplos
 
@@ -76,7 +78,7 @@ Por isso o cliente deve olhar o status e o `Content-Type` antes de ler o stream.
 O `-N` desliga o buffer do curl, para os eventos aparecerem conforme chegam:
 
 ```bash
-curl -N -X POST http://localhost:8080/chat \
+curl -N -X POST http://localhost:8947/chat \
   -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
   -d '{"conversation_id":"'"$ID"'","prompt":"conte uma história curta","stream":true}'
 ```
@@ -86,7 +88,7 @@ curl -N -X POST http://localhost:8080/chat \
 O `EventSource` do navegador só faz `GET` e não manda corpo, então a leitura é feita com `fetch`:
 
 ```js
-// base: '/api' no front (o proxy põe a chave) ou 'http://localhost:8080' fora dele, com
+// base: '/api' no front (o proxy põe a chave) ou 'http://localhost:8947' fora dele, com
 // headers = { Authorization: `Bearer ${KEY}` }. Nunca ponha a chave em código que roda no navegador.
 async function chatStream(base, headers, conversationId, prompt, onDelta, signal) {
   const res = await fetch(`${base}/chat`, {
@@ -123,7 +125,7 @@ async function chatStream(base, headers, conversationId, prompt, onDelta, signal
 }
 
 // uso no Node 18+
-const reply = await chatStream('http://localhost:8080', { Authorization: `Bearer ${process.env.KEY}` },
+const reply = await chatStream('http://localhost:8947', { Authorization: `Bearer ${process.env.KEY}` },
   'thread_abc', 'conte uma história', text => process.stdout.write(text));
 ```
 

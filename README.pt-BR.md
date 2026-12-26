@@ -6,7 +6,7 @@
 <p align="center">Uma API para assistants, conversas e tools, compatível com a Assistants API da OpenAI.<br/>Já vem com playground web e bots do Telegram.</p>
 
 <p align="center">
-  <a href="https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml"><img src="https://github.com/moises-paschoalick/ai-java-spring-langchain4j/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/moises-paschoalick/ai-agent-server/actions/workflows/ci.yml"><img src="https://github.com/moises-paschoalick/ai-agent-server/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue?style=flat-square" alt="Licença Apache 2.0" /></a>
   <img src="https://img.shields.io/badge/Java-21-e76f00?style=flat-square" alt="Java 21" />
   <img src="https://img.shields.io/badge/Spring%20Boot-4.1-6db33f?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.1" />
@@ -45,19 +45,20 @@
 
 ## Início rápido
 
-Você precisa do Docker com Compose v2 e da chave de um provedor de modelos (OpenAI por padrão).
+Você precisa do Docker com Compose v2 e da chave de um provedor de modelos: OpenAI, Anthropic ou OpenRouter.
 
 ```bash
-cp .env.example .env     # preencha OPENAI_API_KEY
 docker compose up --build
 ```
 
-Só isso: o servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (qualquer texto longo e aleatório). O playground fica aberto para quem alcançar a porta 3000: antes de expô-lo, defina `FRONTEND_USER` e `FRONTEND_PASSWORD`.
+Abra o playground e entre com **admin** / **admin**. Na primeira vez ele pede a chave do provedor (**Settings**, no menu do painel Configuration) e a guarda cifrada no servidor. Você também pode colocá-la no `.env` (`cp .env.example .env`, depois `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`...); a chave de lá prevalece. O servidor gera sozinho a chave do playground. Para os seus programas chamarem a API, coloque uma chave em `AGENT_API_KEYS` (pelo menos 24 caracteres aleatórios: `openssl rand -hex 24`). O compose publica as duas portas só nesta máquina; para abrir na rede, defina `AGENT_BIND=0.0.0.0` no `.env` e troque antes `FRONTEND_PASSWORD` (`FRONTEND_USER` e `FRONTEND_PASSWORD` vazios desligam o login).
 
 | | |
 | --- | --- |
-| **Playground** | http://localhost:3000 |
-| **API** | http://localhost:8080 |
+| **Playground** | http://localhost:3947 |
+| **API** | http://localhost:8947 |
+
+O menu no canto superior esquerdo do painel **Configuration** tem **Settings** (as chaves dos provedores e a chave de API do playground) e **Sign out**.
 
 <details>
 <summary>Rodar sem Docker</summary>
@@ -88,6 +89,8 @@ Mais em [Canais do Telegram](docs/guide/telegram.pt-BR.md).
 
 **Fluxos de tools:** em **2. Run**, um fluxo transforma uma tool em nós que o próprio servidor executa (HTTP request, Postgres, Switch, Set), e o modelo recebe dados de APIs e bancos sem `requires_action`. Veja [Fluxos de tools](docs/guide/tool-flows.pt-BR.md).
 
+**Log da run e bancos:** clicar numa mensagem de um canal mostra o que a run fez: cada chamada ao modelo, as tools com argumentos e resultados e os nós de um fluxo. A aba **Databases** do **2. Run** mostra as tabelas das conexões Postgres dos fluxos (Supabase incluído), só para leitura. As mensagens enviadas pelo playground aparecem em **Playground**, na tela **Channels**, com o mesmo log, e as chamadas de programas (`/chat` e `/v1`) em **API**, com a chave de cada uma.
+
 ## API
 
 Todas as rotas, menos `/health`, exigem `Authorization: Bearer <uma das AGENT_API_KEYS>`.
@@ -96,13 +99,13 @@ Todas as rotas, menos `/health`, exigem `Authorization: Bearer <uma das AGENT_AP
 
 ```bash
 export KEY=<uma das AGENT_API_KEYS>
-ID=$(curl -s -X POST localhost:8080/threads -H "Authorization: Bearer $KEY" | jq -r .conversation_id)
+ID=$(curl -s -X POST localhost:8947/threads -H "Authorization: Bearer $KEY" | jq -r .conversation_id)
 
-curl -s localhost:8080/chat -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+curl -s localhost:8947/chat -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"prompt\":\"Qual é o status do pedido A-1001?\"}"
 # {"type":"tool_call","tool":"get_order_status","tool_input":{"order_id":"A-1001"},"tool_call_id":"call_..."}
 
-curl -s localhost:8080/tools/result -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+curl -s localhost:8947/tools/result -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
   -d "{\"conversation_id\":\"$ID\",\"tool_name\":\"get_order_status\",\"tool_output\":\"enviado\"}"
 # {"type":"message","content":"Seu pedido A-1001 foi enviado.", ...}
 ```
@@ -114,7 +117,7 @@ Acrescente `"stream": true` para receber o texto enquanto ele é escrito. Veja a
 1. Cadastre o assistant: envie o JSON exportado da OpenAI para `POST /v1/assistants`.
 2. No seu cliente, troque o endereço para `https://<seu-host>/v1`, a chave para uma das `AGENT_API_KEYS` e o `assistant_id` para o novo.
 
-As runs funcionam por polling, com `requires_action` e `submit_tool_outputs`. Não há streaming nem run steps em `/v1`, e só são aceitas tools do tipo `function`. Veja a [API `/v1`](docs/guide/assistants-api.pt-BR.md).
+As runs funcionam por polling, com `requires_action` e `submit_tool_outputs`. `GET /v1/threads/{thread_id}/runs/{run_id}/steps` mostra o que a run fez. Não há streaming em `/v1`, e só são aceitas tools do tipo `function`. Veja a [API `/v1`](docs/guide/assistants-api.pt-BR.md).
 
 ## Provedores
 
@@ -168,13 +171,14 @@ O `Dockerfile` da raiz põe o backend e o playground em um só container, em uma
 
 ```bash
 docker build -t agent-server .
-docker run -p 8080:8080 -v agent-server-data:/data \
+docker run -p 127.0.0.1:3947:8080 -v agent-server-data:/data \
   -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... \
   -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=... \
   agent-server
 ```
 
-- **Proteja o playground:** defina `FRONTEND_USER` e `FRONTEND_PASSWORD` antes de expô-lo. Quem o abre pode ler, alterar e apagar todos os assistants.
+- **Porta:** `127.0.0.1:3947` deixa o container só nesta máquina, para um proxy reverso com https na frente. Para publicar direto, tire o `127.0.0.1:`.
+- **Proteja o playground:** defina `FRONTEND_USER` e `FRONTEND_PASSWORD` antes de expô-lo: ele passa a abrir numa página de login. Quem o abre pode ler, alterar e apagar todos os assistants, e trocar as chaves dos provedores.
 - **Guarde as conversas:** use `AGENT_STORE=postgres`. Com o padrão `memory`, reiniciar apaga threads e runs.
 - **Rode uma única instância:** ainda não há suporte a mais réplicas.
 
@@ -188,13 +192,13 @@ Railway, PostgreSQL e escala: [Deploy](docs/deployment.pt-BR.md).
 | [Execução e deploy](docs/guide/running.pt-BR.md) | execução local, playground, Docker, rede com o Node-RED, Railway |
 | [Canais do Telegram](docs/guide/telegram.pt-BR.md) | configuração, threads, áudio, imagens e PDF, migração de um bot do Node-RED |
 | [Canal Web](docs/guide/web-channel.pt-BR.md) | widget de chat para o site, como funciona, API pública, sites permitidos e limites |
-| [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) | tools que o servidor executa: nós HTTP e Postgres, conexões, publicação, execuções, limites, vindo do Node-RED |
+| [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) | tools que o servidor executa: nós HTTP e Postgres, conexões, publicação, execuções, visualizador de tabelas, limites, vindo do Node-RED |
 | [API síncrona](docs/guide/sync-api.pt-BR.md) | `/chat`, streaming, arquivos, tools, erros |
 | [API `/v1`](docs/guide/assistants-api.pt-BR.md) | rotas, migração, runs, diferenças em relação à OpenAI |
 | [Referência da API](docs/collection/) | arquivo OpenAPI e coleção do Postman (em inglês) |
 | [Deploy](docs/deployment.pt-BR.md) | imagem única, PostgreSQL, escala |
 | [Desenvolvimento](docs/guide/development.pt-BR.md) | tecnologias, testes, pacotes, roadmap |
-| [Exemplos](examples/) | clientes em Java, n8n e Node-RED |
+| [Exemplos](examples/README.pt-BR.md) | clientes em Python, Java, n8n e Node-RED |
 
 ## Licença
 

@@ -1,11 +1,13 @@
 package ai.agent.controller;
 
 
+import ai.agent.audit.ApiCallScope;
 import ai.agent.channels.ChannelContact;
 import ai.agent.channels.ChannelStore;
 import ai.agent.memory.ConversationStore;
 import ai.agent.media.MediaResolver;
 import ai.agent.memory.StoredMessage;
+import ai.agent.runs.PlaygroundRuns;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -21,12 +23,15 @@ public class ThreadController {
 
     private final ConversationStore conversations;
     private final ChannelStore channels;
+    private final PlaygroundRuns playgroundRuns;
 
     /**
      * Visible message of the sync history; {@code images} (empty without images) are "/media/{id}" paths,
-     * or data URLs for images stored inline before the media store.
+     * or data URLs for images stored inline before the media store. {@code incompleteReason}: run_cancelled,
+     * max_completion_tokens or null, as in the /chat answer.
      */
-    public record HistoryItem(String role, String content, List<String> images, List<FileView> files) {}
+    public record HistoryItem(String role, String content, List<String> images, List<FileView> files,
+                              @JsonProperty("incomplete_reason") String incompleteReason) {}
 
     /** An audio or PDF of the message: {@code url} is the "/media/{id}" of the original, {@code text} what was read from it. */
     public record FileView(String name, String type, String url, String text) {}
@@ -34,7 +39,9 @@ public class ThreadController {
     /** A thread belongs to no assistant: each /chat message says which one answers (as /v1 runs do). */
     @PostMapping
     public Map<String, String> createThread() {
-        return Map.of("conversation_id", conversations.create());
+        String id = conversations.create();
+        ApiCallScope.thread(id);
+        return Map.of("conversation_id", id);
     }
 
     @GetMapping
@@ -70,8 +77,21 @@ public class ThreadController {
                 .filter(StoredMessage::visible)
                 .map(m -> new HistoryItem(m.role().name().toLowerCase(), m.content(),
                         m.images().stream().map(MediaResolver::historyUrl).toList(),
-                        m.files().stream().map(f -> new FileView(f.name(), f.kind().value(), MediaResolver.url(f.mediaId()), f.text())).toList()))
+                        m.files().stream().map(f -> new FileView(f.name(), f.kind().value(), MediaResolver.url(f.mediaId()), f.text())).toList(),
+                        m.incompleteReason()))
                 .toList();
+    }
+
+    /** {@code runId}: the playground run that was stopped; null, with {@code stopped} false, when none was running. */
+    public record StopView(@JsonProperty("run_id") String runId, boolean stopped) {}
+
+    /** Stops the answer being given to a /chat of the thread. Does not wait for it: the /chat itself answers with what there was. */
+    @PostMapping("/{conversationId}/stop")
+    public StopView stop(@PathVariable String conversationId) {
+        conversations.thread(conversationId);
+        return playgroundRuns.stop(conversationId)
+                .map(run -> new StopView(run.id(), true))
+                .orElse(new StopView(null, false));
     }
 
     @DeleteMapping("/{conversationId}")

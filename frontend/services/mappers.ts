@@ -403,6 +403,7 @@ export function toAssistantDetail(a: any): AssistantDetail {
     metadata: a.metadata ?? {},
     temperature: a.temperature ?? null,
     topP: a.top_p ?? null,
+    parallelToolCalls: a.parallel_tool_calls !== false,
     responseFormat: a.response_format ?? null,
     raw: a,
   };
@@ -414,9 +415,9 @@ export function toAssistantForm(a: any | null, defaultModel = ''): AssistantForm
     name: a?.name ?? '',
     description: a?.description ?? '',
     model: a?.model ?? defaultModel,
-    instructions: a?.instructions ?? '',
     temperature: a?.temperature == null ? '' : String(a.temperature),
     topP: a?.top_p == null ? '' : String(a.top_p),
+    parallelToolCalls: a?.parallel_tool_calls !== false,
     tools: JSON.stringify(a?.tools ?? [], null, 2),
     metadata: JSON.stringify(a?.metadata ?? {}, null, 2),
   };
@@ -496,9 +497,9 @@ export function fromAssistantForm(form: AssistantForm): AssistantBodyResult {
       name: text(form.name),
       description: text(form.description),
       model: form.model,
-      instructions: text(form.instructions),
       temperature,
       top_p: topP,
+      parallel_tool_calls: form.parallelToolCalls,
       tools,
       metadata,
     },
@@ -519,7 +520,8 @@ export function finishStream(messages: Message[], id: string, reply: any): Messa
     return messages.flatMap(m => (m.id !== id ? [m] : m.content ? [{ ...m, streaming: false }] : []));
   }
   return messages.map(m => (m.id === id
-    ? { ...m, content: reply?.content ?? m.content, metadata: reply?.metadata, streaming: false, images: replyImages(reply) }
+    ? { ...m, content: reply?.content ?? m.content, metadata: reply?.metadata, streaming: false, images: replyImages(reply),
+        ...(reply?.incomplete_reason ? { incompleteReason: reply.incomplete_reason } : {}) }
     : m));
 }
 
@@ -527,6 +529,12 @@ export function finishStream(messages: Message[], id: string, reply: any): Messa
 export function replyImages(reply: any): string[] | undefined {
   const images: string[] = Array.isArray(reply?.images) ? reply.images : [];
   return images.length ? images.map(mediaSrc) : undefined;
+}
+
+/** What to show under an answer that is not whole; null for the others. */
+export function incompleteLabel(reason: string | undefined): string | null {
+  if (reason === 'run_cancelled') return 'Stopped';
+  return reason === 'max_completion_tokens' ? 'Cut: the answer reached the token limit (AGENT_LLM_MAX_TOKENS).' : null;
 }
 
 /** Marks the streamed message `id` as failed, keeping what was already shown; drops it when empty and there is no error to show. */
@@ -571,6 +579,7 @@ export function toMessages(history: any[]): Message[] {
     content: h.content || h.prompt || '',
     images: h.images?.length ? h.images.map(mediaSrc) : undefined,
     files: h.files?.length ? h.files.map((f: MessageFile) => ({ ...f, url: f.url && mediaSrc(f.url) })) : undefined,
+    ...(h.incomplete_reason ? { incompleteReason: h.incomplete_reason } : {}),
     timestamp: Date.now(), // Real backend should provide timestamp
     toolDetails: h.tool ? {
       toolName: h.tool,

@@ -40,7 +40,8 @@ public final class MessageMapper {
         if (instructions != null && !instructions.isBlank()) {
             messages.add(SystemMessage.from(instructions));
         }
-        history.forEach(m -> messages.add(toChatMessage(m, images)));
+        // A stopped answer is only shown: the model must not go on from a text nobody wanted
+        history.stream().filter(m -> !m.interrupted()).forEach(m -> messages.add(toChatMessage(m, images)));
         return messages;
     }
 

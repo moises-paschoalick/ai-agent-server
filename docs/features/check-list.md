@@ -43,6 +43,12 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 021 | [Áudio e PDF no chat](021-arquivos-no-chat.md) | `chat-files` | 020 | 7 d | ✅ arquivada em 2026-12-06 (teste com bot real pendente) |
 | 022 | [Thread do contato no canal](022-thread-do-contato.md) | `contact-thread` | 021 | 2,5 d | ✅ arquivada em 2026-12-07 (falta o teste com bot real) |
 | 023 | [Flows de tools](023-tool-calling-edit-flow.md) | `tool-flows` | 022 | — | ✅ arquivada em 2026-12-15 (smoke HTTP pelo bot pendente; Function e contexto do fluxo ficam para depois) |
+| 024 | [Visualizador de tabelas e conexão Supabase](024-visualizador-de-tabelas.md) | `table-viewer` | 023 | — | 🚧 na `main`; falta conferir no navegador e testar o Transaction pooler do Supabase |
+| 025 | [Log da run](025-log-da-run.md) | `run-log` | 019 | — | 🚧 implementada, falta conferir no navegador |
+| 026 | [O fluxo define a tool](026-fluxo-define-a-tool.md) | `flow-tool-sync` | 023, 024 | — | 🚧 implementada, falta conferir no navegador |
+| 027 | [Runs do playground](027-runs-do-playground.md) | `playground-runs` | 025 | — | 🚧 implementada, falta conferir no navegador |
+| 028 | [Várias tools numa resposta](028-tools-em-paralelo.md) | `parallel-tool-calls` | 008, 023 | — | 🚧 implementada, falta conferir no navegador |
+| 029 | [Onboarding de assistants](029-onboarding-de-assistants.md) | `assistant-onboarding` | 016, 026 | — | 🚧 implementada, falta conferir no navegador |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 
@@ -88,6 +94,12 @@ Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes
    020 --> 021 Áudio e PDF no chat
    021 --> 022 Thread do contato no canal
    022 --> 023 Flows de tools
+   023 --> 024 Visualizador de tabelas
+   019 --> 025 Log da run
+   024 --> 026 O fluxo define a tool
+   025 --> 027 Runs do playground
+   023 --> 028 Várias tools numa resposta
+   026 --> 029 Onboarding de assistants
 ```
 
 A 010 é pequena e vem primeiro: vira o teste rápido de que o modelo responde durante a 002.
@@ -466,7 +478,7 @@ Uma pessoa, sequência pelo caminho crítico. Datas são metas, não compromisso
 ## 4b. Ajustes da versão 1 (PRDs 01 a 10)
 
 Saíram da [revisão da versão 1](../prds/08-revision-adjusts-version-01.md). Cada PRD fica em `docs/prds/`.
-Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao remoto ainda).
+Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 estão na [visão geral](#1-visão-geral), como as features 024 a 028.
 
 | PRD | Assunto | Change OpenSpec | Status |
 | --- | --- | --- | --- |
@@ -476,11 +488,23 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 | [04](../prds/04-zero-config-secrets.md) | Chaves geradas pelo servidor | `zero-config-secrets` | ✅ arquivada em 2026-12-10 |
 | — | Seletor sem modelos só de imagem, aviso de "no tools", log do erro do provedor, ordem por preço | `chat-model-filter` | ✅ arquivada em 2026-12-10 |
 | [10](../prds/10-model-ranking.md) | Escolher o modelo pelo melhor custo-benefício | `model-ranking` | 🟡 11/12 tarefas, commitada; falta a conferência na tela e o arquivamento |
-| [09](../prds/09-clearer-env.md) | Nomes de variáveis mais claros e `.env.example` enxuto | `clearer-env` | 📝 proposta pronta, 0/14 tarefas |
-| [06](../prds/06-default-ports.md) | Portas padrão | `default-ports` | 📝 só a proposta (sem tarefas) |
+| [09](../prds/09-clearer-env.md) | Nomes de variáveis mais claros e `.env.example` enxuto | `clearer-env` | ✅ arquivada em 2026-12-24 (#85); falta renomear as variáveis na Railway |
+| [06](../prds/06-default-ports.md) | Portas padrão | `default-ports` | 🟡 aplicada: portas 3947/8947 e compose só em `127.0.0.1`; falta a PR e o arquivamento |
 | [05](../prds/05-provider-keys-in-ui.md) | Chave do provedor pela tela | `provider-keys-in-ui` | 📝 só a proposta (sem tarefas) |
-| [07](../prds/07-assistant-onboarding.md) | Onboarding de assistants | `assistant-onboarding` | 📝 só a proposta (sem tarefas) |
+| [07](../prds/07-assistant-onboarding.md) | Onboarding de assistants | `assistant-onboarding` | 🟡 13/14 tarefas; falta a conferência na tela e o arquivamento |
 | [03](../prds/03-chat-image-reading.md) | Leitura de imagens no chat | `chat-image-reading` | 📝 só a proposta (sem tarefas) |
+| [17](../prds/17-editor-assistants.md) | Assistant de IA nos editores de SQL e de tools, e seletor de propriedades | `editor-assistants` | 💡 ideia registrada |
+| [18](../prds/18-openai-responses-api.md) | Tools nos modelos GPT-5.6 e GPT-6 | `openai-responses-api` | 💡 ideia registrada |
+| [19](../prds/19-export-and-migration.md) | Exportar e migrar a instalação, com os canais | `export-and-migration` | 💡 ideia registrada |
+| [20](../prds/20-postgres-connections.md) | Conexões Postgres mais fáceis de corrigir | `connection-fixes` | 💡 ideia registrada |
+| [21](../prds/21-flow-editor-without-channel.md) | Criar tools no editor sem precisar de um canal | `flow-editor-without-channel` | 💡 ideia registrada |
+| [22](../prds/22-stop-a-run.md) | Parar uma resposta em andamento, no playground e nos canais | `stop-run` | ✅ arquivada em 2026-12-19 |
+| [23](../prds/23-temperature-and-top-p.md) | Temperature e top P: avaliar, slider e limite | `sampling-controls` | 💡 ideia registrada |
+| [24](../prds/24-channels-polling.md) | Menos chamadas repetidas na tela Channels | `lighter-polling` | 💡 ideia registrada |
+| [25](../prds/25-channel-settings-in-editor.md) | Todas as configurações do canal visíveis no editor | `channel-settings-in-editor` | 💡 ideia registrada |
+| [26](../prds/26-model-picker-thinking-and-retired.md) | Seletor de modelos: raciocínio e aviso de modelo fora da lista | `model-picker-status` | 💡 ideia registrada |
+| [27](../prds/27-chat-markdown-and-formulas.md) | Markdown e fórmulas LaTeX no chat | `chat-formatting` | 💡 ideia registrada |
+| [28](../prds/28-debug-panel.md) | Painel de debug no chat: linha do tempo, pedido ao modelo, cópia do JSON e cURL | `debug-panel` | 💡 ideia registrada |
 | [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | ✅ arquivada em 2026-12-10 |
 
 ### Feito em 2026-12-10
@@ -498,23 +522,70 @@ Atualizado em 2026-12-10, na branch `feat/zero-config-secrets` (nada enviado ao 
 - [x] Chave da Anthropic no `.env`: 14 modelos listados, todos com preço
 - [x] Testes: backend 772 e front 95 verdes; `openspec validate model-ranking --strict` válido
 
+### Feito até 2026-12-19
+
+- [x] Features 024 a 029 e os PRs até o #52 na `main`
+- [x] `temperature` e `top_p` não vão mais para os modelos da OpenAI que os recusam
+- [x] Conexão com um projeto Supabase real pelo Session pooler, com uma tool publicada respondendo
+- [x] Editor de fluxos: aviso de campo de `msg` que nada preenche e botão **Add :name** para o parâmetro que falta no SQL (falta conferir na tela)
+
+### Ordem para fechar a versão
+
+1. [ ] Conferir na tela e arquivar as 7 changes abertas. Arquivadas em 2026-12-22: `playground-runs`, `parallel-tool-calls`, `assistant-onboarding` e `model-ranking`. Faltam `table-viewer`, `flow-tool-sync` e `run-log`: o código está na `main` e falta a conferência no navegador
+2. [x] PRD 22: parar uma resposta em andamento
+3. [ ] PRD 21: criar tools no editor sem precisar de um canal
+4. [ ] PRD 17, só o seletor de propriedades
+5. [ ] PRD 23: avaliação de temperature e top P, slider e limite
+6. [ ] PRD 20: conexões Postgres e passo a passo do Supabase
+7. [ ] PRD 24, itens 1 e 2: menos chamadas na tela Channels
+8. [ ] PRDs 05, 06 e 09: chave do provedor pela tela (feito no #64), portas padrão e nomes das variáveis
+
+Para a versão seguinte: PRD 18 (tools no GPT-5.6 e GPT-6; antecipar se esses modelos forem usados), o resto do 17 (IA nos editores), 19 (exportar e migrar) e 03 (imagens no chat).
+
 ### O que falta
 
-- [ ] `model-ranking` 5.3: conferir na tela as quatro ordens, a aba Text, a seção de gratuitos e o rodapé
+- [x] `model-ranking` 5.3: conferir na tela as quatro ordens, a aba Text, a seção de gratuitos e o rodapé
 - [x] Commitar a `model-ranking` (código, docs e coleção)
-- [ ] Arquivar a `model-ranking`
 - [ ] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI
 - [x] Abrir a `ai-finops` (PRD 11)
 - [x] Aplicar a `ai-finops`: custo gravado na hora da chamada; custo por mensagem, por thread e total; página Costs; `GET /usage/costs`
 - [x] Conferir a `ai-finops` na tela, commitar e arquivar
 - [x] Modelos novos da Anthropic (Opus 4.7 em diante, Sonnet 5, Haiku 5.5, Fable) recusam `temperature` e `top_p` ("`temperature` is deprecated for this model"): o servidor não manda os dois para eles, `GET /v1/models` traz `supports_sampling: false` e o editor de assistant mostra um aviso; conferido com o Haiku 5.5
 - [x] CI: o teste do PDF lento falhava às vezes (`PdfReaderTest`); uma etapa que passa do limite conta como demorada mesmo que termine antes da espera
-- [ ] Aplicar a `clearer-env` (PRD 09)
-- [ ] Escrever as tarefas e aplicar `default-ports`, `provider-keys-in-ui`, `assistant-onboarding` e `chat-image-reading`
+- [x] Aplicar a `clearer-env` (PRD 09)
+- [x] Escrever as tarefas e aplicar `default-ports`
+- [ ] Escrever as tarefas e aplicar `chat-image-reading`
+- [x] `provider-keys-in-ui`: entregue no #64 (Settings, chaves cifradas, chave da variável de ambiente só de leitura, modelo padrão segue as chaves) e arquivada sem spec
 - [x] Enviar as branches e abrir os PRs para a `main` (#16 docs/v1-plan, #17 playground-polish, e o da zero-config-secrets)
 - [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave)
 - [ ] Testes com bot real do Telegram (019 a 022)
 - [ ] Notas da Anthropic: alguns modelos (Opus 4.x, Sonnet 4.6) ainda vêm sem IQ, porque a OpenRouter não informa
+
+### Backlog (conferência de 2026-12-22)
+
+**Prioridade (decidido em 2026-12-22):** os dois primeiros itens, a versão em execução e as chamadas da API em Channels, porque sem eles fica difícil testar e depurar na máquina da empresa. Os demais vêm depois.
+
+- [ ] **Prioridade 1:** mostrar a versão que está rodando. Hoje nem a tela nem a API dizem qual é: só o log do backend (`Starting AgentServerApplication v...`). Versão e commit no menu do playground (junto de "Signed in as"), em `GET /health` ou numa rota `/version`, e nos labels da imagem Docker; o build pega a versão do `build.gradle`/`package.json` e o commit por `ARG` no Docker, porque o contexto do build não leva o `.git`. Conferir também se front e back estão na mesma versão
+- [ ] **Prioridade 2:** Channels: ver as chamadas que vieram pela API. Hoje só aparecem os canais (Telegram) e o Playground. As runs do `/v1` (`POST .../runs`) não têm `metadata.source` e não aparecem em lugar nenhum; e um `POST /chat` de um programa cliente é gravado como `source: playground` (`ChatService` → `PlaygroundRuns.start`) e aparece misturado como "Playground input". Proposta: gravar a origem de cada run (playground, api `/chat`, api `/v1`, canal) e qual chave chamou (o hash, como a auditoria já guarda em `api_key_hash`), e uma aba **API** em Channels com a mesma linha e o mesmo `RunLog` do Playground
+- [ ] Aviso de instructions salvas mais didático (`NewChatNotice`): primeiro o que fazer (abrir um chat novo para ver o efeito), depois o porquê (a conversa antiga puxa o estilo de antes) e, por último, o caso dos canais
+- [ ] Ao criar um assistant com a conversa de outro aberta, um aviso que oferece começar uma conversa com o novo, em vez de deixar o usuário procurar **New thread** no menu
+- [ ] Channels, linha do playground expandida: chips das tools e ícones alinhados à esquerda; hoje a coluna da direita (`text-right`, `justify-end`) quebra com nomes longos
+- [ ] Botão de copiar o log de cada run (`RunLog`), em texto legível: modelo, chamadas com tokens, argumentos e resultado das tools
+- [ ] `RunLog`: "The answer was sent to the contact (step 3)" não faz sentido numa run do playground
+- [ ] Tool de exemplo `get_order_status`: a descrição usa `A-1001` e o teste do playground usa `A1002`; alinhar o exemplo e o roteiro
+- [ ] Settings: conferir a chave no provedor antes de salvar e mostrar o motivo da recusa (estava na proposta `provider-keys-in-ui`)
+- [ ] Spec `provider-keys`: o #64 não escreveu a spec das rotas `/providers` e da tela Settings
+- [ ] Specs `sync-api` e `v1-threads-messages` com avisos do `openspec validate --strict` (requisitos com mais de 500 caracteres)
+- [ ] Editor de tool: permitir renomear uma tool existente (hoje o campo Name fica desativado em `Sidebar.tsx` e é preciso remover e criar de novo). No assistant, trocar pelo nome antigo; a tool de fluxo continua sendo renomeada no Tool (input) do fluxo, e o nome novo não pode repetir outro do assistant nem de um fluxo
+- [ ] Editor de tool: colar a definição inteira (`{"type":"function","function":{...}}` ou `{name, description, parameters}`) e preencher Name, Description e Parameters de uma vez; hoje o campo aceita só o JSON Schema de `parameters`
+- [ ] Menu de threads (`ThreadMenu`): mostrar o id curto de cada thread na listagem e um botão de copiar o id inteiro; hoje a busca aceita o id, mas ele só aparece no tooltip do título e no cabeçalho do **Thread History**, sem botão de copiar. O **Thread History** também fica escondido (ícone só no hover da linha): deixar mais fácil de achar, com o copiar no cabeçalho dele
+- [ ] Coleção da API (Postman, `docs/collection/generate.py`): `{{thread_id}}` e `{{conversation_id}}` são preenchidos pela resposta de quem cria a thread (`POST /v1/threads`, `POST /v1/threads/runs`, `POST /threads`), o que é bom, mas não há como apontar para outra thread já existente sem editar as variáveis da coleção à mão. Oferecer um jeito (uma requisição "usar esta thread" que lê o id de uma lista ou de um parâmetro, ou instruções na descrição da coleção). E explicar que `conversation_id` (API síncrona) e `thread_id` (`/v1`) são o mesmo id da mesma thread com dois nomes, ou usar uma variável só
+- [ ] **Thread History** (painel aberto pelo botão da thread): botão de copiar o id da thread no cabeçalho, ao lado do id. Complementa o item do `ThreadMenu` acima, que trata da listagem
+- [x] Channels › **API**: ao abrir uma run, mostrar a sequência de chamadas que o programa fez em volta dela, para entender a integração: mensagens adicionadas (`POST /v1/threads/{id}/messages`), criação da run, consultas de status, `submit_tool_outputs`/`/tools/result` e cancelamento, com hora e chave. Fica dentro da run, junto do log, porque a lista continua sendo de runs executadas; as chamadas soltas, sem run, ficam fora. A auditoria já grava parte disso (`api_key_hash`, `run_id`); ver o que falta registrar
+- [ ] Documentação da API e do site em pt-BR, com estrutura para mais línguas. Hoje só os guias têm pt-BR; a referência da API (~7.400 palavras nas descrições do OpenAPI) e o site (~3.000) estão só em inglês. Proposta: o `generate.py` lê as traduções de arquivos por língua (`i18n/pt-BR.json`), por id do endpoint e do campo, e gera um `openapi.<lang>.yaml`; a página ganha um seletor de língua; o CI aponta a tradução cujo texto em inglês mudou (hash da origem). Tradução por modelo e revisão humana. Depois do pt-BR, o espanhol (revisável por quem fala português, e próximo do público de n8n, WhatsApp e ERP); o chinês só com demanda real
+- [ ] Channels: melhorar o visual da exibição dos canais e da run aberta (Telegram, Web, API): hierarquia das seções (entrada, resposta, **Calls**, log), espaçamentos e leitura das linhas; um botão de copiar o resultado (a resposta da run) ao lado dela; e o alinhamento dos botões do cabeçalho e das linhas, que hoje ficam desencontrados
+- [ ] Channels › **API** › **Calls**: tudo o que o programa chamou pela API na thread, não só o que fica em volta das runs (por exemplo um `GET …/messages` solto, ou uma thread que nunca teve run), numa linha do tempo da thread, junto do **Thread History**. A cascata por run (latência de cada chamada, modelo com o tempo até o primeiro token, tools e a espera da tool do cliente) já entrou na change `api-run-waterfall`
+- [ ] Channels › **API** › **Calls**: clicar numa linha da cascata e ver a entrada e a resposta dela, sem gravar o corpo dos pedidos. O `POST …/messages` mostra o texto da mensagem; o `POST …/runs` mostra o assistant, o modelo e a resposta; o grupo de `GET` da run mostra os status lidos; o `submit_tool_outputs` mostra o resultado de cada tool; o `GET …/messages` mostra as mensagens lidas; `LLM` mostra tokens, TTFT e o que o modelo pediu ou respondeu; `TOOL` mostra argumentos e resultado. Tudo vem da thread, da run e dos passos (`/steps`). O único dado novo é o id do objeto criado em cada `POST` (`msg_…`, `run_…`), gravado no `api_call`. Junto, um botão **Copy curl** em cada linha, que monta o pedido com a rota real (ids da thread e da run) e o corpo reconstruído desses dados, com `Authorization: Bearer $API_KEY` no lugar da chave: a chave nunca aparece. Depois, só se algum caso não for explicado assim (um 400, por exemplo), avaliar gravar o corpo com uma variável de depuração (`AGENT_AUDIT_BODIES`), com corte de tamanho, chaves mascaradas e retenção curta
 
 ---
 
