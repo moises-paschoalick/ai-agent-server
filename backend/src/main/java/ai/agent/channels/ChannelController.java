@@ -102,7 +102,7 @@ public class ChannelController {
     }
 
     private ChannelView view(Channel channel) {
-        ChannelConnections.State state = !channel.isWeb() ? connections.state(channel.id())
+        ChannelConnections.State state = !channel.isWebChannel() ? connections.state(channel.id())
                 : new ChannelConnections.State(channel.active() ? ChannelConnections.Status.CONNECTED : ChannelConnections.Status.INACTIVE, null);
         return ChannelView.of(channel, channels.tokenHint(channel), state);
     }

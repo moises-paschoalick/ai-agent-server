@@ -41,7 +41,7 @@ public record Channel(
     }
 
     @JsonIgnore
-    public boolean isWeb() {
+    public boolean isWebChannel() {
         return type == ChannelType.WEB;
     }
 }

@@ -27,7 +27,7 @@ final class ChannelViews {
 
         static ChannelView of(Channel c, String tokenHint, ChannelConnections.State state) {
             return new ChannelView(c.id(), "channel", c.type().json(), c.createdAt(), c.name(),
-                    c.isWeb() ? null : new BotView(c.botId(), c.botUsername()), !c.isWeb(), tokenHint,
+                    c.isWebChannel() ? null : new BotView(c.botId(), c.botUsername()), !c.isWebChannel(), tokenHint,
                     c.assistantId(), c.requiredGroupId(), c.refusalText(), c.failureText(), c.sendFailureText(), c.typing(),
                     c.media().transcriptionModel(), c.media().imageModel(), c.media().audioReply().json(), c.media().speechModel(),
                     c.media().speechVoice(), c.media().readPdf(), c.media().keepFiles(),

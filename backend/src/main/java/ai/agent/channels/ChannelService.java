@@ -125,7 +125,7 @@ public class ChannelService {
 
     public synchronized Channel activate(String id, boolean replaceWebhook) {
         Channel channel = get(id);
-        if (channel.isWeb()) {
+        if (channel.isWebChannel()) {
             Channel active = channel.withActive(true);
             store.saveChannel(active);
             return active;
@@ -214,7 +214,7 @@ public class ChannelService {
 
     /** Start (the bot id, which is public) and last 4 characters of the token, to recognize it; null when it cannot be read. */
     public String tokenHint(Channel channel) {
-        if (channel.isWeb() || channel.encryptedToken() == null) {
+        if (channel.isWebChannel() || channel.encryptedToken() == null) {
             return null;
         }
         try {
@@ -244,7 +244,7 @@ public class ChannelService {
                 throw new ValidationException("assistant_id: " + e.getMessage(), "assistant_id");
             }
         }
-        if (c.isWeb()) {
+        if (c.isWebChannel()) {
             return webFields(c, json).withName(name).withAssistantId(assistantId)
                     .withFailureText(notice(json, "failure_text", c.failureText(), DEFAULT_FAILURE));
         }

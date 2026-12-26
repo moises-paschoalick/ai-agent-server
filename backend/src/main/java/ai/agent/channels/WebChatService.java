@@ -81,7 +81,7 @@ public class WebChatService {
 
     /** Only web channels exist here: the others answer as if they did not. */
     public Channel channel(String id) {
-        return store.channel(id).filter(Channel::isWeb)
+        return store.channel(id).filter(Channel::isWebChannel)
                 .orElseThrow(() -> new NotFoundException("No web chat found with id '" + id + "'."));
     }
 

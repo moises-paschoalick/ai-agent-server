@@ -42,7 +42,7 @@ public class PostgresChannelStore implements ChannelStore {
                 INSERT INTO channels (id, bot_id, created_at, body) VALUES (?, ?, ?, ?::json)
                 ON CONFLICT (id) DO UPDATE SET bot_id = EXCLUDED.bot_id, body = EXCLUDED.body
                 """)
-                .params(channel.id(), channel.isWeb() ? null : channel.botId(), channel.createdAt(), Json.write(channel)).update();
+                .params(channel.id(), channel.isWebChannel() ? null : channel.botId(), channel.createdAt(), Json.write(channel)).update();
     }
 
     @Override

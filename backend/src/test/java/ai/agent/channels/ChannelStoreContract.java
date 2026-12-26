@@ -65,7 +65,7 @@ public abstract class ChannelStoreContract {
         assertThat(store.receive(ChannelMessage.received("chm_w1", web, 77, "vis_1", "Visitor", "oi", null, 100))).isTrue();
 
         Channel read = store.channel("chn_w1").orElseThrow();
-        assertThat(read.isWeb()).isTrue();
+        assertThat(read.isWebChannel()).isTrue();
         assertThat(read.web().starterPrompts()).containsExactly("Prazo", "Trocas");
         assertThat(read.web().quickReplies()).isTrue();
         assertThat(read.web().allowedOrigins()).containsExactly("https://loja.example");
