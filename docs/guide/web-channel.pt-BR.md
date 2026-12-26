@@ -1,3 +1,5 @@
+<p align="right"><a href="web-channel.md">ENG</a> | <strong>PT</strong></p>
+
 # Canal Web
 
 Um chat para o seu site (ou uma página própria) respondido por um assistant, sem backend intermediário e sem expor a API key.
@@ -45,6 +47,34 @@ Com **Menu of options** ligado, a run recebe instruções para, quando fizer sen
 
 O servidor separa o bloco e devolve `options`; o widget mostra cada linha como botão, e o clique envia o texto. Funciona com qualquer modelo, sem tool calling.
 
+## Como funciona
+
+O widget conversa direto com o servidor, pela API pública. Não há API key no navegador, e nenhuma conexão fica aberta: o widget envia a pergunta e consulta a resposta.
+
+```
+ site do cliente                    agent-server                         modelo
+ +--------------+                  +-----------------------------+      +-------+
+ | web-chat.js  |  1 GET canal     | /public/channels/{id}       |      |       |
+ |              | ---------------> |  sites permitidos, navegador|      |       |
+ |              |  2 POST visitors |  rate limit                 |      |       |
+ |              | ---------------> |  -> token do visitante      |      |       |
+ |              |  3 POST messages |                             |      |       |
+ |              | ---------------> |  mensagem "pending"  ---+   |      |       |
+ |              |  4 GET messages/ |                         v   |      |       |
+ |              |    {id} (1 s)    |  processador do canal: run  | ---> |       |
+ |              | ---------------> |  na thread do visitante     | <--- |       |
+ |              |  <- "answered"   |  resposta + options         |      |       |
+ +--------------+                  +-----------------------------+      +-------+
+```
+
+1. **Canal:** o widget lê nome, boas-vindas, frases prontas e se o canal está ativo.
+2. **Visitante:** na primeira visita, o servidor cria um visitante (`vis_...`) e devolve um token. O token é o id do visitante e a data de emissão, cifrados com AES-GCM e amarrados àquele canal. Não dá para forjá-lo nem usá-lo em outro canal, e o servidor não guarda nada até a primeira mensagem. O widget guarda o token no `localStorage`, então quem volta ao site continua a mesma conversa até o token vencer (`AGENT_WEB_CHAT_TOKEN_TTL`, 30 dias). Com o token vencido ou inválido, o widget cria outro visitante sozinho.
+3. **Mensagem:** a pergunta (até 4000 caracteres) vira uma mensagem do canal, como as do Telegram, e a resposta é `pending`. Cada visitante tem no máximo uma mensagem em andamento. Uma segunda pergunta antes da resposta recebe 409.
+4. **Run:** o mesmo processador dos canais do Telegram roda o assistant na thread do contato (o visitante). Com **Menu of options** ligado, a run recebe instruções extras para terminar com o bloco `options`. Não há envio no fim: a resposta fica na thread.
+5. **Resposta:** o widget consulta o estado a cada segundo, por até 10 minutos. Quando chega `answered`, o servidor separa o bloco de opções do texto e o widget mostra os botões. Se a run falhar ou for cancelada no painel, vem `failed`, com o texto de falha do canal.
+
+Como cada visitante é um contato com a sua thread, o painel mostra as conversas na lista de mensagens do canal, com cancelar e tentar de novo. O histórico (`GET /public/channels/{id}/messages`) refaz a conversa quando o visitante recarrega a página, inclusive uma resposta que ainda estava em andamento.
+
 ## API pública
 
 Sem API key. As rotas de mensagem usam o header `X-Visitor-Token`.
@@ -63,7 +93,7 @@ Cada visitante é um contato do canal, com a sua thread, e as mensagens aparecem
 
 Qualquer pessoa pode escrever num canal Web ativo, e cada mensagem usa o modelo. Em **Access and limits**, no canal:
 
-- **Allowed sites**: um por linha, só esquema e host (`https://loja.com.br`, `https://*.loja.com.br` para subdomínios). Outros sites recebem 403. A página `/public/channels/{id}/chat` do próprio servidor sempre funciona.
+- **Allowed sites**: um por linha, só esquema e host (`https://loja.com.br`, `https://*.loja.com.br` para subdomínios). Outros sites recebem 403. A página `/public/channels/{id}/chat` do próprio servidor sempre funciona. **Vazio aceita qualquer site**, então preencha antes de colocar o chat num site público.
 - **Browsers only**: recusa `curl`, bibliotecas HTTP, automação headless e crawlers pelo User-Agent.
 - **Limites**: mensagens por IP por minuto, por visitante por hora e do chat por dia. Vazio usa o padrão do servidor.
 
