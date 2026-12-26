@@ -489,7 +489,7 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 | — | Seletor sem modelos só de imagem, aviso de "no tools", log do erro do provedor, ordem por preço | `chat-model-filter` | ✅ arquivada em 2026-12-10 |
 | [10](../prds/10-model-ranking.md) | Escolher o modelo pelo melhor custo-benefício | `model-ranking` | 🟡 11/12 tarefas, commitada; falta a conferência na tela e o arquivamento |
 | [09](../prds/09-clearer-env.md) | Nomes de variáveis mais claros e `.env.example` enxuto | `clearer-env` | ✅ arquivada em 2026-12-24 (#85); falta renomear as variáveis na Railway |
-| [06](../prds/06-default-ports.md) | Portas padrão | `default-ports` | 🟡 aplicada: portas 3947/8947 e compose só em `127.0.0.1`; falta a PR e o arquivamento |
+| [06](../prds/06-default-ports.md) | Portas padrão | `default-ports` | ✅ arquivada em 2026-12-26 (#88): portas 3947/8947 e compose só em `127.0.0.1` |
 | [05](../prds/05-provider-keys-in-ui.md) | Chave do provedor pela tela | `provider-keys-in-ui` | 📝 só a proposta (sem tarefas) |
 | [07](../prds/07-assistant-onboarding.md) | Onboarding de assistants | `assistant-onboarding` | 🟡 13/14 tarefas; falta a conferência na tela e o arquivamento |
 | [03](../prds/03-chat-image-reading.md) | Leitura de imagens no chat | `chat-image-reading` | 📝 só a proposta (sem tarefas) |
@@ -538,9 +538,26 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 5. [ ] PRD 23: avaliação de temperature e top P, slider e limite
 6. [ ] PRD 20: conexões Postgres e passo a passo do Supabase
 7. [ ] PRD 24, itens 1 e 2: menos chamadas na tela Channels
-8. [ ] PRDs 05, 06 e 09: chave do provedor pela tela (feito no #64), portas padrão e nomes das variáveis
+8. [x] PRDs 05, 06 e 09: chave do provedor pela tela (#64), portas padrão (#88) e nomes das variáveis (#85)
 
 Para a versão seguinte: PRD 18 (tools no GPT-5.6 e GPT-6; antecipar se esses modelos forem usados), o resto do 17 (IA nos editores), 19 (exportar e migrar) e 03 (imagens no chat).
+
+### Sequência combinada em 2026-12-26
+
+Ordem para terminar tudo, com o esforço estimado (dias de trabalho, com revisão e teste na tela). Total das fases 0 a 5: cerca de 22 a 30 dias.
+
+- [ ] **Fase 0 — Limpeza (0,5 d)**
+  - [x] Arquivar a `default-ports`
+  - [x] Remover o worktree e a stack de teste do web chat
+  - Railway: renomear as variáveis fica para o fim (só há um cliente); ver "Só o usuário"
+  - [ ] Decidir a #65 (hero do site com o GIF) e a #86 (PRDs de MCP, identidade de contato, chaves admin e limites de uso)
+- [ ] **Fase 1 — Fechar o que está pela metade (2 a 3 d):** `flow-tool-sync` (5 tarefas) e `table-viewer` (8 tarefas; a 8.2 precisa de um projeto Supabase real); conferir na tela e arquivar as duas
+- [ ] **Fase 2 — Segurança como base (6 a 8 d):** `ci-security-scans` (proposta pronta na branch `feat/ci-security-scans`, sem commit); melhorias rápidas (headers do nginx, aviso de senha padrão, `/playground/api-key` só com login, máscara curta da chave); chaves de API com nome, escopo e revogação (a mais cara, 3 a 4 d, pode ir para depois da fase 3)
+- [ ] **Fase 3 — Web chat até a PR (2 a 3 d):** branch `feat/web-chat` (já com a `main`); sites permitidos recusando tudo por padrão; unificar `AGENT_WEB_CHAT_PROXY_HOPS` com `AGENT_TRUSTED_PROXIES`; renovação do token (24 h com uso, até 7 dias); CHANGELOG e `docs/security.md`; arquivar `web-channel` e `web-channel-security`
+- [ ] **Fase 4 — Fechar a versão (6 a 8 d):** `chat-image-reading` (PRD 03); PRD 21; PRD 17 (seletor de propriedades); PRD 23; PRD 20; PRD 24, itens 1 e 2
+- [ ] **Fase 5 — Backlog de tela (5 a 7 d):** visual de Channels e copiar o resultado; API › Calls (linha do tempo, detalhe de cada chamada, **Copy curl**); os itens pequenos do backlog abaixo; specs pendentes; coleção do Postman
+- **Depois:** PRDs 18, 19 e o resto do 17; as PRDs da #86; documentação da API e do site em pt-BR
+- **Só o usuário:** no fim, renomear as variáveis na Railway (backend → `AGENT_API_KEYS`; front `AGENT_API_KEY` → `AGENT_PLAYGROUND_KEY`, tarefa 5.3 da `clearer-env`); crédito na OpenAI; projeto Supabase para a 8.2 da `table-viewer`; bot real do Telegram (019 a 022); configurações de segurança do GitHub (fase 2)
 
 ### O que falta
 
