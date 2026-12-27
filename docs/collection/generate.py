@@ -539,6 +539,12 @@ CHANNEL = {"id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj", "object": "channel", "type": "t
            "transcription_model": "openai:gpt-4o-mini-transcribe", "image_model": None, "audio_reply": "never", "speech_model": None,
            "speech_voice": None, "read_pdf": False, "keep_files": False, "active": False,
            "connection": {"status": "inactive", "error": None}}
+CHANNEL["whatsapp"] = None
+WHATSAPP_CHANNEL = {**CHANNEL, "id": "chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd", "type": "whatsapp", "name": "Store", "bot": None, "bot_token_set": False, "bot_token_hint": None,
+                    "whatsapp": {"phone_number_id": "106540352242922", "display_phone": "+55 11 90000-0000", "verified_name": "Example Store",
+                                 "access_token_hint": "EAAG…WXYZ", "app_secret_hint": "0a1b…e8f9", "allowed_numbers": [],
+                                 "webhook_path": "/public/whatsapp/chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd/webhook",
+                                 "verify_token": "ExampleVerifyToken0000000000000A", "verified_at": None, "last_event_at": None}}
 CHANNEL_ON = {**CHANNEL, "active": True, "connection": {"status": "connected", "error": None}}
 CHANNEL_MSG = {"id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F", "object": "channel.message", "created_at": T0,
                "contact": {"id": "987654321", "name": "Ana Lima"}, "text": "How is the weather in Campinas?",
@@ -557,6 +563,11 @@ def e409(example):
 
 _step = lambda *values: obj({"status": {"type": "string", "enum": list(values)}, "error": NSTR})
 CHANNEL_FIELDS = {
+    "type": {"type": "string", "enum": ["telegram", "whatsapp"], "description": "Default telegram. Cannot be changed later."},
+    "phone_number_id": {"type": "string", "description": "WhatsApp only, required: id of the number in Meta's panel (not the phone number). One number belongs to one channel."},
+    "access_token": {"type": "string", "description": "WhatsApp only, required: Meta's access token. Write only; in an update, missing or empty keeps the current one."},
+    "app_secret": {"type": "string", "description": "WhatsApp only, required: secret of the Meta app, which signs the notifications. Write only; in an update, missing or empty keeps the current one."},
+    "allowed_numbers": {"type": "array", "items": STR, "description": "WhatsApp only: who is answered, as international numbers with only digits. Empty answers anyone."},
     "name": {"type": "string", "description": "Up to 100 characters."},
     "bot_token": {"type": "string", "description": "Token given by @BotFather. Write only: stored encrypted, never returned. "
                                                    "In an update, missing or empty keeps the current one."},
@@ -579,14 +590,19 @@ CHANNEL_FIELDS = {
 }
 SCHEMAS.update({
     "ChannelRequest": obj(CHANNEL_FIELDS),
-    "Channel": obj({"id": STR, "object": STR, "type": {"type": "string", "enum": ["telegram"]}, "created_at": {"type": "integer"},
-                    "name": STR, "bot": obj({"id": {"type": "integer"}, "username": STR}), "bot_token_set": BOOL,
+    "Channel": obj({"id": STR, "object": STR, "type": {"type": "string", "enum": ["telegram", "whatsapp"]}, "created_at": {"type": "integer"},
+                    "name": STR, "bot": {"anyOf": [obj({"id": {"type": "integer"}, "username": STR}), {"type": "null"}], "description": "null in WhatsApp channels."}, "bot_token_set": BOOL,
                     "bot_token_hint": {**NSTR, "description": "Start and last 4 characters of the token, to recognize it."},
                     "assistant_id": STR, "required_group_id": NSTR, "refusal_text": STR, "failure_text": STR, "send_failure_text": BOOL, "typing": BOOL,
                     **{f: CHANNEL_FIELDS[f] for f in ("transcription_model", "image_model", "audio_reply", "speech_model", "speech_voice", "read_pdf", "keep_files")},
                     "active": BOOL,
-                    "connection": _step("inactive", "connecting", "connected", "error")}),
-    "ChannelContact": obj({"id": {**STR, "description": "Telegram user id."}, "name": STR,
+                    "connection": _step("inactive", "connecting", "connected", "error"),
+                    "whatsapp": {"anyOf": [obj({"phone_number_id": STR, "display_phone": STR, "verified_name": STR, "access_token_hint": NSTR, "app_secret_hint": NSTR,
+                                                "allowed_numbers": {"type": "array", "items": STR},
+                                                "webhook_path": {**STR, "description": "Goes after the public address of the server, in Meta's panel."},
+                                                "verify_token": STR, "verified_at": {"type": ["integer", "null"]}, "last_event_at": {"type": ["integer", "null"]}}), {"type": "null"}],
+                                 "description": "null in Telegram channels. The times are null until Meta calls the webhook."}}),
+    "ChannelContact": obj({"id": {**STR, "description": "Telegram user id, WhatsApp number, or Meta's id of who hides the number."}, "name": STR,
                            "thread_id": {**NSTR, "description": "null: the next message starts a new thread."}}),
     "ChannelContactRequest": obj({"thread_id": {**NSTR, "description": "An existing thread, or null to start a new one."}}, ["thread_id"]),
     "ChannelMessage": obj({
@@ -1271,14 +1287,15 @@ supported in `/v1`.""", [
                         e400(err("Cannot cancel run with status 'completed'.", "invalid_request", True), True)]),
     ]),
     ("Channels", """\
-A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
+A channel connects a Telegram bot or a WhatsApp Business number to an assistant: the server receives each private message (text and,
 when turned on, audio, images and PDF), runs the assistant
 in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
 in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
 it generates in the data directory. Every message shows its three steps:
 `message`, `run` and `output`.""", [
         dict(id="createChannel", name="Create channel", method="POST", path="/channels",
-             desc="Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.",
+             desc="Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs to one channel. "
+                  "A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`.",
              body={"name": "Support", "bot_token": "{{bot_token}}", "assistant_id": "{{assistant_id}}"}, body_schema=S("ChannelRequest"),
              save={"channel_id": "id"},
              responses=[ok(S("Channel"), CHANNEL), e400(err("bot_token was refused by Telegram: Unauthorized", "invalid_request")),
@@ -1288,7 +1305,7 @@ it generates in the data directory. Every message shows its three steps:
         dict(id="getChannel", name="Get channel", method="GET", path="/channels/{channelId}",
              desc="One channel, with the state of its connection.", responses=[ok(S("Channel"), CHANNEL_ON), e404("channel")]),
         dict(id="updateChannel", name="Update channel", method="POST", path="/channels/{channelId}",
-             desc="Changes only the fields sent. The token can only be changed while the channel is inactive.",
+             desc="Changes only the fields sent. `bot_token` can only be changed while the channel is inactive.",
              body={"failure_text": "Sorry, I could not answer now. Please try again."}, body_schema=S("ChannelRequest"),
              responses=[ok(S("Channel"), CHANNEL_ON), e404("channel"),
                         e409(err("Deactivate the channel before changing bot_token.", "conflict"))]),
@@ -1299,6 +1316,9 @@ it generates in the data directory. Every message shows its three steps:
              responses=[ok(S("Channel"), {**CHANNEL_ON, "connection": {"status": "connecting", "error": None}}), e404("channel"),
                         e409(err("Another integration receives the messages of this bot through a webhook. "
                                  "Send replace_webhook: true to remove it and activate the channel.", "conflict"))]),
+        dict(id="newVerifyToken", name="New verify token", method="POST", path="/channels/{channelId}/verify-token",
+             desc="WhatsApp only: replaces the token Meta sends when it checks the webhook. A webhook already verified keeps working.",
+             responses=[ok(S("Channel"), WHATSAPP_CHANNEL), e400(err("Only WhatsApp channels have a verify token.", "invalid_request")), e404("channel")]),
         dict(id="listChannelContacts", name="List channel contacts", method="GET", path="/channels/{channelId}/contacts",
              desc="Who wrote to the channel, the latest first, with the thread of each one.",
              query=[q for q in PAGINATION if q[0] in ("limit", "after")],
@@ -1752,7 +1772,7 @@ POSTMAN_ORDER = [
     ("Audit", ["auditEvents", "usageCosts"]),
     ("Cleanup", ["deleteThread", "deleteAssistant", "deleteTool"]),
     # After Cleanup: needs a real bot, so it is not part of the runnable flow
-    ("Channels", ["createChannel", "listChannels", "getChannel", "updateChannel", "activateChannel", "listChannelContacts", "updateChannelContact", "listChannelMessages",
+    ("Channels", ["createChannel", "listChannels", "getChannel", "updateChannel", "activateChannel", "newVerifyToken", "listChannelContacts", "updateChannelContact", "listChannelMessages",
                   "cancelChannelMessage", "retryChannelMessage", "deactivateChannel", "deleteChannel"]),
     # Needs a real API or database to test against
     ("Flow connections", ["createFlowConnection", "listFlowConnections", "getFlowConnection", "updateFlowConnection",

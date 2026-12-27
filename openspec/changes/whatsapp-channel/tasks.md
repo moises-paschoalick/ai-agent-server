@@ -56,19 +56,19 @@
 
 ## 5. nginx, painel e simulador
 
-- [ ] 5.1 nginx: `location /public/whatsapp/` sem login, `client_max_body_size 1m` e `proxy_pass` para o backend. Verificar com o compose: um `POST` assinado pelo painel na 3947 chega ao backend, e `/api/` continua pedindo login
-- [ ] 5.2 Painel (D11):
+- [x] 5.1 nginx: `location /public/whatsapp/` sem login, `client_max_body_size 1m` e `proxy_pass` para o backend. Verificar com o compose: um `POST` assinado pelo painel na 3947 chega ao backend, e `/api/` continua pedindo login
+- [x] 5.2 Painel (D11):
   - tipo na criação e campos do WhatsApp com dicas;
   - URL do webhook e `verify_token` com copiar e "Gerar outro";
   - estado da verificação e da última notificação;
   - rótulo do tipo na lista de canais.
 
   Verificar com `npm run typecheck`, testes Vitest das funções novas de `services/` e no navegador
-- [ ] 5.3 Simulador `tools/whatsapp-sim/sim.py` (D10), com Graph API falsa e envio assinado de texto e de nota de voz, e `AGENT_WHATSAPP_API_URL` no `.env.example` comentado. Verificar no navegador: canal criado contra o simulador, "oi" respondido, e uma nota de voz transcrita e respondida em áudio
+- [x] 5.3 Simulador `tools/whatsapp-sim/sim.py` (D10), com Graph API falsa e envio assinado de texto e de nota de voz, e `AGENT_WHATSAPP_API_URL` no `.env.example` comentado. Verificar no navegador: canal criado contra o simulador, "oi" respondido, e uma nota de voz transcrita e respondida em áudio
 
 ## 6. Documentação e verificação
 
-- [ ] 6.1 `docs/guide/whatsapp.md` e `whatsapp.pt-BR.md` com:
+- [x] 6.1 `docs/guide/whatsapp.md` e `whatsapp.pt-BR.md` com:
   - o app na Meta, o número de teste e o token de usuário de sistema;
   - o webhook com túnel cloudflared só para `/public/whatsapp/`;
   - a assinatura do campo `messages`;
@@ -77,7 +77,7 @@
   - um roteiro de teste com o número de teste da Meta.
 
   Também `docs/security.md` (webhook público) e a coleção da API (`generate.py`) com os campos novos de `/channels`
-- [ ] 6.2 Testes do backend, `npm test`, `npm run typecheck`, `npm run build`, `openspec validate whatsapp-channel --strict` e o compose refeito para a conferência no navegador
+- [x] 6.2 Testes do backend, `npm test`, `npm run typecheck`, `npm run build`, `openspec validate whatsapp-channel --strict` e o compose refeito para a conferência no navegador
 
 ## Workflow follow-up
 

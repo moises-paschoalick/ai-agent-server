@@ -96,7 +96,7 @@ tags:
     > ⚠️ The catalog is global: create, update and delete affect every client.
 - name: Channels
   description: |-
-    A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
+    A channel connects a Telegram bot or a WhatsApp Business number to an assistant: the server receives each private message (text and,
     when turned on, audio, images and PDF), runs the assistant
     in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
     in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
@@ -1891,7 +1891,9 @@ paths:
       - Channels
       operationId: createChannel
       summary: Create channel
-      description: Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.
+      description: 'Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs
+        to one channel. A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead
+        of `bot_token`.'
       requestBody:
         required: true
         content:
@@ -1937,6 +1939,7 @@ paths:
                 connection:
                   status: inactive
                   error: null
+                whatsapp: null
         '400':
           description: Invalid request
           content:
@@ -2002,6 +2005,7 @@ paths:
                 connection:
                   status: connected
                   error: null
+                whatsapp: null
         '401':
           $ref: '#/components/responses/Unauthorized'
   /channels/{channelId}:
@@ -2054,6 +2058,7 @@ paths:
                 connection:
                   status: connected
                   error: null
+                whatsapp: null
         '404':
           description: Not found
           content:
@@ -2071,7 +2076,7 @@ paths:
       - Channels
       operationId: updateChannel
       summary: Update channel
-      description: Changes only the fields sent. The token can only be changed while the channel is inactive.
+      description: Changes only the fields sent. `bot_token` can only be changed while the channel is inactive.
       parameters:
       - name: channelId
         in: path
@@ -2123,6 +2128,7 @@ paths:
                 connection:
                   status: connected
                   error: null
+                whatsapp: null
         '404':
           description: Not found
           content:
@@ -2244,6 +2250,7 @@ paths:
                 connection:
                   status: connecting
                   error: null
+                whatsapp: null
         '404':
           description: Not found
           content:
@@ -2265,6 +2272,88 @@ paths:
                   message: 'Another integration receives the messages of this bot through a webhook. Send replace_webhook:
                     true to remove it and activate the channel.'
                   code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /channels/{channelId}/verify-token:
+    post:
+      tags:
+      - Channels
+      operationId: newVerifyToken
+      summary: New verify token
+      description: 'WhatsApp only: replaces the token Meta sends when it checks the webhook. A webhook already verified keeps
+        working.'
+      parameters:
+      - name: channelId
+        in: path
+        required: true
+        description: Channel id (chn_...).
+        schema:
+          type: string
+        example: chn_7Yd2KsWq9LmX4vBn8RtZ1cHj
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Channel'
+              example:
+                id: chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd
+                object: channel
+                type: whatsapp
+                created_at: 1794524506
+                name: Store
+                bot: null
+                bot_token_set: false
+                bot_token_hint: null
+                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                required_group_id: null
+                refusal_text: You do not have access to this service.
+                failure_text: Sorry, I could not answer now. Please try again.
+                send_failure_text: true
+                typing: true
+                transcription_model: openai:gpt-4o-mini-transcribe
+                image_model: null
+                audio_reply: never
+                speech_model: null
+                speech_voice: null
+                read_pdf: false
+                keep_files: false
+                active: false
+                connection:
+                  status: inactive
+                  error: null
+                whatsapp:
+                  phone_number_id: '106540352242922'
+                  display_phone: +55 11 90000-0000
+                  verified_name: Example Store
+                  access_token_hint: EAAG…WXYZ
+                  app_secret_hint: 0a1b…e8f9
+                  allowed_numbers: []
+                  webhook_path: /public/whatsapp/chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd/webhook
+                  verify_token: ExampleVerifyToken0000000000000A
+                  verified_at: null
+                  last_event_at: null
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Only WhatsApp channels have a verify token.
+                  code: invalid_request
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No channel found with id 'channel_nope'.
+                  code: not_found
         '401':
           $ref: '#/components/responses/Unauthorized'
   /channels/{channelId}/contacts:
@@ -2691,6 +2780,7 @@ paths:
                 connection:
                   status: inactive
                   error: null
+                whatsapp: null
         '404':
           description: Not found
           content:
@@ -7717,6 +7807,29 @@ components:
     ChannelRequest:
       type: object
       properties:
+        type:
+          type: string
+          enum:
+          - telegram
+          - whatsapp
+          description: Default telegram. Cannot be changed later.
+        phone_number_id:
+          type: string
+          description: 'WhatsApp only, required: id of the number in Meta''s panel (not the phone number). One number belongs
+            to one channel.'
+        access_token:
+          type: string
+          description: 'WhatsApp only, required: Meta''s access token. Write only; in an update, missing or empty keeps the
+            current one.'
+        app_secret:
+          type: string
+          description: 'WhatsApp only, required: secret of the Meta app, which signs the notifications. Write only; in an
+            update, missing or empty keeps the current one.'
+        allowed_numbers:
+          type: array
+          items:
+            type: string
+          description: 'WhatsApp only: who is answered, as international numbers with only digits. Empty answers anyone.'
         name:
           type: string
           description: Up to 100 characters.
@@ -7784,17 +7897,21 @@ components:
           type: string
           enum:
           - telegram
+          - whatsapp
         created_at:
           type: integer
         name:
           type: string
         bot:
-          type: object
-          properties:
-            id:
-              type: integer
-            username:
-              type: string
+          anyOf:
+          - type: object
+            properties:
+              id:
+                type: integer
+              username:
+                type: string
+          - type: 'null'
+          description: null in WhatsApp channels.
         bot_token_set:
           type: boolean
         bot_token_hint:
@@ -7859,12 +7976,47 @@ components:
             error:
               type: string
               nullable: true
+        whatsapp:
+          anyOf:
+          - type: object
+            properties:
+              phone_number_id:
+                type: string
+              display_phone:
+                type: string
+              verified_name:
+                type: string
+              access_token_hint:
+                type: string
+                nullable: true
+              app_secret_hint:
+                type: string
+                nullable: true
+              allowed_numbers:
+                type: array
+                items:
+                  type: string
+              webhook_path:
+                type: string
+                description: Goes after the public address of the server, in Meta's panel.
+              verify_token:
+                type: string
+              verified_at:
+                type:
+                - integer
+                - 'null'
+              last_event_at:
+                type:
+                - integer
+                - 'null'
+          - type: 'null'
+          description: null in Telegram channels. The times are null until Meta calls the webhook.
     ChannelContact:
       type: object
       properties:
         id:
           type: string
-          description: Telegram user id.
+          description: Telegram user id, WhatsApp number, or Meta's id of who hides the number.
         name:
           type: string
         thread_id:

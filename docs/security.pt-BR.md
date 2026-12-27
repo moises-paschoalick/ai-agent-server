@@ -20,10 +20,10 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 ## Resumo
 
-- Toda rota do backend exige uma chave, exceto `GET /health` e `OPTIONS`.
+- Toda rota do backend exige uma chave, exceto `GET /health`, `OPTIONS` e o webhook dos canais do WhatsApp (`/public/whatsapp/`), protegido pela assinatura da Meta.
 - **Quem abre o playground tem acesso total**, porque o proxy dele acrescenta a chave. O `docker compose` liga a página de login com **admin / admin** por padrão, uma senha que qualquer um adivinha; a imagem única e a Railway não têm padrão. Sem `FRONTEND_USER` e `FRONTEND_PASSWORD`, basta alcançar a porta.
 - Não há usuários nem níveis de acesso: qualquer chave pode fazer tudo.
-- Os bots do Telegram respondem qualquer pessoa, a menos que o canal exija um grupo.
+- Os bots do Telegram respondem qualquer pessoa, a menos que o canal exija um grupo; os números do WhatsApp, a menos que o canal tenha uma lista de números permitidos.
 - Os tokens dos bots, os segredos das conexões dos fluxos e as chaves de provedor salvas no playground são cifrados. Conversas, prompts e arquivos não são.
 - **Fluxos de tools chamam APIs e bancos a partir do servidor**, e qualquer chave cria fluxos. Endereços internos são bloqueados no nó HTTP; desligue com `AGENT_FLOWS_ENABLED=false` se não usar.
 - O servidor não tem HTTPS nem limite de requisições próprios, exceto para senhas erradas na página de login do playground. Os dois ficam por conta do proxy ou da plataforma.
@@ -146,6 +146,14 @@ Um [fluxo de tool](guide/tool-flows.pt-BR.md) é uma tool que o servidor executa
   - As mesmas regras das conexões valem: o banco do servidor é recusado e não há bloqueio de endereço para Postgres. **Quem tem uma chave da API lê o que o usuário da conexão lê**, então use um papel que só lê o que os fluxos precisam.
   - Cada leitura é um evento `db_query` com a conexão, a tabela, o número de linhas e a duração, **sem o SQL, os valores dos filtros ou os dados**.
 - **Auditoria:** cada chamada é um `tool_call` com `outcome: "flow"`, e criar, alterar e apagar fluxos e conexões fica registrado, sem argumentos nem resultados.
+
+### WhatsApp
+
+- **Um webhook público**, a única parte do endereço do playground aberta sem login além da página de login: `/public/whatsapp/{canal}/webhook`. Cada corpo é conferido com um HMAC do app secret do canal, em tempo constante, antes de ser lido ou gravado. Sem assinatura válida: 401, igual para um canal que não existe.
+- **Limites:** 1 MB por notificação e 600 notificações assinadas por minuto em cada canal. Não há limite para as recusadas: use o do proxy.
+- **Segredos:** o access token e o app secret são cifrados como os tokens dos bots, e só o começo e o fim aparecem. O verify token não é um segredo do mesmo tipo: só prova à Meta que o endereço é seu.
+- **Dados pessoais:** o número de telefone de cada contato fica guardado com as mensagens, pelo mesmo prazo delas, e não vai para os logs.
+- **Na sua máquina:** abra um túnel só para esse caminho, como no [guia](guide/whatsapp.pt-BR.md#o-endereço-público).
 
 ### Telegram
 
