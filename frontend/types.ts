@@ -57,7 +57,7 @@ export interface Thread {
   messageCount: number;
   createdAt: number;
   lastActivityAt: number;
-  contact: ThreadContact | null; // the Telegram contact talking in it now
+  contact: ThreadContact | null; // the contact of a channel talking in it now
 }
 
 export interface ThreadContact {
@@ -166,11 +166,34 @@ export interface StepState {
 
 export type AudioReply = 'never' | 'on_audio' | 'always';
 
-/** A Telegram bot answered by an assistant: GET /channels. The token is write-only. */
+export type ChannelType = 'telegram' | 'whatsapp';
+
+/** The number of a WhatsApp channel. The access token and the app secret are write-only; the hints are null when unreadable. */
+export interface WhatsAppChannel {
+  phone_number_id: string;
+  display_phone: string;
+  verified_name: string;
+  access_token_hint: string | null;
+  app_secret_hint: string | null;
+  /** Empty: anyone is answered. */
+  allowed_numbers: string[];
+  /** Goes after the public address of the server. */
+  webhook_path: string;
+  verify_token: string;
+  /** Seconds; null until Meta calls. */
+  verified_at: number | null;
+  last_event_at: number | null;
+}
+
+/** A Telegram bot or a WhatsApp number answered by an assistant: GET /channels. The token is write-only. */
 export interface Channel {
   id: string;
+  type: ChannelType;
   name: string;
-  bot: { id: number; username: string };
+  /** null in WhatsApp channels. */
+  bot: { id: number; username: string } | null;
+  /** null in Telegram channels. */
+  whatsapp: WhatsAppChannel | null;
   /** Start and end of the token, such as 123456…WXYZ; null when the server cannot read it. */
   bot_token_hint: string | null;
   assistant_id: string;

@@ -4,6 +4,9 @@ import {
   TRANSCRIPTION_MODELS,
   audioOptions,
   channelBody,
+  isLocalOrigin,
+  parseNumbers,
+  webhookState,
   mediaLabel,
   refreshMessages,
   stepsOf,
@@ -14,7 +17,7 @@ import {
 import type { Channel, ChannelMessage } from '../types';
 
 const channel: Channel = {
-  id: 'chn_1', name: 'Atendimento', bot: { id: 1, username: 'teste_bot' }, bot_token_hint: '123456…WXYZ', assistant_id: 'asst_1', required_group_id: null,
+  id: 'chn_1', type: 'telegram', whatsapp: null, name: 'Atendimento', bot: { id: 1, username: 'teste_bot' }, bot_token_hint: '123456…WXYZ', assistant_id: 'asst_1', required_group_id: null,
   refusal_text: 'recusa', failure_text: 'falha', send_failure_text: true, typing: true, transcription_model: null, image_model: null, read_pdf: false, keep_files: false, audio_reply: 'never',
   speech_model: null, speech_voice: null, active: true, connection: { status: 'connected', error: null },
 };
@@ -125,6 +128,47 @@ describe('flow', () => {
       transcription_model: null, image_model: null, read_pdf: false, keep_files: false, audio_reply: 'never',
     });
     expect(channelBody({ ...form, token: ' 1:a ', groupId: ' -100 ' })).toMatchObject({ bot_token: '1:a', required_group_id: '-100' });
+  });
+});
+
+describe('WhatsApp', () => {
+  const whatsApp: Channel = {
+    ...channel, type: 'whatsapp', bot: null, bot_token_hint: null,
+    whatsapp: {
+      phone_number_id: '106', display_phone: '+55 11 90000-0000', verified_name: 'Loja', access_token_hint: 'EAAt…WXYZ', app_secret_hint: '0123…cdef',
+      allowed_numbers: ['5511987654321'], webhook_path: '/public/whatsapp/chn_1/webhook', verify_token: 'abc', verified_at: null, last_event_at: null,
+    },
+  };
+
+  it('shows the number and who may write in the flow', () => {
+    const lines = (c: Channel) => toFlow(c, 'Bot', null).nodes[0].data.lines;
+    expect(lines(whatsApp).slice(0, 2)).toEqual(['+55 11 90000-0000', 'Only 1 allowed number']);
+    const open = { ...whatsApp, whatsapp: { ...whatsApp.whatsapp!, display_phone: '', allowed_numbers: [] } };
+    expect(lines(open).slice(0, 2)).toEqual(['106', 'Anyone can write']);
+  });
+
+  it('the form never carries the secrets, and sends only what was typed', () => {
+    const form = toChannelForm(whatsApp, null);
+    expect(channelBody(form)).toMatchObject({ type: 'whatsapp', phone_number_id: '106', allowed_numbers: ['5511987654321'] });
+    for (const field of ['access_token', 'app_secret', 'bot_token', 'required_group_id']) expect(channelBody(form)).not.toHaveProperty(field);
+    expect(channelBody({ ...form, token: ' EAA ', appSecret: ' s ' })).toMatchObject({ access_token: 'EAA', app_secret: 's' });
+  });
+
+  it('accepts numbers as people write them', () => {
+    expect(parseNumbers('+55 (11) 98765-4321\n 5521.99999.0000, ; abc')).toEqual(['5511987654321', '5521999990000', 'abc']);
+    expect(parseNumbers(' \n')).toEqual([]);
+  });
+
+  it('says whether Meta already called', () => {
+    const at = (s: number) => `t${s}`;
+    expect(webhookState(whatsApp.whatsapp!, at)).toEqual({ called: false, text: 'waiting for the verification of Meta' });
+    expect(webhookState({ ...whatsApp.whatsapp!, verified_at: 1, last_event_at: 2 }, at)).toEqual({ called: true, text: 'verified t1 · last notification t2' });
+    expect(webhookState({ ...whatsApp.whatsapp!, last_event_at: 2 }, at).called).toBe(true);
+  });
+
+  it('knows the addresses Meta cannot call', () => {
+    expect(['http://localhost:3947', 'https://localhost', 'http://example.com'].map(isLocalOrigin)).toEqual([true, true, true]);
+    expect(isLocalOrigin('https://example.com')).toBe(false);
   });
 });
 

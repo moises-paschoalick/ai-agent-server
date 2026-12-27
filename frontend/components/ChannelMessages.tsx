@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ExternalLink, FileText, Image, Mic, RotateCcw, Square } from 'lucide-react';
-import { ChannelMessage } from '../types';
+import { ChannelMessage, ChannelType } from '../types';
 import { Step, mediaLabel, stepsOf } from '../services/flow';
 import { mediaSrc } from '../services/mappers';
 import AudioPlayer from './AudioPlayer';
@@ -8,6 +8,7 @@ import RunLog from './RunLog';
 import StatusBadge from './StatusBadge';
 
 interface ChannelMessagesProps {
+  type: ChannelType;
   messages: ChannelMessage[];
   hasMore: boolean;
   selectedId: string | null;
@@ -68,7 +69,7 @@ const ToolOutputs: React.FC<{ message: ChannelMessage; onSubmit: ChannelMessages
 };
 
 const ChannelMessages: React.FC<ChannelMessagesProps> = ({
-  messages, hasMore, selectedId, onSelect, onLoadMore, onCancel, onRetry, onToolOutputs, onOpenThread,
+  type, messages, hasMore, selectedId, onSelect, onLoadMore, onCancel, onRetry, onToolOutputs, onOpenThread,
 }) => {
   const [stopping, setStopping] = useState<string | null>(null);
   const stop = async (m: ChannelMessage) => {
@@ -78,7 +79,7 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
   };
 
   if (messages.length === 0) {
-    return <p className="p-6 text-sm text-gray-500">No messages yet. Activate the channel and write to the bot on Telegram.</p>;
+    return <p className="p-6 text-sm text-gray-500">No messages yet. Activate the channel and write to {type === 'whatsapp' ? 'the number on WhatsApp' : 'the bot on Telegram'}.</p>;
   }
   return (
     <div>

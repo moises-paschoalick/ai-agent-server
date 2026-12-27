@@ -262,6 +262,9 @@ export const apiService = {
   activateChannel: (id: string, replaceWebhook = false) =>
     request<Channel>(`/channels/${encodeURIComponent(id)}/activate`, { method: 'POST', body: { replace_webhook: replaceWebhook } }),
 
+  /** WhatsApp only: the previous verify token stops working. */
+  newVerifyToken: (id: string) => request<Channel>(`/channels/${encodeURIComponent(id)}/verify-token`, { method: 'POST' }),
+
   deactivateChannel: (id: string) => request<Channel>(`/channels/${encodeURIComponent(id)}/deactivate`, { method: 'POST' }),
 
   /** The contact who wrote last first. */
