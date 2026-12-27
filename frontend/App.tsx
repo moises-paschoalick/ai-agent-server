@@ -1,5 +1,6 @@
 
 import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useConfirm } from './components/ConfirmDialog';
 import Sidebar from './components/Sidebar';
 import AppMenu from './components/AppMenu';
 import SettingsModal from './components/SettingsModal';
@@ -40,6 +41,7 @@ const errorMessage = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
 const App: React.FC = () => {
+  const confirm = useConfirm();
   // Assistant Settings
   const [config, setConfig] = useState<AssistantConfig>(() => {
     const saved = localStorage.getItem('assistant_config');
@@ -407,7 +409,12 @@ const App: React.FC = () => {
   useVisiblePolling(followOtherClients, 3000, `${view}:${currentThreadId}`);
 
   const handleDeleteThread = async (threadId: string) => {
-    if (!confirm('Are you sure you want to delete this thread?')) return;
+    const title = threads.find((t) => t.conversation_id === threadId)?.title;
+    if (!(await confirm.ask({
+      title: 'Delete the thread?',
+      message: <>{title ? <><strong className="text-gray-200">{title}</strong> and its</> : 'Its'} messages are deleted. This cannot be undone.</>,
+      confirmLabel: 'Delete thread',
+    }))) return;
     try {
       await apiService.deleteThread(threadId);
       setThreads(prev => prev.filter(t => t.conversation_id !== threadId));
@@ -452,7 +459,11 @@ const App: React.FC = () => {
   };
 
   const handleDeleteTool = async (name: string) => {
-    if (!confirm(`Are you sure you want to delete tool "${name}"?`)) return;
+    if (!(await confirm.ask({
+      title: 'Delete the tool?',
+      message: <>The tool <strong className="text-gray-200">{name}</strong> is deleted. This cannot be undone.</>,
+      confirmLabel: 'Delete tool',
+    }))) return;
     try {
       await apiService.deleteTool(name);
 
@@ -646,6 +657,7 @@ const App: React.FC = () => {
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#0b0b0b] relative">
+      {confirm.dialog}
       {/* The chat stays mounted behind the channels, so the conversation and a streaming answer go on */}
       <div className={view === 'chat' ? 'contents' : 'hidden'}>
       {/* Sidebar - Config: slides out to the left; inert while closed so it is not tabbable */}
