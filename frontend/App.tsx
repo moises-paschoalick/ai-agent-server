@@ -24,6 +24,7 @@ import { flowToolStates } from './services/flows';
 // Loaded only when opened: it brings the flow library
 const ChannelsView = lazy(() => import('./components/ChannelsView'));
 const CostsView = lazy(() => import('./components/CostsView'));
+const DatabasesPage = lazy(() => import('./components/DatabasesPage'));
 
 const STREAM_KEY = 'agentServer.streamResponses';
 const THREAD_KEY = 'agentServer.currentThread';
@@ -61,7 +62,7 @@ const App: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   // The thread open before the page was reloaded is loaded first (see handleSelectThread)
   const [isLoading, setIsLoading] = useState(currentThreadId !== null);
-  const [view, setView] = useState<'chat' | 'channels' | 'costs'>('chat');
+  const [view, setView] = useState<'chat' | 'channels' | 'costs' | 'databases'>('chat');
   const [threadCost, setThreadCost] = useState<CostTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The assistant whose instructions were just saved, while a conversation is open: suggests a new chat. */
@@ -745,6 +746,7 @@ const App: React.FC = () => {
             setView('channels');
           }}
           onOpenCosts={() => setView('costs')}
+          onOpenDatabases={assistantFlows.enabled ? () => setView('databases') : undefined}
           threadCost={threadCost}
         />
       </div>
@@ -783,6 +785,12 @@ const App: React.FC = () => {
             onOpenThread={handleOpenChannelThread}
             onError={setError}
           />
+        </Suspense>
+      )}
+
+      {view === 'databases' && (
+        <Suspense fallback={<p className="m-auto text-sm text-gray-500">Loading...</p>}>
+          <DatabasesPage onBack={() => setView('chat')} onError={setError} />
         </Suspense>
       )}
 
