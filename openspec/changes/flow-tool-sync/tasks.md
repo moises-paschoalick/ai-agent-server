@@ -16,14 +16,14 @@
 
 - [x] 3.1 `exportFlow` grava os dados da conexão sem segredo (D7). Verificar com teste Vitest: Postgres com senha e HTTP com auth `header` não levam segredo
 - [x] 3.2 `importFlow` devolve `MissingConnection[]` e aceita o mapa ref → id local; arquivo antigo sem dados da conexão (D8). Verificar com testes Vitest
-- [ ] 3.3 Modal **Connections to set up** no `RunWorkspace`, com "Use existing" e **Create** pelo `ConnectionForm` preenchido; Import só com todas resolvidas; cancelar não cria o fluxo (D8). Verificar com `npm run typecheck` e no navegador
+- [x] 3.3 Modal **Connections to set up** no `RunWorkspace`, com "Use existing" e **Create** pelo `ConnectionForm` preenchido; Import só com todas resolvidas; cancelar não cria o fluxo (D8). Verificar com `npm run typecheck` e no navegador
 
 ## 4. Ajustes de uso
 
-- [ ] 4.1 Ao voltar dos canais, a sidebar lê de novo o assistant selecionado e os fluxos. Verificar com `npm run typecheck` e no navegador
-- [ ] 4.2 Menu sanduíche no canto superior direito do espaço de trabalho com **Export** (aba aberta) e **Import**; sem Export e sem **Remove from assistant** no editor; **Publish** em vermelho com alterações não publicadas. Verificar com `npm run typecheck` e no navegador
-- [ ] 4.3 Tool de fluxo na sidebar com a ação de abrir o editor no espaço de trabalho da run de um canal do assistant, na aba do fluxo. Verificar com teste Vitest de `flowToolStates` e no navegador
-- [ ] 4.4 **Tool (input)** e **Tool (output)** com nome, cor e ícone próprios no canvas, na paleta, no painel e no Debug. Verificar com `npm run typecheck` e no navegador
+- [x] 4.1 Ao voltar dos canais, a sidebar lê de novo o assistant selecionado e os fluxos. Verificar com `npm run typecheck` e no navegador
+- [x] 4.2 Menu sanduíche no canto superior direito do espaço de trabalho com **Export** (aba aberta) e **Import**; sem Export e sem **Remove from assistant** no editor; **Publish** em vermelho com alterações não publicadas. Verificar com `npm run typecheck` e no navegador
+- [x] 4.3 Tool de fluxo na sidebar com a ação de abrir o editor no espaço de trabalho da run de um canal do assistant, na aba do fluxo. Verificar com teste Vitest de `flowToolStates` e no navegador
+- [x] 4.4 **Tool (input)** e **Tool (output)** com nome, cor e ícone próprios no canvas, na paleta, no painel e no Debug. Verificar com `npm run typecheck` e no navegador
 
 - [x] 4.5 Nome de tool único entre fluxos no servidor (409 em criar e salvar), aviso no editor com Test e Publish desabilitados, import renomeando para `<nome>_2`, e editor sem Save (Test e Publish salvam). Verificado com testes de API (`FlowApiTest`, `FlowToolSyncTest`) e Vitest de `namesOfOtherFlows` e `freeName`
 - [x] 4.6 **Delete** no menu do espaço de trabalho da run apaga o fluxo da aba ativa (com confirmação) e a tool sai dos assistants
