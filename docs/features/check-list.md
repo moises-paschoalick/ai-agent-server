@@ -43,9 +43,9 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 021 | [Áudio e PDF no chat](021-arquivos-no-chat.md) | `chat-files` | 020 | 7 d | ✅ arquivada em 2026-12-06 (teste com bot real pendente) |
 | 022 | [Thread do contato no canal](022-thread-do-contato.md) | `contact-thread` | 021 | 2,5 d | ✅ arquivada em 2026-12-07 (falta o teste com bot real) |
 | 023 | [Flows de tools](023-tool-calling-edit-flow.md) | `tool-flows` | 022 | — | ✅ arquivada em 2026-12-15 (smoke HTTP pelo bot pendente; Function e contexto do fluxo ficam para depois) |
-| 024 | [Visualizador de tabelas e conexão Supabase](024-visualizador-de-tabelas.md) | `table-viewer` | 023 | — | 🚧 na `main`; falta conferir no navegador e testar o Transaction pooler do Supabase |
-| 025 | [Log da run](025-log-da-run.md) | `run-log` | 019 | — | 🚧 implementada, falta conferir no navegador |
-| 026 | [O fluxo define a tool](026-fluxo-define-a-tool.md) | `flow-tool-sync` | 023, 024 | — | 🚧 implementada, falta conferir no navegador |
+| 024 | [Visualizador de tabelas e conexão Supabase](024-visualizador-de-tabelas.md) | `table-viewer` | 023 | — | ✅ arquivada em 2026-12-27 (conferida no navegador, Supabase pelos dois poolers) |
+| 025 | [Log da run](025-log-da-run.md) | `run-log` | 019 | — | ✅ arquivada em 2026-12-23 |
+| 026 | [O fluxo define a tool](026-fluxo-define-a-tool.md) | `flow-tool-sync` | 023, 024 | — | ✅ arquivada em 2026-12-27 (conferida no navegador) |
 | 027 | [Runs do playground](027-runs-do-playground.md) | `playground-runs` | 025 | — | 🚧 implementada, falta conferir no navegador |
 | 028 | [Várias tools numa resposta](028-tools-em-paralelo.md) | `parallel-tool-calls` | 008, 023 | — | 🚧 implementada, falta conferir no navegador |
 | 029 | [Onboarding de assistants](029-onboarding-de-assistants.md) | `assistant-onboarding` | 016, 026 | — | 🚧 implementada, falta conferir no navegador |
@@ -531,7 +531,7 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 
 ### Ordem para fechar a versão
 
-1. [ ] Conferir na tela e arquivar as 7 changes abertas. Arquivadas em 2026-12-22: `playground-runs`, `parallel-tool-calls`, `assistant-onboarding` e `model-ranking`. Faltam `table-viewer`, `flow-tool-sync` e `run-log`: o código está na `main` e falta a conferência no navegador
+1. [x] Conferir na tela e arquivar as 7 changes abertas. Arquivadas em 2026-12-22: `playground-runs`, `parallel-tool-calls`, `assistant-onboarding` e `model-ranking`; `run-log` em 2026-12-23; `table-viewer` e `flow-tool-sync` em 2026-12-27, depois da conferência no navegador
 2. [x] PRD 22: parar uma resposta em andamento
 3. [ ] PRD 21: criar tools no editor sem precisar de um canal
 4. [ ] PRD 17, só o seletor de propriedades
