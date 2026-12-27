@@ -1,8 +1,6 @@
 package ai.agent.channels;
 
-import ai.agent.channels.telegram.TelegramClient;
-import ai.agent.channels.telegram.TelegramException;
-import ai.agent.channels.telegram.TelegramUpdate.Media;
+import ai.agent.channels.ChannelMessage.Media;
 import ai.agent.media.MediaException;
 import ai.agent.media.MediaKind;
 import ai.agent.media.MediaReader;
@@ -23,12 +21,12 @@ public class ChannelMedia {
     /** What the assistant gets for the message, and the file it came from. */
     record Read(String text, byte[] bytes, String mimeType) {}
 
-    private final TelegramClient telegram;
+    private final ChannelTransports transports;
     private final MediaReader reader;
     private final Duration maxAudio;
 
-    public ChannelMedia(TelegramClient telegram, MediaReader reader, @Value("${agent.channels.max-audio:10m}") String maxAudio) {
-        this.telegram = telegram;
+    ChannelMedia(ChannelTransports transports, MediaReader reader, @Value("${agent.channels.max-audio:10m}") String maxAudio) {
+        this.transports = transports;
         this.reader = reader;
         this.maxAudio = parse(maxAudio);
     }
@@ -74,8 +72,8 @@ public class ChannelMedia {
         }
         byte[] bytes;
         try {
-            bytes = telegram.download(token, media.fileId(), maxBytes);
-        } catch (TelegramException e) {
+            bytes = transports.of(channel).download(channel, token, media, maxBytes);
+        } catch (TransportException e) {
             throw new MediaException("Could not download the file: " + e.getMessage());
         }
         if (bytes == null) {

@@ -1,6 +1,6 @@
 package ai.agent.channels;
 
-import ai.agent.channels.telegram.TelegramUpdate.Media;
+import ai.agent.media.MediaKind;
 import ai.agent.runs.RunStatus;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.With;
@@ -53,6 +53,10 @@ public record ChannelMessage(
     public ChannelMessage {
         mediaRead = mediaRead != null && mediaRead;
     }
+
+    /** A file to be downloaded by {@code fileId}. {@code size} (bytes) and {@code duration} (seconds, audio) are null when not told,
+     * {@code name} when it is not a document. */
+    public record Media(MediaKind kind, String fileId, String mimeType, Long size, Integer duration, String name) {}
 
     public enum Inbound {
         /** READING: the file is being downloaded and turned into text. */

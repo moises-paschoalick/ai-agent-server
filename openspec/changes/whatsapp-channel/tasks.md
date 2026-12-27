@@ -2,9 +2,9 @@
 
 ## 1. Transporte por tipo (só Telegram, sem mudar comportamento)
 
-- [ ] 1.1 `ChannelMessage.Media` sai de `telegram` para `channels`, com o mesmo JSON. Verificar com `InMemoryChannelStoreTest`, `ChannelStoreContract` e a leitura de uma mensagem gravada antes da mudança
-- [ ] 1.2 `ChannelTransport` e `TransportException` (D1); `TelegramTransport` com acesso por grupo, ocupado, partes, envio com plano B em texto puro, voz com plano B em áudio e download. Verificar com testes de unidade do `TelegramTransport` contra o `FakeTelegram`
-- [ ] 1.3 `ChannelProcessor` e `ChannelMedia` usam só o transporte do tipo do canal, e `patiently` olha a `TransportException`. Verificar com toda a suíte de `channels` (`ChannelApiTest`, `ChannelMediaTest`, `ChannelFlowTest`, `ChannelContactsTest`, `ChannelLostKeyTest`) passando sem mudar asserções, num commit só da refatoração
+- [x] 1.1 `ChannelMessage.Media` sai de `telegram` para `channels`, com o mesmo JSON. Verificar com `InMemoryChannelStoreTest`, `ChannelStoreContract` e a leitura de uma mensagem gravada antes da mudança
+- [x] 1.2 `ChannelTransport` e `TransportException` (D1); `TelegramTransport` com acesso por grupo, ocupado, partes, envio com plano B em texto puro, voz com plano B em áudio e download. Verificar com testes de unidade do `TelegramTransport` contra o `FakeTelegram`
+- [x] 1.3 `ChannelProcessor` e `ChannelMedia` usam só o transporte do tipo do canal, e `patiently` olha a `TransportException`. Verificar com toda a suíte de `channels` (`ChannelApiTest`, `ChannelMediaTest`, `ChannelFlowTest`, `ChannelContactsTest`, `ChannelLostKeyTest`) passando sem mudar asserções, num commit só da refatoração
 
 ## 2. Modelo e armazenamento
 

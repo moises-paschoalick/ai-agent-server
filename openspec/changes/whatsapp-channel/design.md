@@ -47,7 +47,9 @@ Uma interface no pacote `channels`, com uma implementação por tipo, escolhida 
 | `download(channel, media, maxBytes)` | `getFile` | `GET /{media-id}` + URL assinada |
 | `TransportException(code, retryAfter, permanent, message)` | de `TelegramException` | de erros da Graph API |
 
-O `ChannelProcessor` fica com as etapas e chama só o transporte. A repetição curta (`patiently`) passa a olhar a `TransportException`. Sem `retryAfter`, o WhatsApp usa uma espera fixa curta. `ChannelMessage.Media` sai do pacote `telegram` para `channels`, com o mesmo JSON (os campos não mudam de nome), porque o `fileId` do WhatsApp é o id da mídia da Meta.
+O `ChannelProcessor` fica com as etapas e chama só o transporte. A repetição curta (`patiently`) passa a olhar a `TransportException` e fica no `ChannelTransport`, em volta de cada chamada e não do `send` inteiro: assim, um 429 no plano B não refaz a chamada formatada que já foi recusada, como hoje. Sem `retryAfter`, a espera é fixa e curta (2 s).
+
+O `ChannelTransports` escolhe o transporte do canal. Enquanto não existe `ChannelType` (grupo 2), ele devolve sempre o do Telegram. `ChannelMessage.Media` sai do pacote `telegram` para `channels`, com o mesmo JSON (os campos não mudam de nome), porque o `fileId` do WhatsApp é o id da mídia da Meta.
 
 O segredo que cada transporte usa sai do canal pelo próprio transporte (`cipher.decrypt` continua no processador e é passado adiante). Assim, o `UnreadableSecretException` segue com o tratamento de hoje.
 

@@ -1,6 +1,5 @@
 package ai.agent.channels;
 
-import ai.agent.channels.telegram.TelegramUpdate;
 import ai.agent.media.MediaKind;
 import ai.agent.media.MediaStore;
 import ai.agent.common.Page;
@@ -118,7 +117,7 @@ public abstract class ChannelStoreContract {
         receive("chm_1", 1, "1");
         ChannelMessage full = new ChannelMessage("chm_1", "chn_1", 10, 1, "1", "Ana", "oi", 100, thread, "msg_1",
                 ChannelMessage.Inbound.ACCEPTED, "e1", 2, "run_1", RunStatus.FAILED, "e2", ChannelMessage.Output.FAILED, "e3", 3, true, 300L,
-                new TelegramUpdate.Media(MediaKind.AUDIO, "file", "audio/ogg", 10L, 4, null), true, ChannelMessage.Audio.FAILED, "sem voz", null);
+                new ChannelMessage.Media(MediaKind.AUDIO, "file", "audio/ogg", 10L, 4, null), true, ChannelMessage.Audio.FAILED, "sem voz", null);
 
         assertThat(store.update("chm_1", m -> full)).contains(full);
         assertThat(store.message("chm_1")).contains(full);
