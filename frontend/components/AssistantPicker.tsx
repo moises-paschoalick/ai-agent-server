@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useConfirm } from './ConfirmDialog';
 import { Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import AssistantEditor from './AssistantEditor';
 import AssistantOnboarding from './AssistantOnboarding';
@@ -40,6 +41,7 @@ const AssistantPicker: React.FC<AssistantPickerProps> = ({
   onEditInstructions,
 }) => {
   const [actionError, setActionError] = useState<string | null>(null);
+  const confirm = useConfirm();
   const [editor, setEditor] = useState<{ open: boolean; assistant: any | null }>({ open: false, assistant: null });
 
   const selected = assistants.find((a) => a.id === selectedId) ?? null;
@@ -57,7 +59,11 @@ const AssistantPicker: React.FC<AssistantPickerProps> = ({
 
   const remove = async () => {
     if (!selected) return;
-    if (!window.confirm(`Delete assistant "${selected.name ?? '(unnamed)'}" (${selected.id})?`)) return;
+    if (!(await confirm.ask({
+      title: 'Delete the assistant?',
+      message: <><strong className="text-gray-200">{selected.name ?? '(unnamed)'}</strong> <span className="font-mono text-xs text-gray-500">{selected.id}</span> is deleted. This cannot be undone.</>,
+      confirmLabel: 'Delete assistant',
+    }))) return;
     try {
       await apiService.deleteAssistant(selected.id);
       setActionError(null);
@@ -71,6 +77,7 @@ const AssistantPicker: React.FC<AssistantPickerProps> = ({
 
   return (
     <div>
+      {confirm.dialog}
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
           <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Assistant</label>

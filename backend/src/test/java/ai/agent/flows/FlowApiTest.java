@@ -271,6 +271,16 @@ class FlowApiTest {
                 .andExpect(jsonPath("$.duration_ms").exists())
                 .andExpect(content().string(not(containsString("sent"))));
 
+        // Before saving: a new connection without a name, and the edit of this one keeping its saved secret; nothing is stored
+        String stored = Files.readString(dataDir.resolve(InMemoryFlowConnectionStore.FILE_NAME));
+        call(post("/flow-connections/test?path=/orders/A1"), "{\"type\":\"http\",\"http\":{\"base_url\":\"" + base()
+                + "\",\"auth\":{\"type\":\"bearer\",\"secret\":\"" + TOKEN + "\"}}}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ok").value(true)).andExpect(jsonPath("$.status").value(200));
+        call(post("/flow-connections/test?id=" + id + "&path=/orders/A1"), "{\"name\":\"shop-api\",\"http\":{\"base_url\":\"" + base() + "\"}}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ok").value(true));
+        call(post("/flow-connections/test"), "{\"type\":\"http\",\"http\":{\"base_url\":\"ftp://x\"}}").andExpect(status().isBadRequest());
+        assertThat(Files.readString(dataDir.resolve(InMemoryFlowConnectionStore.FILE_NAME))).isEqualTo(stored);
+
         String flow = "{" + TRIGGER.formatted("lookup_conn") + ",\"nodes\":[{\"id\":\"http\",\"type\":\"http-request\",\"config\":"
                 + "{\"connection\":\"" + id + "\",\"path\":\"/orders/{{msg.payload.id}}\"}},{\"id\":\"out\",\"type\":\"tool-output\",\"config\":{}}],"
                 + "\"edges\":[{\"source\":\"trigger\",\"target\":\"http\"},{\"source\":\"http\",\"target\":\"out\"}]}";

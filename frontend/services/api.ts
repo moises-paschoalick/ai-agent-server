@@ -391,6 +391,9 @@ export const apiService = {
   /** HTTP: GET of `path` on the base URL; Postgres: SELECT 1. */
   testFlowConnection: (id: string, path?: string) =>
     request<FlowConnectionTest>(`/flow-connections/${encodeURIComponent(id)}/test`, { method: 'POST', body: path ? { path } : {} }),
+  /** Tests the form's settings before saving; {@code id}: the connection being edited, whose saved secret is used when the form leaves it empty. */
+  testFlowConnectionDraft: (body: Record<string, unknown>, id?: string) =>
+    request<FlowConnectionTest>(`/flow-connections/test${id ? `?id=${encodeURIComponent(id)}` : ''}`, { method: 'POST', body }),
 
   // Table viewer: read-only, on a postgres connection
   listDbSchemas: async (connectionId: string) =>

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useConfirm } from './ConfirmDialog';
 import { ArrowLeft, MessageSquare, Pencil, Plug, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { AssistantSummary, Channel, ChannelMessage, ModelInfo } from '../types';
 import { ApiError, apiService } from '../services/api';
@@ -42,6 +43,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
   const [messageId, setMessageId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ section: ChannelSection; channel: Channel | null } | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const confirm = useConfirm();
   /** The run workspace of the selected channel is open in place of the channel. */
   const [runOpen, setRunOpen] = useState(false);
   /** The Playground or the API item is selected in place of a channel. */
@@ -122,7 +124,11 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
         replaceChannel(await apiService.activateChannel(target.id));
       } catch (err) {
         if (!(err instanceof ApiError) || err.status !== 409 || !err.message.includes('replace_webhook')) throw err;
-        if (window.confirm(`Another integration receives the messages of @${target.bot.username}. Activate this channel and stop that integration from receiving them?`)) {
+        if (await confirm.ask({
+          title: 'Take over the bot?',
+          message: <>Another integration receives the messages of <strong className="text-gray-200">@{target.bot.username}</strong>. Activating this channel stops that integration from receiving them.</>,
+          confirmLabel: 'Activate here', danger: false,
+        })) {
           replaceChannel(await apiService.activateChannel(target.id, true));
         }
       }
@@ -134,7 +140,11 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
   };
 
   const remove = async (target: Channel) => {
-    if (!window.confirm(`Delete channel "${target.name}"? Its contacts and messages are deleted; the threads are kept.`)) return;
+    if (!(await confirm.ask({
+      title: 'Delete the channel?',
+      message: <><strong className="text-gray-200">{target.name}</strong> is deleted with its contacts and messages. The threads are kept.</>,
+      confirmLabel: 'Delete channel',
+    }))) return;
     try {
       await apiService.deleteChannel(target.id);
       version.current++;
@@ -206,6 +216,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
 
   return (
     <div className="flex-1 flex min-w-0 text-gray-200">
+      {confirm.dialog}
       <aside className="w-72 shrink-0 flex flex-col bg-[#171717] border-r border-[#2d2d2d]">
         <div className="h-14 flex items-center justify-between px-4 border-b border-[#2d2d2d]">
           <button onClick={onBack} className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white">

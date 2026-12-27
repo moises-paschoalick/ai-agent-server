@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { CostTotals, Message, MessageRole } from '../types';
 import { formatCost, formatTokens } from '../services/mappers';
 import MessageItem from './MessageItem';
-import { CircleDollarSign, Send, Terminal, Loader2, PanelLeftOpen, Code, FileText, Mic, Paperclip, Square, Trash2, X } from 'lucide-react';
+import { CircleDollarSign, Database, Send, Terminal, Loader2, PanelLeftOpen, Code, FileText, Mic, Paperclip, Square, Trash2, X } from 'lucide-react';
 import { useRecorder } from '../hooks/useRecorder';
 import { ACCEPTED, Attachment, checkFile, formatDuration, formatSize, kindOf } from '../services/files';
 import AudioPlayer from './AudioPlayer';
@@ -33,6 +33,8 @@ interface ChatContainerProps {
   /** Set while the left panel is closed: shows the button that opens it. */
   onOpenSidebar?: () => void;
   onOpenChannels: () => void;
+  /** Absent when the flows are off: the connections and the table viewer belong to them. */
+  onOpenDatabases?: () => void;
   onOpenCosts: () => void;
   /** Costs of the open thread (GET /usage/costs?thread_id=); null while unknown. */
   threadCost: CostTotals | null;
@@ -54,6 +56,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
   threadMenu,
   onOpenSidebar,
   onOpenChannels,
+  onOpenDatabases,
   onOpenCosts,
   threadCost
 }) => {
@@ -199,6 +202,16 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
             <Send className="w-3.5 h-3.5" />
             Channels
           </button>
+          {onOpenDatabases && (
+            <button
+              onClick={onOpenDatabases}
+              title="Databases: the Postgres connections of the flows and their tables, read only"
+              className="flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border border-violet-500/40 bg-violet-500/10 text-xs font-medium text-violet-300 hover:bg-violet-500/20 hover:border-violet-400 hover:text-white transition"
+            >
+              <Database className="w-3.5 h-3.5" />
+              Databases
+            </button>
+          )}
           <button
             onClick={onToggleDebug}
             title="Toggle Debug Mode"
