@@ -7,13 +7,17 @@ import org.springframework.stereotype.Component;
 class ChannelTransports {
 
     private final TelegramTransport telegram;
+    private final WhatsAppTransport whatsapp;
 
-    ChannelTransports(TelegramTransport telegram) {
+    ChannelTransports(TelegramTransport telegram, WhatsAppTransport whatsapp) {
         this.telegram = telegram;
+        this.whatsapp = whatsapp;
     }
 
-    /** Every channel is a Telegram bot for now. */
     ChannelTransport of(Channel channel) {
-        return telegram;
+        return switch (channel.type()) {
+            case TELEGRAM -> telegram;
+            case WHATSAPP -> whatsapp;
+        };
     }
 }

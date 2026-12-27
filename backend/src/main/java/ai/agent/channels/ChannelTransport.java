@@ -18,6 +18,10 @@ interface ChannelTransport {
     /** Whether the contact may be answered. */
     boolean allowed(Channel channel, String token, String contactId);
 
+    /** The message will be answered. */
+    default void accepted(Channel channel, String token, ChannelMessage message) {
+    }
+
     void busy(Channel channel, String token, ChannelMessage message, Busy busy);
 
     /** How often {@link #busy} has to be repeated to stay visible. */

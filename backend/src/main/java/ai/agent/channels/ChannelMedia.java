@@ -63,9 +63,8 @@ public class ChannelMedia {
             case IMAGE -> ImageInputs.MAX_BYTES;
             case DOCUMENT -> MediaReader.MAX_PDF_BYTES;
         };
-        if (media.duration() != null && Duration.ofSeconds(media.duration()).compareTo(maxAudio) > 0) {
-            throw new MediaException("The audio is longer than the limit of " + minutes(maxAudio)
-                    + " (AGENT_CHANNELS_MAX_AUDIO).");
+        if (media.duration() != null) {
+            checkLength(Duration.ofSeconds(media.duration()));
         }
         if (media.size() != null && media.size() > maxBytes) {
             throw tooLarge(maxBytes);
@@ -79,6 +78,9 @@ public class ChannelMedia {
         if (bytes == null) {
             throw tooLarge(maxBytes);
         }
+        if (media.kind() == MediaKind.AUDIO && media.duration() == null) {
+            checkLength(OggDuration.of(bytes)); // WhatsApp does not tell it
+        }
         MediaReader.Scope scope = scope(channel, threadId);
         MediaSettings settings = channel.media();
         String text = switch (media.kind()) {
@@ -88,6 +90,14 @@ public class ChannelMedia {
                     reader.readPdf(settings.imageModel(), bytes, scope));
         };
         return new Read(text, bytes, MediaReader.storedType(media.kind(), bytes, media.mimeType()));
+    }
+
+    /** {@code length} null: unknown. */
+    private void checkLength(Duration length) {
+        if (length != null && length.compareTo(maxAudio) > 0) {
+            throw new MediaException("The audio is longer than the limit of " + minutes(maxAudio)
+                    + " (AGENT_CHANNELS_MAX_AUDIO).");
+        }
     }
 
     private static String after(String caption, String text) {

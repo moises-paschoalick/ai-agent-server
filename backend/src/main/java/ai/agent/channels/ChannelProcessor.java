@@ -179,6 +179,10 @@ public class ChannelProcessor implements DisposableBean {
             ChannelMessage current = message;
             if (current.inbound().waiting()) {
                 current = admit(channel, token, current);
+                if (current.inbound() == Inbound.ACCEPTED) {
+                    ChannelMessage accepted = current;
+                    executor.execute(() -> quietly(() -> transports.of(channel).accepted(channel, token, accepted)));
+                }
             }
             if (current.inbound() == Inbound.ACCEPTED && !runEnded(current)) {
                 current = run(channel, token, current);
@@ -366,10 +370,15 @@ public class ChannelProcessor implements DisposableBean {
     }
 
     private void show(Channel channel, String token, ChannelMessage message, Busy busy) {
+        quietly(() -> transports.of(channel).busy(channel, token, message, busy));
+    }
+
+    /** What only shows the contact that the message is being handled never stops the answer. */
+    private static void quietly(Runnable call) {
         try {
-            transports.of(channel).busy(channel, token, message, busy);
+            call.run();
         } catch (TransportException e) {
-            log.debug("Could not show the channel as busy ({}): {}", busy, e.getMessage());
+            log.debug("Could not show the message as being handled: {}", e.getMessage());
         }
     }
 

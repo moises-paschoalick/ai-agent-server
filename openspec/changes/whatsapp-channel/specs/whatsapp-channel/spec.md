@@ -12,7 +12,7 @@ O sistema SHALL aceitar `type` em `POST /channels`, com `telegram` ou `whatsapp`
 - **THEN** a resposta é 400 citando o campo `type`, e nenhum canal é criado
 
 #### Scenario: Trocar o tipo
-- **WHEN** o cliente envia `PATCH /channels/{id}` com outro `type`
+- **WHEN** o cliente envia `POST /channels/{id}` com outro `type`
 - **THEN** a resposta é 400 citando o campo `type`
 
 ### Requirement: Cadastro de canal WhatsApp
@@ -61,7 +61,7 @@ O sistema SHALL responder à verificação da Meta em `GET /public/whatsapp/{cha
 - **THEN** a resposta é 403, sem dizer se o canal existe
 
 ### Requirement: Assinatura das notificações
-O sistema SHALL aceitar uma notificação em `POST /public/whatsapp/{channelId}/webhook` só com `X-Hub-Signature-256` igual ao HMAC-SHA256 do corpo recebido, sem alteração, com o app secret do canal, comparado em tempo constante. Corpo acima do limite, assinatura ausente ou errada: nada é gravado.
+O sistema SHALL aceitar uma notificação em `POST /public/whatsapp/{channelId}/webhook` só com `X-Hub-Signature-256` igual ao HMAC-SHA256 do corpo recebido, sem alteração, com o app secret do canal, comparado em tempo constante. O limite por minuto conta só as notificações com assinatura válida. Corpo acima do limite, assinatura ausente ou errada: nada é gravado.
 
 #### Scenario: Assinatura errada
 - **WHEN** chega um `POST` com uma assinatura que não confere
@@ -121,7 +121,7 @@ O contato SHALL ser identificado pelo identificador do usuário que a Meta manda
 - **THEN** o contato é criado com esse identificador, e a resposta é enviada para ele
 
 ### Requirement: Números permitidos
-O canal SHALL aceitar uma lista opcional de números permitidos, em formato internacional só com dígitos. Com a lista vazia, todos são atendidos. Fora da lista, a mensagem fica `rejected` e o contato recebe o texto de recusa.
+O canal SHALL aceitar uma lista opcional de números permitidos, em formato internacional só com dígitos. Com a lista vazia, todos são atendidos. Um número do Brasil vale com e sem o 9 depois do DDD. Quem esconde o número fica fora de qualquer lista. Fora da lista, a mensagem fica `rejected` e o contato recebe o texto de recusa.
 
 #### Scenario: Número fora da lista
 - **WHEN** um número que não está na lista escreve

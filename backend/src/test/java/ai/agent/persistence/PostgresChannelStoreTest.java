@@ -8,11 +8,13 @@ import ai.agent.media.MediaStore;
 import ai.agent.memory.ConversationStore;
 import ai.agent.support.PostgresTestDatabase;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DuplicateKeyException;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Clock;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Testcontainers(disabledWithoutDocker = true)
 class PostgresChannelStoreTest extends ChannelStoreContract {
@@ -49,5 +51,12 @@ class PostgresChannelStoreTest extends ChannelStoreContract {
         store.update("chm_old", m -> m.withText("oi"));
         assertThat(jdbc.sql("SELECT (body::jsonb->'media') = ?::jsonb FROM channel_messages WHERE id = 'chm_old'").param(media)
                 .query(Boolean.class).single()).isTrue();
+    }
+
+    @Test
+    void aBotStillBelongsToOneChannel() {
+        var jdbc = PostgresTestDatabase.shared().jdbc();
+        assertThatThrownBy(() -> jdbc.sql("INSERT INTO channels (id, bot_id, created_at, body) VALUES ('chn_2', 10, 1, '{}')").update())
+                .isInstanceOf(DuplicateKeyException.class);
     }
 }

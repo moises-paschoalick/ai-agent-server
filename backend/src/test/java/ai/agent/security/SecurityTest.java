@@ -102,6 +102,14 @@ class SecurityTest {
                 .andExpect(jsonPath("$.status").value("UP"));
     }
 
+    /** Meta has no key: 403 is the webhook's own answer to a wrong verify token. */
+    @Test
+    void onlyTheWhatsAppWebhookIsOpenUnderPublic() throws Exception {
+        mvc.perform(get("/public/whatsapp/chn_none/webhook")).andExpect(status().isForbidden());
+        mvc.perform(get("/public/outra-coisa")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/channels")).andExpect(status().isUnauthorized());
+    }
+
     @Test
     void preflightIsNotRejected() throws Exception {
         mvc.perform(options("/chat")).andExpect(status().is(not(401)));

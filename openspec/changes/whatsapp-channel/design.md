@@ -45,6 +45,7 @@ Uma interface no pacote `channels`, com uma implementação por tipo, escolhida 
 | `send(channel, message, part, index)` | `sendMessage`, com plano B em texto puro | `type: text`, `context` na primeira parte |
 | `sendAudio(channel, message, mp3)` | voz, com plano B em áudio | upload + `type: audio` |
 | `download(channel, media, maxBytes)` | `getFile` | `GET /{media-id}` + URL assinada |
+| `accepted(channel, message)` | nada | lido, uma vez, ao aceitar (também com o digitando desligado) |
 | `TransportException(code, retryAfter, permanent, message)` | de `TelegramException` | de erros da Graph API |
 
 O `ChannelProcessor` fica com as etapas e chama só o transporte. A repetição curta (`patiently`) passa a olhar a `TransportException` e fica no `ChannelTransport`, em volta de cada chamada e não do `send` inteiro: assim, um 429 no plano B não refaz a chamada formatada que já foi recusada, como hoje. Sem `retryAfter`, a espera é fixa e curta (2 s).
@@ -96,7 +97,9 @@ Uma colisão de 63 bits dentro de um canal é desprezível. Se um dia preocupar,
   4. percorre `entry[].changes[]` com `field == "messages"`, confere `value.metadata.phone_number_id` e grava cada item de `messages[]` dos tipos `text`, `audio`, `image` e `document` com `mime_type: application/pdf`;
   5. `statuses[]` só atualiza `lastEventAt`, sem criar mensagem;
   6. grava `lastEventAt`, acorda o worker do contato e responde 200.
-- **Limite por canal:** um contador de janela fixa em memória, 600 notificações por minuto, só contra inundação. Acima disso, 429.
+- **Limite por canal:** um contador de janela fixa em memória, 600 notificações por minuto, só contra inundação. Acima disso, 429. Conta só as assinadas: contar também as recusadas deixaria um estranho gastar o limite e calar o canal.
+- **`lastEventAt`** é gravado no máximo a cada 10 s e fora da resposta, para uma rajada de status não regravar o canal a cada chamada.
+- **Onde fica:** o controller e o transporte ficam no pacote `channels`, que tem acesso ao que não é público (como o do Telegram); `channels/whatsapp` tem o cliente, a assinatura e o parser.
 
 O controller grava como o polling do Telegram faz em `ChannelConnections`: `store.receive(ChannelMessage.received(...))`, que ignora a chave repetida, e `processor.wake` só quando a mensagem é nova. Também usa o mesmo filtro: mídia de um tipo que o canal não lê é ignorada.
 
@@ -104,7 +107,7 @@ O controller grava como o polling do Telegram faz em `ChannelConnections`: `stor
 
 ### D5. Cliente da Graph API
 
-`WhatsAppClient` com `java.net.http`. A base vem de `agent.whatsapp.api-url` (`AGENT_WHATSAPP_API_URL`, padrão `https://graph.facebook.com`) mais `agent.whatsapp.graph-version`, com o padrão na versão atual da documentação na hora de implementar (v26.0 na consulta de 2026-12-27). Usa `Authorization: Bearer`, conexão de 5 s e leitura de 20 s.
+`WhatsAppClient` com `java.net.http`. A base vem de `agent.whatsapp.api-url` (`AGENT_WHATSAPP_API_URL`, padrão `https://graph.facebook.com`) mais `agent.whatsapp.graph-version`, com o padrão v27.0, a versão dos exemplos da documentação da Meta na implementação (2026-12-27). Usa `Authorization: Bearer`, conexão de 5 s e leitura de 20 s.
 
 | Chamada | Uso |
 |---|---|
@@ -118,23 +121,30 @@ Os erros vêm do corpo `error.code`, `error.message` e `error_data.details`, com
 - **sem repetir:** 401/190 (token inválido) e 131047 (janela de 24 horas), com texto próprio;
 - **com repetição curta:** 429, 130429 (limite de envio) e 5xx.
 
-Destinatário: o `to` é o `contactId`. Quando o contato vier só com o identificador de usuário sem número (os nomes de usuário do WhatsApp), o envio usa o campo que a Meta documentar para isso. A conferência desse formato fica numa tarefa própria, com o payload de exemplo da documentação, e é coberta pelo `FakeWhatsApp`.
+Destinatário: o `to` é o `contactId`. Quem esconde o número (os nomes de usuário do WhatsApp) vem sem `messages[].from` e sem `contacts[].wa_id`; o identificador está em `messages[].from_user_id` e `contacts[].user_id`, no formato `US.13491208655302741918` (país, ponto e até 128 letras e números). O envio para ele usa `recipient` no lugar de `to`, com `recipient_type: individual`. Conferido em 2026-12-27 em [business-scoped user IDs](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids).
+
+- Com lista de números permitidos, quem esconde o número é recusado: não há como conferir.
+- Números do Brasil são comparados com e sem o 9 depois do DDD, porque a Meta manda o das contas antigas sem ele.
+
+A duração do áudio não vem no webhook. Para o limite de `AGENT_CHANNELS_MAX_AUDIO`, o `OggDuration` a lê do próprio arquivo Ogg, antes de transcrever.
+
+Token, app secret e número podem mudar com o canal ativo: não há conexão aberta como no polling do Telegram, e um token vencido se resolve sem parar o canal.
 
 ### D6. Formatação
 
-`WhatsAppText` converte o markdown da resposta:
+`WhatsAppText` parte do `FormattedText` já usado no Telegram, divide em 4096 e escreve as marcas em cada parte:
 - `**x**` → `*x*`, `*x*` e `_x_` → `_x_`, `~~x~~` → `~x~`;
 - código em linha e em bloco ficam com crases (o WhatsApp mostra os dois);
-- títulos `#` viram uma linha em negrito, e listas `-` e `1.` ficam como estão;
+- títulos `#` viram uma linha em negrito, e listas `-` saem como `• `;
 - `[texto](url)` → `texto (url)`.
 
 A divisão em 4096 caracteres usa a mesma regra do `TextParts`: quebra em parágrafo, depois em linha, depois em espaço.
 
-**Alternativa:** reaproveitar o `FormattedText`, que gera entities do Telegram. O WhatsApp não tem entities, só marcação no texto, e converter entities em marcação é mais frágil que partir do markdown.
+**Alternativa, a do plano inicial:** converter direto do markdown. Seria um segundo leitor de markdown, e um corte no meio de um negrito deixaria a marca aberta. Escrevendo as marcas depois do corte, a formatação fecha no fim de uma parte e reabre na seguinte.
 
 ### D7. Lido e digitando
 
-Ao aceitar, `busy` manda `status: read` com `typing_indicator: {type: "text"}` para o `wamid`. O indicador some depois de cerca de 25 segundos ou quando a resposta chega. O processador repete a cada `busyEvery()` (20 s) enquanto a run não termina, como faz com o Telegram a cada 4 s. Repetir a marcação de lido é aceito pela Meta. Falhas só vão para o log em `debug`, como hoje.
+Ao aceitar, `accepted` marca como lida, e `busy` manda `status: read` com `typing_indicator: {type: "text"}` para o `wamid`. O indicador some depois de cerca de 25 segundos ou quando a resposta chega. O processador repete a cada `busyEvery()` (20 s) enquanto a run não termina, como faz com o Telegram a cada 4 s. Repetir a marcação de lido é aceito pela Meta. Falhas só vão para o log em `debug`, como hoje.
 
 ### D8. Áudio de saída
 
@@ -193,4 +203,4 @@ Nos testes do backend, o `FakeWhatsApp` (servidor HTTP local, como o `FakeTelegr
 
 ## Open Questions
 
-- Versão padrão da Graph API a fixar no `application.properties` na hora de implementar (a consulta de hoje mostra v26.0).
+- Nenhuma. O que falta é conferir com um número real (veja `tasks.md`).
