@@ -117,11 +117,49 @@ export function parseConnectionString(text: string): ParsedConnectionString | { 
   return { host, port, database, user, password, supabase: isSupabaseHost(host) };
 }
 
+/**
+ * A password the dashboard leaves for the user to replace, such as Supabase's [YOUR-PASSWORD]: never a real one.
+ */
+export function isPasswordPlaceholder(password: string): boolean {
+  const p = password.trim();
+  return /^\[.*\]$/.test(p) || /^<.*>$/.test(p) || /^\{.*\}$/.test(p) || /^\*+$/.test(p)
+    || /^your[-_ ]?(db[-_ ]?|database[-_ ]?)?password$/i.test(p) || /^password$/i.test(p);
+}
+
 /** The Supabase pooler on 6543 works in transaction mode. */
 export const SUPABASE_TRANSACTION_PORT = 6543;
 export const SUPABASE_SESSION_PORT = 5432;
 export const SUPABASE_HOST_TEMPLATE = 'aws-0-<region>.pooler.supabase.com';
 export const SUPABASE_USER_TEMPLATE = 'postgres.<project-ref>';
+export const SUPABASE_DIRECT_HOST_TEMPLATE = 'db.<project-ref>.supabase.co';
+
+/** The direct host of a Supabase project, db.<ref>.supabase.co: IPv6 only unless the project has the IPv4 add-on. */
+export const isSupabaseDirectHost = (host: string) => /^db\.[^.]+\.supabase\.co$/i.test(host.trim());
+
+export type SupabaseMethod = 'direct' | 'transaction' | 'session';
+
+/** The connection method of the Connect dialog of Supabase that host and port match. */
+export function supabaseMethodOf(host: string, port: string | number): SupabaseMethod {
+  if (isSupabaseDirectHost(host)) return 'direct';
+  return String(port).trim() === String(SUPABASE_TRANSACTION_PORT) ? 'transaction' : 'session';
+}
+
+/**
+ * Host, port, user and pooler mode for a method, keeping the project ref and the region already typed in any of
+ * the forms (db.<ref>.supabase.co, postgres.<ref>, aws-N-<region>.pooler.supabase.com).
+ */
+export function supabaseMethodFields(method: SupabaseMethod, f: { host: string; pgUser: string }):
+  { host: string; port: string; pgUser: string; transactionPooler: boolean } {
+  const ref = /^db\.([^.]+)\.supabase\.co$/i.exec(f.host.trim())?.[1] ?? /^postgres\.(.+)$/.exec(f.pgUser.trim())?.[1] ?? null;
+  const pooler = /\.pooler\.supabase\.com$/i.test(f.host.trim()) ? f.host.trim() : SUPABASE_HOST_TEMPLATE;
+  if (method === 'direct') {
+    return { host: ref ? `db.${ref}.supabase.co` : SUPABASE_DIRECT_HOST_TEMPLATE, port: String(SUPABASE_SESSION_PORT), pgUser: 'postgres', transactionPooler: false };
+  }
+  const user = ref ? `postgres.${ref}` : SUPABASE_USER_TEMPLATE;
+  return method === 'transaction'
+    ? { host: pooler, port: String(SUPABASE_TRANSACTION_PORT), pgUser: user, transactionPooler: true }
+    : { host: pooler, port: String(SUPABASE_SESSION_PORT), pgUser: user, transactionPooler: false };
+}
 
 /** A value of a cell as text for the grid: JSON for objects and lists, "NULL" for null. */
 export function cellText(value: unknown): string {
