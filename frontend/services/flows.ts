@@ -188,8 +188,26 @@ export function unknownExpressions(config: unknown, fields: string[]): string[] 
 }
 
 /** The value a new SQL parameter comes with: the tool argument of the same name, when there is one. */
-export function parameterValue(name: string, trigger: Pick<FlowTrigger, 'parameters'> | null | undefined): string {
-  return Object.hasOwn(trigger?.parameters?.properties ?? {}, name) ? `{{msg.payload.${name}}}` : '';
+export function parameterValue(name: string): string {
+  return /^[\w$-]+$/.test(name) ? `{{msg.payload.${name}}}` : '';
+}
+
+/**
+ * The values a parameter can take from msg: the arguments of the tool, and the fields of the msg that reached the node
+ * in the execution shown (objects opened up to 3 levels; an array is offered whole).
+ */
+export function expressionOptions(trigger: Pick<FlowTrigger, 'parameters'> | null | undefined, input: unknown): string[] {
+  const found = new Set<string>();
+  for (const name of Object.keys(trigger?.parameters?.properties ?? {})) found.add(`{{msg.payload.${name}}}`);
+  const walk = (value: unknown, path: string, depth: number) => {
+    if (value && typeof value === 'object' && !Array.isArray(value) && depth < 4) {
+      for (const [k, v] of Object.entries(value)) if (/^[\w$-]+$/.test(k)) walk(v, `${path}.${k}`, depth + 1);
+    } else if (depth > 1) {
+      found.add(`{{${path}}}`);
+    }
+  };
+  walk(input, 'msg', 1);
+  return [...found].slice(0, 100);
 }
 
 // --- Arguments of the tool: list <-> JSON Schema ---

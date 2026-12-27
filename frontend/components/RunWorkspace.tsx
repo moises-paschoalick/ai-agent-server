@@ -99,7 +99,7 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
   const [visited, setVisited] = useState<Set<string>>(() => new Set([active]));
   const [statuses, setStatuses] = useState<Record<string, TabStatus>>({});
   const [closed, setClosed] = useState<Set<string>>(new Set());
-  const [focus, setFocus] = useState<{ connectionId: string; at: number } | null>(null);
+  const [focus, setFocus] = useState<{ connectionId: string; at: number; table?: { schema: string; table: string } | null } | null>(null);
   const [importing, setImporting] = useState(false);
   // An imported file waiting for its connections to be set up
   const [pending, setPending] = useState<{ fileName: string; data: unknown; missing: MissingConnection[]; connections: FlowConnection[]; error: string | null } | null>(null);
@@ -258,8 +258,8 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
     }
   };
 
-  const viewTables = (connectionId: string) => {
-    setFocus({ connectionId, at: Date.now() });
+  const viewTables = (connectionId: string, table?: { schema: string; table: string } | null) => {
+    setFocus({ connectionId, at: Date.now(), table });
     show(DATABASES_TAB);
   };
 

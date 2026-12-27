@@ -59,7 +59,7 @@ interface FlowEditorProps {
   onChanged: () => void;
   onOpenThread?: (threadId: string) => void;
   /** View tables in a Postgres node: the Databases tab of the run workspace, on that connection. */
-  onViewTables?: (connectionId: string) => void;
+  onViewTables?: (connectionId: string, table?: { schema: string; table: string } | null) => void;
   /** The tab of this flow is the one shown: the connections are read again (one may have been made in Databases). */
   active?: boolean;
   /** The name, the id once saved and whether there are unsaved changes, for the tab and the exit check. */

@@ -172,6 +172,24 @@ export function cellText(value: unknown): string {
  * The :name parameters of a Postgres node's SQL, in order, each once, as the server finds them: not inside quotes,
  * dollar quotes or comments, and not the :: of a cast.
  */
+/**
+ * The first table a SQL reads (after FROM, JOIN, UPDATE, INTO or DELETE FROM), as schema and name, so View tables can
+ * open it; public when no schema is written. null for none, or a subquery or function there.
+ */
+export function firstTableOf(sql: string): { schema: string; table: string } | null {
+  const clean = sql.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/'(?:[^']|'')*'/g, "''");
+  const ident = String.raw`(?:"(?:[^"]|"")+"|[A-Za-z_][\w$]*)`;
+  const re = new RegExp(String.raw`\b(?:from|join|update|into)\s+(${ident})(?:\s*\.\s*(${ident}))?(\s*\()?`, 'gi');
+  const unquote = (s: string) => (s.startsWith('"') ? s.slice(1, -1).replace(/""/g, '"') : s.toLowerCase());
+  for (const m of clean.matchAll(re)) {
+    if (m[3]) continue; // a function such as generate_series(...)
+    const first = unquote(m[1]);
+    if (!m[2] && ['select', 'lateral', 'only'].includes(first)) continue;
+    return m[2] ? { schema: first, table: unquote(m[2]) } : { schema: 'public', table: first };
+  }
+  return null;
+}
+
 export function sqlParameterNames(sql: string): string[] {
   const names: string[] = [];
   let i = 0;

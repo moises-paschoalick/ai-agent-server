@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Plus, Table2, Trash2 } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Plus, Table2, Trash2 } from 'lucide-react';
 import SqlRun from './SqlRun';
 import JsonEditor from '../JsonEditor';
 import type { FlowConnection, FlowTrigger } from '../../types';
 import {
-  ARG_TYPES, ArgType, EditorNode, FlowNode, StepState, ToolArgument, TriggerNode, argumentsOf, labelOf, msgFieldsOf, parameterValue, schemaOf,
+  ARG_TYPES, ArgType, EditorNode, FlowNode, StepState, ToolArgument, TriggerNode, argumentsOf, expressionOptions, labelOf, msgFieldsOf, parameterValue, schemaOf,
   supportsErrorPort, unknownExpressions,
 } from '../../services/flows';
-import { sqlParameterNames } from '../../services/databases';
+import { firstTableOf, sqlParameterNames } from '../../services/databases';
 import ConnectionField from './ConnectionField';
 import { EXPRESSION_HINT, Field, JsonView, KeyValueEditor, VALUE_HINT, ValueInput, iconButton, input, inputBase, mono, monoBase } from './ui';
 
@@ -108,7 +108,7 @@ const TriggerPanel: React.FC<{ trigger: FlowTrigger; onChange: (t: FlowTrigger) 
 
 type Config = Record<string, any>;
 interface ConfigProps {
-  onViewTables?: (connectionId: string) => void;
+  onViewTables?: (connectionId: string, table?: { schema: string; table: string } | null) => void;
   config: Config;
   set: (patch: Config) => void;
   connections: FlowConnection[];
@@ -177,19 +177,30 @@ const HttpPanel: React.FC<ConfigProps> = ({ config, set, connections, onConnecti
   );
 };
 
-const PostgresPanel: React.FC<ConfigProps & { trigger: FlowTrigger | null }> = ({ config, set, connections, onConnectionSaved, onViewTables, trigger }) => {
+const PostgresPanel: React.FC<ConfigProps & { trigger: FlowTrigger | null; msgInput?: unknown }> = ({ config, set, connections, onConnectionSaved, onViewTables, trigger, msgInput }) => {
   const readOnly = config.read_only !== false;
   const connection = connections.find((c) => c.id === config.connection && c.type === 'postgres');
   const params = config.params ?? {};
+  const nodeTable = firstTableOf(config.sql ?? '');
   const missing = sqlParameterNames(config.sql ?? '').filter((name) => !Object.hasOwn(params, name));
   return (
     <div className="space-y-3">
       <ConnectionField kind="postgres" value={config.connection ?? ''} connections={connections} onSaved={onConnectionSaved} onChange={(connection) => set({ connection })} />
       {onViewTables && (
-        <button type="button" className="inline-flex items-center gap-1.5 text-xs text-violet-300 hover:text-violet-200 disabled:opacity-40 disabled:pointer-events-none"
-                disabled={!connection} onClick={() => connection && onViewTables(connection.id)}
-                title={connection ? 'Open the tables of this connection' : 'Choose a connection first'}>
-          <Table2 className="w-3.5 h-3.5" />View tables
+        <button type="button"
+                className="group w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-violet-500/40 bg-violet-500/10 text-left hover:bg-violet-500/20 hover:border-violet-400 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-violet-500/10"
+                disabled={!connection} onClick={() => connection && onViewTables(connection.id, nodeTable)}
+                title={connection ? 'Open the Databases tab with this connection; the flow stays as it is' : 'Choose a connection first'}>
+          <span className="shrink-0 w-8 h-8 rounded-md bg-violet-500/20 flex items-center justify-center">
+            <Table2 className="w-4 h-4 text-violet-300" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-medium text-violet-200">View tables</span>
+            <span className="block text-xs text-gray-400 truncate">
+              {!connection ? 'Choose a connection first' : nodeTable ? `Opens ${nodeTable.table} of ${connection.name}, read only` : `Columns and rows of ${connection.name}, read only`}
+            </span>
+          </span>
+          <ChevronRight className="w-4 h-4 shrink-0 text-violet-300 transition-transform group-hover:translate-x-0.5" />
         </button>
       )}
       <Field label="SQL" hint="Use :name for each value, from the parameters below. {{ }} is not allowed here: it would let the model write SQL.">
@@ -198,14 +209,15 @@ const PostgresPanel: React.FC<ConfigProps & { trigger: FlowTrigger | null }> = (
       </Field>
       <SqlRun connectionId={connection?.id ?? null} sql={config.sql ?? ''} params={config.params ?? {}} writes={!readOnly} />
       <Field label="Parameters" hint={EXPRESSION_HINT}>
-        <KeyValueEditor value={config.params ?? {}} onChange={(params) => set({ params })} keyPlaceholder="name" valuePlaceholder="{{msg.payload.id}}" addLabel="Add parameter" />
+        <KeyValueEditor value={config.params ?? {}} onChange={(params) => set({ params })} keyPlaceholder="name" valuePlaceholder="{{msg.payload.id}}" addLabel="Add parameter"
+                        valueFor={parameterValue} options={expressionOptions(trigger, msgInput)} />
       </Field>
       {missing.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-amber-400">
           <span>The SQL uses parameters that are not in the list:</span>
           {missing.map((name) => (
             <button key={name} type="button" className="px-1.5 py-0.5 rounded border border-amber-500/40 font-mono hover:bg-amber-500/10"
-                    onClick={() => set({ params: { ...params, [name]: parameterValue(name, trigger) } })}>
+                    onClick={() => set({ params: { ...params, [name]: parameterValue(name) } })}>
               Add :{name}
             </button>
           ))}
@@ -331,7 +343,7 @@ export interface NodePanelProps {
   onErrorPort: (id: string, on: boolean) => void;
   onRemoveRule: (id: string, index: number) => void;
   onDelete: (id: string) => void;
-  onViewTables?: (connectionId: string) => void;
+  onViewTables?: (connectionId: string, table?: { schema: string; table: string } | null) => void;
   /** The tool name is used by another flow. */
   nameTaken?: boolean;
 }
@@ -378,7 +390,7 @@ const NodePanel: React.FC<NodePanelProps> = ({ node, nodes, state, connections, 
     <div>
       {header(labelOf(nodeType), node.id, true)}
       {nodeType === 'http-request' && <HttpPanel key={node.id} {...props} />}
-      {nodeType === 'postgres' && <PostgresPanel {...props} trigger={trigger} />}
+      {nodeType === 'postgres' && <PostgresPanel {...props} trigger={trigger} msgInput={state?.input} />}
       {nodeType === 'switch' && <SwitchPanel {...props} onRemoveRule={(i) => onRemoveRule(node.id, i)} />}
       {nodeType === 'set' && <SetPanel {...props} />}
       {nodeType === 'tool-output' && <OutputPanel {...props} />}
