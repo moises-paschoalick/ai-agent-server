@@ -16,7 +16,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -84,10 +83,14 @@ public class WhatsAppClient {
                 + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"type\"\r\n\r\naudio/mpeg"
                 + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"answer.mp3\"\r\n"
                 + "Content-Type: audio/mpeg\r\n\r\n";
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        body.writeBytes(head.getBytes(StandardCharsets.UTF_8));
+        body.writeBytes(mp3);
+        body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
         HttpRequest.Builder request = request(path(phoneNumberId) + "/media")
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(head.getBytes(StandardCharsets.UTF_8), mp3,
-                        ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8))));
+                // One array, so the request has a Content-Length; a list of them would go in chunks
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
         String id = call(token, request, FILE_TIMEOUT).path("id").asString("");
         if (id.isEmpty()) {
             throw new WhatsAppException(0, 0, null, "Meta sent an invalid answer.");

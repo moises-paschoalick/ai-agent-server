@@ -106,6 +106,11 @@ public class FakeWhatsApp implements AutoCloseable {
             error(exchange, new Failure(401, 190, "Invalid OAuth access token", null));
             return;
         }
+        // An upload of unknown size (in chunks) may not be accepted by Meta
+        if (exchange.getRequestMethod().equals("POST") && !exchange.getRequestHeaders().containsKey("Content-Length")) {
+            error(exchange, new Failure(411, 100, "Content-Length is missing", null));
+            return;
+        }
         Deque<Failure> scripted = failures.get(kind);
         Failure failure = scripted == null ? null : scripted.poll();
         if (failure != null && failure.status() > 0) {
