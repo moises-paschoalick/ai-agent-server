@@ -38,7 +38,7 @@ Toda rota, exceto as rotas abertas, SHALL exigir o header `Authorization: Bearer
 - **THEN** a resposta é 401: a chave do front precisa estar em `AGENT_API_KEYS`
 
 ### Requirement: Rotas abertas
-`GET /health` e requisições `OPTIONS` SHALL ser atendidas sem chave. `GET /health` responde 200 `{"status":"UP"}` sem chamar o modelo.
+`GET /health` e requisições `OPTIONS` SHALL ser atendidas sem chave. `GET /health` responde 200 `{"status":"UP"}` sem chamar o modelo. As rotas do webhook do WhatsApp, em `/public/whatsapp/**`, também são atendidas sem chave: quem as protege é a verificação e a assinatura da Meta, com o segredo de cada canal. Fora desse caminho, nenhuma rota nova fica aberta.
 
 #### Scenario: Health sem chave
 - **WHEN** o cliente envia `GET /health` sem `Authorization`
@@ -47,6 +47,14 @@ Toda rota, exceto as rotas abertas, SHALL exigir o header `Authorization: Bearer
 #### Scenario: Preflight
 - **WHEN** o navegador envia `OPTIONS /chat` sem `Authorization`
 - **THEN** a resposta não é 401
+
+#### Scenario: Webhook do WhatsApp sem chave
+- **WHEN** a Meta envia `POST /public/whatsapp/{channelId}/webhook` sem `Authorization` e com a assinatura válida
+- **THEN** a resposta não é 401 por falta de chave
+
+#### Scenario: Outro caminho em /public
+- **WHEN** o cliente envia `GET /public/outra-coisa` sem `Authorization`
+- **THEN** a resposta é 401
 
 ### Requirement: Formato do 401
 A recusa SHALL usar o formato de erro síncrono `{"error":{"message","code":"invalid_api_key"}}` e, para rotas sob `/v1/`, o formato /v1 `{"error":{"message","type":"invalid_request_error","param":null,"code":"invalid_api_key"}}`, sempre em JSON.
