@@ -101,4 +101,20 @@ public record ChannelMessage(
     public boolean finished() {
         return finishedAt != null;
     }
+
+    /**
+     * WhatsApp accepted part {@code index} of the answer (or, when null, the audio) and told later that the contact did
+     * not get it. While the answer is still being sent, only the error is noted, for the sender to stop.
+     */
+    ChannelMessage undelivered(Integer index, String error) {
+        if (index == null) {
+            return audio == null ? this : withAudio(audio == Audio.SENT ? Audio.FAILED : audio).withAudioError(error);
+        }
+        return switch (output) {
+            // Trying again goes on from the first part that did not arrive
+            case SENDING, SENT, NOTICE_SENT, FAILED -> withOutput(output == Output.SENDING ? output : Output.FAILED)
+                    .withOutputError(error).withPartsSent(Math.min(partsSent, index));
+            case PENDING, NOTICE_SKIPPED -> this;
+        };
+    }
 }

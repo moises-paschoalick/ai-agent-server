@@ -379,6 +379,65 @@ class WhatsAppChannelTest {
         assertThat(meta.texts).hasSize(1);
     }
 
+    private void undelivered(String channelId, String tag) throws Exception {
+        String body = FakeWhatsApp.undelivered(tag, 130497, "Business account is restricted from messaging users in this country.");
+        deliver(channelId, body, FakeWhatsApp.signature(body)).andExpect(status().isOk());
+    }
+
+    @Test
+    void anAnswerMetaAcceptedAndDidNotDeliverIsAFailure() throws Exception {
+        String id = active("");
+        model.enqueueText("a".repeat(9000));
+        deliver(id, text("conte tudo"));
+        ChannelMessage sent = finished(id, 1);
+        assertThat(sent.output()).isEqualTo(Output.SENT);
+        assertThat(meta.bodies("text")).extracting(b -> b.path("biz_opaque_callback_data").asString())
+                .containsExactly(sent.id() + "/0", sent.id() + "/1", sent.id() + "/2");
+
+        undelivered(id, "de outro sistema");
+        undelivered(id, "chm_nenhuma/0");
+        assertThat(messages(id)).containsExactly(sent);
+
+        undelivered(id, sent.id() + "/2");
+        undelivered(id, sent.id() + "/1");
+        mvc.perform(get("/channels/{id}/messages", id)).andExpect(jsonPath("$.data[0].output.status").value("failed"))
+                .andExpect(jsonPath("$.data[0].output.error").value("Business account is restricted from messaging users in this country. (130497)"))
+                .andExpect(jsonPath("$.data[0].can_retry").value(true));
+
+        // Only what did not arrive goes again
+        meta.texts.clear();
+        postJson("/channels/{c}/messages/{m}/retry", "", id, sent.id()).andExpect(status().isOk());
+        ChannelMessage again = finished(id, 1);
+        assertThat(again.output()).isEqualTo(Output.SENT);
+        assertThat(again.outputError()).isNull();
+        assertThat(meta.texts).extracting(String::length).containsExactly(4096, 808);
+    }
+
+    @Test
+    void anotherChannelCannotChangeTheMessage() throws Exception {
+        String id = active("");
+        Channel other = store.channel(id).orElseThrow().withId("chn_outro");
+        store.saveChannel(other);
+        ChannelMessage sent = ChannelMessage.received("chm_outro", other, 1, ANA, "Ana", "oi", null, 0).withOutput(Output.SENT).withFinishedAt(1L);
+        store.receive(sent);
+        undelivered(id, "chm_outro/0");
+        assertThat(store.message("chm_outro")).contains(sent);
+    }
+
+    /** The notice can arrive before the server finishes sending. */
+    @Test
+    void aFailureDuringTheSendingIsKept() {
+        ChannelMessage sending = ChannelMessage.received("chm_1", new Channel("chn_1", 0, "Loja", 0, null, null, null, null, null,
+                null, true, null, null, null, ChannelType.WHATSAPP, null),
+                1, ANA, "Ana", "oi", null, 0).withOutput(Output.SENDING).withPartsSent(1);
+        ChannelMessage noted = sending.undelivered(0, "erro");
+        assertThat(noted.output()).isEqualTo(Output.SENDING);
+        assertThat(noted.outputError()).isEqualTo("erro");
+        assertThat(noted.partsSent()).isZero();
+        assertThat(sending.withOutput(Output.PENDING).undelivered(0, "erro").outputError()).isNull();
+        assertThat(sending.withAudio(Audio.SENT).undelivered(null, "erro").audio()).isEqualTo(Audio.FAILED);
+    }
+
     // --- Media ---
 
     @Test

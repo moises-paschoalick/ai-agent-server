@@ -36,7 +36,7 @@ A WhatsApp channel connects a WhatsApp Business number to an assistant, by Meta'
 4. Stop the simulator (`/quit`) and start it again with the **Callback URL** of the channel.
 5. Type `/verify` and the **Verify token** of the channel, then a message. The answer shows up in the terminal, and the message on the screen.
 
-`/audio`, `/image` and `/pdf` send a file, `/again` repeats the last notification, `/hide` hides the number of the person and `/fail 131047` refuses the next answer as Meta does outside the 24-hour window. Remove `AGENT_WHATSAPP_API_URL` to go back to Meta.
+`/audio`, `/image` and `/pdf` send a file, `/again` repeats the last notification, `/hide` hides the number of the person and `/fail 131047` refuses the next answer as Meta does outside the 24-hour window. `/undelivered 130497` accepts the next answer and then tells that it did not arrive. Remove `AGENT_WHATSAPP_API_URL` to go back to Meta.
 
 ## Connect a real number
 
@@ -74,6 +74,7 @@ ingress:
 - **People who hide their number:** Meta sends an id such as `BR.1234...` in its place. They are answered, unless the channel has a list of numbers. The contact is another one if the number later shows up.
 - **24 hours:** Meta only accepts answers up to 24 hours after the contact's last message. **Retry** after that fails, and the message says why. Messages that start a conversation (templates) are not supported.
 - **Refusals of Meta:** too many calls and temporary failures are repeated up to three times. After a failure on Meta's side (HTTP 5xx) the message may, rarely, arrive twice. An expired token or a closed window fails at once.
+- **Accepted and not delivered:** Meta may accept an answer and tell later that it did not arrive (a country restriction, for example). The output then goes from "sent" to "failed", with Meta's reason, and **Retry** sends what did not arrive.
 - **Expired token:** type the new one in the channel, which can stay active.
 - **Restart:** with `AGENT_STORE=memory`, contacts and messages are lost. Meta delivers again what the server could not receive.
 

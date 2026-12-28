@@ -36,7 +36,7 @@ O `tools/whatsapp-sim/sim.py` faz o papel da Meta: só precisa do Python 3.8 ou 
 4. Pare o simulador (`/quit`) e inicie-o de novo com a **Callback URL** do canal.
 5. Digite `/verify` e o **Verify token** do canal e, depois, uma mensagem. A resposta aparece no terminal, e a mensagem, na tela.
 
-`/audio`, `/image` e `/pdf` mandam um arquivo, `/again` repete a última notificação, `/hide` esconde o número da pessoa e `/fail 131047` recusa a próxima resposta como a Meta faz fora da janela de 24 horas. Tire a `AGENT_WHATSAPP_API_URL` para voltar à Meta.
+`/audio`, `/image` e `/pdf` mandam um arquivo, `/again` repete a última notificação, `/hide` esconde o número da pessoa e `/fail 131047` recusa a próxima resposta como a Meta faz fora da janela de 24 horas. `/undelivered 130497` aceita a próxima resposta e depois avisa que ela não chegou. Tire a `AGENT_WHATSAPP_API_URL` para voltar à Meta.
 
 ## Conectar um número real
 
@@ -74,6 +74,7 @@ ingress:
 - **Quem esconde o número:** a Meta manda um id como `BR.1234...` no lugar dele. A pessoa é respondida, a menos que o canal tenha uma lista de números. Se o número aparecer depois, passa a ser outro contato.
 - **24 horas:** a Meta só aceita respostas até 24 horas depois da última mensagem do contato. Um **Retry** depois disso falha, e a mensagem diz o motivo. Mensagens que iniciam a conversa (templates) não são suportadas.
 - **Recusas da Meta:** excesso de chamadas e falhas temporárias são repetidos até três vezes. Depois de uma falha do lado da Meta (HTTP 5xx), a mensagem pode, raramente, chegar duas vezes. Um token vencido ou a janela fechada falham na hora.
+- **Aceita e não entregue:** a Meta pode aceitar uma resposta e avisar depois que ela não chegou (por uma restrição de país, por exemplo). A saída passa de "sent" para "failed", com o motivo da Meta, e **Retry** envia o que não chegou.
 - **Token vencido:** digite o novo no canal, que pode continuar ativo.
 - **Reinício:** com `AGENT_STORE=memory`, contatos e mensagens se perdem. A Meta entrega de novo o que o servidor não conseguiu receber.
 

@@ -95,7 +95,7 @@ Uma colisão de 63 bits dentro de um canal é desprezível. Se um dia preocupar,
   2. confere `X-Hub-Signature-256: sha256=<hex>` com HMAC-SHA256 do app secret, por `MessageDigest.isEqual`; sem canal, de outro tipo ou com assinatura errada, 401;
   3. canal inativo: 200 sem gravar, com o motivo em `debug` (a Meta não deve ficar reenviando);
   4. percorre `entry[].changes[]` com `field == "messages"`, confere `value.metadata.phone_number_id` e grava cada item de `messages[]` dos tipos `text`, `audio`, `image` e `document` com `mime_type: application/pdf`;
-  5. `statuses[]` só atualiza `lastEventAt`, sem criar mensagem;
+  5. em `statuses[]`, um `failed` marca como falha a mensagem de onde veio a resposta, com o erro da Meta; os outros status são ignorados. Cada envio leva em `biz_opaque_callback_data` a etiqueta `<id da mensagem>/<parte>` (ou `/audio`), que a Meta devolve no status: assim o aviso acha a mensagem sem guardar os ids enviados, mesmo quando chega antes do fim do envio;
   6. grava `lastEventAt`, acorda o worker do contato e responde 200.
 - **Limite por canal:** um contador de janela fixa em memória, 600 notificações por minuto, só contra inundação. Acima disso, 429. Conta só as assinadas: contar também as recusadas deixaria um estranho gastar o limite e calar o canal.
 - **`lastEventAt`** é gravado no máximo a cada 10 s e fora da resposta, para uma rajada de status não regravar o canal a cada chamada.

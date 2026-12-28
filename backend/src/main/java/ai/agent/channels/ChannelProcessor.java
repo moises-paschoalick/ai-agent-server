@@ -168,7 +168,8 @@ public class ChannelProcessor implements DisposableBean {
     }
 
     private void process(ChannelMessage message) throws InterruptedException {
-        if (message.output() == Output.SENT) {
+        // Failed with an audio: Meta told that the text did not arrive while the audio was on its way
+        if (message.output() == Output.SENT || (message.output() == Output.FAILED && message.audio() != null)) {
             // The text was delivered and the worker stopped during the audio
             store.update(message.id(), m -> m.withAudio(Audio.FAILED).withAudioError(AUDIO_INTERRUPTED).withFinishedAt(now()));
             return;
@@ -397,9 +398,9 @@ public class ChannelProcessor implements DisposableBean {
         try {
             for (int i = notice ? 0 : current.partsSent(); i < parts.size(); i++) {
                 transport.send(channel, token, message, parts.get(i), i);
-                if (!notice) {
-                    int sent = i + 1;
-                    update(current, m -> m.withPartsSent(sent));
+                int sent = i + 1;
+                if (update(current, m -> notice || m.outputError() != null ? m : m.withPartsSent(sent)).outputError() != null) {
+                    break;
                 }
             }
         } catch (TransportException e) {
@@ -407,17 +408,20 @@ public class ChannelProcessor implements DisposableBean {
             update(current, m -> failedOutput(m, e.getMessage()));
             return;
         }
-        if (notice || !wantsAudio(channel, message)) {
-            update(current, m -> m.withOutput(notice ? Output.NOTICE_SENT : Output.SENT).withFinishedAt(now()));
+        boolean audio = !notice && wantsAudio(channel, message);
+        // The error is of a part that was accepted and then not delivered
+        current = update(current, m -> m.outputError() != null ? failedOutput(m, m.outputError())
+                : m.withOutput(notice ? Output.NOTICE_SENT : Output.SENT).withFinishedAt(audio ? null : now()));
+        if (current.finished()) {
             return;
         }
         String spoken = FormattedText.ofMarkdown(text).text();
         if (spoken.length() > AudioGateway.MAX_SPEECH_TEXT) {
-            update(current, m -> m.withOutput(Output.SENT).withAudio(Audio.SKIPPED)
+            update(current, m -> m.withAudio(Audio.SKIPPED)
                     .withAudioError("The answer has more than " + AudioGateway.MAX_SPEECH_TEXT + " characters, the limit for audio.")
                     .withFinishedAt(now()));
         } else {
-            sendAudio(channel, token, update(current, m -> m.withOutput(Output.SENT).withAudio(Audio.PENDING)), spoken);
+            sendAudio(channel, token, update(current, m -> m.withAudio(Audio.PENDING).withAudioError(null)), spoken);
         }
     }
 
@@ -442,7 +446,7 @@ public class ChannelProcessor implements DisposableBean {
             update(message, m -> m.withAudio(Audio.FAILED).withAudioError(e.getMessage()).withFinishedAt(now()));
             return;
         }
-        update(message, m -> m.withAudio(Audio.SENT).withFinishedAt(now()));
+        update(message, m -> m.withAudio(m.audioError() == null ? Audio.SENT : Audio.FAILED).withFinishedAt(now()));
     }
 
     /** What the assistant answered, even when cut by the token limit; "" when there is no answer, also when it was stopped. */

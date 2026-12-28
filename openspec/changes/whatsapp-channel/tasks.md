@@ -79,6 +79,10 @@
   Também `docs/security.md` (webhook público) e a coleção da API (`generate.py`) com os campos novos de `/channels`
 - [x] 6.2 Testes do backend, `npm test`, `npm run typecheck`, `npm run build`, `openspec validate whatsapp-channel --strict` e o compose refeito para a conferência no navegador
 
+## 7. Teste com a Meta real
+
+- [x] 7.1 Status `failed` da Meta mostrado na mensagem do canal, com nova tentativa, e `/undelivered` no simulador. Verificar com os testes do canal e, no painel, com o simulador
+
 ## Workflow follow-up
 
 - Conferir com uma conta real da Meta (número de teste) quando houver, e anotar no checklist.

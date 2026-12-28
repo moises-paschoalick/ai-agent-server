@@ -40,8 +40,8 @@ class WhatsAppClientTest {
 
     @Test
     void sendsATextAsAReply() {
-        client.sendText(TOKEN, PHONE_ID, "5511900000001", "oi", "wamid.1");
-        client.sendText(TOKEN, PHONE_ID, "5511900000001", "oi", null);
+        client.sendText(TOKEN, PHONE_ID, "5511900000001", "oi", "wamid.1", "chm_1/0");
+        client.sendText(TOKEN, PHONE_ID, "5511900000001", "oi", null, "chm_1/0");
 
         JsonNode first = meta.bodies("text").getFirst();
         assertThat(first.path("messaging_product").asString()).isEqualTo("whatsapp");
@@ -54,7 +54,7 @@ class WhatsAppClientTest {
 
     @Test
     void whoHidesTheNumberIsAnsweredByTheirId() {
-        client.sendText(TOKEN, PHONE_ID, "BR.13491208655302741918", "oi", null);
+        client.sendText(TOKEN, PHONE_ID, "BR.13491208655302741918", "oi", null, "chm_1/0");
         assertThat(meta.bodies("text").getFirst().path("recipient").asString()).isEqualTo("BR.13491208655302741918");
         assertThat(meta.bodies("text").getFirst().has("to")).isFalse();
     }
@@ -71,7 +71,7 @@ class WhatsAppClientTest {
     @Test
     void uploadsAndSendsAnAudio() {
         String id = client.uploadAudio(TOKEN, PHONE_ID, "som".getBytes());
-        client.sendAudio(TOKEN, PHONE_ID, "5511900000001", id);
+        client.sendAudio(TOKEN, PHONE_ID, "5511900000001", id, "chm_1/audio");
         assertThat(meta.bodies("upload").getFirst().path("raw").asString()).contains("name=\"messaging_product\"\r\n\r\nwhatsapp\r\n")
                 .contains("Content-Type: audio/mpeg\r\n\r\nsom\r\n");
         assertThat(meta.bodies("audio").getFirst().path("audio").path("id").asString()).isEqualTo("media-1");
@@ -90,23 +90,23 @@ class WhatsAppClientTest {
     @Test
     void failuresSayWhetherRepeatingMayHelp() {
         meta.failNext("text", 400, 131047, "Re-engagement message", null);
-        WhatsAppException closed = failure(() -> client.sendText(TOKEN, PHONE_ID, "55", "oi", null));
+        WhatsAppException closed = failure(() -> client.sendText(TOKEN, PHONE_ID, "55", "oi", null, "chm_1/0"));
         assertThat(closed.temporary()).isFalse();
         assertThat(closed).hasMessageContaining("24 hours").hasMessageContaining("131047");
 
         meta.failNext("text", 400, 130429, "Rate limit hit", null);
-        assertThat(failure(() -> client.sendText(TOKEN, PHONE_ID, "55", "oi", null)).temporary()).isTrue();
+        assertThat(failure(() -> client.sendText(TOKEN, PHONE_ID, "55", "oi", null, "chm_1/0")).temporary()).isTrue();
         meta.failNext("text", 429, 4, "Too many calls", 3);
-        assertThat(failure(() -> client.sendText(TOKEN, PHONE_ID, "55", "oi", null)).retryAfter()).isEqualTo(3);
+        assertThat(failure(() -> client.sendText(TOKEN, PHONE_ID, "55", "oi", null, "chm_1/0")).retryAfter()).isEqualTo(3);
         meta.failNext("text", 500, 131000, "Something went wrong with " + TOKEN, null);
-        assertThat(failure(() -> client.sendText(TOKEN, PHONE_ID, "55", "oi", null)).temporary()).isTrue();
+        assertThat(failure(() -> client.sendText(TOKEN, PHONE_ID, "55", "oi", null, "chm_1/0")).temporary()).isTrue();
     }
 
     @Test
     void noAnswerInTimeIsNotRepeated() throws Exception {
         try (java.net.ServerSocket silent = new java.net.ServerSocket(0)) {
             WhatsAppClient waiting = new WhatsAppClient("http://localhost:" + silent.getLocalPort(), "v27.0", Duration.ofMillis(200));
-            WhatsAppException e = failure(() -> waiting.sendText(TOKEN, PHONE_ID, "55", "oi", null));
+            WhatsAppException e = failure(() -> waiting.sendText(TOKEN, PHONE_ID, "55", "oi", null, "chm_1/0"));
             assertThat(e.code()).isZero();
             assertThat(e.temporary()).isFalse();
         }

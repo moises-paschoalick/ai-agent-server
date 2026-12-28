@@ -26,6 +26,7 @@ HELP = """Type a text to send it, or:
   /pdf FILE.pdf [caption]    a document          /again   the last notification again, as Meta does
   /verify TOKEN              checks the webhook  /hide    hides or shows the number of the person
   /fail CODE                 refuses the next message of the server (131047: closed window, 130429: limit)
+  /undelivered CODE          accepts the next message and then tells it was not delivered (130497: country)
   /quit"""
 
 MAX_BODY = 32 * 1024 * 1024
@@ -44,6 +45,7 @@ class Meta:
         self.args = args
         self.media = {}
         self.fail = None
+        self.undelivered = None
         self.hidden = False
         self.last = None
 
@@ -56,20 +58,32 @@ class Meta:
         if not self.hidden:
             contact["wa_id"] = message["from"] = self.args.sender
         message.update(fields)
-        value = {"messaging_product": "whatsapp",
-                 "metadata": {"display_phone_number": "15550000000", "phone_number_id": self.args.phone_id},
-                 "contacts": [contact], "messages": [message]}
-        self.last = json.dumps({"object": "whatsapp_business_account",
-                                "entry": [{"id": "0", "changes": [{"field": "messages", "value": value}]}]}).encode()
-        self.deliver()
+        self.last = self.envelope({"contacts": [contact], "messages": [message]})
+        self.deliver(self.last)
 
-    def deliver(self):
-        if self.last is None:
+    def envelope(self, fields):
+        value = {"messaging_product": "whatsapp",
+                 "metadata": {"display_phone_number": "15550000000", "phone_number_id": self.args.phone_id}}
+        value.update(fields)
+        return json.dumps({"object": "whatsapp_business_account",
+                           "entry": [{"id": "0", "changes": [{"field": "messages", "value": value}]}]}).encode()
+
+    def deliver(self, body):
+        if body is None:
             show("Nothing was sent yet.")
             return
-        signature = hmac.new(self.args.app_secret.encode(), self.last, hashlib.sha256).hexdigest()
-        self.call(urllib.request.Request(self.args.webhook, self.last, {
+        signature = hmac.new(self.args.app_secret.encode(), body, hashlib.sha256).hexdigest()
+        self.call(urllib.request.Request(self.args.webhook, body, {
             "Content-Type": "application/json", "X-Hub-Signature-256": "sha256=" + signature}))
+
+    def tell_undelivered(self, message_id, message, code):
+        error = {"code": code, "title": "Simulated failure", "message": "Simulated failure",
+                 "error_data": {"details": "Simulated failure of the delivery"}}
+        status = {"id": message_id, "status": "failed", "timestamp": str(int(time.time())), "recipient_id": self.args.sender, "errors": [error]}
+        if "biz_opaque_callback_data" in message:
+            status["biz_opaque_callback_data"] = message["biz_opaque_callback_data"]
+        show("  (not delivered: %d)" % code)
+        self.deliver(self.envelope({"statuses": [status]}))
 
     def verify(self, token):
         challenge = uuid.uuid4().hex
@@ -185,7 +199,11 @@ def handler(meta):
                 show("\n%s <- %s%s\n" % (target, "(reply) " if "context" in message else "", message["text"]["body"]))
             elif message.get("type") == "audio":
                 show("\n%s <- audio: %s\n" % (target, meta.media.get(message["audio"].get("id"), ("", b"?"))[1].decode("utf-8", "replace")))
-            self.answer(200, {"messaging_product": "whatsapp", "messages": [{"id": "wamid.sim." + uuid.uuid4().hex}]})
+            message_id = "wamid.sim." + uuid.uuid4().hex
+            self.answer(200, {"messaging_product": "whatsapp", "messages": [{"id": message_id}]})
+            if meta.undelivered:
+                code, meta.undelivered = meta.undelivered, None
+                threading.Timer(1, meta.tell_undelivered, (message_id, message, code)).start()
 
         def upload(self, body):
             """Keeps the audio in a file, to be played."""
@@ -217,13 +235,16 @@ def run(meta, line):
     elif command == "/verify" and rest:
         meta.verify(rest)
     elif command == "/again":
-        meta.deliver()
+        meta.deliver(meta.last)
     elif command == "/hide":
         meta.hidden = not meta.hidden
         show("The number is now %s." % ("hidden" if meta.hidden else "visible"))
     elif command == "/fail" and rest.isdigit():
         meta.fail = int(rest)
         show("The next message of the server is refused with %s." % rest)
+    elif command == "/undelivered" and rest.isdigit():
+        meta.undelivered = int(rest)
+        show("The next message of the server is accepted and then not delivered (%s)." % rest)
     elif command.startswith("/"):
         show(HELP)
     else:

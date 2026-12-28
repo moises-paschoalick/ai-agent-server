@@ -7,14 +7,17 @@ import tools.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
 
-/** What a notification of the webhook brought, by number of the business. Empty {@code messages}: only statuses, for example. */
-public record WhatsAppNotification(String phoneNumberId, List<Message> messages) {
+/** What a notification of the webhook brought, by number of the business. */
+public record WhatsAppNotification(String phoneNumberId, List<Message> messages, List<Undelivered> undelivered) {
 
     /**
      * {@code id} is Meta's message id (wamid). {@code contactId} is the number of the person or, when they hide it, their
      * business-scoped id. {@code text} is the caption (possibly empty) when there is {@code media}.
      */
     public record Message(String id, String contactId, String contactName, String text, Media media) {}
+
+    /** A message of ours that Meta accepted and did not deliver. {@code tag} is the one it was sent with, "" without one. */
+    public record Undelivered(String tag, String error) {}
 
     public static List<WhatsAppNotification> parse(JsonNode body) {
         List<WhatsAppNotification> notifications = new ArrayList<>();
@@ -31,7 +34,14 @@ public record WhatsAppNotification(String phoneNumberId, List<Message> messages)
                         messages.add(message);
                     }
                 }
-                notifications.add(new WhatsAppNotification(value.path("metadata").path("phone_number_id").asString(""), messages));
+                List<Undelivered> undelivered = new ArrayList<>();
+                for (JsonNode status : value.path("statuses")) {
+                    if (status.path("status").asString("").equals("failed")) {
+                        undelivered.add(new Undelivered(status.path("biz_opaque_callback_data").asString(""),
+                                WhatsAppClient.describe(status.path("errors").path(0), "Meta did not deliver the message.")));
+                    }
+                }
+                notifications.add(new WhatsAppNotification(value.path("metadata").path("phone_number_id").asString(""), messages, undelivered));
             }
         }
         return notifications;

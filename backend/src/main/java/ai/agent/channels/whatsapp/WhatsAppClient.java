@@ -58,9 +58,9 @@ public class WhatsAppClient {
         return new Number(number.path("display_phone_number").asString(""), number.path("verified_name").asString(""));
     }
 
-    /** {@code replyTo}: id of the message shown as answered, or null. */
-    public void sendText(String token, String phoneNumberId, String contactId, String text, String replyTo) {
-        Map<String, Object> body = message(contactId, "text", Map.of("body", text, "preview_url", false));
+    /** {@code replyTo}: id of the message shown as answered, or null. {@code tag}: comes back in {@link WhatsAppNotification.Undelivered}. */
+    public void sendText(String token, String phoneNumberId, String contactId, String text, String replyTo, String tag) {
+        Map<String, Object> body = message(contactId, "text", Map.of("body", text, "preview_url", false), tag);
         if (replyTo != null) {
             body.put("context", Map.of("message_id", replyTo));
         }
@@ -98,8 +98,8 @@ public class WhatsAppClient {
         return id;
     }
 
-    public void sendAudio(String token, String phoneNumberId, String contactId, String mediaId) {
-        call(token, post(path(phoneNumberId) + "/messages", message(contactId, "audio", Map.of("id", mediaId))), timeout);
+    public void sendAudio(String token, String phoneNumberId, String contactId, String mediaId, String tag) {
+        call(token, post(path(phoneNumberId) + "/messages", message(contactId, "audio", Map.of("id", mediaId), tag)), timeout);
     }
 
     /** The content of a file sent by a contact, or null when it has more than {@code maxBytes}. */
@@ -152,10 +152,10 @@ public class WhatsAppClient {
     }
 
     /** People who hide their number have a business-scoped id ("BR.123..."), which goes in another field. */
-    private static Map<String, Object> message(String contactId, String type, Map<String, Object> content) {
+    private static Map<String, Object> message(String contactId, String type, Map<String, Object> content, String tag) {
         boolean number = contactId.chars().allMatch(c -> c >= '0' && c <= '9');
         return new HashMap<>(Map.of("messaging_product", "whatsapp", "recipient_type", "individual",
-                number ? "to" : "recipient", contactId, "type", type, type, content));
+                number ? "to" : "recipient", contactId, "type", type, type, content, "biz_opaque_callback_data", tag));
     }
 
     private static String encode(String value) {
@@ -214,7 +214,7 @@ public class WhatsAppClient {
             return answer;
         }
         int code = error.path("code").asInt(status);
-        throw new WhatsAppException(code, status, retryAfter(response), describe(error, status).replace(token, "***"));
+        throw new WhatsAppException(code, status, retryAfter(response), describe(error, "Meta refused the call (HTTP " + status + ").").replace(token, "***"));
     }
 
     private static Integer retryAfter(HttpResponse<?> response) {
@@ -222,7 +222,8 @@ public class WhatsAppClient {
         return seconds.map(Integer::valueOf).orElse(null);
     }
 
-    private static String describe(JsonNode error, int status) {
+    /** An error of the Graph API or of a status notification; {@code unknown} when it says nothing. */
+    static String describe(JsonNode error, String unknown) {
         int code = error.path("code").asInt(0);
         if (code == 131047) {
             return "More than 24 hours have passed since the contact's last message: only the contact can resume the conversation (131047).";
@@ -230,7 +231,7 @@ public class WhatsAppClient {
         String details = error.path("error_data").path("details").asString("");
         String message = details.isBlank() ? error.path("message").asString("") : details;
         if (message.isBlank()) {
-            return "Meta refused the call (HTTP " + status + ").";
+            return unknown;
         }
         return code == 0 || message.contains(String.valueOf(code)) ? message : message + " (" + code + ")";
     }

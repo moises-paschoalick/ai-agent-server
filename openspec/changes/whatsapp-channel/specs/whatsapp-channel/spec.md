@@ -175,6 +175,17 @@ Uma recusa da Meta que não se resolve repetindo, como a janela de 24 horas fech
 - **WHEN** o operador tenta de novo uma mensagem de mais de 24 horas atrás
 - **THEN** a saída fica `failed` com um erro que explica que a conversa só pode ser retomada pelo contato
 
+### Requirement: Entrega recusada depois do aceite
+A Meta pode aceitar uma mensagem e avisar depois, em um status `failed`, que não a entregou. O sistema SHALL mostrar essa saída como `failed`, com o erro da Meta, e permitir tentar de novo a partir da primeira parte não entregue. Um aviso sem a etiqueta do sistema, ou de mensagem de outro canal, é ignorado.
+
+#### Scenario: Conta restrita no país do contato
+- **WHEN** a Meta aceita a resposta e manda um status `failed` com o código 130497
+- **THEN** a saída passa de `sent` para `failed`, com o texto e o código do erro, e a mensagem pode ser tentada de novo
+
+#### Scenario: Aviso durante o envio
+- **WHEN** o status `failed` da primeira parte chega antes de o sistema enviar as outras
+- **THEN** o envio para e a saída termina `failed`
+
 ### Requirement: Resposta em áudio no WhatsApp
 Com a resposta em áudio ligada, o sistema SHALL enviar, depois do texto, o áudio gerado pelo modelo de voz do canal como arquivo de áudio. Uma falha no áudio é mostrada só ao operador, porque o contato já tem o texto.
 

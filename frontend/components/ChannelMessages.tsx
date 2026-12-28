@@ -125,6 +125,7 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
                       )}
                       <span className="truncate text-gray-300" title={m.text}>{m.text}</span>
                     </span>
+                    {!selected && steps.output.error && <span className="block truncate text-xs text-red-300" title={steps.output.error}>{steps.output.error}</span>}
                   </td>
                   {STEPS.map((s) => (
                     <td key={s} className="px-4 py-2" title={steps[s].error ?? undefined}>

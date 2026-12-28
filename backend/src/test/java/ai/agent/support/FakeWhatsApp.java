@@ -86,6 +86,13 @@ public class FakeWhatsApp implements AutoCloseable {
                 + value + "}}]}]}";
     }
 
+    /** The notice that a message sent with {@code tag} was accepted and then not delivered. */
+    public static String undelivered(String tag, int code, String message) {
+        return envelope(PHONE_ID, "\"statuses\":[{\"id\":\"wamid.saida\",\"status\":\"failed\",\"timestamp\":\"1793000000\",\"recipient_id\":\"5511900000001\","
+                + "\"biz_opaque_callback_data\":\"" + tag + "\",\"errors\":[{\"code\":" + code + ",\"title\":\"" + message + "\",\"message\":\"" + message
+                + "\",\"error_data\":{\"details\":\"" + message + "\"}}]}]");
+    }
+
     public static String text(String text) {
         return "\"type\":\"text\",\"text\":{\"body\":" + JSON.writeValueAsString(text) + "}";
     }

@@ -107,6 +107,7 @@ class WhatsAppWebhookController {
         for (WhatsAppNotification notification : WhatsAppNotification.parse(json)) {
             if (notification.phoneNumberId().equals(channel.whatsapp().phoneNumberId())) {
                 notification.messages().forEach(m -> store(channel, m));
+                notification.undelivered().forEach(u -> undelivered(channel, u));
             } else {
                 log.debug("Channel {} ignored a notification of another number", channelId);
             }
@@ -148,6 +149,14 @@ class WhatsAppWebhookController {
                 message.text(), message.media(), clock.instant().getEpochSecond()).withExternalId(message.id()))) {
             processor.wake(channel.id(), message.contactId());
         }
+    }
+
+    private void undelivered(Channel channel, WhatsAppNotification.Undelivered undelivered) {
+        WhatsAppTransport.sent(undelivered.tag()).ifPresent(sent -> store.message(sent.messageId())
+                .filter(m -> m.channelId().equals(channel.id())).ifPresent(m -> {
+                    store.update(m.id(), current -> current.undelivered(sent.part(), undelivered.error()));
+                    log.warn("Channel {}: Meta did not deliver the answer of message {}", channel.id(), m.id());
+                }));
     }
 
     /** The number the store recognizes a repeated message by: 63 bits of the hash of the message id. */
