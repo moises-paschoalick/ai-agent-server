@@ -159,7 +159,7 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
                 <Field label="Phone number ID" hint="In Meta's panel, WhatsApp, API Setup. It is the id below the number, not the phone number.">
                   <input className={`${input} font-mono`} inputMode="numeric" value={form.phoneNumberId} onChange={(e) => set({ phoneNumberId: e.target.value })} required />
                 </Field>
-                <Field label="Access token" hint={secretHint(channel?.whatsapp?.access_token_hint, 'Of a system user, so it does not expire. It is stored encrypted.')}>
+                <Field label="Access token" hint={secretHint(channel?.whatsapp?.access_token_hint, 'From a system user: the one of API Setup lasts only a few hours. It is stored encrypted.')}>
                   <input className={input} type="password" autoComplete="new-password" value={form.token} onChange={(e) => set({ token: e.target.value })} required={!channel} />
                 </Field>
                 <Field label="App secret" hint={secretHint(channel?.whatsapp?.app_secret_hint, "In Meta's panel, App settings, Basic. It proves that each message came from Meta. It is stored encrypted.")}>

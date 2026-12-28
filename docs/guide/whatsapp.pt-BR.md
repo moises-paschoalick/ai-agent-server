@@ -8,11 +8,12 @@ Um canal do WhatsApp liga um número do WhatsApp Business a um assistant, pela C
 
 - [Testar sem conta na Meta](#testar-sem-conta-na-meta)
 - [Conectar um número real](#conectar-um-número-real)
+- [Quando algo falha](#quando-algo-falha)
 - [Como funciona](#como-funciona)
 - [Custos e regras da Meta](#custos-e-regras-da-meta)
 - [Roteiro de teste com o número de teste da Meta](#roteiro-de-teste-com-o-número-de-teste-da-meta)
 
-> **Ainda não foi testado com um número real.** O canal foi feito a partir da documentação da Meta e testado com uma API falsa e com o simulador abaixo. Siga o [roteiro de teste](#roteiro-de-teste-com-o-número-de-teste-da-meta) antes de usá-lo com clientes.
+> **Testado em parte com a Meta.** Com o número de teste da Meta, um texto foi recebido e respondido, e a Meta aceitou a resposta, mas não a entregou no Brasil ([130497](#quando-algo-falha)). Voz só foi testada com o simulador; imagem e PDF, nos testes automáticos. Siga o [roteiro de teste](#roteiro-de-teste-com-o-número-de-teste-da-meta) antes de usá-lo com clientes. O primeiro teste, passo a passo, está em [docs/whatsapp](../whatsapp/README.md).
 
 ## Testar sem conta na Meta
 
@@ -40,17 +41,58 @@ O `tools/whatsapp-sim/sim.py` faz o papel da Meta: só precisa do Python 3.8 ou 
 
 ## Conectar um número real
 
-1. Em [developers.facebook.com](https://developers.facebook.com/apps), crie um app do tipo **Empresa** (Business) e adicione o produto **WhatsApp**. A Meta dá um número de teste, que responde a até cinco números cadastrados por você.
-2. Copie o **Phone number ID** em **WhatsApp → API Setup** (não é o número de telefone) e o **App secret** em **App settings → Basic**.
-3. Crie o access token: em **Business settings → System users**, crie um usuário de sistema, dê a ele o app e a conta do WhatsApp e gere um token com `whatsapp_business_messaging` e `whatsapp_business_management`. O token que aparece em API Setup também funciona, mas vence em um dia.
-4. Em **Channels**, crie um canal do WhatsApp com os três valores e clique em **Activate**. O servidor confere o token e o número com a Meta.
-5. Em **WhatsApp → Configuration**, cole a **Callback URL** e o **Verify token** que o canal mostra e assine o campo **messages**. O canal mostra quando a Meta o verificou.
+Os nomes das telas da Meta são os de dezembro de 2026 e mudam com frequência.
+
+1. Em [developers.facebook.com](https://developers.facebook.com/apps), crie um app com o caso de uso **Conectar-se com clientes pelo WhatsApp**, em um portfólio empresarial. A Meta dá um número de teste, que só responde aos números cadastrados como destinatários.
+2. Em **Configuração da API** (ou **Etapa 1. Experimente**), copie o **Phone number ID** (não é o número de telefone) e o id da **conta do WhatsApp Business**, que também aparece como "Identificação da conta de mensagens". O **App secret** fica em **Configurações do app → Básico**.
+3. Crie o access token. O gerado nessa mesma tela basta para um primeiro teste, mas dura poucas horas. Para uso contínuo, crie um usuário de sistema nas configurações do portfólio empresarial, dê a ele o app e a conta do WhatsApp e gere um token com `business_management`, `whatsapp_business_messaging` e `whatsapp_business_management`. Se escolher uma validade, como 60 dias, anote a data: com o token vencido, o canal recebe e não responde.
+4. Em **Channels**, crie um canal do WhatsApp com o Phone number ID, o token e o App secret e clique em **Activate**. O servidor confere o token e o número com a Meta.
+5. Em **Configuração**, cole a **Callback URL** e o **Verify token** que o canal mostra e assine o campo **messages**, que é um passo separado. O canal mostra quando a Meta o verificou.
+6. Ligue a conta do WhatsApp ao app. Sem isso, o webhook é verificado e nenhuma mensagem chega. A resposta tem de ser `{"success":true}`:
+
+   ```bash
+   read -rp "ID da conta do WhatsApp Business: " WABA
+   read -rsp "Access token: " TOKEN; echo
+   curl -X POST "https://graph.facebook.com/v27.0/$WABA/subscribed_apps" -H "Authorization: Bearer $TOKEN"
+   unset TOKEN
+   ```
 
 ### O endereço público
 
 A Meta só chama um endereço `https`. Em um servidor com domínio (na Railway, por exemplo), o do playground serve: só `/public/whatsapp/` fica aberto sem login.
 
-Na sua máquina, use um túnel **só para esse caminho**. Com um [Cloudflare Tunnel com nome](https://developers.cloudflare.com/tunnel/advanced/local-management/configuration-file/), no `config.yml`:
+Na sua máquina, um Cloudflare Tunnel dá esse endereço, de graça.
+
+#### Túnel rápido, sem conta nem domínio
+
+Para um teste curto. Ele abre o **playground inteiro** para a internet, atrás do login, então troque a senha antes.
+
+1. Defina uma `FRONTEND_PASSWORD` forte no `.env` (`openssl rand -hex 16` gera uma) e suba os containers de novo. O `unset` importa quando o seu terminal exporta essas variáveis: elas valeriam no lugar do `.env`.
+
+   ```bash
+   unset FRONTEND_USER FRONTEND_PASSWORD
+   docker compose up -d
+   ```
+
+2. Instale o `cloudflared`. No Ubuntu ou Debian de 64 bits (para outros, veja os [downloads da Cloudflare](https://developers.cloudflare.com/tunnel/downloads/)):
+
+   ```bash
+   curl -L -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+   sudo dpkg -i /tmp/cloudflared.deb
+   ```
+
+3. Abra o túnel e deixe o terminal aberto:
+
+   ```bash
+   cloudflared tunnel --url http://localhost:3947
+   ```
+
+4. Copie o endereço `https://....trycloudflare.com` que aparece e abra o playground por ele: a Callback URL do canal já sai com o endereço certo.
+5. Ao terminar, feche com `Ctrl+C`. O endereço muda a cada vez que o túnel é aberto, e aí a Callback URL precisa ser atualizada na Meta.
+
+#### Túnel com nome, com um domínio na Cloudflare
+
+O endereço é fixo, e **só o caminho do webhook** fica aberto. Com um [túnel com nome](https://developers.cloudflare.com/tunnel/advanced/local-management/configuration-file/), no `config.yml`:
 
 ```yaml
 tunnel: <id do túnel>
@@ -62,7 +104,16 @@ ingress:
   - service: http_status:404
 ```
 
-`cloudflared tunnel --url http://localhost:3947`, sem domínio, abre o **playground inteiro** para a internet: não use com o admin / admin padrão.
+## Quando algo falha
+
+| O que aparece | Causa e solução |
+| --- | --- |
+| O webhook foi verificado, mas nenhuma mensagem chega | o campo **messages** não está assinado, ou a conta não está ligada ao app (passos 5 e 6) |
+| `subscribed_apps` responde erro 100, subcódigo 33 | id errado (é o da conta, não o do número) ou token sem acesso a essa conta |
+| 131030: destinatário fora da lista | só com o número de teste: cadastre o número da pessoa. No Brasil, com e sem o 9 depois do DDD |
+| 131047: mais de 24 horas | só o contato pode retomar a conversa |
+| 130497: conta restrita para o país | a Meta restringe mensagens entre alguns países, como para o Brasil. Compare o país do endereço do portfólio empresarial com o do contato; veja os [códigos de erro da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes) |
+| As mensagens chegam e as respostas falham com erro de token | o token venceu: digite um novo no canal |
 
 ## Como funciona
 
@@ -87,7 +138,7 @@ ingress:
 
 Leia as páginas da Meta antes de colocar no ar, porque os dois mudam com frequência:
 
-- **Preço:** receber é grátis. Desde 1º de outubro de 2026, a Meta cobra cada resposta dentro da janela de 24 horas, conforme o país: veja [preços](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing) e [mensagens sem template](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/non-template-messages). Uma resposta longa é mais de uma mensagem. O modelo é cobrado à parte.
+- **Preço:** receber é grátis. Desde 1º de outubro de 2026, a Meta cobra cada resposta dentro da janela de 24 horas, conforme o país: as 1.000 primeiras entregues no mês são grátis em cada número, e sem forma de pagamento a Meta para de entregar depois delas. Veja [preços](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing) e [mensagens sem template](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/non-template-messages). Uma resposta longa é mais de uma mensagem. O modelo é cobrado à parte.
 - **Assistentes de IA:** a Meta restringe assistentes de uso geral no WhatsApp Business e cobra por eles onde é obrigada a permiti-los, como no Brasil: veja [AI providers](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/ai-providers). Um assistant do seu próprio negócio (pedidos, suporte, agendamentos) é outro caso. Escreva instruções que o mantenham nesse assunto.
 
 ## Roteiro de teste com o número de teste da Meta
@@ -101,5 +152,3 @@ Leia as páginas da Meta antes de colocar no ar, porque os dois mudam com frequ�
 - [ ] Com o app secret errado no canal, nada chega, e a Meta mostra um erro de entrega.
 - [ ] **Retry** em uma mensagem de mais de 24 horas diz que só o contato pode retomar a conversa.
 - [ ] Se você conhece alguém que esconde o número: a pessoa é respondida.
-
-Com um número do Brasil e o número de teste, a Meta pode recusar a resposta com o erro 131030 (destinatário fora da lista): cadastre o número com e sem o 9.

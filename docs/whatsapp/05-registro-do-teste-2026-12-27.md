@@ -26,7 +26,7 @@ Primeiro teste do canal com a Meta real: branch `feat/whatsapp-mvp`, containers 
 
 ## Problemas encontrados
 
-1. **Conta do WhatsApp não ligada ao app.** Só um app interno da Meta estava ligado. O nosso guia não citava esse passo. [Solução](01-configurar-na-meta.md#6-ligue-a-conta-do-whatsapp-ao-app).
+1. **Conta do WhatsApp não ligada ao app.** Só um app interno da Meta estava ligado. O guia não citava esse passo; agora cita. [Solução](01-configurar-na-meta.md#6-ligue-a-conta-do-whatsapp-ao-app).
 2. **Nono dígito.** O número foi cadastrado com o 9, e o WhatsApp o identifica sem. [Solução](03-problemas-e-solucoes.md#131030-destinatário-fora-da-lista).
 3. **Restrição de país.** Em aberto. [O que tentar](03-problemas-e-solucoes.md#130497-conta-restrita-para-o-país).
 4. **"sent" para uma mensagem não entregue.** O servidor ignorava os avisos de status. Corrigido em 28/12/2026: [como aparece agora](03-problemas-e-solucoes.md#aceita-pela-meta-e-não-entregue).
@@ -57,7 +57,7 @@ Boa parte do que falta passou no simulador; imagem e PDF, só nos testes automá
 - [ ] Avaliar mostrar no painel que a conta não está ligada ao app, ou ligá-la ao ativar o canal.
 
 **No [guia](../guide/whatsapp.pt-BR.md) (português e inglês)**
-- [ ] Trocar os nomes das telas antigas e incluir a ligação da conta ao app.
-- [ ] Corrigir o token: opção de 60 dias e permissão `business_management`. A dica do painel também diz que ele não vence.
-- [ ] Citar as 1.000 mensagens grátis por mês e o erro 130497.
-- [ ] Atualizar o aviso "Ainda não foi testado com um número real".
+- [x] Trocar os nomes das telas antigas e incluir a ligação da conta ao app.
+- [x] Corrigir o token: opção de 60 dias e permissão `business_management`. A dica do painel também dizia que ele não vencia.
+- [x] Citar as 1.000 mensagens grátis por mês e o erro 130497.
+- [x] Atualizar o aviso "Ainda não foi testado com um número real".
