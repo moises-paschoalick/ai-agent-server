@@ -123,6 +123,8 @@ class JsonFormatTest {
 
         ai.agent.channels.Channel channel = Json.read(v1, ai.agent.channels.Channel.class);
         assertThat(channel.sendFailureText()).isTrue();
+        assertThat(channel.type()).isEqualTo(ai.agent.channels.ChannelType.TELEGRAM);
+        assertThat(channel.whatsapp()).isNull();
         assertThat(Json.read(Json.write(channel.withSendFailureText(false)), ai.agent.channels.Channel.class).sendFailureText()).isFalse();
     }
 }

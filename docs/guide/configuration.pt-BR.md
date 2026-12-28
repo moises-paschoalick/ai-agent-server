@@ -138,6 +138,8 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | `AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT` | `5s` | um comando do nó Postgres |
 | `AGENT_FLOWS_POSTGRES_MAX_ROWS` | `1000` | linhas que o nó Postgres devolve |
 | `AGENT_TELEGRAM_API_URL` | `https://api.telegram.org` | endereço da Bot API, só para um servidor local da Bot API ou um falso em testes |
+| `AGENT_WHATSAPP_API_URL` | `https://graph.facebook.com` | endereço da Graph API, só para o [simulador local](whatsapp.pt-BR.md#testar-sem-conta-na-meta) |
+| `AGENT_WHATSAPP_GRAPH_VERSION` | `v27.0` | versão da Graph API usada pelos canais do WhatsApp |
 | `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies cujo `X-Forwarded-For` vale quando a tela de login limita as senhas erradas (CIDR, separados por vírgula); acrescente o proxy reverso da empresa, senão todo visitante conta como esse proxy |
 | `AGENT_PLAYGROUND_KEY_FILE` | `playground.key` em `AGENT_DATA_DIR` | arquivo da [chave do playground](#chaves) gerada |
 | `BACKEND_URL` | `http://localhost:8947` (`http://backend:8080` na imagem) | endereço do backend para o servidor de desenvolvimento do front (`npm run dev`) e a imagem dele; o `docker compose` define o seu |

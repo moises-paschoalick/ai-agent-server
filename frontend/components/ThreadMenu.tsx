@@ -73,8 +73,8 @@ const ThreadMenu: React.FC<ThreadMenuProps> = ({
       >
         <span className="text-sm font-medium truncate">{label}</span>
         {current?.contact && (
-          <span className="inline-flex items-center gap-1 text-xs text-sky-400 min-w-0 max-w-32 shrink-0" title="Telegram contact talking in this thread">
-            <Send className="w-3 h-3 shrink-0" aria-label="Telegram" />
+          <span className="inline-flex items-center gap-1 text-xs text-sky-400 min-w-0 max-w-32 shrink-0" title="Contact of a channel talking in this thread">
+            <Send className="w-3 h-3 shrink-0" aria-label="Channel" />
             <span className="truncate">{current.contact.name}</span>
           </span>
         )}
@@ -129,8 +129,8 @@ const ThreadMenu: React.FC<ThreadMenuProps> = ({
                       <MessageSquare className="w-3.5 h-3.5 text-gray-500 shrink-0" />
                       <span className="truncate flex-1">{t.name}</span>
                       {t.contact && (
-                        <span className="inline-flex items-center gap-1 text-xs text-sky-400 max-w-28 shrink-0" title="Telegram contact talking in this thread">
-                          <Send className="w-3 h-3 shrink-0" aria-label="Telegram" />
+                        <span className="inline-flex items-center gap-1 text-xs text-sky-400 max-w-28 shrink-0" title="Contact of a channel talking in this thread">
+                          <Send className="w-3 h-3 shrink-0" aria-label="Channel" />
                           <span className="truncate">{t.contact.name}</span>
                         </span>
                       )}

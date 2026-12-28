@@ -189,6 +189,7 @@ Railway, PostgreSQL and scaling: [Deployment](docs/deployment.md).
 | [Configuration](docs/guide/configuration.md) | variables, providers, models, storage, audit trail, authentication |
 | [Running and deploying](docs/guide/running.md) | local run, playground, Docker, Node-RED network, Railway |
 | [Telegram channels](docs/guide/telegram.md) | setup, threads, audio, images and PDF, moving a bot from Node-RED |
+| [WhatsApp channels](docs/guide/whatsapp.md) | a WhatsApp Business number, the webhook, a local simulator, costs |
 | [Tool flows](docs/guide/tool-flows.md) | tools the server runs: HTTP and Postgres nodes, connections, publishing, executions, table viewer, limits, coming from Node-RED |
 | [Sync API](docs/guide/sync-api.md) | `/chat`, streaming, files, tools, errors |
 | [`/v1` API](docs/guide/assistants-api.md) | routes, migration, runs, differences from OpenAI |

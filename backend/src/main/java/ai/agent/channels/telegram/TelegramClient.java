@@ -1,5 +1,6 @@
 package ai.agent.channels.telegram;
 
+import ai.agent.channels.ChannelMessage.Media;
 import ai.agent.media.MediaKind;
 import ai.agent.memory.ImageInputs;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -186,7 +187,7 @@ public class TelegramClient {
             return null;
         }
         String text = message.path("text").asString("");
-        TelegramUpdate.Media media = text.isBlank() ? media(message) : null;
+        Media media = text.isBlank() ? media(message) : null;
         if (text.isBlank() && media == null) {
             return null;
         }
@@ -195,7 +196,7 @@ public class TelegramClient {
                 media == null ? text : message.path("caption").asString("").strip(), media);
     }
 
-    private static TelegramUpdate.Media media(JsonNode message) {
+    private static Media media(JsonNode message) {
         if (message.has("voice")) {
             return media(MediaKind.AUDIO, message.path("voice"), "audio/ogg");
         }
@@ -209,7 +210,7 @@ public class TelegramClient {
             return media(MediaKind.DOCUMENT, message.path("document"), null);
         }
         // The same photo in several sizes, from the smallest: the largest one that may be read
-        TelegramUpdate.Media photo = null;
+        Media photo = null;
         for (JsonNode size : message.path("photo")) {
             if (photo == null || size.path("file_size").asLong(0) <= ImageInputs.MAX_BYTES) {
                 photo = media(MediaKind.IMAGE, size, "image/jpeg");
@@ -218,8 +219,8 @@ public class TelegramClient {
         return photo;
     }
 
-    private static TelegramUpdate.Media media(MediaKind kind, JsonNode file, String defaultType) {
-        return new TelegramUpdate.Media(kind, file.path("file_id").asString(""), file.path("mime_type").asString(defaultType),
+    private static Media media(MediaKind kind, JsonNode file, String defaultType) {
+        return new Media(kind, file.path("file_id").asString(""), file.path("mime_type").asString(defaultType),
                 file.has("file_size") ? file.path("file_size").asLong() : null, file.has("duration") ? file.path("duration").asInt() : null,
                 file.has("file_name") ? file.path("file_name").asString("") : null);
     }

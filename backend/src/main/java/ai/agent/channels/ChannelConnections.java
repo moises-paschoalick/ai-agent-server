@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One long polling loop (a virtual thread) per active channel. A message is stored before its update is
+ * One long polling loop (a virtual thread) per active Telegram channel. A message is stored before its update is
  * confirmed to Telegram, so a crash between the two delivers it again and the store drops the repetition.
  */
 @Slf4j
@@ -74,6 +74,9 @@ public class ChannelConnections implements DisposableBean {
     /** Starts receiving, replacing the current loop of this channel. */
     synchronized void start(Channel channel) {
         stop(channel.id());
+        if (channel.type() != ChannelType.TELEGRAM) {
+            return; // Meta delivers the messages: there is nothing to keep running
+        }
         Connection connection = new Connection();
         connections.put(channel.id(), connection);
         try {
@@ -91,8 +94,19 @@ public class ChannelConnections implements DisposableBean {
         }
     }
 
-    synchronized State state(String channelId) {
-        Connection connection = connections.get(channelId);
+    /** A WhatsApp channel is "connecting" until Meta calls its webhook. */
+    synchronized State state(Channel channel) {
+        if (channel.type() == ChannelType.WHATSAPP && channel.active()) {
+            try {
+                cipher.decrypt(channel.id(), channel.encryptedToken());
+                cipher.decrypt(WhatsAppChannels.secretOwner(channel), channel.whatsapp().encryptedAppSecret());
+            } catch (SecretCipher.UnreadableSecretException e) {
+                return new State(Status.ERROR, e.getMessage());
+            }
+            boolean called = channel.whatsapp().verifiedAt() != null || channel.whatsapp().lastEventAt() != null;
+            return new State(called ? Status.CONNECTED : Status.CONNECTING, null);
+        }
+        Connection connection = connections.get(channel.id());
         return connection == null ? State.INACTIVE : connection.state;
     }
 

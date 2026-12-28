@@ -32,9 +32,9 @@ public class SecretCipher {
     private static final int TAG_BITS = 128;
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String MISSING = "The secrets key is missing: restore AGENT_SECRETS_KEY or the secrets.key "
-            + "file of the data directory, or set the bot token again.";
+            + "file of the data directory, or set the bot token (or the other secret) again.";
     private static final String WRONG = "The stored secret cannot be read with the current secrets key "
-            + "(AGENT_SECRETS_KEY or secrets.key): restore the key that encrypted it, or set the bot token again.";
+            + "(AGENT_SECRETS_KEY or secrets.key): restore the key that encrypted it, or set the bot token (or the other secret) again.";
 
     /** The secret cannot be read: no key, another key, or a changed value. */
     public static class UnreadableSecretException extends RuntimeException {

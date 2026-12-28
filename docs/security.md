@@ -31,10 +31,10 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 
 ## Summary
 
-- Every backend route requires a key, except `GET /health` and `OPTIONS`.
+- Every backend route requires a key, except `GET /health`, `OPTIONS` and the webhook of the WhatsApp channels (`/public/whatsapp/`), protected by the signature of Meta.
 - **Whoever opens the playground has full access**, because its proxy adds the key. `docker compose` turns the login page on with **admin / admin** by default, a password anyone can guess; the single image and Railway have no default. Without `FRONTEND_USER` and `FRONTEND_PASSWORD`, reaching the port is enough.
 - There are no users or access levels: any key can do everything.
-- Telegram bots answer anyone, unless the channel requires a group.
+- Telegram bots answer anyone, unless the channel requires a group; WhatsApp numbers, unless the channel has a list of allowed numbers.
 - Bot tokens, the secrets of flow connections and provider keys saved in the playground are encrypted. Conversations, prompts and files are not.
 - **Tool flows call APIs and databases from the server**, and any key can create flows. The HTTP node blocks internal addresses; set `AGENT_FLOWS_ENABLED=false` if you do not use flows.
 - The server has no HTTPS and no rate limiting of its own, except for wrong passwords on the playground's login page. Both are left to the proxy or the platform.
@@ -157,6 +157,14 @@ A [tool flow](guide/tool-flows.md) is a tool the server runs, with nodes that ca
   - The connection rules also apply: the server's database is refused and there is no address blocking for Postgres. **Whoever has an API key reads what the connection's user reads**, so use a role that only reads what the flows need.
   - Each read is a `db_query` event with the connection, the table, the number of rows and the duration, **without the SQL, the filter values or the data**.
 - **Audit:** each call is a `tool_call` with `outcome: "flow"`, and creating, changing and deleting flows and connections is recorded, without arguments or results.
+
+### WhatsApp
+
+- **A public webhook**, the only part of the playground's address open without login besides the login page: `/public/whatsapp/{channel}/webhook`. Each body is checked with an HMAC of the channel's app secret, in constant time, before it is parsed or stored. Without a valid signature: 401, the same for a channel that does not exist.
+- **Limits:** 1 MB per notification and 600 signed notifications a minute per channel. There is no limit for refused ones: use the proxy's.
+- **Secrets:** the access token and the app secret are encrypted like the bot tokens, and only their start and end are shown. The verify token is not a secret of the same kind: it only proves to Meta that the address is yours.
+- **Personal data:** the phone number of each contact is stored with the messages, for as long as they are kept, and is not written to the logs.
+- **On your machine:** open a tunnel only to that path, as in the [guide](guide/whatsapp.md#the-public-address).
 
 ### Telegram
 

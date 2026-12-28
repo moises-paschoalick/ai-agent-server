@@ -196,7 +196,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
           </button>
           <button
             onClick={onOpenChannels}
-            title="Channels: answer on Telegram"
+            title="Channels: answer on Telegram and WhatsApp"
             className="flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border border-sky-500/40 bg-sky-500/10 text-xs font-medium text-sky-300 hover:bg-sky-500/20 hover:border-sky-400 hover:text-white transition"
           >
             <Send className="w-3.5 h-3.5" />

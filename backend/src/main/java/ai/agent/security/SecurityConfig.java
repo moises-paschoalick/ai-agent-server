@@ -18,7 +18,8 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Every route needs {@code Authorization: Bearer <key>} except GET /health and CORS preflight.
+ * Every route needs {@code Authorization: Bearer <key>} except GET /health, CORS preflight and the
+ * webhook of the WhatsApp channels, protected by the signature of Meta.
  * Stateless: no session, no CSRF, no basic/form login, no generated password.
  * Browsers on the origins in {@code agent.cors.allowed-origins} may call the API (CORS); none by default.
  */
@@ -40,6 +41,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/health").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Called by Meta, without a key: each notification is checked by its signature
+                        .requestMatchers("/public/whatsapp/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new ApiKeyAuthenticationEntryPoint()))
                 .addFilterBefore(new ApiKeyAuthFilter(keys), AnonymousAuthenticationFilter.class);

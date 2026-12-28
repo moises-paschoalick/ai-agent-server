@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 
-/** Telegram channels: configuration, activation and the messages received. */
+/** Telegram and WhatsApp channels: configuration, activation and the messages received. */
 @RestController
 @RequestMapping("/channels")
 public class ChannelController {
@@ -69,6 +69,12 @@ public class ChannelController {
         return view(channels.deactivate(id));
     }
 
+    /** WhatsApp only: replaces the token Meta sends when it checks the webhook. */
+    @PostMapping("/{id}/verify-token")
+    public ChannelView newVerifyToken(@PathVariable String id) {
+        return view(channels.newVerifyToken(id));
+    }
+
     /** Who wrote to the channel, the latest first, with the thread of each one. */
     @GetMapping("/{id}/contacts")
     public ListResponse<ContactThreadView> contacts(@PathVariable String id, @RequestParam(required = false) Integer limit,
@@ -102,6 +108,7 @@ public class ChannelController {
     }
 
     private ChannelView view(Channel channel) {
-        return ChannelView.of(channel, channels.tokenHint(channel), connections.state(channel.id()));
+        return ChannelView.of(channel, channels.tokenHint(channel),
+                channel.type() == ChannelType.WHATSAPP ? channels.appSecretHint(channel) : null, connections.state(channel));
     }
 }

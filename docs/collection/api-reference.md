@@ -94,7 +94,7 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 10. **Tool flows**: Create flow → List flows → Get flow → Update flow → Test flow → Publish flow → List flow executions → Get flow execution → Unpublish flow → Delete flow
 11. **Audit**: List audit events → Usage costs
 12. **Cleanup**: Delete thread → Delete assistant → Delete tool
-13. **Channels**: Create channel → List channels → Get channel → Update channel → Activate channel → List channel contacts → Choose contact thread → List channel messages → Cancel channel message → Try channel message again → Deactivate channel → Delete channel
+13. **Channels**: Create channel → List channels → Get channel → Update channel → Activate channel → New verify token → List channel contacts → Choose contact thread → List channel messages → Cancel channel message → Try channel message again → Deactivate channel → Delete channel
 14. **Flow connections**: Create flow connection → List flow connections → Get flow connection → Update flow connection → Test flow connection → Delete flow connection
 15. **Table viewer**: List schemas → List tables → Get table structure → List rows → Count rows → Run a read statement
 16. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
@@ -261,6 +261,7 @@ models each active provider publishes, discovered from its own API and cached fo
 | Agent Server API | Channels | `GET` | `/channels/{channelId}` | Get channel |
 | Agent Server API | Channels | `POST` | `/channels/{channelId}` | Update channel |
 | Agent Server API | Channels | `POST` | `/channels/{channelId}/activate` | Activate channel |
+| Agent Server API | Channels | `POST` | `/channels/{channelId}/verify-token` | New verify token |
 | Agent Server API | Channels | `GET` | `/channels/{channelId}/contacts` | List channel contacts |
 | Agent Server API | Channels | `POST` | `/channels/{channelId}/contacts/{contactId}` | Choose contact thread |
 | Agent Server API | Channels | `GET` | `/channels/{channelId}/messages` | List channel messages |
@@ -2342,7 +2343,7 @@ curl -X DELETE "$BASE_URL/tools/get_loyalty_points" \
 
 ## 11. Channels
 
-A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
+A channel connects a Telegram bot or a WhatsApp Business number to an assistant: the server receives each private message (text and,
 when turned on, audio, images and PDF), runs the assistant
 in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
 in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
@@ -2353,12 +2354,17 @@ it generates in the data directory. Every message shows its three steps:
 
 `POST /channels` · requires `Authorization: Bearer`
 
-Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.
+Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs to one channel. A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`.
 
 **Request body** (`application/json`)
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `type` | string |  | Default telegram. Cannot be changed later. One of: `telegram`, `whatsapp`. |
+| `phone_number_id` | string |  | WhatsApp only, required: id of the number in Meta's panel (not the phone number). One number belongs to one channel. |
+| `access_token` | string |  | WhatsApp only, required: Meta's access token. Write only; in an update, missing or empty keeps the current one. |
+| `app_secret` | string |  | WhatsApp only, required: secret of the Meta app, which signs the notifications. Write only; in an update, missing or empty keeps the current one. |
+| `allowed_numbers` | array of string |  | WhatsApp only: who is answered, as international numbers with only digits. Empty answers anyone. |
 | `name` | string |  | Up to 100 characters. |
 | `bot_token` | string |  | Token given by @BotFather. Write only: stored encrypted, never returned. In an update, missing or empty keeps the current one. |
 | `assistant_id` | string |  |  |
@@ -2424,7 +2430,8 @@ In Postman this request saves `{{channel_id}}`.
   "connection": {
     "status": "inactive",
     "error": null
-  }
+  },
+  "whatsapp": null
 }
 ```
 
@@ -2498,7 +2505,8 @@ curl -X GET "$BASE_URL/channels" \
     "connection": {
       "status": "connected",
       "error": null
-    }
+    },
+    "whatsapp": null
   }
 ]
 ```
@@ -2556,7 +2564,8 @@ curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
   "connection": {
     "status": "connected",
     "error": null
-  }
+  },
+  "whatsapp": null
 }
 ```
 
@@ -2575,7 +2584,7 @@ curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
 
 `POST /channels/{channelId}` · requires `Authorization: Bearer`
 
-Changes only the fields sent. The token can only be changed while the channel is inactive.
+Changes only the fields sent. `bot_token` can only be changed while the channel is inactive.
 
 **Path parameters**
 
@@ -2587,6 +2596,11 @@ Changes only the fields sent. The token can only be changed while the channel is
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `type` | string |  | Default telegram. Cannot be changed later. One of: `telegram`, `whatsapp`. |
+| `phone_number_id` | string |  | WhatsApp only, required: id of the number in Meta's panel (not the phone number). One number belongs to one channel. |
+| `access_token` | string |  | WhatsApp only, required: Meta's access token. Write only; in an update, missing or empty keeps the current one. |
+| `app_secret` | string |  | WhatsApp only, required: secret of the Meta app, which signs the notifications. Write only; in an update, missing or empty keeps the current one. |
+| `allowed_numbers` | array of string |  | WhatsApp only: who is answered, as international numbers with only digits. Empty answers anyone. |
 | `name` | string |  | Up to 100 characters. |
 | `bot_token` | string |  | Token given by @BotFather. Write only: stored encrypted, never returned. In an update, missing or empty keeps the current one. |
 | `assistant_id` | string |  |  |
@@ -2648,7 +2662,8 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
   "connection": {
     "status": "connected",
     "error": null
-  }
+  },
+  "whatsapp": null
 }
 ```
 
@@ -2737,7 +2752,8 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/activate" \
   "connection": {
     "status": "connecting",
     "error": null
-  }
+  },
+  "whatsapp": null
 }
 ```
 
@@ -2763,7 +2779,95 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/activate" \
 }
 ```
 
-### 11.6 List channel contacts
+### 11.6 New verify token
+
+`POST /channels/{channelId}/verify-token` · requires `Authorization: Bearer`
+
+WhatsApp only: replaces the token Meta sends when it checks the webhook. A webhook already verified keeps working.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `channelId` | `{{channel_id}}` | Channel id (chn_...). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/verify-token" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd",
+  "object": "channel",
+  "type": "whatsapp",
+  "created_at": 1794524506,
+  "name": "Store",
+  "bot": null,
+  "bot_token_set": false,
+  "bot_token_hint": null,
+  "assistant_id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+  "required_group_id": null,
+  "refusal_text": "You do not have access to this service.",
+  "failure_text": "Sorry, I could not answer now. Please try again.",
+  "send_failure_text": true,
+  "typing": true,
+  "transcription_model": "openai:gpt-4o-mini-transcribe",
+  "image_model": null,
+  "audio_reply": "never",
+  "speech_model": null,
+  "speech_voice": null,
+  "read_pdf": false,
+  "keep_files": false,
+  "active": false,
+  "connection": {
+    "status": "inactive",
+    "error": null
+  },
+  "whatsapp": {
+    "phone_number_id": "106540352242922",
+    "display_phone": "+55 11 90000-0000",
+    "verified_name": "Example Store",
+    "access_token_hint": "EAAG…WXYZ",
+    "app_secret_hint": "0a1b…e8f9",
+    "allowed_numbers": [],
+    "webhook_path": "/public/whatsapp/chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd/webhook",
+    "verify_token": "ExampleVerifyToken0000000000000A",
+    "verified_at": null,
+    "last_event_at": null
+  }
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Only WhatsApp channels have a verify token.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No channel found with id 'channel_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 11.7 List channel contacts
 
 `GET /channels/{channelId}/contacts` · requires `Authorization: Bearer`
 
@@ -2820,7 +2924,7 @@ curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts?limit=20" 
 }
 ```
 
-### 11.7 Choose contact thread
+### 11.8 Choose contact thread
 
 `POST /channels/{channelId}/contacts/{contactId}` · requires `Authorization: Bearer`
 
@@ -2884,7 +2988,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/contacts/987654321
 }
 ```
 
-### 11.8 List channel messages
+### 11.9 List channel messages
 
 `GET /channels/{channelId}/messages` · requires `Authorization: Bearer`
 
@@ -2970,7 +3074,7 @@ curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages?limit=20" 
 }
 ```
 
-### 11.9 Cancel channel message
+### 11.10 Cancel channel message
 
 `POST /channels/{channelId}/messages/{channelMessageId}/cancel` · requires `Authorization: Bearer`
 
@@ -3042,7 +3146,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8P
 }
 ```
 
-### 11.10 Try channel message again
+### 11.11 Try channel message again
 
 `POST /channels/{channelId}/messages/{channelMessageId}/retry` · requires `Authorization: Bearer`
 
@@ -3114,7 +3218,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/messages/chm_2Wn8P
 }
 ```
 
-### 11.11 Deactivate channel
+### 11.12 Deactivate channel
 
 `POST /channels/{channelId}/deactivate` · requires `Authorization: Bearer`
 
@@ -3167,7 +3271,8 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/deactivate" \
   "connection": {
     "status": "inactive",
     "error": null
-  }
+  },
+  "whatsapp": null
 }
 ```
 
@@ -3182,7 +3287,7 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/deactivate" \
 }
 ```
 
-### 11.12 Delete channel
+### 11.13 Delete channel
 
 `DELETE /channels/{channelId}` · requires `Authorization: Bearer`
 

@@ -33,6 +33,9 @@ services:
     volumes:
       - agent-server-data:/app/data
       - agent-server-playground-key:/app/playground-key
+    extra_hosts:
+      # A program on this machine, such as the WhatsApp simulator (Docker Desktop already has this name)
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy

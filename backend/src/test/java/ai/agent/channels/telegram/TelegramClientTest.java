@@ -1,5 +1,6 @@
 package ai.agent.channels.telegram;
 
+import ai.agent.channels.ChannelMessage.Media;
 import ai.agent.media.MediaKind;
 import ai.agent.support.FakeTelegram;
 import org.junit.jupiter.api.AfterEach;
@@ -67,16 +68,16 @@ class TelegramClientTest {
     void audioAndImages() {
         TelegramUpdate.Message voice = received("\"voice\":{\"file_id\":\"v1\",\"duration\":4,\"mime_type\":\"audio/ogg\",\"file_size\":900}");
         assertThat(voice.text()).isEmpty();
-        assertThat(voice.media()).isEqualTo(new TelegramUpdate.Media(MediaKind.AUDIO, "v1", "audio/ogg", 900L, 4, null));
+        assertThat(voice.media()).isEqualTo(new Media(MediaKind.AUDIO, "v1", "audio/ogg", 900L, 4, null));
         assertThat(received("\"caption\":\"ouça\",\"audio\":{\"file_id\":\"a1\",\"duration\":9}"))
-                .isEqualTo(new TelegramUpdate.Message("7", "Ana", "ouça", new TelegramUpdate.Media(MediaKind.AUDIO, "a1", "audio/mpeg", null, 9, null)));
+                .isEqualTo(new TelegramUpdate.Message("7", "Ana", "ouça", new Media(MediaKind.AUDIO, "a1", "audio/mpeg", null, 9, null)));
         assertThat(received("\"photo\":[{\"file_id\":\"p\",\"file_size\":10},{\"file_id\":\"m\",\"file_size\":5000},"
                 + "{\"file_id\":\"g\",\"file_size\":9000000}]").media())
-                .isEqualTo(new TelegramUpdate.Media(MediaKind.IMAGE, "m", "image/jpeg", 5000L, null, null));
+                .isEqualTo(new Media(MediaKind.IMAGE, "m", "image/jpeg", 5000L, null, null));
         assertThat(received("\"document\":{\"file_id\":\"d1\",\"mime_type\":\"image/png\",\"file_size\":20}").media())
-                .isEqualTo(new TelegramUpdate.Media(MediaKind.IMAGE, "d1", "image/png", 20L, null, null));
+                .isEqualTo(new Media(MediaKind.IMAGE, "d1", "image/png", 20L, null, null));
         assertThat(received("\"document\":{\"file_id\":\"d2\",\"mime_type\":\"application/pdf\",\"file_name\":\"nota.pdf\"}").media())
-                .isEqualTo(new TelegramUpdate.Media(MediaKind.DOCUMENT, "d2", "application/pdf", null, null, "nota.pdf"));
+                .isEqualTo(new Media(MediaKind.DOCUMENT, "d2", "application/pdf", null, null, "nota.pdf"));
         assertThat(received("\"document\":{\"file_id\":\"d3\",\"mime_type\":\"application/zip\"}")).isNull();
         assertThat(received("\"video\":{\"file_id\":\"x\"}")).isNull();
     }
