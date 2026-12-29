@@ -36,7 +36,7 @@ The run log shows each search: the question the model wrote, the chunks it got a
 
 | | |
 | --- | --- |
-| Types | PDF, TXT and Markdown (text in UTF-8), or pasted text |
+| Types | PDF, TXT and Markdown (text in UTF-8), pasted text, or the captions of a [YouTube video](#youtube-videos) |
 | File | up to 20 MB, 500 pages and 1,000,000 characters |
 | Pages that are images | scanned pages, covers and drawings are left out, and the screen says which; a PDF with only such pages fails. Text inside a figure of a page with text is not read either |
 | Chunks | 600 tokens, repeating 100 of the previous one; a chunk never crosses pages of a PDF |
@@ -46,6 +46,38 @@ The run log shows each search: the question the model wrote, the chunks it got a
 Websites, DOCX and spreadsheets are not read yet.
 
 The original files are kept in the database, so they count in its size and in its backups. If the server restarts, indexing goes on. A document that was being indexed in 3 crashes of the server fails instead of going back to the queue; **Retry** starts the count again.
+
+## YouTube videos
+
+**Add YouTube video**, in the base, turns the captions of a video into a document, with the title and the link of the video. YouTube does not give the captions to a server, so a service of [Apify](https://apify.com) gets them, and **charges your Apify account for each video**.
+
+1. Create an account at Apify and copy the token in **Settings → API & Integrations**.
+2. Put it in the `.env` of the server and restart it. The token starts with `apify_api_`:
+
+   ```text
+   APIFY_TOKEN=apify_api_...
+   ```
+
+3. In the base, click **Add YouTube video** and paste the link. Or, in the API:
+
+   ```bash
+   curl -s -H "$AUTH" -H "Content-Type: application/json" $API/knowledge-bases/$BASE/documents \
+     -d '{"youtube_url": "https://www.youtube.com/watch?v=VIDEO_ID", "language": "en"}'
+   ```
+
+| | |
+| --- | --- |
+| Cost | US$ 0.00075 per video on 2026-12-28, with a ceiling of US$ 0.05 per request. It is not in **Costs**, which adds up the calls to models: see the Apify account, or the `transcript_call` events of the audit |
+| Time | a few seconds, 5 minutes at most. Two videos at a time; the others wait |
+| Language | the one you ask for, if the video has it, else the one spoken in it. Captions written by a person come before the automatic ones. Nothing is translated |
+| Video without captions, private or removed | fails with the reason and is not charged. Use **Paste text** |
+| Same video again in the base | refused, so it is not paid for twice |
+| Links | one video at a time; playlists and channels are refused |
+
+- **Retry** does not pay again when the captions already came. If the server restarts while waiting, it follows the same request.
+- Automatic captions have mistakes, mostly in names and numbers: check them in **Test search**.
+- The answer does not say the minute of the video.
+- Use your own videos, or those whose author allows it, above all in an assistant open to the public.
 
 ## The limit of chunks per assistant
 

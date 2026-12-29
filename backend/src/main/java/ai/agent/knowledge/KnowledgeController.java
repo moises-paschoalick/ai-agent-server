@@ -31,15 +31,17 @@ import java.util.Map;
 @RequestMapping("/knowledge-bases")
 public class KnowledgeController {
 
-    /** {@code embeddingModels}: the suggested ones, of the providers that have a key. */
+    /** {@code embeddingModels}: the suggested ones, of the providers that have a key. {@code youtubeAvailable}: APIFY_TOKEN is set. */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Status(boolean available, String reason, String defaultEmbeddingModel, List<EmbeddingModelInfo> embeddingModels,
-                         int maxChunksPerAssistant) {}
+                         int maxChunksPerAssistant, boolean youtubeAvailable) {}
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record BaseRequest(String name, String description, String embeddingModel) {}
 
-    public record TextRequest(String name, String text) {}
+    /** A text with its name, or a video. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record DocumentRequest(String name, String text, String youtubeUrl, String language) {}
 
     private final KnowledgeAvailability availability;
     private final Embeddings embeddings;
@@ -54,7 +56,7 @@ public class KnowledgeController {
     @GetMapping("/status")
     public Status status() {
         return new Status(availability.available(), availability.reason(), embeddings.defaultModel(), embeddings.suggested(),
-                service.maxChunksPerAssistant());
+                service.maxChunksPerAssistant(), service.youtubeAvailable());
     }
 
     @GetMapping
@@ -104,7 +106,13 @@ public class KnowledgeController {
 
     @PostMapping(path = "/{id}/documents", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public KnowledgeViews.Document paste(@PathVariable String id, @RequestBody TextRequest body) {
+    public KnowledgeViews.Document add(@PathVariable String id, @RequestBody DocumentRequest body) {
+        if (body.youtubeUrl() != null) {
+            if (body.text() != null || body.name() != null) {
+                throw new ValidationException("Send youtube_url or name and text, not both.", YoutubeVideo.PARAM);
+            }
+            return KnowledgeViews.Document.of(service.addVideo(id, body.youtubeUrl(), body.language()));
+        }
         return KnowledgeViews.Document.of(service.paste(id, body.name(), body.text()));
     }
 

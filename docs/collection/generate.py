@@ -514,12 +514,14 @@ SCHEMAS = {
     "KnowledgeDocument": obj({
         "id": {**STR, "description": "The id of the file, also in `/v1/files`."}, "name": STR, "mime_type": STR, "size": INT,
         "status": {"type": "string", "enum": ["in_progress", "completed", "failed"]},
+        "error_code": {**NSTR, "description": "Such as `invalid_file`, `rate_limit_exceeded` or, in a video without captions, `transcript_unavailable`."},
         "error": {**NSTR, "description": "Why it failed."},
+        "source_url": {**NSTR, "description": "The YouTube video it comes from. Its `size` is 0 until the captions come."},
         "skipped_pages": {**INT, "description": "Pages of a PDF that are only images, left out of the index."},
         "skipped_page_numbers": {"type": "array", "items": INT, "description": "Which ones, from 1. Empty in a document indexed before the server kept them."},
         "chunks": INT, "tokens": INT, "created_at": INT}),
     "File": obj({"id": STR, "object": {"type": "string", "enum": ["file"]}, "bytes": INT, "created_at": INT, "filename": STR,
-                 "purpose": {"type": "string", "enum": ["assistants"]}, "status": {"type": "string", "enum": ["processed"]}}),
+                 "purpose": {"type": "string", "enum": ["assistants"]}, "status": {"type": "string", "enum": ["uploaded", "processed"], "description": "`uploaded` while the captions of a video did not come."}}),
     "ChunkingStrategy": obj({"type": {"type": "string", "enum": ["auto", "static"]},
                              "static": obj({"max_chunk_size_tokens": {**INT, "description": "100 to 4096."},
                                             "chunk_overlap_tokens": {**INT, "description": "Up to half of the size."}})},
@@ -853,8 +855,8 @@ E404_FCONN = {"status": "404", "desc": "Not found", "schema": {"$ref": "#/compon
 KNOWLEDGE_BASE = {"id": BASE_ID, "name": "Catalog", "description": "Prices and products", "embedding_model": "openai:text-embedding-3-small",
                   "created_at": T0, "documents": {"total": 1, "completed": 1, "in_progress": 0, "failed": 0}, "chunks": 42,
                   "assistants": [{"id": ASST_ID, "name": "Store", "chunks": 42, "over_limit": False}]}
-KNOWLEDGE_DOC = {"id": FILE_ID, "name": "catalog.pdf", "mime_type": "application/pdf", "size": 182034, "status": "completed", "error": None,
-                 "skipped_pages": 2, "skipped_page_numbers": [1, 24], "chunks": 42, "tokens": 21350, "created_at": T0}
+KNOWLEDGE_DOC = {"id": FILE_ID, "name": "catalog.pdf", "mime_type": "application/pdf", "size": 182034, "status": "completed", "error_code": None,
+                 "error": None, "source_url": None, "skipped_pages": 2, "skipped_page_numbers": [1, 24], "chunks": 42, "tokens": 21350, "created_at": T0}
 KNOWLEDGE_DOC_NEW = {**KNOWLEDGE_DOC, "status": "in_progress", "chunks": 0, "tokens": 0}
 V1_FILE = {"id": FILE_ID, "object": "file", "bytes": 182034, "created_at": T0, "filename": "catalog.pdf", "purpose": "assistants", "status": "processed"}
 VECTOR_STORE = {"id": BASE_ID, "object": "vector_store", "created_at": T0, "name": "Catalog", "usage_bytes": 182034,
@@ -1556,9 +1558,10 @@ They are the same as the vector stores of `/v1`.""", [
              desc="Whether the bases can be used, and the embedding models of the providers with a key.",
              responses=[ok(obj({"available": BOOL, "reason": {**NSTR, "description": "Why not, when unavailable."}, "default_embedding_model": NSTR,
                                 "embedding_models": {"type": "array", "description": "The suggested ones, of the providers with a key.", "items": obj({
-                                    "id": STR, "recommended": BOOL, "price": {**NUM, "description": "US$ per 1M tokens."}, "note": STR})}, "max_chunks_per_assistant": INT}),
+                                    "id": STR, "recommended": BOOL, "price": {**NUM, "description": "US$ per 1M tokens."}, "note": STR})}, "max_chunks_per_assistant": INT,
+                                "youtube_available": {**BOOL, "description": "`APIFY_TOKEN` is set, so videos can be added."}}),
                            {"available": True, "reason": None, "default_embedding_model": "openai:text-embedding-3-small",
-                            "embedding_models": EMBEDDING_MODELS, "max_chunks_per_assistant": 40000})]),
+                            "embedding_models": EMBEDDING_MODELS, "max_chunks_per_assistant": 40000, "youtube_available": True})]),
         dict(id="createKnowledgeBase", name="Create knowledge base", method="POST", path="/knowledge-bases",
              desc="Creates an empty base. The embedding model is checked with a real call and never changes.",
              body={"name": "Catalog", "description": "Prices and products"}, body_schema=S("KnowledgeBaseRequest"), save={"knowledge_base_id": "id"},
@@ -1575,15 +1578,22 @@ They are the same as the vector stores of `/v1`.""", [
              responses=[ok(S("KnowledgeBase"), {**KNOWLEDGE_BASE, "description": "Prices, sizes and products"}), e404("knowledge base")]),
         dict(id="uploadDocument", name="Send document", method="POST", path="/knowledge-bases/{baseId}/documents",
              desc="Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and "
-                  "20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text.",
+                  "20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text, or with "
+                  "`youtube_url` to index the captions of a video: Apify gets them, with the account of `APIFY_TOKEN`, which pays for each video.",
              form={"file": "catalog.pdf"}, form_schema=obj({"file": FILE_PART}, ["file"]),
-             json_alternative=obj({"name": STR, "text": STR}, ["name", "text"]), save={"file_id": "id"},
+             json_alternative=obj({
+                 "name": {**STR, "description": "With `text`."}, "text": STR,
+                 "youtube_url": {**STR, "description": "The link of one video, instead of `name` and `text`. The document gets the title of the video."},
+                 "language": {**STR, "description": "Of the captions, such as `pt-BR`. Without it, or when the video does not have it: the language of the video."}}), save={"file_id": "id"},
              responses=[ok(S("KnowledgeDocument"), KNOWLEDGE_DOC_NEW, "202", "Accepted"),
-                        e400(err("'catalog.pdf' is not a PDF. Send a PDF, TXT or Markdown file.", "invalid_request")), e413()]),
+                        e400(err("'catalog.pdf' is not a PDF. Send a PDF, TXT or Markdown file.", "invalid_request")), e413(),
+                        e409(err("This video is already in the base, as the document '" + FILE_ID + "'.", "conflict")),
+                        {"status": "503", "desc": "Videos not available", "schema": S("Error"),
+                         "example": err("YouTube videos need an Apify account: set APIFY_TOKEN on the server.", "youtube_unavailable")}]),
         dict(id="listDocuments", name="List documents", method="GET", path="/knowledge-bases/{baseId}/documents", desc="The documents of the base.",
              responses=[ok(list_of("KnowledgeDocument"), plain_list([KNOWLEDGE_DOC])), e404("knowledge base")]),
         dict(id="retryDocument", name="Try document again", method="POST", path="/knowledge-bases/{baseId}/documents/{documentId}/retry",
-             desc="Indexes a failed document again, with no new upload.",
+             desc="Indexes a failed document again, with no new upload. The captions of a video already received are not paid for again.",
              postman_test="pm.test('Tried again, or not failed', () => pm.expect(pm.response.code).to.be.oneOf([202, 409]));",
              responses=[ok(S("KnowledgeDocument"), KNOWLEDGE_DOC_NEW, "202", "Accepted"),
                         e409(err("Only a failed document can be tried again.", "conflict"))]),

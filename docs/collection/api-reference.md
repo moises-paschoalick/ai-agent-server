@@ -5459,7 +5459,8 @@ curl -X GET "$BASE_URL/knowledge-bases/status" \
       "note": "Better results, costs more and takes twice the space."
     }
   ],
-  "max_chunks_per_assistant": 40000
+  "max_chunks_per_assistant": 40000,
+  "youtube_available": true
 }
 ```
 
@@ -5719,7 +5720,7 @@ curl -X PATCH "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF" \
 
 `POST /knowledge-bases/{baseId}/documents` · requires `Authorization: Bearer`
 
-Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text.
+Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text, or with `youtube_url` to index the captions of a video: Apify gets them, with the account of `APIFY_TOKEN`, which pays for each video.
 
 **Path parameters**
 
@@ -5754,7 +5755,9 @@ In Postman this request saves `{{file_id}}`.
   "mime_type": "application/pdf",
   "size": 182034,
   "status": "in_progress",
+  "error_code": null,
   "error": null,
+  "source_url": null,
   "skipped_pages": 2,
   "skipped_page_numbers": [
     1,
@@ -5784,6 +5787,28 @@ In Postman this request saves `{{file_id}}`.
   "error": {
     "message": "The file is larger than 20 MB, the limit.",
     "code": "file_too_large"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "This video is already in the base, as the document 'file-6Yh2JkMn9PqRsTv4WxZb8CdG'.",
+    "code": "conflict"
+  }
+}
+```
+
+`503` Videos not available
+
+```json
+{
+  "error": {
+    "message": "YouTube videos need an Apify account: set APIFY_TOKEN on the server.",
+    "code": "youtube_unavailable"
   }
 }
 ```
@@ -5821,7 +5846,9 @@ curl -X GET "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/documents" \
       "mime_type": "application/pdf",
       "size": 182034,
       "status": "completed",
+      "error_code": null,
       "error": null,
+      "source_url": null,
       "skipped_pages": 2,
       "skipped_page_numbers": [
         1,
@@ -5853,7 +5880,7 @@ curl -X GET "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/documents" \
 
 `POST /knowledge-bases/{baseId}/documents/{documentId}/retry` · requires `Authorization: Bearer`
 
-Indexes a failed document again, with no new upload.
+Indexes a failed document again, with no new upload. The captions of a video already received are not paid for again.
 
 **Path parameters**
 
@@ -5880,7 +5907,9 @@ curl -X POST "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/documents/fi
   "mime_type": "application/pdf",
   "size": 182034,
   "status": "in_progress",
+  "error_code": null,
   "error": null,
+  "source_url": null,
   "skipped_pages": 2,
   "skipped_page_numbers": [
     1,

@@ -31,12 +31,12 @@ public final class KnowledgeViews {
     public record Usage(String id, String name, int chunks, boolean overLimit) {}
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    public record Document(String id, String name, String mimeType, int size, String status, String error, int skippedPages,
-                           List<Integer> skippedPageNumbers, int chunks, int tokens, long createdAt) {
+    public record Document(String id, String name, String mimeType, int size, String status, String errorCode, String error,
+                           int skippedPages, List<Integer> skippedPageNumbers, int chunks, int tokens, long createdAt, String sourceUrl) {
 
         static Document of(KnowledgeDocument d) {
-            return new Document(d.fileId(), d.name(), d.mimeType(), d.size(), d.status(), d.error(), d.skippedPages(),
-                    d.skippedPageNumbers(), d.chunks(), d.tokens(), d.createdAt());
+            return new Document(d.fileId(), d.name(), d.mimeType(), d.size(), d.status(), d.errorCode(), d.error(),
+                    d.skippedPages(), d.skippedPageNumbers(), d.chunks(), d.tokens(), d.createdAt(), d.sourceUrl());
         }
     }
 }

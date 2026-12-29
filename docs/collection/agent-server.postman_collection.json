@@ -13603,7 +13603,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"available\": true,\n  \"reason\": null,\n  \"default_embedding_model\": \"openai:text-embedding-3-small\",\n  \"embedding_models\": [\n    {\n      \"id\": \"openai:text-embedding-3-small\",\n      \"recommended\": true,\n      \"price\": 0.02,\n      \"note\": \"Low cost: the default choice.\"\n    },\n    {\n      \"id\": \"openai:text-embedding-3-large\",\n      \"recommended\": false,\n      \"price\": 0.13,\n      \"note\": \"Better results, costs more and takes twice the space.\"\n    }\n  ],\n  \"max_chunks_per_assistant\": 40000\n}"
+              "body": "{\n  \"available\": true,\n  \"reason\": null,\n  \"default_embedding_model\": \"openai:text-embedding-3-small\",\n  \"embedding_models\": [\n    {\n      \"id\": \"openai:text-embedding-3-small\",\n      \"recommended\": true,\n      \"price\": 0.02,\n      \"note\": \"Low cost: the default choice.\"\n    },\n    {\n      \"id\": \"openai:text-embedding-3-large\",\n      \"recommended\": false,\n      \"price\": 0.13,\n      \"note\": \"Better results, costs more and takes twice the space.\"\n    }\n  ],\n  \"max_chunks_per_assistant\": 40000,\n  \"youtube_available\": true\n}"
             }
           ],
           "event": [
@@ -14089,7 +14089,7 @@
                 "documents"
               ]
             },
-            "description": "Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text.",
+            "description": "Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text, or with `youtube_url` to index the captions of a video: Apify gets them, with the account of `APIFY_TOKEN`, which pays for each video.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -14119,7 +14119,7 @@
                     "documents"
                   ]
                 },
-                "description": "Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text.",
+                "description": "Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text, or with `youtube_url` to index the captions of a video: Apify gets them, with the account of `APIFY_TOKEN`, which pays for each video.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -14140,7 +14140,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"file-6Yh2JkMn9PqRsTv4WxZb8CdG\",\n  \"name\": \"catalog.pdf\",\n  \"mime_type\": \"application/pdf\",\n  \"size\": 182034,\n  \"status\": \"in_progress\",\n  \"error\": null,\n  \"skipped_pages\": 2,\n  \"skipped_page_numbers\": [\n    1,\n    24\n  ],\n  \"chunks\": 0,\n  \"tokens\": 0,\n  \"created_at\": 1794524506\n}"
+              "body": "{\n  \"id\": \"file-6Yh2JkMn9PqRsTv4WxZb8CdG\",\n  \"name\": \"catalog.pdf\",\n  \"mime_type\": \"application/pdf\",\n  \"size\": 182034,\n  \"status\": \"in_progress\",\n  \"error_code\": null,\n  \"error\": null,\n  \"source_url\": null,\n  \"skipped_pages\": 2,\n  \"skipped_page_numbers\": [\n    1,\n    24\n  ],\n  \"chunks\": 0,\n  \"tokens\": 0,\n  \"created_at\": 1794524506\n}"
             },
             {
               "id": "9abacb32-b321-50cc-8fa8-2e96ba83f368",
@@ -14159,7 +14159,7 @@
                     "documents"
                   ]
                 },
-                "description": "Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text.",
+                "description": "Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text, or with `youtube_url` to index the captions of a video: Apify gets them, with the account of `APIFY_TOKEN`, which pays for each video.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -14199,7 +14199,7 @@
                     "documents"
                   ]
                 },
-                "description": "Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text.",
+                "description": "Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text, or with `youtube_url` to index the captions of a video: Apify gets them, with the account of `APIFY_TOKEN`, which pays for each video.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -14221,6 +14221,86 @@
                 }
               ],
               "body": "{\n  \"error\": {\n    \"message\": \"The file is larger than 20 MB, the limit.\",\n    \"code\": \"file_too_large\"\n  }\n}"
+            },
+            {
+              "id": "f826679d-2328-5583-9a15-9c7a14c005fb",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/knowledge-bases/{{knowledge_base_id}}/documents",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "knowledge-bases",
+                    "{{knowledge_base_id}}",
+                    "documents"
+                  ]
+                },
+                "description": "Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text, or with `youtube_url` to index the captions of a video: Apify gets them, with the account of `APIFY_TOKEN`, which pays for each video.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"This video is already in the base, as the document 'file-6Yh2JkMn9PqRsTv4WxZb8CdG'.\",\n    \"code\": \"conflict\"\n  }\n}"
+            },
+            {
+              "id": "2184b532-986d-540f-a693-8b53a7c3a956",
+              "name": "503 Videos not available",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/knowledge-bases/{{knowledge_base_id}}/documents",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "knowledge-bases",
+                    "{{knowledge_base_id}}",
+                    "documents"
+                  ]
+                },
+                "description": "Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text, or with `youtube_url` to index the captions of a video: Apify gets them, with the account of `APIFY_TOKEN`, which pays for each video.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"YouTube videos need an Apify account: set APIFY_TOKEN on the server.\",\n    \"code\": \"youtube_unavailable\"\n  }\n}"
             }
           ],
           "event": [
@@ -14285,7 +14365,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"file-6Yh2JkMn9PqRsTv4WxZb8CdG\",\n      \"name\": \"catalog.pdf\",\n      \"mime_type\": \"application/pdf\",\n      \"size\": 182034,\n      \"status\": \"completed\",\n      \"error\": null,\n      \"skipped_pages\": 2,\n      \"skipped_page_numbers\": [\n        1,\n        24\n      ],\n      \"chunks\": 42,\n      \"tokens\": 21350,\n      \"created_at\": 1794524506\n    }\n  ],\n  \"first_id\": null,\n  \"last_id\": null,\n  \"has_more\": false\n}"
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"file-6Yh2JkMn9PqRsTv4WxZb8CdG\",\n      \"name\": \"catalog.pdf\",\n      \"mime_type\": \"application/pdf\",\n      \"size\": 182034,\n      \"status\": \"completed\",\n      \"error_code\": null,\n      \"error\": null,\n      \"source_url\": null,\n      \"skipped_pages\": 2,\n      \"skipped_page_numbers\": [\n        1,\n        24\n      ],\n      \"chunks\": 42,\n      \"tokens\": 21350,\n      \"created_at\": 1794524506\n    }\n  ],\n  \"first_id\": null,\n  \"last_id\": null,\n  \"has_more\": false\n}"
             },
             {
               "id": "f7390dc1-9ab1-578f-861c-c4ce73840f65",
@@ -14349,7 +14429,7 @@
                 "retry"
               ]
             },
-            "description": "Indexes a failed document again, with no new upload."
+            "description": "Indexes a failed document again, with no new upload. The captions of a video already received are not paid for again."
           },
           "response": [
             {
@@ -14371,7 +14451,7 @@
                     "retry"
                   ]
                 },
-                "description": "Indexes a failed document again, with no new upload."
+                "description": "Indexes a failed document again, with no new upload. The captions of a video already received are not paid for again."
               },
               "status": "",
               "code": 202,
@@ -14382,7 +14462,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"file-6Yh2JkMn9PqRsTv4WxZb8CdG\",\n  \"name\": \"catalog.pdf\",\n  \"mime_type\": \"application/pdf\",\n  \"size\": 182034,\n  \"status\": \"in_progress\",\n  \"error\": null,\n  \"skipped_pages\": 2,\n  \"skipped_page_numbers\": [\n    1,\n    24\n  ],\n  \"chunks\": 0,\n  \"tokens\": 0,\n  \"created_at\": 1794524506\n}"
+              "body": "{\n  \"id\": \"file-6Yh2JkMn9PqRsTv4WxZb8CdG\",\n  \"name\": \"catalog.pdf\",\n  \"mime_type\": \"application/pdf\",\n  \"size\": 182034,\n  \"status\": \"in_progress\",\n  \"error_code\": null,\n  \"error\": null,\n  \"source_url\": null,\n  \"skipped_pages\": 2,\n  \"skipped_page_numbers\": [\n    1,\n    24\n  ],\n  \"chunks\": 0,\n  \"tokens\": 0,\n  \"created_at\": 1794524506\n}"
             },
             {
               "id": "e0729c30-a103-5730-993a-a00a0db8a130",
@@ -14403,7 +14483,7 @@
                     "retry"
                   ]
                 },
-                "description": "Indexes a failed document again, with no new upload."
+                "description": "Indexes a failed document again, with no new upload. The captions of a video already received are not paid for again."
               },
               "status": "Conflict",
               "code": 409,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { KnowledgeBase, KnowledgeStatus } from '../types';
-import { cannotLink, chunksOf, deleteWarning, knowledgeBody, limitNotice, linkedBases,
+import type { KnowledgeBase, KnowledgeDocument, KnowledgeStatus } from '../types';
+import { canPasteInstead, cannotLink, chunksOf, deleteWarning, documentDetail, isYoutubeLink, knowledgeBody, limitNotice, linkedBases,
   pageRanges, searches, sortFiles, withFileSearch } from './knowledge';
 import { withoutFunction } from './flows';
 import { appendTool, fromAssistantForm, toAssistantForm, toAssistantToolDefinitions, toggleSystemTool } from './mappers';
@@ -9,7 +9,7 @@ const base = (id: string, extra: Partial<KnowledgeBase> = {}): KnowledgeBase => 
   id, name: id, description: null, embedding_model: 'openai:small', created_at: 0,
   documents: { total: 2, completed: 2, in_progress: 0, failed: 0 }, chunks: 100, assistants: [], ...extra,
 });
-const status: KnowledgeStatus = { available: true, reason: null, default_embedding_model: null, embedding_models: [], max_chunks_per_assistant: 40000 };
+const status: KnowledgeStatus = { available: true, reason: null, default_embedding_model: null, embedding_models: [], max_chunks_per_assistant: 40000, youtube_available: true };
 const SEARCH = { type: 'file_search', file_search: { max_num_results: 8 } };
 const FUNCTION = { type: 'function', function: { name: 'get_order' } };
 const assistant = { id: 'asst_1', name: 'Loja', model: 'm', tools: [SEARCH, FUNCTION], tool_resources: { file_search: { vector_store_ids: ['a', 'b'] } } };
@@ -90,5 +90,34 @@ describe('pageRanges', () => {
     expect(pageRanges([1, 3, 4, 5, 24])).toBe('1, 3–5, 24');
     expect(pageRanges([7])).toBe('7');
     expect(pageRanges([])).toBe('');
+  });
+});
+
+describe('YouTube videos', () => {
+  const video = (extra: Partial<KnowledgeDocument>): KnowledgeDocument => ({
+    id: 'file-1', name: 'YouTube n1nBkfJDyZA', mime_type: 'text/plain', size: 0, status: 'in_progress', error_code: null, error: null,
+    source_url: 'https://www.youtube.com/watch?v=n1nBkfJDyZA', skipped_pages: 0, chunks: 0, tokens: 0, created_at: 0, ...extra,
+  });
+
+  it('only links of YouTube are sent', () => {
+    for (const link of ['https://www.youtube.com/watch?v=n1nBkfJDyZA', ' youtu.be/n1nBkfJDyZA ', 'https://m.youtube.com/shorts/n1nBkfJDyZA']) {
+      expect(isYoutubeLink(link)).toBe(true);
+    }
+    for (const link of ['', 'https://', 'https://vimeo.com/1', 'https://youtube.com.exemplo.com/watch?v=n1nBkfJDyZA', 'https://youtube.com/a b']) {
+      expect(isYoutubeLink(link)).toBe(false);
+    }
+  });
+
+  it('show that the captions are coming, and then the size', () => {
+    expect(documentDetail(video({}))).toBe('YouTube · getting the captions');
+    expect(documentDetail(video({ status: 'failed' }))).toBe('YouTube');
+    expect(documentDetail(video({ status: 'completed', size: 2048, chunks: 1, tokens: 1500 }))).toBe('YouTube · 2 KB · 1 chunk · 1,500 tokens');
+    expect(documentDetail(video({ source_url: null, size: 10 }))).toBe('10 B');
+  });
+
+  it('offer Paste text only when there are no captions', () => {
+    expect(canPasteInstead(video({ status: 'failed', error_code: 'transcript_unavailable' }))).toBe(true);
+    expect(canPasteInstead(video({ status: 'failed', error_code: 'apify_no_credit' }))).toBe(false);
+    expect(canPasteInstead(video({}))).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 # 34. Bases de conhecimento (RAG)
 
-- **Mudança:** [`knowledge-bases`](../../openspec/changes/knowledge-bases/proposal.md)
+- **Mudança:** [`knowledge-bases`](../../openspec/changes/archive/2026-12-28-knowledge-bases/proposal.md)
 - **Feature:** [030](../features/030-bases-de-conhecimento.md)
 - **Origem:** [roadmap](../features/roadmap.md), item 9, e [master-spec](master-spec.md), Q-7
 - **Branch:** `feat/knowledge-bases` (sobre `feat/whatsapp-mvp`)

@@ -61,7 +61,7 @@
 - [x] 8.1 Guia `docs/guide/knowledge-bases.md` (EN e PT), segurança, README, roadmap e nota sobre a mudança de `vector_store_ids`. Verificar os comandos e os links internos
 - [x] 8.2 Rodar `openspec validate knowledge-bases --strict`, `./gradlew test` em `backend` e `npm test`, `npm run typecheck` e `npm run build` em `frontend`; tudo deve passar
 - [x] 8.3 Enviar um arquivo de quase 20 MB pelas duas imagens Docker. Verificar que o proxy não recusa e que a indexação termina
-- [ ] 8.4 Teste real com um provedor de embeddings: PDF de verdade, pergunta no playground e num canal, e custo na página Costs
+- [ ] 8.4 Teste real com um provedor de embeddings: PDF de verdade, pergunta no playground e num canal, e custo na página Costs (feito no playground e em Costs; arquivada em 2026-12-28 sem a pergunta por um canal)
 
 ## Workflow follow-up
 

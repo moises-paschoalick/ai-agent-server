@@ -156,6 +156,7 @@ As [bases de conhecimento](guide/knowledge-bases.pt-BR.md) guardam documentos em
 - **Instruções dentro de um documento:** os trechos vão ao modelo marcados como conteúdo de referência, o que reduz o risco de [prompt injection](#r8-prompt-injection), mas não o elimina. Envie só documentos em que você confia.
 - **Limites:** 20 MB, 500 páginas e 1.000.000 de caracteres por arquivo, e 2 minutos para ler um PDF, com os mesmos limites de descompressão do chat.
 - **O que sai do servidor:** o texto dos documentos e cada pergunta vão para o provedor de embeddings; os trechos encontrados, para o provedor do modelo do chat.
+- **Vídeos do YouTube:** o Apify recebe só o id do vídeo e o idioma, nunca o link digitado, e o servidor nunca abre esse link. O token de `APIFY_TOKEN` vai num cabeçalho e fica oculto nos logs. Cada pedido tem um teto de US$ 0,05, mas nada limita quantos vídeos alguém com uma chave de API adiciona: defina um limite mensal na conta do Apify. O pedido é um evento `transcript_call` da auditoria, com o custo e sem o título, o link nem o texto.
 
 ### WhatsApp
 
