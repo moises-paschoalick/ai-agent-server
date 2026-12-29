@@ -4,7 +4,7 @@
 
 Run AI agents on your own infrastructure. Build and test assistants in the web playground, call them from your application, or connect them to Telegram and WhatsApp.
 
-* Choose models from OpenAI, Anthropic, Gemini, xAI, OpenRouter, and other providers that support the OpenAI API.
+* Choose models from OpenAI, Anthropic, Gemini, OpenRouter, and other providers that support the OpenAI API.
 * Use the synchronous `/chat` API with streaming or the `/v1` endpoints for Assistants API clients. See the [compatibility guide](docs/guide/assistants-api.md).
 * Run tools in your application or build flows that run on the server that connect to HTTP APIs and PostgreSQL.
 

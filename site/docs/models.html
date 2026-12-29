@@ -29,7 +29,8 @@
     <h2 id="provider">Connect a provider</h2>
     <ul>
       <li><strong>OpenAI, Anthropic, or OpenRouter.</strong> Open <strong>Configuration → Settings → LLM providers</strong> in the playground and save your provider key.</li>
-      <li><strong>Google Gemini or xAI.</strong> Set <code>GEMINI_API_KEY</code> or <code>XAI_API_KEY</code> in the repository’s <code>.env</code>, then run <code>docker compose up -d backend</code> to apply the change.</li>
+      <li><strong>Google Gemini.</strong> Set <code>GEMINI_API_KEY</code> in the repository’s <code>.env</code>, then run <code>docker compose up -d backend</code> to apply the change.</li>
+      <li><strong>xAI (Grok).</strong> Coming soon.</li>
       <li><strong>Another provider or your own model server.</strong> If its endpoint supports the OpenAI API, follow the <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/configuration.md#providers">custom provider configuration</a>.</li>
     </ul>
   </section>
@@ -37,6 +38,9 @@
   <section aria-labelledby="select-model">
     <h2 id="select-model">Select a model</h2>
     <p>Open the model picker in the playground and choose a model from a provider you connected. When available, the picker shows price and quality information to help you compare models.</p>
+    <figure class="guide-figure">
+      <img src="../assets/model-picker.png" width="925" height="876" alt="Model picker showing search, model types, provider filters, quality scores, and prices for OpenAI, Anthropic, and OpenRouter.">
+    </figure>
     <p>From your application, <a href="./#listModelsV1">list the available models</a> with <code>GET /v1/models</code> and pass a model ID in the <code>model</code> field.</p>
   </section>
 

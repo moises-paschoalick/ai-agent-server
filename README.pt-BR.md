@@ -4,7 +4,7 @@
 
 Rode agentes de IA na sua infraestrutura. Crie e teste assistentes no playground web e use seus assistentes pela aplicação, pelo Telegram ou pelo WhatsApp.
 
-* Escolha modelos da OpenAI, Anthropic, Gemini, xAI, OpenRouter e de outros provedores compatíveis com a API da OpenAI.
+* Escolha modelos da OpenAI, Anthropic, Gemini, OpenRouter e de outros provedores compatíveis com a API da OpenAI.
 * Use a API síncrona `/chat` com streaming ou as rotas `/v1` para clientes da Assistants API. Veja o [guia de compatibilidade](docs/guide/assistants-api.pt-BR.md).
 * Execute tools na sua aplicação ou crie fluxos no servidor para consultar APIs HTTP e PostgreSQL.
 
