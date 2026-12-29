@@ -1,0 +1,250 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:02.535
+One request to my server.
+
+2
+00:00:03.035 --> 00:00:08.921
+And the answer arrives word by word,
+while the model is still writing it.
+
+3
+00:00:10.500 --> 00:00:14.655
+In the last video, I moved
+code written for OpenAI.
+
+4
+00:00:14.655 --> 00:00:19.218
+There, you create a run, and
+keep asking for its status.
+
+5
+00:00:19.718 --> 00:00:24.197
+For new code, there is something
+simpler: the chat API.
+
+6
+00:00:24.197 --> 00:00:26.152
+One request, one answer.
+
+7
+00:00:26.652 --> 00:00:30.965
+And with streaming, you don't
+have to wait for the end.
+
+8
+00:00:33.165 --> 00:00:38.242
+First, I start a conversation,
+and put its ID in my question.
+
+9
+00:00:38.742 --> 00:00:43.039
+The question also says which
+assistant will answer.
+
+10
+00:00:43.539 --> 00:00:45.469
+I send it, and I wait.
+
+11
+00:00:48.840 --> 00:00:55.102
+And the whole answer arrives at once,
+with the time, the tokens, and the cost.
+
+12
+00:00:56.102 --> 00:00:59.632
+Same question, but now
+I set stream to true.
+
+13
+00:01:00.132 --> 00:01:04.223
+The server sends events
+while the model writes.
+
+14
+00:01:06.065 --> 00:01:09.363
+Each delta is a small piece of the text.
+
+15
+00:01:09.863 --> 00:01:12.979
+And the last one, message, is the same
+
+16
+00:01:12.979 --> 00:01:16.505
+object as before, with
+the complete answer.
+
+17
+00:01:17.505 --> 00:01:20.916
+Streaming doesn't make the model faster.
+
+18
+00:01:20.916 --> 00:01:22.622
+It changes the wait.
+
+19
+00:01:23.122 --> 00:01:28.191
+Without it, the reader looks at
+an empty screen until the end.
+
+20
+00:01:28.191 --> 00:01:31.543
+With it, the reading starts much earlier.
+
+21
+00:01:33.743 --> 00:01:37.371
+When the assistant needs
+my data, the stream
+
+22
+00:01:37.371 --> 00:01:41.576
+ends with a tool call: which
+tool, and which order.
+
+23
+00:01:42.076 --> 00:01:47.116
+I look up the order, and send
+the result in a second request.
+
+24
+00:01:47.616 --> 00:01:50.920
+And the answer comes back as a stream too.
+
+25
+00:01:51.920 --> 00:01:57.874
+On a web page, the key can't be in the
+browser, where anyone could read it.
+
+26
+00:01:57.874 --> 00:02:02.637
+So the page calls a small proxy,
+and the proxy adds the key.
+
+27
+00:02:03.137 --> 00:02:07.448
+It also passes each piece
+along as soon as it arrives.
+
+28
+00:02:07.948 --> 00:02:13.988
+And in the page, fetch reads the stream,
+and adds each piece to the text.
+
+29
+00:02:14.988 --> 00:02:16.299
+This is the page.
+
+30
+00:02:16.299 --> 00:02:18.690
+I type a question, and send it.
+
+31
+00:02:19.190 --> 00:02:25.157
+And the answer grows on the screen,
+like in the AI chats you already know.
+
+32
+00:02:26.157 --> 00:02:31.025
+The project also has a Postman
+collection, ready to import.
+
+33
+00:02:31.025 --> 00:02:33.912
+It's two files, in the docs folder.
+
+34
+00:02:34.412 --> 00:02:38.350
+Eighty-five requests, in
+folders: the chat API,
+
+35
+00:02:38.350 --> 00:02:43.797
+assistants, threads, runs, tool
+flows, audit, channels, and more.
+
+36
+00:02:44.297 --> 00:02:47.044
+The API key is an empty variable.
+
+37
+00:02:47.044 --> 00:02:49.957
+You fill it in on your own machine.
+
+38
+00:02:52.157 --> 00:02:56.051
+I run it here from the
+terminal, with Newman,
+
+39
+00:02:56.051 --> 00:03:00.032
+the command line tool
+for Postman collections.
+
+40
+00:03:00.532 --> 00:03:03.186
+The first request creates the thread.
+
+41
+00:03:03.186 --> 00:03:05.911
+The second one asks about the weather.
+
+42
+00:03:06.411 --> 00:03:08.386
+The model asks for a tool.
+
+43
+00:03:08.386 --> 00:03:13.021
+The next request sends the result,
+and the answer comes back.
+
+44
+00:03:13.521 --> 00:03:18.326
+Each request checks its own
+status, and they all passed.
+
+45
+00:03:19.326 --> 00:03:21.114
+Two things to remember.
+
+46
+00:03:21.114 --> 00:03:27.491
+If something fails before the first word,
+you get a normal error, with its status.
+
+47
+00:03:27.491 --> 00:03:31.223
+After that, the stream
+ends with an error event.
+
+48
+00:03:31.723 --> 00:03:36.849
+And if the reader closes the
+page, the server stops the model.
+
+49
+00:03:36.849 --> 00:03:39.495
+Only complete answers are saved.
+
+50
+00:03:41.695 --> 00:03:46.745
+One request, one answer, and the
+text arrives as it is written.
+
+51
+00:03:47.245 --> 00:03:49.624
+This video closes the series.
+
+52
+00:03:49.624 --> 00:03:55.529
+Models, tools, Telegram, your data,
+and the API, all on your own server.
+
+53
+00:03:56.029 --> 00:04:00.113
+The project is on GitHub,
+link in the description.
+
+54
+00:04:00.113 --> 00:04:01.746
+Thanks for watching.

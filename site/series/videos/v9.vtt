@@ -1,0 +1,193 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:03.417
+OpenAI shut down its Assistants API.
+
+2
+00:00:03.417 --> 00:00:06.015
+This script was written for it.
+
+3
+00:00:06.515 --> 00:00:11.951
+So I change three lines: the
+address, the key, and the assistant.
+
+4
+00:00:17.273 --> 00:00:20.155
+And it runs again, on my own server.
+
+5
+00:00:22.953 --> 00:00:26.824
+The Assistants API ended in August 2026.
+
+6
+00:00:26.824 --> 00:00:30.405
+Code that still calls it has to move.
+
+7
+00:00:30.905 --> 00:00:36.964
+Agent Server has the same API:
+assistants, threads, messages, and runs.
+
+8
+00:00:37.464 --> 00:00:39.247
+So your code can stay.
+
+9
+00:00:39.247 --> 00:00:43.947
+You change where it points,
+the key, and the assistant ID.
+
+10
+00:00:46.347 --> 00:00:48.132
+First, the assistant.
+
+11
+00:00:48.132 --> 00:00:51.106
+This is its export from OpenAI: the
+
+12
+00:00:51.106 --> 00:00:55.355
+instructions, and one tool
+that looks up an order.
+
+13
+00:00:55.855 --> 00:00:59.568
+I only put the provider
+in front of the model.
+
+14
+00:01:00.068 --> 00:01:05.513
+I send the file to my server, and
+it answers with a new assistant ID.
+
+15
+00:01:06.513 --> 00:01:07.741
+Now the script.
+
+16
+00:01:07.741 --> 00:01:12.818
+It uses the official OpenAI
+library for Python, and I keep it.
+
+17
+00:01:13.318 --> 00:01:16.311
+The address becomes my own server.
+
+18
+00:01:16.811 --> 00:01:21.720
+The key is one that I created,
+and it stays out of the code.
+
+19
+00:01:22.220 --> 00:01:26.190
+And the assistant is the
+one I just registered.
+
+20
+00:01:27.190 --> 00:01:30.059
+I run it, and ask about two orders.
+
+21
+00:01:34.680 --> 00:01:38.188
+The model asked for my function two times.
+
+22
+00:01:38.188 --> 00:01:41.863
+It ran here, in my
+script, with my own data.
+
+23
+00:01:42.363 --> 00:01:44.359
+And this is the answer.
+
+24
+00:01:45.359 --> 00:01:48.301
+The run works like it did at OpenAI.
+
+25
+00:01:48.301 --> 00:01:52.715
+My script creates it, and
+keeps asking for its status.
+
+26
+00:01:53.215 --> 00:01:57.351
+Requires action means that
+the model wants a tool.
+
+27
+00:01:57.351 --> 00:02:01.073
+My script runs it, and
+sends the result back.
+
+28
+00:02:01.573 --> 00:02:07.024
+Then the run is completed, and
+the answer is the newest message.
+
+29
+00:02:09.824 --> 00:02:13.217
+The same conversation is also in the app,
+
+30
+00:02:13.217 --> 00:02:16.859
+with the question, the
+answer, and the cost.
+
+31
+00:02:19.072 --> 00:02:22.450
+And I'm not tied to one provider anymore.
+
+32
+00:02:22.450 --> 00:02:25.993
+One request, and the
+assistant uses Claude.
+
+33
+00:02:27.052 --> 00:02:31.987
+Same script, not one line
+changed, and now Claude answers.
+
+34
+00:02:36.891 --> 00:02:39.056
+Some things are different.
+
+35
+00:02:39.056 --> 00:02:44.218
+Runs have no streaming here, and
+the only tools are functions.
+
+36
+00:02:44.218 --> 00:02:47.881
+So, no code interpreter,
+and no file search.
+
+37
+00:02:48.381 --> 00:02:52.725
+The project also has tests
+for this: Node-RED flows,
+
+38
+00:02:52.725 --> 00:02:58.154
+written for OpenAI, that run here
+with only the settings changed.
+
+39
+00:03:00.554 --> 00:03:05.882
+Your assistant, your tools, and
+your code, now on your own server.
+
+40
+00:03:06.382 --> 00:03:08.410
+Next video: the chat API.
+
+41
+00:03:08.410 --> 00:03:12.386
+One request, and the answer
+arrives word by word.
+
+42
+00:03:12.886 --> 00:03:16.694
+The project is on GitHub,
+link in the description.
