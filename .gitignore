@@ -60,3 +60,5 @@ __pycache__/
 
 ### Site (built by site/build.py) ###
 site/docs/openapi.js
+site/series/watch/
+site/sitemap.xml

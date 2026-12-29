@@ -1,0 +1,221 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:03.223
+This whole tool is one JSON file.
+
+2
+00:00:03.723 --> 00:00:08.890
+I import it, and my assistant
+can check a real database again.
+
+3
+00:00:09.890 --> 00:00:16.231
+In this video, I'll slow down and go
+through the tool editor, piece by piece.
+
+4
+00:00:17.943 --> 00:00:20.752
+A tool has an input and an output.
+
+5
+00:00:21.252 --> 00:00:24.943
+The model sends the
+arguments, the server runs
+
+6
+00:00:24.943 --> 00:00:28.794
+the flow, and the result
+goes back to the model.
+
+7
+00:00:30.594 --> 00:00:34.356
+First, I export the flow
+from the last video.
+
+8
+00:00:34.856 --> 00:00:38.204
+It becomes a file, with no secrets inside.
+
+9
+00:00:39.204 --> 00:00:43.117
+Inside, there's the tool,
+the nodes, the wires
+
+10
+00:00:43.117 --> 00:00:47.370
+between them, and how to
+recreate each connection.
+
+11
+00:00:47.870 --> 00:00:50.046
+The password is never in the file.
+
+12
+00:00:52.046 --> 00:00:56.356
+To prove it, I deleted the
+flow and its connection.
+
+13
+00:00:56.856 --> 00:00:59.204
+This server starts from the file.
+
+14
+00:01:00.204 --> 00:01:01.806
+I import it.
+
+15
+00:01:02.306 --> 00:01:06.213
+The file names a database
+connection this server
+
+16
+00:01:06.213 --> 00:01:10.038
+doesn't have, so it asks
+me to set it up first.
+
+17
+00:01:11.038 --> 00:01:14.565
+The form comes filled from the file: host,
+
+18
+00:01:14.565 --> 00:01:18.428
+port, database, and a
+user that can only read.
+
+19
+00:01:19.428 --> 00:01:22.992
+There's a Supabase
+button that fills in its
+
+20
+00:01:22.992 --> 00:01:26.638
+pooler and SSL; I'll
+show that another time.
+
+21
+00:01:27.138 --> 00:01:30.706
+I only type the password,
+save, and import.
+
+22
+00:01:34.653 --> 00:01:39.396
+Inside a flow, everything
+travels in one object: msg.
+
+23
+00:01:39.896 --> 00:01:47.620
+The arguments arrive in msg.payload, and
+each node passes msg to the next one.
+
+24
+00:01:49.820 --> 00:01:51.593
+This is the input.
+
+25
+00:01:52.093 --> 00:01:58.451
+The name, the description, and the
+arguments are exactly what the model sees.
+
+26
+00:01:59.451 --> 00:02:04.272
+The Postgres node uses that
+connection, and Test checks it.
+
+27
+00:02:04.772 --> 00:02:08.244
+The colon names are parameters, filled
+
+28
+00:02:08.244 --> 00:02:12.264
+from msg.payload, never
+pasted into the SQL.
+
+29
+00:02:12.764 --> 00:02:16.839
+It's read only, and errors
+go out on their own wire.
+
+30
+00:02:17.839 --> 00:02:24.566
+View tables shows me the real table, so I
+can write the query without another tool.
+
+31
+00:02:25.566 --> 00:02:29.346
+The password stays
+encrypted on the server.
+
+32
+00:02:29.846 --> 00:02:35.977
+The query and the values travel apart,
+and the database user can only read.
+
+33
+00:02:37.877 --> 00:02:39.899
+Now let me create a node.
+
+34
+00:02:40.399 --> 00:02:42.503
+First, I delete this one.
+
+35
+00:02:43.003 --> 00:02:47.766
+Then I add a Set from the
+palette, and move it into place.
+
+36
+00:02:48.266 --> 00:02:53.660
+And I wire it: from the switch,
+into the Set, and into the output.
+
+37
+00:02:56.303 --> 00:03:00.981
+The Set replaces msg.payload
+with a clear answer.
+
+38
+00:03:01.481 --> 00:03:08.741
+The switch reads the row count, and the
+output returns msg.payload to the model.
+
+39
+00:03:09.741 --> 00:03:11.373
+I test both paths.
+
+40
+00:03:11.877 --> 00:03:14.803
+With a real book, the rows come out.
+
+41
+00:03:17.669 --> 00:03:21.010
+With a missing one, my new node answers.
+
+42
+00:03:21.510 --> 00:03:26.457
+The debug tab shows
+msg.payload after every node.
+
+43
+00:03:27.457 --> 00:03:29.563
+When it's right, I publish.
+
+44
+00:03:30.063 --> 00:03:34.353
+The model always runs the
+last published version.
+
+45
+00:03:35.353 --> 00:03:40.498
+That's the tool editor: import,
+nodes, msg, and Postgres.
+
+46
+00:03:40.998 --> 00:03:44.553
+In the next video, I'll
+open the threads and
+
+47
+00:03:44.553 --> 00:03:48.432
+runs, and show what happens
+inside each message.
