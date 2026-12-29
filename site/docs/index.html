@@ -175,7 +175,7 @@ details.child .params{margin-top:8px}
   <label class="srv"><span>Server</span><select id="server" aria-label="Server"></select></label>
   <input id="serverUrl" class="srv-url" type="url" placeholder="https://your-server" autocomplete="off" spellcheck="false" aria-label="Server URL" hidden>
   <label><span class="sr-key">API key</span><input id="apiKey" type="password" placeholder="Bearer key" autocomplete="off" spellcheck="false" aria-label="API key"></label>
-  <a class="gh" href="https://github.com/moises-paschoalick/ai-agent-server/tree/main/docs/guide">Guides</a>
+  <a class="gh" href="quickstart.html">Quickstart</a>
   <a class="gh" href="https://github.com/moises-paschoalick/ai-agent-server">GitHub</a>
 </header>
 
@@ -431,7 +431,7 @@ details.child .params{margin-top:8px}
   const introParts = [{ id: "introduction", title: "Introduction", body: intro[0] }].concat(
     intro.slice(1).map((p) => { const t = p.match(/^## (.*)/)[1]; return { id: slug(t), title: t, body: p.replace(/^## .*\n/, "") }; }));
 
-  let navHtml = '<input id="search" type="search" placeholder="Search endpoints" aria-label="Search endpoints"><h4>Getting started</h4>';
+  let navHtml = '<input id="search" type="search" placeholder="Search endpoints" aria-label="Search endpoints"><h4>Getting started</h4><a href="quickstart.html" class="head-link">Quickstart</a>';
   introParts.forEach((p) => (navHtml += `<a href="#${p.id}" data-k="${esc(p.title.toLowerCase())}">${esc(p.title)}</a>`));
   // The two APIs (x-tagGroups): each group's tags under its own heading; without groups, the tags as they come
   const groups = (spec["x-tagGroups"] || [{ name: null, tags: spec.tags.map((t) => t.name) }])
@@ -735,7 +735,7 @@ Invoke-RestMethod -Method POST -Uri '${spec.servers[0].url}/chat' \`
     });
   });
   const links = {};
-  nav.querySelectorAll("a").forEach((a) => (links[a.getAttribute("href").slice(1)] = a));
+  nav.querySelectorAll('a[href^="#"]').forEach((a) => (links[a.getAttribute("href").slice(1)] = a));
   const observer = new IntersectionObserver((entries) => {
     entries.forEach((en) => {
       if (!en.isIntersecting) return;
