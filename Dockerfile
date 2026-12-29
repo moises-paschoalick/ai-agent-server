@@ -23,18 +23,22 @@ RUN npm run build
 
 # --- runtime: JRE + nginx, non-root -----------------------------------------------------
 FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
+# Security fixes published after the base image. pebble (Canonical's service manager) comes with the image, is not
+# used here and brings its own Go libraries
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends nginx gettext-base curl \
-    && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/* \
+    && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/* /usr/bin/pebble \
     && useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
     && mkdir -p /app /data && chown -R app:app /app /data
 WORKDIR /app
 COPY --from=backend --chown=app:app /workspace/app.jar app.jar
 COPY --from=frontend /app/dist /usr/share/nginx/html
 COPY docker/single/nginx.conf.template /etc/agent-server/nginx.conf.template
+COPY frontend/docker/security-headers.conf /etc/nginx/security-headers.conf
 COPY --chmod=755 docker/single/entrypoint.sh /usr/local/bin/entrypoint.sh
 # Files checked out on Windows may have CRLF
-RUN sed -i 's/\r$//' /etc/agent-server/nginx.conf.template /usr/local/bin/entrypoint.sh
+RUN sed -i 's/\r$//' /etc/agent-server/nginx.conf.template /etc/nginx/security-headers.conf /usr/local/bin/entrypoint.sh
 USER app
 ENV PORT=8080 \
     BACKEND_PORT=8081 \

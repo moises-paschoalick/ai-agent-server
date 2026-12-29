@@ -3,6 +3,8 @@
 server {
     listen ${PORT};
     server_name _;
+    # The version of nginx stays out of the answers and error pages
+    server_tokens off;
 
     # Login page when FRONTEND_USER and FRONTEND_PASSWORD are set (written by 15-login.sh): each page and /api
     # call first asks the backend whether the session cookie is valid; without it, pages go to /login.html
@@ -24,12 +26,14 @@ server {
     }
 
     location / {
+        include /etc/nginx/security-headers.conf;
         try_files $uri /index.html;
     }
 
-    # The login page and the call that signs in stay open
-    location = /login.html {
+    # The login page, its script and the call that signs in stay open
+    location ~ ^/login\.(html|js)$ {
         auth_request off;
+        include /etc/nginx/security-headers.conf;
     }
 
     location = /api/playground/login {

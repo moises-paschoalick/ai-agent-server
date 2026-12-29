@@ -10,5 +10,14 @@
 #     statement: The vulnerable class is not used here
 #     expired_at: 2027-03-01
 vulnerabilities: []
-misconfigurations: []
+misconfigurations:
+  # Trivy takes any variable with KEY in the name for a secret. These hold a path, true/false or nothing
+  - id: DS-0031
+    paths: [Dockerfile, backend/Dockerfile, frontend/Dockerfile]
+    statement: AGENT_PLAYGROUND_KEY (empty), _FILE (a path) and _GENERATE (false) are settings, not secret values
+    expired_at: 2027-03-28
+  - id: DS-0002
+    paths: [frontend/Dockerfile]
+    statement: The master process of nginx starts as root to use port 80 and read the key volume; its workers do not
+    expired_at: 2027-03-28
 secrets: []
