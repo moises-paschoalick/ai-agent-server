@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Server API Reference — paschoalick</title>
 <meta name="description" content="API reference of the Agent Server: sync chat with client tools, OpenAI-compatible assistants, threads, messages and runs. Every endpoint with examples and a live Try it console.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='1' y='1' width='38' height='38' rx='10'/%3E%3Cpath d='M13 30V10' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='16' r='2.4' fill='%23fff'/%3E%3Ccircle cx='24.1' cy='11.4' r='1.9' fill='%23fff'/%3E%3Ccircle cx='24.1' cy='20.6' r='1.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="../assets/agent-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -25,9 +25,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* top bar */
 .top{position:sticky;top:0;z-index:30;height:var(--top);background:#000;color:#fff;border-bottom:1px solid #262626;display:flex;align-items:center;gap:16px;padding:0 20px}
-.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;flex:none}
-.brand b{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:600;letter-spacing:-.02em}
-.brand span{font-size:13px;color:#a3a3a3;border-left:1px solid #404040;padding-left:10px}
+.brand{display:block;flex:none}
+.brand img{display:block;width:187px;height:auto}
 .top .spacer{flex:1}
 .top label{font-size:12px;color:#a3a3a3;display:flex;align-items:center;gap:8px}
 .top select,.top input{background:#141414;border:1px solid #404040;border-radius:8px;color:#fff;padding:7px 10px;font-size:13px}
@@ -154,7 +153,10 @@ details.child .params{margin-top:8px}
   .nav{position:fixed;left:0;top:var(--top);z-index:25;transform:translateX(-100%);transition:transform .2s;box-shadow:0 10px 30px rgba(0,0,0,.15)}
   .nav.open{transform:none}
   .top{gap:10px;padding:0 16px}
-  .brand span,.top a.gh,.top label span{display:none}
+  .brand img{width:clamp(96px,28vw,150px)}
+  .top a.gh,.top label span{display:none}
+  .top label,.top .srv-url{min-width:0}
+  .top select,.top label input{min-width:0;max-width:100%}
   .top input{width:140px}
   .doc{padding:28px 16px 24px}.side{padding:20px 16px 28px}.tag-head{padding:32px 16px 8px}.foot{padding:24px 16px}
 }
@@ -168,8 +170,7 @@ details.child .params{margin-top:8px}
 <header class="top">
   <button class="menu-btn" id="menuBtn" aria-label="Open navigation" aria-expanded="false">☰</button>
   <a class="brand" href="../">
-    <svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="10" fill="#ffffff"></rect><path d="M13 30 V10" fill="none" stroke="#000000" stroke-width="3" stroke-linecap="round"></path><circle cx="19.5" cy="9.5" r="1.5" fill="#000000"></circle><circle cx="24.1" cy="11.4" r="1.9" fill="#000000"></circle><circle cx="26" cy="16" r="2.4" fill="#000000"></circle><circle cx="24.1" cy="20.6" r="1.9" fill="#000000"></circle><circle cx="19.5" cy="22.5" r="1.5" fill="#000000"></circle></svg>
-    <b>paschoalick</b><span>Agent Server API</span>
+    <img src="../assets/agent-server.svg" width="187" height="32" alt="Agent Server">
   </a>
   <div class="spacer"></div>
   <label class="srv"><span>Server</span><select id="server" aria-label="Server"></select></label>
