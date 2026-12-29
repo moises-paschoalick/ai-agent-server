@@ -4,15 +4,57 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Server | Run AI assistants on your own server</title>
-<meta name="description" content="Run AI assistants on your own server with PostgreSQL storage, models from multiple providers, and tools that run in your application or on your server.">
+<meta name="description" content="Agent Server is an open source platform for AI assistants on your own infrastructure. Connect models from multiple providers, store conversations in PostgreSQL, and run tools in your application or on your server.">
 <link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/">
 <meta property="og:title" content="Agent Server | Run AI assistants on your own server">
-<meta property="og:description" content="Run AI assistants on your own infrastructure with a web playground and an API compatible with OpenAI Assistants clients.">
+<meta property="og:description" content="Agent Server is an open source platform for AI assistants on your own infrastructure. Connect models from multiple providers, store conversations in PostgreSQL, and run tools in your application or on your server.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Agent Server">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:url" content="https://moises-paschoalick.github.io/ai-agent-server/">
 <meta property="og:image" content="https://moises-paschoalick.github.io/ai-agent-server/assets/agent-server-ui.png">
 <link rel="icon" href="assets/agent-icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/#website",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/",
+      "name": "Agent Server",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/#page",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/",
+      "name": "Agent Server",
+      "description": "Agent Server is an open source platform for AI assistants on your own infrastructure. Connect models from multiple providers, store conversations in PostgreSQL, and run tools in your application or on your server.",
+      "isPartOf": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#website"
+      },
+      "mainEntity": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#project"
+      }
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/#project",
+      "name": "Agent Server",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/",
+      "description": "Agent Server is an open source platform for AI assistants on your own infrastructure. Connect models from multiple providers, store conversations in PostgreSQL, and run tools in your application or on your server.",
+      "codeRepository": "https://github.com/moises-paschoalick/ai-agent-server",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "programmingLanguage": [
+        "Java",
+        "TypeScript"
+      ]
+    }
+  ]
+}
+</script>
 </head>
 <body>
 <header class="site-header">
@@ -46,8 +88,36 @@
     </div>
   </section>
 
+  <section class="wrap showcase" aria-labelledby="showcase-heading">
+    <h2 id="showcase-heading">See Agent Server in action</h2>
+    <div class="resource-grid">
+      <a class="showcase-card" href="series/watch/visual-tool-editor.html">
+        <img src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/shot-v4.jpg" width="960" height="540" loading="lazy" decoding="async" alt="Visual flow editor with connected nodes for a PostgreSQL query and its result">
+        <div>
+          <h3>Tools on your data</h3>
+          <p>Build flows that query PostgreSQL or call your APIs. Test each node before publishing the tool.</p>
+        </div>
+      </a>
+      <a class="showcase-card" href="series/watch/create-an-assistant-with-tools.html">
+        <img src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/shot-v2.jpg" width="960" height="540" loading="lazy" decoding="async" alt="Assistant setup dialog with generated instructions and suggested tools">
+        <div>
+          <h3>Assistants in plain words</h3>
+          <p>Describe what your assistant should do. Agent Server drafts instructions and suggests tools with a JSON Schema.</p>
+        </div>
+      </a>
+      <a class="showcase-card" href="series/watch/threads-runs-and-steps.html">
+        <img src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/shot-v5.jpg" width="960" height="540" loading="lazy" decoding="async" alt="Run log with a model response and tool arguments and results">
+        <div>
+          <h3>Every step visible</h3>
+          <p>Inspect each model call and tool run, including arguments, results, token usage, and latency.</p>
+        </div>
+      </a>
+    </div>
+  </section>
+
   <section class="wrap resources" id="features">
     <h2>Build with Agent Server</h2>
+    <p>Agent Server is open source under Apache 2.0. Use the playground to test assistants and connect them to Telegram, WhatsApp, or your application.</p>
     <div class="resource-grid">
       <article>
         <h3>Choose your model</h3>

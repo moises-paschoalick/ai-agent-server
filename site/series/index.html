@@ -4,17 +4,294 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Server Video Series</title>
-<meta name="description" content="Open-source, self-hosted AI assistants with any model (OpenAI, Claude, OpenRouter), Telegram bots, tool flows on your own database and an OpenAI Assistants API compatible /v1. Watch the video series and build it step by step.">
-<meta name="keywords" content="AI agent server, self-hosted AI assistant, OpenAI Assistants API alternative, Telegram AI bot, BotFather, tool flows, Postgres, LangChain4j, Spring Boot, OpenRouter, Claude">
+<meta name="description" content="Watch 12 Agent Server tutorials on choosing models, building assistants, connecting Telegram, querying PostgreSQL, and using the API. Includes English captions and transcripts.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Agent Server">
+<meta property="og:url" content="https://moises-paschoalick.github.io/ai-agent-server/series/">
 <meta property="og:title" content="Agent Server Video Series">
-<meta property="og:description" content="Open-source, self-hosted AI assistants with any model (OpenAI, Claude, OpenRouter), Telegram bots, tool flows on your own database and an OpenAI Assistants API compatible /v1. Watch the video series and build it step by step.">
+<meta property="og:description" content="Watch 12 Agent Server tutorials on choosing models, building assistants, connecting Telegram, querying PostgreSQL, and using the API. Includes English captions and transcripts.">
 <link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/series/">
 <meta property="og:image" content="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-main.jpg">
 <meta name="twitter:card" content="summary_large_image">
 
 <link rel="icon" href="../assets/agent-icon.svg" type="image/svg+xml">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "SoftwareSourceCode", "name": "AI Agent Server", "codeRepository": "https://github.com/moises-paschoalick/ai-agent-server", "description": "Open-source, self-hosted AI assistants with any model (OpenAI, Claude, OpenRouter), Telegram bots, tool flows on your own database and an OpenAI Assistants API compatible /v1. Watch the video series and build it step by step.", "programmingLanguage": ["Java", "TypeScript"], "license": "https://github.com/moises-paschoalick/ai-agent-server/blob/main/LICENSE"}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is it compatible with the OpenAI Assistants API?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Assistants, threads, messages, runs (with polling), submit_tool_outputs and run steps are on /v1. A client changes the base URL, the key and the assistant_id. Streaming on /v1 runs is not supported; the sync /chat endpoint streams."}}, {"@type": "Question", "name": "Which models can I use?", "acceptedAnswer": {"@type": "Answer", "text": "Any provider:model the server is set up for: OpenAI, Anthropic, Gemini, Grok, OpenRouter and any OpenAI-compatible API, including Azure OpenAI, AWS Bedrock and models on your own servers."}}, {"@type": "Question", "name": "Does the Telegram bot need a webhook or a public address?", "acceptedAnswer": {"@type": "Answer", "text": "No. The server pulls the messages from Telegram itself. You only paste the BotFather token into a channel and pick the assistant."}}, {"@type": "Question", "name": "Do my credentials go to the AI?", "acceptedAnswer": {"@type": "Answer", "text": "No. A client tool is answered by your own system, and a tool flow runs on your server with encrypted connection passwords and read-only queries with parameters."}}, {"@type": "Question", "name": "Where is my data stored?", "acceptedAnswer": {"@type": "Answer", "text": "In memory with files in data/, or everything in PostgreSQL, including an audit trail of model calls, tokens and latency."}}]}, {"@type": "VideoObject", "name": "AI Agent Server in two minutes", "description": "What you can build with the AI Agent Server: assistants with any model, a Telegram bot, tools that read your own database, and a full log of every step.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-main.jpg"], "uploadDate": "2026-12-18", "duration": "PT1M42S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/main.mp4"}, {"@type": "VideoObject", "name": "Pick any AI model for your assistant", "description": "Each assistant has a model and a prompt. Choose the model from OpenAI, Anthropic or hundreds of providers through OpenRouter, sorted by price or quality.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v1.jpg"], "uploadDate": "2026-12-18", "duration": "PT1M26S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v1.mp4"}, {"@type": "VideoObject", "name": "Create an AI assistant with tools", "description": "Describe the assistant in plain words and let the model write its instructions and suggest its tools. Tools work like OpenAI function tools, and your own system answers them.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v2.jpg"], "uploadDate": "2026-12-18", "duration": "PT2M53S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v2.mp4"}, {"@type": "VideoObject", "name": "Create a Telegram bot with BotFather", "description": "Open BotFather, send /newbot, pick a name and a username, and keep the token secret. Then paste it into a new channel of the AI Agent Server.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-bot.jpg"], "uploadDate": "2026-12-22", "duration": "PT0M46S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/bot.mp4"}, {"@type": "VideoObject", "name": "A Telegram AI bot that checks a real database", "description": "A sales assistant on Telegram that answers from a real Postgres stock table, through a tool flow built in the visual editor.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v3.jpg"], "uploadDate": "2026-12-22", "duration": "PT2M10S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v3.mp4"}, {"@type": "VideoObject", "name": "The visual tool editor, piece by piece", "description": "Import a tool as one JSON file, follow msg.payload through each node, connect Postgres safely, add a node, test both paths and publish.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v4.jpg"], "uploadDate": "2026-12-29", "duration": "PT3M51S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v4.mp4"}, {"@type": "VideoObject", "name": "Threads, runs and steps", "description": "A thread is the conversation, a run is one answer, and steps are what the run did: every model call and every tool, with tokens and time.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v5.jpg"], "uploadDate": "2027-01-05", "duration": "PT3M39S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v5.mp4"}, {"@type": "VideoObject", "name": "Any model, the same assistant", "description": "The same assistant, the same tools and the same question on GPT-5.4 mini, Claude Haiku and DeepSeek through OpenRouter, with the real cost of each answer.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v6.jpg"], "uploadDate": "2027-01-12", "duration": "PT2M53S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v6.mp4"}, {"@type": "VideoObject", "name": "Audio, images and PDF in the chat", "description": "Send a voice note, a PDF and a photo to the same assistant: audio and PDF become text that stays in the conversation, and images go to a model that reads them.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v7.jpg"], "uploadDate": "2027-01-19", "duration": "PT3M3S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v7.mp4"}, {"@type": "VideoObject", "name": "Your data: costs and audit trail", "description": "See what each AI answer cost, by model and by conversation, read the audit trail of every step, and keep it all in your own PostgreSQL.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v8.jpg"], "uploadDate": "2027-01-26", "duration": "PT3M6S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v8.mp4"}, {"@type": "VideoObject", "name": "Move from the OpenAI Assistants API", "description": "OpenAI shut down the Assistants API. Run a Python script written for it on your own server by changing three lines: the address, the key and the assistant ID.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v9.jpg"], "uploadDate": "2027-02-02", "duration": "PT3M19S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v9.mp4"}, {"@type": "VideoObject", "name": "The chat API, with streaming", "description": "Call a self-hosted AI chat API with one request and get the answer word by word with server-sent events, from curl, a web page and the project's Postman collection.", "thumbnailUrl": ["https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v10.jpg"], "uploadDate": "2027-02-09", "duration": "PT4M5S", "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v10.mp4"}]}</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/#page",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/",
+      "name": "Agent Server Video Series",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#website"
+      },
+      "about": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#project"
+      },
+      "mainEntity": {
+        "@type": "ItemList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/overview.html",
+            "name": "AI Agent Server in two minutes"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/choose-an-ai-model.html",
+            "name": "Pick any AI model for your assistant"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/create-an-assistant-with-tools.html",
+            "name": "Create an AI assistant with tools"
+          },
+          {
+            "@type": "ListItem",
+            "position": 4,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/create-a-telegram-bot.html",
+            "name": "Create a Telegram bot with BotFather"
+          },
+          {
+            "@type": "ListItem",
+            "position": 5,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/telegram-bot-with-postgresql.html",
+            "name": "A Telegram AI bot that checks a real database"
+          },
+          {
+            "@type": "ListItem",
+            "position": 6,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/visual-tool-editor.html",
+            "name": "The visual tool editor, piece by piece"
+          },
+          {
+            "@type": "ListItem",
+            "position": 7,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/threads-runs-and-steps.html",
+            "name": "Threads, runs and steps"
+          },
+          {
+            "@type": "ListItem",
+            "position": 8,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/switch-models.html",
+            "name": "Any model, the same assistant"
+          },
+          {
+            "@type": "ListItem",
+            "position": 9,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/audio-images-and-pdf.html",
+            "name": "Audio, images and PDF in the chat"
+          },
+          {
+            "@type": "ListItem",
+            "position": 10,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/costs-and-audit-trail.html",
+            "name": "Your data: costs and audit trail"
+          },
+          {
+            "@type": "ListItem",
+            "position": 11,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/migrate-from-openai-assistants.html",
+            "name": "Move from the OpenAI Assistants API"
+          },
+          {
+            "@type": "ListItem",
+            "position": 12,
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/streaming-chat-api.html",
+            "name": "The chat API, with streaming"
+          }
+        ]
+      }
+    },
+    {
+      "@type": "VideoObject",
+      "name": "AI Agent Server in two minutes",
+      "description": "What you can build with the AI Agent Server: assistants with any model, a Telegram bot, tools that read your own database, and a full log of every step.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-main.jpg"
+      ],
+      "uploadDate": "2026-12-18",
+      "duration": "PT1M42S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/main.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/overview.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/overview.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/overview.html",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "VideoObject",
+      "name": "Pick any AI model for your assistant",
+      "description": "Each assistant has a model and a prompt. Choose the model from OpenAI, Anthropic or hundreds of providers through OpenRouter, sorted by price or quality.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v1.jpg"
+      ],
+      "uploadDate": "2026-12-18",
+      "duration": "PT1M26S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v1.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/choose-an-ai-model.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/choose-an-ai-model.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/choose-an-ai-model.html",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "VideoObject",
+      "name": "Create an AI assistant with tools",
+      "description": "Describe the assistant in plain words and let the model write its instructions and suggest its tools. Tools work like OpenAI function tools, and your own system answers them.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v2.jpg"
+      ],
+      "uploadDate": "2026-12-18",
+      "duration": "PT2M53S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v2.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/create-an-assistant-with-tools.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/create-an-assistant-with-tools.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/create-an-assistant-with-tools.html",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "VideoObject",
+      "name": "Create a Telegram bot with BotFather",
+      "description": "Open BotFather, send /newbot, pick a name and a username, and keep the token secret. Then paste it into a new channel of the AI Agent Server.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-bot.jpg"
+      ],
+      "uploadDate": "2026-12-22",
+      "duration": "PT0M46S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/bot.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/create-a-telegram-bot.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/create-a-telegram-bot.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/create-a-telegram-bot.html",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "VideoObject",
+      "name": "A Telegram AI bot that checks a real database",
+      "description": "A sales assistant on Telegram that answers from a real Postgres stock table, through a tool flow built in the visual editor.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v3.jpg"
+      ],
+      "uploadDate": "2026-12-22",
+      "duration": "PT2M10S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v3.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/telegram-bot-with-postgresql.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/telegram-bot-with-postgresql.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/telegram-bot-with-postgresql.html",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "VideoObject",
+      "name": "The visual tool editor, piece by piece",
+      "description": "Import a tool as one JSON file, follow msg.payload through each node, connect Postgres safely, add a node, test both paths and publish.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v4.jpg"
+      ],
+      "uploadDate": "2026-12-29",
+      "duration": "PT3M51S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v4.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/visual-tool-editor.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/visual-tool-editor.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/visual-tool-editor.html",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "VideoObject",
+      "name": "Threads, runs and steps",
+      "description": "A thread is the conversation, a run is one answer, and steps are what the run did: every model call and every tool, with tokens and time.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v5.jpg"
+      ],
+      "uploadDate": "2027-01-05",
+      "duration": "PT3M39S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v5.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/threads-runs-and-steps.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/threads-runs-and-steps.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/threads-runs-and-steps.html",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "VideoObject",
+      "name": "Any model, the same assistant",
+      "description": "The same assistant, the same tools and the same question on GPT-5.4 mini, Claude Haiku and DeepSeek through OpenRouter, with the real cost of each answer.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v6.jpg"
+      ],
+      "uploadDate": "2027-01-12",
+      "duration": "PT2M53S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v6.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/switch-models.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/switch-models.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/switch-models.html",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "VideoObject",
+      "name": "Audio, images and PDF in the chat",
+      "description": "Send a voice note, a PDF and a photo to the same assistant: audio and PDF become text that stays in the conversation, and images go to a model that reads them.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v7.jpg"
+      ],
+      "uploadDate": "2027-01-19",
+      "duration": "PT3M3S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v7.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/audio-images-and-pdf.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/audio-images-and-pdf.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/audio-images-and-pdf.html",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "VideoObject",
+      "name": "Your data: costs and audit trail",
+      "description": "See what each AI answer cost, by model and by conversation, read the audit trail of every step, and keep it all in your own PostgreSQL.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v8.jpg"
+      ],
+      "uploadDate": "2027-01-26",
+      "duration": "PT3M6S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v8.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/costs-and-audit-trail.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/costs-and-audit-trail.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/costs-and-audit-trail.html",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "VideoObject",
+      "name": "Move from the OpenAI Assistants API",
+      "description": "OpenAI shut down the Assistants API. Run a Python script written for it on your own server by changing three lines: the address, the key and the assistant ID.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v9.jpg"
+      ],
+      "uploadDate": "2027-02-02",
+      "duration": "PT3M19S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v9.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/migrate-from-openai-assistants.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/migrate-from-openai-assistants.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/migrate-from-openai-assistants.html",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "VideoObject",
+      "name": "The chat API, with streaming",
+      "description": "Call a self-hosted AI chat API with one request and get the answer word by word with server-sent events, from curl, a web page and the project's Postman collection.",
+      "thumbnailUrl": [
+        "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v10.jpg"
+      ],
+      "uploadDate": "2027-02-09",
+      "duration": "PT4M5S",
+      "contentUrl": "https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v10.mp4",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/streaming-chat-api.html",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/streaming-chat-api.html#video",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/series/watch/streaming-chat-api.html",
+      "inLanguage": "en"
+    }
+  ]
+}
+</script>
 <style>
 :root { --bg:#070707; --panel:#111; --line:#262626; --text:#e5e7eb; --dim:#9ca3af; --green:#10b981; --green2:#34d399; --violet:#a78bfa; --amber:#fcd34d; --sky:#38bdf8; }
 * { box-sizing:border-box; }
@@ -51,6 +328,7 @@ svg { width:100%; height:auto; display:block; }
 .player video, .player iframe, .pending img { width:100%; aspect-ratio:16/9; border-radius:12px; background:#000; border:0; display:block; }
 .pending { position:relative; } .pending span { position:absolute; left:12px; bottom:12px; background:rgba(0,0,0,.75); padding:4px 10px; border-radius:8px; font-size:14px; }
 .kicker { margin:0; color:var(--green2); font:700 14px ui-monospace,monospace; letter-spacing:1px; text-transform:uppercase; }
+.episode-link { color:inherit; text-underline-offset:.15em; }
 .summary { font-size:18.5px; color:var(--text); } .text p { color:var(--dim); } .text .summary { color:var(--text); }
 .learn { margin:0; padding-left:20px; color:var(--dim); }
 .chapters { list-style:none; padding:0; margin:0; columns:2; column-gap:22px; font-size:15px; color:var(--dim); }
@@ -74,16 +352,16 @@ footer { border-top:1px solid var(--line); padding:30px 24px; text-align:center;
 </header>
 <main id="top">
   <section class="hero" id="overview">
-    <h1>Your own <em>AI assistant</em> platform.<br>Any model, your tools, your data.</h1>
+    <h1>Agent Server <em>Video Series</em></h1>
     <p class="lead">The AI Agent Server is open source and self-hosted. Create assistants with OpenAI, Claude or hundreds of models, put them on Telegram, connect them to your own database with visual tool flows, and see every step of every answer. This series builds it from scratch, one video at a time.</p>
     <div class="cta"><a class="p" href="#assistants">Watch the series</a><a class="s" href="https://github.com/moises-paschoalick/ai-agent-server">Source code on GitHub</a></div>
 
-      <article class="card" id="main" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="main">
         <div class="player"><video id="player-main" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-main.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/main.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/main.vtt" default></video></div>
         <div class="text">
           <p class="kicker">Overview · 1:42</p>
-          <h3 itemprop="name">AI Agent Server in two minutes</h3>
-          <p class="summary" itemprop="description">What you can build with the AI Agent Server: assistants with any model, a Telegram bot, tools that read your own database, and a full log of every step.</p>
+          <h3><a class="episode-link" href="watch/overview.html">AI Agent Server in two minutes</a></h3>
+          <p class="summary">What you can build with the AI Agent Server: assistants with any model, a Telegram bot, tools that read your own database, and a full log of every step.</p>
           <p>The AI Agent Server is an open-source platform for AI assistants that runs on your own infrastructure. Your channels and apps (Telegram, your own code, the OpenAI SDK, the playground) talk to one server; the server talks to the model you pick, from OpenAI, Anthropic Claude or hundreds of models through OpenRouter; and your own tools stay with you, either as visual tool flows on your database or as client tools your system answers. This overview shows each capability with real footage from the series.</p>
           <h4>What you will learn</h4><ul class="learn"><li>What the AI Agent Server is and how the pieces connect</li><li>Choosing a model by price and quality</li><li>Putting an assistant on Telegram with BotFather</li><li>Tool flows on a real Postgres database</li><li>The run log of every message</li><li>Keeping your OpenAI Assistants API code</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-main" data-t="0">0:00</button> A Telegram bot with real data</li><li><button data-player="player-main" data-t="10">0:10</button> How the platform fits together</li><li><button data-player="player-main" data-t="25">0:25</button> Any model</li><li><button data-player="player-main" data-t="44">0:44</button> A Telegram bot</li><li><button data-player="player-main" data-t="54">0:54</button> Tools on your data</li><li><button data-player="player-main" data-t="71">1:11</button> OpenAI compatible and self-hosted</li><li><button data-player="player-main" data-t="88">1:28</button> The series</li></ol>
@@ -139,60 +417,60 @@ footer { border-top:1px solid var(--line); padding:30px 24px; text-align:center;
   </section>
 
     <section class="cat" id="assistants"><h2>Models &amp; assistants</h2>
-      <article class="card" id="v1" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="v1">
         <div class="player"><video id="player-v1" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v1.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v1.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/v1.vtt" default></video></div>
         <div class="text">
           <p class="kicker">Video 1 · 1:25</p>
-          <h3 itemprop="name">Pick any AI model for your assistant</h3>
-          <p class="summary" itemprop="description">Each assistant has a model and a prompt. Choose the model from OpenAI, Anthropic or hundreds of providers through OpenRouter, sorted by price or quality.</p>
+          <h3><a class="episode-link" href="watch/choose-an-ai-model.html">Pick any AI model for your assistant</a></h3>
+          <p class="summary">Each assistant has a model and a prompt. Choose the model from OpenAI, Anthropic or hundreds of providers through OpenRouter, sorted by price or quality.</p>
           <p>An assistant is a model plus its system instructions, set up once and used in as many conversations as you want. The model list brings OpenAI, Anthropic and OpenRouter together, with hundreds of models you can sort by price (cheapest first) or by quality. The IQ score comes from the Artificial Analysis Intelligence Index and sits right next to the price, so comparing cost and quality takes a glance.</p>
           <h4>What you will learn</h4><ul class="learn"><li>What an assistant is: a model and a prompt</li><li>OpenAI, Anthropic and OpenRouter in one list</li><li>Sorting models by price or by quality</li><li>Reading the IQ score next to the price</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-v1" data-t="0">0:00</button> What the AI Agent Server does</li><li><button data-player="player-v1" data-t="14">0:14</button> Assistants: a model and a prompt</li><li><button data-player="player-v1" data-t="28">0:28</button> The model list</li><li><button data-player="player-v1" data-t="44">0:44</button> Sort by price or quality</li><li><button data-player="player-v1" data-t="55">0:55</button> IQ score and price</li><li><button data-player="player-v1" data-t="67">1:07</button> Pick the model</li></ol>
           <details><summary>Transcript</summary><p>Want to build AI assistants with the model you choose, running on your own infrastructure? That&#x27;s what the AI Agent Server does. Let me show you how to choose the model.</p><p>Here is the assistant. Each one has a model and a prompt, the system instructions. You set it up once and use it in as many conversations as you want.</p><p>To create an assistant, I click the plus button and open the model list. I can go straight to OpenAI or Anthropic, or use OpenRouter, which gives me access to many providers.</p><p>There are hundreds of models, so I can sort them. By price, I see the cheapest first. By quality, the most capable.</p><p>This IQ score comes from the Artificial Analysis Intelligence Index. With the price right next to it, it&#x27;s easy to compare cost and quality.</p><p>For this example, I&#x27;ll use GPT-5.4 mini. Done, the model is set.</p><p>In the next video, I&#x27;ll name the assistant, define its rules, and send the first message. The project is on GitHub, link in the description.</p></details>
         </div>
       </article>
-      <article class="card" id="v2" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="v2">
         <div class="player"><video id="player-v2" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v2.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v2.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/v2.vtt" default></video></div>
         <div class="text">
           <p class="kicker">Video 2 · 2:52</p>
-          <h3 itemprop="name">Create an AI assistant with tools</h3>
-          <p class="summary" itemprop="description">Describe the assistant in plain words and let the model write its instructions and suggest its tools. Tools work like OpenAI function tools, and your own system answers them.</p>
+          <h3><a class="episode-link" href="watch/create-an-assistant-with-tools.html">Create an AI assistant with tools</a></h3>
+          <p class="summary">Describe the assistant in plain words and let the model write its instructions and suggest its tools. Tools work like OpenAI function tools, and your own system answers them.</p>
           <p>If you have used the OpenAI Assistants API, this feels familiar: an assistant has a model, instructions and tools, and threads, messages and runs work the same way. Here the generator writes the rules and suggests two tools from a short description. A tool is a name, a description and a JSON Schema; the server never runs it by itself: it asks, and your system answers, so your credentials and data stay with you. The video ends with the run log in Channels, pointing existing OpenAI code at the server, and running it with Docker Compose.</p>
           <h4>What you will learn</h4><ul class="learn"><li>Generating instructions and tools from a description</li><li>Function tools with a JSON Schema</li><li>Client tools: the server asks, your system answers</li><li>The run log of each message</li><li>Moving OpenAI Assistants API code to your server</li><li>Self-hosting with Docker Compose</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-v2" data-t="0">0:00</button> Like the OpenAI Assistants API</li><li><button data-player="player-v2" data-t="15">0:15</button> Generate instructions and tools</li><li><button data-player="player-v2" data-t="36">0:36</button> Review the rules and tools</li><li><button data-player="player-v2" data-t="50">0:50</button> Function tools and JSON Schema</li><li><button data-player="player-v2" data-t="63">1:03</button> Your system answers the tools</li><li><button data-player="player-v2" data-t="74">1:14</button> First messages and a tool call</li><li><button data-player="player-v2" data-t="100">1:40</button> Channels and the run log</li><li><button data-player="player-v2" data-t="117">1:57</button> Point your OpenAI code here</li><li><button data-player="player-v2" data-t="134">2:14</button> Self-host with Docker</li><li><button data-player="player-v2" data-t="156">2:36</button> Wrap-up</li></ol>
           <details><summary>Transcript</summary><p>If you&#x27;ve used the OpenAI Assistants API, this will feel familiar. An assistant has a model, instructions, and tools. Threads, messages, and runs work the same way.</p><p>First, a name. Then I describe what it will do, in plain words.</p><p>I could start blank and write everything myself. Instead, I click Generate: the model writes the instructions and suggests the tools. Nothing is saved yet.</p><p>Here are the rules it wrote. And here are the tools it suggests: check_book_stock, to check the stock, and handoff_to_team, to pass everything else to the team.</p><p>I click Create. A tool is defined just like an OpenAI function tool: a name, a description, and a JSON Schema for its arguments.</p><p>The server never runs this tool by itself. It asks for it, and my own system answers. My credentials and my data stay with me.</p><p>Now the first message. It answers following its new rules.</p><p>Now a question that needs the tool. The model asks for check_book_stock, with the arguments it chose. Here I answer it myself, the way my system would. And it uses my answer to reply.</p><p>In Channels, every message is a run. I can see each model call, the tool it asked for with its arguments and result, and the tokens and time. Telegram channels show up here the same way.</p><p>Already have code for the OpenAI Assistants API? Point it to your server: change the base URL, the key, and the assistant ID. The same calls, polling, and tool outputs keep working.</p><p>And it runs on your own infrastructure. Clone the project, add your provider key to the env file, and run docker compose up. The API is on port 8080, and the playground on port 3000. Add Postgres to keep everything in your own database.</p><p>Your models, your servers, your data. In the next video, I&#x27;ll connect this tool to my system with a flow, so it checks the stock for real. The project is on GitHub, link in the description.</p></details>
         </div>
       </article>
-      <article class="card" id="v6" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="v6">
         <div class="player"><video id="player-v6" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v6.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v6.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/v6.vtt" default></video></div>
         <div class="text">
           <p class="kicker">Video 6 · 2:53</p>
-          <h3 itemprop="name">Any model, the same assistant</h3>
-          <p class="summary" itemprop="description">The same assistant, the same tools and the same question on GPT-5.4 mini, Claude Haiku and DeepSeek through OpenRouter, with the real cost of each answer.</p>
+          <h3><a class="episode-link" href="watch/switch-models.html">Any model, the same assistant</a></h3>
+          <p class="summary">The same assistant, the same tools and the same question on GPT-5.4 mini, Claude Haiku and DeepSeek through OpenRouter, with the real cost of each answer.</p>
           <p>On AI Agent Server the model is just a setting of the assistant. Every model has a name in the form provider:model, such as openai:gpt-5.4-mini, anthropic:claude-haiku-5-5 or openrouter:deepseek/deepseek-v4.1-flash, and the server resolves it in a fixed order: empty means the default model, an alias points to a model you named, a known provider prefix sends the call to that provider, and anything else goes to the default provider. In the app, you open the assistant, search the model list of every provider you set up, pick one and save: the instructions, the tools and the tool flow stay the same. The video asks the same question to three models, checks in the playground and in the run log which model answered and how many tokens it used, and compares the real spend by model on the Costs screen. Through the OpenAI-compatible /v1 API, a single run can choose its own model without changing the assistant. It also shows the parallel tool calls switch, and how Azure OpenAI, AWS Bedrock and models on your own servers (Ollama, vLLM, LM Studio) plug in through the openai-compatible provider type.</p>
           <h4>What you will learn</h4><ul class="learn"><li>The provider:model name and how it is resolved</li><li>Switching an assistant&#x27;s model without touching its tools</li><li>The same tool calls on OpenAI, Anthropic and OpenRouter</li><li>Which model answered: playground and run log</li><li>A model for a single run through the /v1 API</li><li>Comparing the cost of each model</li><li>Azure, Bedrock and local models with openai-compatible</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-v6" data-t="0">0:00</button> Same question, three models</li><li><button data-player="player-v6" data-t="12">0:12</button> The assistant on GPT-5.4 mini</li><li><button data-player="player-v6" data-t="27">0:27</button> provider:model</li><li><button data-player="player-v6" data-t="46">0:46</button> Switching to Claude</li><li><button data-player="player-v6" data-t="74">1:14</button> An open model via OpenRouter</li><li><button data-player="player-v6" data-t="101">1:41</button> Which model answered</li><li><button data-player="player-v6" data-t="112">1:52</button> A model for one run</li><li><button data-player="player-v6" data-t="123">2:03</button> Cost by model</li><li><button data-player="player-v6" data-t="132">2:12</button> Parallel tool calls</li><li><button data-player="player-v6" data-t="145">2:25</button> Azure, Bedrock, local models</li><li><button data-player="player-v6" data-t="157">2:37</button> Recap</li></ol>
           <details><summary>Transcript</summary><p>Same assistant, same question, three different models. OpenAI, Anthropic, and an open model through OpenRouter. Not one tool changed.</p><p>This is the bookstore assistant from the last videos, running on GPT 5.4 mini. In this video, I&#x27;ll change its model, and nothing else.</p><p>A model name is provider:model. Empty means the default model. An alias points to a model you named. A known provider sends the call there. Anything else goes to the default provider.</p><p>I open the assistant and its model list, with every provider you set up. I search for Claude Haiku, pick it, and save. The tools and the instructions stay as they are.</p><p>Same question, in a new thread. Claude calls the same stock tool, for both books, and answers.</p><p>Now an open model, through OpenRouter. I type DeepSeek, and the price per million tokens is right there. Pick it, and save.</p><p>Same question again. A different model, the same tool calls, and a real answer.</p><p>The playground shows which model answered each message. And the run log has the tokens and the time of every call.</p><p>In the API, a run can choose its own model, just for that run. The assistant stays as it is.</p><p>The costs screen splits the spend by model, so you can compare what each one really costs for the same work.</p><p>One more setting. If a model gets the arguments wrong when it asks for several tools at once, turn off parallel tool calls.</p><p>Need Azure, Bedrock, or a model on your own servers? Any API in the OpenAI format is a few lines of configuration.</p><p>One assistant, any model, the same tools. Next video: audio, images, and PDF files in the chat. The project is on GitHub, link in the description.</p></details>
         </div>
       </article>
-      <article class="card" id="v7" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="v7">
         <div class="player"><video id="player-v7" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v7.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v7.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/v7.vtt" default></video></div>
         <div class="text">
           <p class="kicker">Video 7 · 3:02</p>
-          <h3 itemprop="name">Audio, images and PDF in the chat</h3>
-          <p class="summary" itemprop="description">Send a voice note, a PDF and a photo to the same assistant: audio and PDF become text that stays in the conversation, and images go to a model that reads them.</p>
+          <h3><a class="episode-link" href="watch/audio-images-and-pdf.html">Audio, images and PDF in the chat</a></h3>
+          <p class="summary">Send a voice note, a PDF and a photo to the same assistant: audio and PDF become text that stays in the conversation, and images go to a model that reads them.</p>
           <p>On AI Agent Server, audio and PDF files in the chat become text before the assistant is called. A voice note is transcribed by a transcription model (openai:gpt-4o-mini-transcribe, the recommended one), a PDF page with text is read by the server itself with no model call, and a scanned page uses an image model, one paid call per page. So the assistant needs no special model, and the text stays in the thread: the next question can build on it. The video sends a voice note asking for a book, opens the transcription stored with the message, follows up in text, sends a fictitious order list as a PDF and checks in the playground run log that the assistant called its stock tool once for each book. Images are different: they go straight to the assistant&#x27;s model, so it must read images; GPT-5.4 mini reads a book cover, finds the title and checks the stock. It also covers the limits (4 files and 20 MB per message, 100 pages per PDF, 10 scanned pages), what happens when a file cannot be read, the files and images fields of the POST /chat API with the history that keeps each file and its text, and the Telegram channel options to understand audio, read images and PDF, and answer with a voice message.</p>
           <h4>What you will learn</h4><ul class="learn"><li>Sending a voice note to an AI assistant</li><li>Why audio and PDF become text first</li><li>Choosing the transcription model</li><li>Asking follow-up questions about a file</li><li>Reading a PDF without a model call</li><li>Images and models that read images</li><li>Limits and errors of files in the chat</li><li>Files in the API and in Telegram</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-v7" data-t="0">0:00</button> A voice note as the question</li><li><button data-player="player-v7" data-t="18">0:18</button> Files become text</li><li><button data-player="player-v7" data-t="35">0:35</button> The transcription model</li><li><button data-player="player-v7" data-t="52">0:52</button> A follow-up in text</li><li><button data-player="player-v7" data-t="65">1:05</button> A PDF order list</li><li><button data-player="player-v7" data-t="84">1:24</button> The run log</li><li><button data-player="player-v7" data-t="97">1:37</button> A photo of a book cover</li><li><button data-player="player-v7" data-t="118">1:58</button> Limits</li><li><button data-player="player-v7" data-t="140">2:20</button> Files in the API</li><li><button data-player="player-v7" data-t="154">2:34</button> Telegram</li><li><button data-player="player-v7" data-t="165">2:45</button> Recap</li></ol>
           <details><summary>Transcript</summary><p>This question is a voice note. I didn&#x27;t type a word. The assistant heard it, checked the stock, and answered. And the words of the audio are right here, in the conversation.</p><p>Audio and PDF files become text before the assistant is called. So the assistant needs no special model, and the text stays in the thread for the next questions.</p><p>Audio needs a transcription model, chosen here in the panel. I pick the recommended one. Each use is a paid call. Scanned PDF pages need a model that reads images. Pages with text need none.</p><p>Back in the same thread, I type a short question: And Refactoring? It knows what the audio asked, because that text is part of the thread.</p><p>Now a PDF: a short order list from a customer. The server reads the text of the page itself, with no model call. And the assistant checks the stock of every book on the list.</p><p>The playground shows each message with the files that came along, and the run log has one stock check for each book on the list.</p><p>Images are different: they go straight to the assistant&#x27;s model, so that model must read images. GPT-5.4 mini reads the cover, finds the title, and checks the stock.</p><p>Up to four files in a message, and twenty megabytes in all, counting the images. A PDF can have a hundred pages. Scanned pages use the image model, up to ten. If a file can&#x27;t be read, you get its name and the reason, and nothing is stored.</p><p>In the API, the same files go in the chat request, as data URLs. The answer comes back as usual, and the history keeps each file with its text.</p><p>On Telegram, each channel turns on audio, images, and PDF. And it can even answer with a voice message.</p><p>Audio, images, and PDF, in the chat, the API, and Telegram. Next video: your data, the costs, and the audit trail. The project is on GitHub, link in the description.</p></details>
         </div>
       </article>
-      <article class="card" id="v9" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="v9">
         <div class="player"><video id="player-v9" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v9.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v9.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/v9.vtt" default></video></div>
         <div class="text">
           <p class="kicker">Video 9 · 3:19</p>
-          <h3 itemprop="name">Move from the OpenAI Assistants API</h3>
-          <p class="summary" itemprop="description">OpenAI shut down the Assistants API. Run a Python script written for it on your own server by changing three lines: the address, the key and the assistant ID.</p>
+          <h3><a class="episode-link" href="watch/migrate-from-openai-assistants.html">Move from the OpenAI Assistants API</a></h3>
+          <p class="summary">OpenAI shut down the Assistants API. Run a Python script written for it on your own server by changing three lines: the address, the key and the assistant ID.</p>
           <p>OpenAI shut down the Assistants API on August 26, 2026. AI Agent Server is open source and has the same API on /v1: assistants, threads, messages and runs with polling, so a client written for OpenAI moves without a rewrite. The video takes a Python script that uses the official OpenAI library (client.beta.threads, create_and_poll and submit_tool_outputs_and_poll). First the assistant is registered by sending its OpenAI export to POST /v1/assistants. Then three lines change in the script: base_url, api_key and the assistant_id. The script runs, the model asks for a function twice, the function runs in the script with its own data, and the answer comes back. The same conversation is in the web app with its cost, and one request changes the assistant from GPT-5.4 mini to Claude Haiku without touching the script. The video also shows the differences: no streaming on /v1 runs, and only function tools (no code interpreter or file search). The orders and the assistant export are fictitious examples.</p>
           <h4>What you will learn</h4><ul class="learn"><li>What to do after the OpenAI Assistants API shutdown</li><li>Registering an assistant from its OpenAI export</li><li>Changing base_url, api_key and assistant_id</li><li>Using the OpenAI Python library with your own server</li><li>How requires_action and submit_tool_outputs work</li><li>Running the same OpenAI script with Claude</li><li>What is different from the OpenAI API</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-v9" data-t="0">0:00</button> Three lines, and it runs again</li><li><button data-player="player-v9" data-t="22">0:22</button> The same API on your server</li><li><button data-player="player-v9" data-t="45">0:45</button> Register the assistant</li><li><button data-player="player-v9" data-t="66">1:06</button> Change three lines</li><li><button data-player="player-v9" data-t="86">1:26</button> Run the script</li><li><button data-player="player-v9" data-t="104">1:44</button> How the run works</li><li><button data-player="player-v9" data-t="129">2:09</button> The conversation in the app</li><li><button data-player="player-v9" data-t="138">2:18</button> Same script, with Claude</li><li><button data-player="player-v9" data-t="156">2:36</button> What is different</li><li><button data-player="player-v9" data-t="180">3:00</button> Recap</li></ol>
@@ -201,24 +479,24 @@ footer { border-top:1px solid var(--line); padding:30px 24px; text-align:center;
       </article>
     </section>
     <section class="cat" id="telegram"><h2>Telegram</h2>
-      <article class="card" id="bot" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="bot">
         <div class="player"><video id="player-bot" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-bot.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/bot.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/bot.vtt" default></video></div>
         <div class="text">
           <p class="kicker">How-to · 0:45</p>
-          <h3 itemprop="name">Create a Telegram bot with BotFather</h3>
-          <p class="summary" itemprop="description">Open BotFather, send /newbot, pick a name and a username, and keep the token secret. Then paste it into a new channel of the AI Agent Server.</p>
+          <h3><a class="episode-link" href="watch/create-a-telegram-bot.html">Create a Telegram bot with BotFather</a></h3>
+          <p class="summary">Open BotFather, send /newbot, pick a name and a username, and keep the token secret. Then paste it into a new channel of the AI Agent Server.</p>
           <p>Every Telegram bot starts at BotFather, Telegram&#x27;s own bot for creating bots. Send /newbot, give the bot a display name and a username that ends in &quot;bot&quot;, and BotFather answers with the token. The token controls the bot, so it is hidden in this video and should be kept like a password. In the AI Agent Server, create a channel, paste the token and pick the assistant: the server pulls the messages itself, with no webhook and no public address.</p>
           <h4>What you will learn</h4><ul class="learn"><li>Creating a bot with /newbot</li><li>Choosing the name and the username</li><li>Why the token must stay secret</li><li>Connecting the bot to an assistant in Channels</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-bot" data-t="0">0:00</button> Open BotFather and send /newbot</li><li><button data-player="player-bot" data-t="18">0:18</button> Choose the username</li><li><button data-player="player-bot" data-t="23">0:23</button> The token</li><li><button data-player="player-bot" data-t="32">0:32</button> Create the channel</li></ol>
           <details><summary>Transcript</summary><p>Your AI assistant on Telegram starts with a bot, and it takes less than a minute. Open @BotFather on Telegram and send /newbot.</p><p>Give your bot a name. People see it at the top of the chat.</p><p>Then choose a username. It must end in &quot;bot&quot;.</p><p>BotFather answers with the token. It&#x27;s hidden here, because anyone with it controls your bot. Keep it secret.</p><p>Now, in the AI Agent Server, open Channels and create a new channel. Paste the token, pick the assistant, and save. Your bot is ready to answer.</p></details>
         </div>
       </article>
-      <article class="card" id="v3" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="v3">
         <div class="player"><video id="player-v3" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v3.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v3.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/v3.vtt" default></video></div>
         <div class="text">
           <p class="kicker">Video 3 · 2:10</p>
-          <h3 itemprop="name">A Telegram AI bot that checks a real database</h3>
-          <p class="summary" itemprop="description">A sales assistant on Telegram that answers from a real Postgres stock table, through a tool flow built in the visual editor.</p>
+          <h3><a class="episode-link" href="watch/telegram-bot-with-postgresql.html">A Telegram AI bot that checks a real database</a></h3>
+          <p class="summary">A sales assistant on Telegram that answers from a real Postgres stock table, through a tool flow built in the visual editor.</p>
           <p>The assistant from the previous video goes to Telegram and gets a real tool. The channel takes a BotFather token and an assistant; no webhook or public address is needed. The stock tool becomes a flow: the tool node defines what the model sees, a Postgres node runs a read-only query with parameters (never pasted into the SQL), a switch checks whether the book exists, and the output goes back to the model. The connection password is encrypted on the server. After a test where every node turns green, the flow is published and the bot answers from the database, including what is out of stock.</p>
           <h4>What you will learn</h4><ul class="learn"><li>Creating a Telegram channel for an assistant</li><li>A tool flow: tool, Postgres, switch, output</li><li>Read-only queries with parameters</li><li>Testing node by node and publishing</li><li>Following each message in the run log</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-v3" data-t="0">0:00</button> A Telegram sales assistant</li><li><button data-player="player-v3" data-t="11">0:11</button> Create the Telegram channel</li><li><button data-player="player-v3" data-t="35">0:35</button> A tool run by a flow</li><li><button data-player="player-v3" data-t="46">0:46</button> Tool input and the Postgres connection</li><li><button data-player="player-v3" data-t="64">1:04</button> Query with parameters</li><li><button data-player="player-v3" data-t="74">1:14</button> Switch, output, test and publish</li><li><button data-player="player-v3" data-t="92">1:32</button> Back on Telegram</li><li><button data-player="player-v3" data-t="108">1:48</button> The run log</li><li><button data-player="player-v3" data-t="118">1:58</button> Wrap-up</li></ol>
@@ -227,12 +505,12 @@ footer { border-top:1px solid var(--line); padding:30px 24px; text-align:center;
       </article>
     </section>
     <section class="cat" id="tools"><h2>Tools &amp; data</h2>
-      <article class="card" id="v4" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="v4">
         <div class="player"><video id="player-v4" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v4.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v4.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/v4.vtt" default></video></div>
         <div class="text">
           <p class="kicker">Video 4 · 3:50</p>
-          <h3 itemprop="name">The visual tool editor, piece by piece</h3>
-          <p class="summary" itemprop="description">Import a tool as one JSON file, follow msg.payload through each node, connect Postgres safely, add a node, test both paths and publish.</p>
+          <h3><a class="episode-link" href="watch/visual-tool-editor.html">The visual tool editor, piece by piece</a></h3>
+          <p class="summary">Import a tool as one JSON file, follow msg.payload through each node, connect Postgres safely, add a node, test both paths and publish.</p>
           <p>A tool flow is one JSON file with the tool, its nodes, the wires and how to recreate each connection, never the password. Importing it on a clean server asks for the missing database connection first. Inside the flow everything travels in one object, msg: the arguments arrive in msg.payload and each node passes it on. The Postgres node uses named parameters filled from msg.payload, runs read only and sends errors on their own wire; View tables shows the real table while you write the query. A new Set node answers when a book is missing, the debug tab shows msg.payload after every node, and publishing makes the model use the new version.</p>
           <h4>What you will learn</h4><ul class="learn"><li>Exporting and importing a tool flow as JSON</li><li>msg and msg.payload</li><li>A safe Postgres node: parameters, read only, error output</li><li>Adding and wiring a node</li><li>Testing both paths with the debug tab</li><li>Publishing a version</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-v4" data-t="0">0:00</button> The tool as a JSON file</li><li><button data-player="player-v4" data-t="17">0:17</button> Input and output</li><li><button data-player="player-v4" data-t="30">0:30</button> Export: no secrets in the file</li><li><button data-player="player-v4" data-t="51">0:51</button> Import and the missing connection</li><li><button data-player="player-v4" data-t="70">1:10</button> Connection form and password</li><li><button data-player="player-v4" data-t="94">1:34</button> msg and msg.payload</li><li><button data-player="player-v4" data-t="109">1:49</button> The tool input</li><li><button data-player="player-v4" data-t="119">1:59</button> The Postgres node</li><li><button data-player="player-v4" data-t="137">2:17</button> View tables and security</li><li><button data-player="player-v4" data-t="157">2:37</button> Create a node and wire it</li><li><button data-player="player-v4" data-t="175">2:55</button> The Set node</li><li><button data-player="player-v4" data-t="189">3:09</button> Test both paths</li><li><button data-player="player-v4" data-t="207">3:27</button> Publish and recap</li></ol>
@@ -241,36 +519,36 @@ footer { border-top:1px solid var(--line); padding:30px 24px; text-align:center;
       </article>
     </section>
     <section class="cat" id="inside"><h2>Under the hood</h2>
-      <article class="card" id="v5" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="v5">
         <div class="player"><video id="player-v5" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v5.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v5.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/v5.vtt" default></video></div>
         <div class="text">
           <p class="kicker">Video 5 · 3:39</p>
-          <h3 itemprop="name">Threads, runs and steps</h3>
-          <p class="summary" itemprop="description">A thread is the conversation, a run is one answer, and steps are what the run did: every model call and every tool, with tokens and time.</p>
+          <h3><a class="episode-link" href="watch/threads-runs-and-steps.html">Threads, runs and steps</a></h3>
+          <p class="summary">A thread is the conversation, a run is one answer, and steps are what the run did: every model call and every tool, with tokens and time.</p>
           <p>Between your question and the answer, the server runs the assistant on a thread. The thread keeps the messages, and the model only knows what is in it: a new thread starts empty. Each message starts a run, which goes from queued to in progress to completed, or waits in requires_action when the model asks for a client tool. The run log reads the run&#x27;s steps: each model call with its tokens and latency, each tool with its arguments and result, and the nodes of a flow. With parallel tool calls the model asks for several tools in one answer, and the server runs them one after the other. Everything is also in the OpenAI-format API: create a run, poll it, submit tool outputs and read the steps.</p>
           <h4>What you will learn</h4><ul class="learn"><li>What a thread remembers</li><li>The life of a run and requires_action</li><li>Reading the run log: model calls, tools, nodes</li><li>Parallel tool calls</li><li>Flow tools versus client tools</li><li>Runs and steps through the /v1 API</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-v5" data-t="0">0:00</button> Inside a single message</li><li><button data-player="player-v5" data-t="20">0:20</button> Thread, run, steps</li><li><button data-player="player-v5" data-t="33">0:33</button> A thread remembers</li><li><button data-player="player-v5" data-t="52">0:52</button> A new thread starts empty</li><li><button data-player="player-v5" data-t="72">1:12</button> The life of a run</li><li><button data-player="player-v5" data-t="85">1:25</button> The run log</li><li><button data-player="player-v5" data-t="117">1:57</button> Parallel tool calls</li><li><button data-player="player-v5" data-t="135">2:15</button> Flow and client tools</li><li><button data-player="player-v5" data-t="176">2:56</button> The same in the API</li><li><button data-player="player-v5" data-t="198">3:18</button> Recap</li></ol>
           <details><summary>Transcript</summary><p>One question. Two model calls, one tool, and every step in between. This is what happens inside a single message.</p><p>In this video: threads, runs, and steps. What the server does between your question and the answer.</p><p>A thread is the conversation. Every answer is a run on that thread. And each run is made of steps: model calls and tool calls.</p><p>I start a new thread and ask about a book. The assistant checks the stock and answers.</p><p>Then I ask, &quot;How much is it?&quot; It remembers the book, because the whole thread goes to the model.</p><p>In a new thread, the same question means nothing. A new thread starts empty.</p><p>Each run sends the instructions, the tools, and the messages of this thread. Nothing from other threads.</p><p>A run is queued, then in progress, then completed. If the model asks for a tool the server can&#x27;t run, it waits in requires_action.</p><p>Every message from the chat shows up here as a run, with its status, model, and tools.</p><p>The run log reads the steps. First, the model asked for a tool. Then, with the result, it answered. Tokens and time are counted for each call.</p><p>Inside the tool call, I see the arguments the model chose, what came back, and each node of the flow.</p><p>Ask for two books, and the model asks for both tools at once. One model call saved. The server still runs them one after the other.</p><p>A flow runs on the server, and the run keeps going. A client tool pauses the run until your system sends the result.</p><p>Here, the model asks for handoff_to_team, a client tool. The run waits. My system answers, and the run finishes with a real reply.</p><p>In the run log, a client tool is marked in blue, and a flow in green, so you know who did the work.</p><p>Everything you saw is in the API, in the OpenAI format: create a run, poll its status, submit tool outputs, and read the steps.</p><p>On a channel like Telegram, each contact gets their own thread, so conversations never mix.</p><p>Threads keep the conversation. Runs do the work. Steps show you exactly what happened. The project is on GitHub, link in the description. In the next video: the same assistant, with any model.</p></details>
         </div>
       </article>
-      <article class="card" id="v8" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="v8">
         <div class="player"><video id="player-v8" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v8.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v8.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/v8.vtt" default></video></div>
         <div class="text">
           <p class="kicker">Video 8 · 3:06</p>
-          <h3 itemprop="name">Your data: costs and audit trail</h3>
-          <p class="summary" itemprop="description">See what each AI answer cost, by model and by conversation, read the audit trail of every step, and keep it all in your own PostgreSQL.</p>
+          <h3><a class="episode-link" href="watch/costs-and-audit-trail.html">Your data: costs and audit trail</a></h3>
+          <p class="summary">See what each AI answer cost, by model and by conversation, read the audit trail of every step, and keep it all in your own PostgreSQL.</p>
           <p>AI Agent Server prices every model call when it is made, so you always know what your assistant costs. The video starts with six conversations on three models (GPT-5.4 mini, Claude Haiku and DeepSeek) that cost about one cent together, and opens the most expensive one from the Costs page. Costs adds up the calls of today, 7 days or 30 days by model, by thread and by assistant, at the models&#x27; public prices, so your provider&#x27;s bill may differ. Behind it is the audit trail: GET /audit/events returns every model call, tool call and run status of a thread, with tokens, latency and cost, and never the text of the messages, the tool arguments or the keys. With a real question you see that the model calls took almost all the time and the database tool a few milliseconds, which is where to look when an answer is slow. The video also compares the two storage options (AGENT_STORE=memory, where a restart loses the conversations, and postgres, where everything is in your own database), shows the read-only Databases tab with its SQL editor, and explains API keys, the key hash in the audit trail and the 90-day retention.</p>
           <h4>What you will learn</h4><ul class="learn"><li>Tracking LLM costs by model and by conversation</li><li>Finding the most expensive conversation</li><li>The cost of each answer in the chat</li><li>Reading the audit trail through the API</li><li>Finding out why an AI answer is slow</li><li>Memory or PostgreSQL storage</li><li>Browsing your database read-only</li><li>API keys and how long events are kept</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-v8" data-t="0">0:00</button> Six conversations, one cent</li><li><button data-player="player-v8" data-t="13">0:13</button> What is recorded</li><li><button data-player="player-v8" data-t="32">0:32</button> Costs by model and thread</li><li><button data-player="player-v8" data-t="60">1:00</button> The cost of one answer</li><li><button data-player="player-v8" data-t="72">1:12</button> The audit trail</li><li><button data-player="player-v8" data-t="97">1:37</button> Memory or PostgreSQL</li><li><button data-player="player-v8" data-t="117">1:57</button> Your database</li><li><button data-player="player-v8" data-t="133">2:13</button> Read-only SQL</li><li><button data-player="player-v8" data-t="145">2:25</button> Keys and retention</li><li><button data-player="player-v8" data-t="165">2:45</button> Recap</li></ol>
           <details><summary>Transcript</summary><p>Six AI conversations, with three different models. Total cost: about one cent. This one cost the most. One click, and I see why: it has two questions.</p><p>Every question leaves a record on your own server: each model call, each tool call, and how the run ended. The record has the model, the tokens, the time, and the cost. The text of the messages is never in it.</p><p>The Costs page adds it all up, for today, seven days, or thirty days. By model, I can compare what a million tokens really cost me. By thread, here is the same question in three threads, at three different prices. These are public prices, saved when each call was made, so your provider&#x27;s bill may differ.</p><p>Now I ask a new question, and the cost arrives with the answer. Here, for this answer, and up here, for the whole conversation.</p><p>Behind the costs is the audit trail. One request to the API shows every step of that question. The model was called twice, and that took almost all the time. The database tool took a few milliseconds. So when an answer is slow, this is the first place to look.</p><p>Where does all this live? That&#x27;s one setting on the server. With memory, there is nothing to install, but a restart loses the conversations. With Postgres, everything is in your own database, and a restart keeps it all.</p><p>Your business data stays in your own database too. This tab opens the one behind the assistant&#x27;s tool. These are the books, with the prices and the copies it answers with.</p><p>I can write a query here, to test it before it goes into a tool. But it only reads. If I try to change the prices, the server refuses.</p><p>Who can see all this? Every API request needs a key that you create. The audit trail keeps a short hash of that key, never the key itself. And after ninety days, old events are deleted. You can change that too.</p><p>Costs, an audit trail, and your own database. You know what each answer did, and what it cost. Next video: a script written for OpenAI, running on this server. The project is on GitHub, link in the description.</p></details>
         </div>
       </article>
-      <article class="card" id="v10" itemscope itemtype="https://schema.org/VideoObject">
+      <article class="card" id="v10">
         <div class="player"><video id="player-v10" controls preload="none" poster="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/thumb-v10.jpg"><source src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/videos/v10.mp4" type="video/mp4"><track kind="subtitles" srclang="en" label="English" src="videos/v10.vtt" default></video></div>
         <div class="text">
           <p class="kicker">Video 10 · 4:04</p>
-          <h3 itemprop="name">The chat API, with streaming</h3>
-          <p class="summary" itemprop="description">Call a self-hosted AI chat API with one request and get the answer word by word with server-sent events, from curl, a web page and the project&#x27;s Postman collection.</p>
+          <h3><a class="episode-link" href="watch/streaming-chat-api.html">The chat API, with streaming</a></h3>
+          <p class="summary">Call a self-hosted AI chat API with one request and get the answer word by word with server-sent events, from curl, a web page and the project&#x27;s Postman collection.</p>
           <p>The chat API is the simplest way to call AI Agent Server, an open source AI assistant server, from your own code: one request, one answer. The video starts a conversation with curl, sends a question to POST /chat and reads the answer with its time, tokens and cost. Then &quot;stream&quot;: true turns the same answer into server-sent events (SSE): a delta event for each piece of text and one message event at the end. It also shows a client tool, where the stream ends with a tool_call and the result goes back to /tools/result, and a small web page that reads the stream with fetch, behind a proxy that keeps the API key out of the browser. The project&#x27;s Postman collection has 85 requests, ready to import; three of them run in the terminal with Newman. The last part covers errors during a stream and what is saved when the reader leaves. The order and the weather result are fictitious examples.</p>
           <h4>What you will learn</h4><ul class="learn"><li>Calling an AI chat API with one curl request</li><li>Streaming an answer with server-sent events (SSE)</li><li>Why streaming feels faster: time to first token</li><li>Answering a tool call with /tools/result</li><li>Reading a stream in JavaScript with fetch</li><li>Keeping the API key out of the browser with a proxy</li><li>Running the Postman collection with Newman</li></ul>
           <h4>Chapters</h4><ol class="chapters"><li><button data-player="player-v10" data-t="0">0:00</button> The answer, word by word</li><li><button data-player="player-v10" data-t="10">0:10</button> Two APIs: /v1 and /chat</li><li><button data-player="player-v10" data-t="32">0:32</button> One request, one answer</li><li><button data-player="player-v10" data-t="55">0:55</button> Turn on streaming</li><li><button data-player="player-v10" data-t="77">1:17</button> Why it feels faster</li><li><button data-player="player-v10" data-t="93">1:33</button> Answer a tool call</li><li><button data-player="player-v10" data-t="111">1:51</button> Stream to a web page</li><li><button data-player="player-v10" data-t="134">2:14</button> The page running</li><li><button data-player="player-v10" data-t="145">2:25</button> The Postman collection</li><li><button data-player="player-v10" data-t="171">2:51</button> Run it with Newman</li><li><button data-player="player-v10" data-t="198">3:18</button> Errors and disconnects</li><li><button data-player="player-v10" data-t="221">3:41</button> Recap of the series</li></ol>
