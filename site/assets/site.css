@@ -42,21 +42,7 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
   font-weight: 700;
   text-decoration: none;
 }
-.brand-mark {
-  position: relative;
-  overflow: hidden;
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-}
-/* Frame the square mark within the original wide artwork. */
-.brand-mark img {
-  position: absolute;
-  width: 650%;
-  height: auto;
-  left: -47%;
-  top: -58%;
-}
+.brand img { display: block; flex: none }
 
 .hero {
   padding: clamp(3rem, 7vw, 6rem) 0 2.4rem;
