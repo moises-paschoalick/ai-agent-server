@@ -1,6 +1,6 @@
 # 030 — Bases de conhecimento (RAG)
 
-**Depende de:** 007, 017, 021, 025 · **Change OpenSpec:** [`knowledge-bases`](../../openspec/changes/knowledge-bases/proposal.md) · **PRD:** [34](../prds/34-knowledge-bases.md) · **Status:** implementada; falta medir a qualidade da busca e testar com um provedor real · **Guia:** [bases de conhecimento](../guide/knowledge-bases.pt-BR.md)
+**Depende de:** 007, 017, 021, 025 · **Change OpenSpec:** [`knowledge-bases`](../../openspec/changes/archive/2026-12-28-knowledge-bases/proposal.md) · **PRD:** [34](../prds/34-knowledge-bases.md) · **Status:** arquivada em 2026-12-28; falta medir a qualidade da busca e testar num canal · **Guia:** [bases de conhecimento](../guide/knowledge-bases.pt-BR.md)
 
 ## Objetivo
 
@@ -42,4 +42,4 @@ Sites, DOCX, planilhas, páginas escaneadas, citações nas mensagens e vector s
 - [x] Guia e segurança
 - [ ] Teste com um provedor real
 
-As tarefas detalhadas estão em [`tasks.md`](../../openspec/changes/knowledge-bases/tasks.md).
+As tarefas detalhadas estão em [`tasks.md`](../../openspec/changes/archive/2026-12-28-knowledge-bases/tasks.md).
