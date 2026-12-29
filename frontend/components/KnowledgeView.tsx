@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, ArrowLeft, BookOpen, ClipboardPaste, FileText, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BookOpen, ClipboardPaste, FileText, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, Upload, Video } from 'lucide-react';
 import { ApiError, apiService } from '../services/api';
-import { ACCEPTED_FILES, ACCEPTED_LABEL, deleteWarning, fileSize, isIndexing, limitNotice, pageRanges, sortFiles } from '../services/knowledge';
+import { ACCEPTED_FILES, ACCEPTED_LABEL, canPasteInstead, deleteWarning, documentDetail, isIndexing, isYoutubeLink, limitNotice, pageRanges, sortFiles } from '../services/knowledge';
 import type { KnowledgeBase, KnowledgeDocument, KnowledgeMatch, KnowledgeStatus } from '../types';
 import { useConfirm } from './ConfirmDialog';
 import Modal from './Modal';
@@ -131,6 +131,53 @@ const PasteForm: React.FC<{ onClose: () => void; onSend: (name: string, text: st
   );
 };
 
+/** The captions of a video. The server refuses what is not one video. */
+const VideoForm: React.FC<{ onClose: () => void; onSend: (url: string, language: string) => Promise<void> }> = ({ onClose, onSend }) => {
+  const [url, setUrl] = useState('');
+  const [language, setLanguage] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (sending || !isYoutubeLink(url)) return;
+    setSending(true);
+    setError(null);
+    try {
+      await onSend(url.trim(), language.trim());
+    } catch (err) {
+      setError(messageOf(err, 'Failed to add the video.'));
+      setSending(false);
+    }
+  };
+  return (
+    <Modal isOpen onClose={onClose} closeOnEsc={!url && !language} title="Add YouTube video" footer={
+      <div className="flex items-center justify-end gap-3">
+        {error && <p role="alert" className="flex-1 text-xs text-red-400">{error}</p>}
+        <button onClick={onClose} className="px-3 py-1.5 text-sm text-gray-400 hover:text-white">Cancel</button>
+        <button type="submit" form="youtube-video" disabled={sending || !isYoutubeLink(url)} className={mainButton}>
+          {sending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}Add video
+        </button>
+      </div>
+    }>
+      <form id="youtube-video" onSubmit={send} className="space-y-4">
+        <label className="block text-xs text-gray-400">
+          Link of the video
+          <input autoFocus className={`${inputClass} mt-1`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." />
+          <span className="text-[11px] text-gray-500">One video at a time, and only videos with captions, written or automatic.</span>
+        </label>
+        <label className="block text-xs text-gray-400">
+          Language (optional)
+          <input className={`${inputClass} mt-1`} maxLength={20} value={language} onChange={(e) => setLanguage(e.target.value)} placeholder="Ex: en or pt-BR" />
+          <span className="text-[11px] text-gray-500">Empty, or when the video does not have it: the language spoken in the video. Nothing is translated.</span>
+        </label>
+        <p className="text-[11px] text-amber-300/80">
+          Apify gets the captions and charges your account for each video, usually less than US$ 0.01. Use your own videos, or those you are allowed to use.
+        </p>
+      </form>
+    </Modal>
+  );
+};
+
 /** Asks the base as the model does, without a conversation. */
 const TestSearch: React.FC<{ baseId: string }> = ({ baseId }) => {
   const [query, setQuery] = useState('');
@@ -198,6 +245,7 @@ const BaseDetail: React.FC<DetailProps> = ({ base, status, onEdit, onDelete, onC
   const [sending, setSending] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [pasting, setPasting] = useState(false);
+  const [addingVideo, setAddingVideo] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -303,12 +351,17 @@ const BaseDetail: React.FC<DetailProps> = ({ base, status, onEdit, onDelete, onC
         <header className="flex flex-wrap items-center gap-2 border-b border-[#2d2d2d] px-4 py-3">
           <h3 className="mr-auto text-sm font-semibold text-white">Documents</h3>
           <button onClick={() => setPasting(true)} className={smallButton}><ClipboardPaste className="w-3.5 h-3.5" />Paste text</button>
+          <button onClick={() => setAddingVideo(true)} disabled={!status.youtube_available} className={smallButton}
+                  title={status.youtube_available ? undefined : 'Set APIFY_TOKEN on the server and restart it to add videos.'}>
+            <Video className="w-3.5 h-3.5" />Add YouTube video
+          </button>
           <label className={`${mainButton} ${sending !== null ? 'pointer-events-none opacity-50' : 'cursor-pointer'} focus-within:ring-1 focus-within:ring-white`}>
             <Upload className="w-3.5 h-3.5" />Send files
             <input type="file" multiple accept={ACCEPTED_FILES} className="sr-only" disabled={sending !== null}
                    onChange={(e) => { sendFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
           </label>
         </header>
+        {!status.youtube_available && <p className="px-4 pt-3 text-xs text-gray-500">YouTube videos need <span className="font-mono">APIFY_TOKEN</span>, the token of an Apify account, on the server.</p>}
         {sending && <p role="status" className="flex items-center gap-2 px-4 pt-3 text-xs text-sky-300"><Loader2 className="w-3.5 h-3.5 animate-spin" />{sending}</p>}
         {error && <p role="alert" className="px-4 pt-3 text-xs text-red-400">{error}</p>}
         {refused.length > 0 && (
@@ -324,13 +377,14 @@ const BaseDetail: React.FC<DetailProps> = ({ base, status, onEdit, onDelete, onC
           <ul>
             {documents.map((d) => (
               <li key={d.id} className="flex items-start gap-3 border-t border-[#2d2d2d] px-4 py-2.5 first:border-t-0">
-                <FileText className="mt-0.5 w-4 h-4 shrink-0 text-gray-500" />
+                {d.source_url ? <Video className="mt-0.5 w-4 h-4 shrink-0 text-gray-500" /> : <FileText className="mt-0.5 w-4 h-4 shrink-0 text-gray-500" />}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-gray-200" title={d.name}>{d.name}</p>
-                  <p className="text-xs text-gray-500">
-                    {fileSize(d.size)}
-                    {d.status === 'completed' && ` · ${d.chunks} chunk${d.chunks === 1 ? '' : 's'} · ${d.tokens.toLocaleString('en-US')} tokens`}
+                  <p className="truncate text-sm text-gray-200" title={d.name}>
+                    {d.source_url
+                      ? <a href={d.source_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{d.name}</a>
+                      : d.name}
                   </p>
+                  <p className="text-xs text-gray-500">{documentDetail(d)}</p>
                   {d.skipped_pages > 0 && (
                     <p className="mt-0.5 break-words text-xs text-amber-300/90">
                       {d.skipped_pages} page{d.skipped_pages === 1 ? '' : 's'} left out, only images with no text to read
@@ -341,6 +395,9 @@ const BaseDetail: React.FC<DetailProps> = ({ base, status, onEdit, onDelete, onC
                   {d.error && <p className="mt-0.5 break-words text-xs text-red-300">{d.error}</p>}
                 </div>
                 <StatusBadge status={d.status} />
+                {canPasteInstead(d) && (
+                  <button onClick={() => setPasting(true)} className={smallButton}><ClipboardPaste className="w-3.5 h-3.5" />Paste text</button>
+                )}
                 {d.status === 'failed' && (
                   <button onClick={() => act(() => apiService.retryDocument(base.id, d.id), 'Failed to try again.')} className={smallButton}>
                     <RefreshCw className="w-3.5 h-3.5" />Retry
@@ -356,6 +413,13 @@ const BaseDetail: React.FC<DetailProps> = ({ base, status, onEdit, onDelete, onC
       </section>
 
       <TestSearch baseId={base.id} />
+      {addingVideo && (
+        <VideoForm onClose={() => setAddingVideo(false)} onSend={async (url, language) => {
+          await apiService.addYoutubeVideo(base.id, url, language);
+          setAddingVideo(false);
+          refresh();
+        }} />
+      )}
       {pasting && (
         <PasteForm onClose={() => setPasting(false)} onSend={async (name, text) => {
           await apiService.pasteDocument(base.id, name, text);

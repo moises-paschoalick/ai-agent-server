@@ -74,6 +74,9 @@ public class KnowledgeIndexer implements SmartLifecycle {
         workers = Executors.newFixedThreadPool(WORKERS, Thread.ofPlatform().daemon().name("knowledge-", 0).factory());
         try {
             for (KnowledgeDocument document : stores.getObject().documentsInProgress()) {
+                if (document.waitsForText()) {
+                    continue; // the TranscriptFetcher sends it here later
+                }
                 if (document.attempts() >= MAX_ATTEMPTS) {
                     log.warn("Document {} was interrupted {} times: not indexed again", document.fileId(), document.attempts());
                     stores.getObject().fail(document, LlmFailures.SERVER_ERROR, "The indexing was interrupted " + document.attempts()

@@ -145,6 +145,8 @@ export interface KnowledgeStatus {
   /** The suggested ones, of the providers that have a key; `price`: US$ per 1M tokens. */
   embedding_models: { id: string; recommended: boolean; price: number | null; note: string | null }[];
   max_chunks_per_assistant: number;
+  /** The server has APIFY_TOKEN. */
+  youtube_available: boolean;
 }
 
 export interface KnowledgeBase {
@@ -165,7 +167,10 @@ export interface KnowledgeDocument {
   mime_type: string;
   size: number;
   status: 'in_progress' | 'completed' | 'failed';
+  error_code: string | null;
   error: string | null;
+  /** The video it comes from; its size is 0 until the captions come. */
+  source_url: string | null;
   /** Pages of a PDF that are images, left out. */
   skipped_pages: number;
   /** Which ones; empty in a document indexed before the server kept them. */

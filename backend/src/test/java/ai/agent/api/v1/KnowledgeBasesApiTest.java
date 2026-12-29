@@ -123,6 +123,16 @@ class KnowledgeBasesApiTest extends KnowledgeApi {
     }
 
     @Test
+    void videosNeedTheTokenOfApify() throws Exception {
+        String documents = "/knowledge-bases/" + base("Catálogo") + "/documents";
+        post(documents, "{\"youtube_url\":\"https://youtu.be/n1nBkfJDyZA\"}").andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error.code").value("youtube_unavailable"))
+                .andExpect(jsonPath("$.error.message").value(containsString("APIFY_TOKEN")));
+        get(documents).andExpect(jsonPath("$.data", hasSize(0)));
+        get("/knowledge-bases/status").andExpect(jsonPath("$.youtube_available").value(false));
+    }
+
+    @Test
     void aFileOverTheLimitGetsA413OverHttp() throws Exception {
         String id = base("Catálogo");
         String head = "--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"grande.txt\"\r\n\r\n";

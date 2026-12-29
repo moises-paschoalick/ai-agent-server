@@ -88,6 +88,18 @@ public interface KnowledgeStore {
     /** A document whose file is saved with it. */
     void createDocument(String baseId, KnowledgeFile file, byte[] bytes, int chunkSize, int chunkOverlap);
 
+    /**
+     * A document of a video, still without its text. When the base already has the video, nothing is created and the id of
+     * that document is returned.
+     */
+    Optional<String> createVideo(String baseId, KnowledgeFile file, int chunkSize, int chunkOverlap);
+
+    /** The request made for the text of a video, or null for none; false when the file is gone. */
+    boolean saveRun(String fileId, String runId);
+
+    /** The text of a video, with its title; false when the file is gone. */
+    boolean saveText(String fileId, String name, byte[] text);
+
     /** Puts a document already in the base in a batch. */
     void assignBatch(String baseId, String fileId, String batchId);
 

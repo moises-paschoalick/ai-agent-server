@@ -4562,6 +4562,9 @@ paths:
                           type: string
                   max_chunks_per_assistant:
                     type: integer
+                  youtube_available:
+                    type: boolean
+                    description: '`APIFY_TOKEN` is set, so videos can be added.'
               example:
                 available: true
                 reason: null
@@ -4576,6 +4579,7 @@ paths:
                   price: 0.13
                   note: Better results, costs more and takes twice the space.
                 max_chunks_per_assistant: 40000
+                youtube_available: true
         '401':
           $ref: '#/components/responses/Unauthorized'
   /knowledge-bases:
@@ -4843,7 +4847,9 @@ paths:
       operationId: uploadDocument
       summary: Send document
       description: 'Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000
-        characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text.'
+        characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text,
+        or with `youtube_url` to index the captions of a video: Apify gets them, with the account of `APIFY_TOKEN`, which
+        pays for each video.'
       parameters:
       - name: baseId
         in: path
@@ -4871,11 +4877,16 @@ paths:
               properties:
                 name:
                   type: string
+                  description: With `text`.
                 text:
                   type: string
-              required:
-              - name
-              - text
+                youtube_url:
+                  type: string
+                  description: The link of one video, instead of `name` and `text`. The document gets the title of the video.
+                language:
+                  type: string
+                  description: 'Of the captions, such as `pt-BR`. Without it, or when the video does not have it: the language
+                    of the video.'
       responses:
         '202':
           description: Accepted
@@ -4889,7 +4900,9 @@ paths:
                 mime_type: application/pdf
                 size: 182034
                 status: in_progress
+                error_code: null
                 error: null
+                source_url: null
                 skipped_pages: 2
                 skipped_page_numbers:
                 - 1
@@ -4917,6 +4930,26 @@ paths:
                 error:
                   message: The file is larger than 20 MB, the limit.
                   code: file_too_large
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: This video is already in the base, as the document 'file-6Yh2JkMn9PqRsTv4WxZb8CdG'.
+                  code: conflict
+        '503':
+          description: Videos not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: 'YouTube videos need an Apify account: set APIFY_TOKEN on the server.'
+                  code: youtube_unavailable
         '401':
           $ref: '#/components/responses/Unauthorized'
     get:
@@ -4965,7 +4998,9 @@ paths:
                   mime_type: application/pdf
                   size: 182034
                   status: completed
+                  error_code: null
                   error: null
+                  source_url: null
                   skipped_pages: 2
                   skipped_page_numbers:
                   - 1
@@ -4994,7 +5029,8 @@ paths:
       - Knowledge bases
       operationId: retryDocument
       summary: Try document again
-      description: Indexes a failed document again, with no new upload.
+      description: Indexes a failed document again, with no new upload. The captions of a video already received are not paid
+        for again.
       parameters:
       - name: baseId
         in: path
@@ -5023,7 +5059,9 @@ paths:
                 mime_type: application/pdf
                 size: 182034
                 status: in_progress
+                error_code: null
                 error: null
+                source_url: null
                 skipped_pages: 2
                 skipped_page_numbers:
                 - 1
@@ -9436,10 +9474,18 @@ components:
           - in_progress
           - completed
           - failed
+        error_code:
+          type: string
+          nullable: true
+          description: Such as `invalid_file`, `rate_limit_exceeded` or, in a video without captions, `transcript_unavailable`.
         error:
           type: string
           nullable: true
           description: Why it failed.
+        source_url:
+          type: string
+          nullable: true
+          description: The YouTube video it comes from. Its `size` is 0 until the captions come.
         skipped_pages:
           type: integer
           description: Pages of a PDF that are only images, left out of the index.
@@ -9476,7 +9522,9 @@ components:
         status:
           type: string
           enum:
+          - uploaded
           - processed
+          description: '`uploaded` while the captions of a video did not come.'
     ChunkingStrategy:
       type: object
       properties:

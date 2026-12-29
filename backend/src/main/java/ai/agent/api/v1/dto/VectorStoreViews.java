@@ -16,10 +16,11 @@ public final class VectorStoreViews {
 
     private VectorStoreViews() {}
 
+    /** {@code status} is "uploaded" while the captions of a video did not come. */
     public record FileView(String id, String object, int bytes, long created_at, String filename, String purpose, String status) {
 
         public static FileView of(KnowledgeFile f) {
-            return new FileView(f.id(), "file", f.size(), f.createdAt(), f.name(), "assistants", "processed");
+            return new FileView(f.id(), "file", f.size(), f.createdAt(), f.name(), "assistants", f.waitsForText() ? "uploaded" : "processed");
         }
     }
 

@@ -91,3 +91,16 @@ export function fileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
+
+/** Only what looks like a link of YouTube is sent; the server says which videos it accepts. */
+export const isYoutubeLink = (link: string) => /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be)\/\S+$/i.test(link.trim());
+
+/** The line under the name of a document. */
+export function documentDetail(d: KnowledgeDocument): string {
+  if (d.source_url && d.size === 0) return d.status === 'in_progress' ? 'YouTube · getting the captions' : 'YouTube';
+  const size = `${d.source_url ? 'YouTube · ' : ''}${fileSize(d.size)}`;
+  return d.status === 'completed' ? `${size} · ${d.chunks} chunk${d.chunks === 1 ? '' : 's'} · ${d.tokens.toLocaleString('en-US')} tokens` : size;
+}
+
+/** A video without captions: its text can only be pasted. */
+export const canPasteInstead = (d: KnowledgeDocument) => d.status === 'failed' && d.error_code === 'transcript_unavailable';

@@ -37,6 +37,7 @@ public class KnowledgeService implements KnowledgeLinks {
     static final int MAX_FILE_NAME = 255;
     static final int MAX_FILE_BYTES = 20 * 1024 * 1024;
     static final int MAX_BASES = 10;
+    static final String YOUTUBE_UNAVAILABLE = "youtube_unavailable";
 
     /** An assistant with the base linked: {@code chunks} are of all its bases. */
     public record Usage(String id, String name, int chunks, boolean overLimit) {}
@@ -51,18 +52,23 @@ public class KnowledgeService implements KnowledgeLinks {
     private final KnowledgeAvailability availability;
     private final Embeddings embeddings;
     private final KnowledgeIndexer indexer;
+    private final ApifyTranscripts apify;
+    private final TranscriptFetcher transcripts;
     private final AssistantRepository assistants;
     private final AuditLog audit;
     private final Clock clock;
     private final int maxChunks;
 
     public KnowledgeService(ObjectProvider<KnowledgeStore> stores, KnowledgeAvailability availability, Embeddings embeddings,
-                            KnowledgeIndexer indexer, AssistantRepository assistants, AuditLog audit, Clock clock,
+                            KnowledgeIndexer indexer, ApifyTranscripts apify, TranscriptFetcher transcripts,
+                            AssistantRepository assistants, AuditLog audit, Clock clock,
                             @Value("${agent.knowledge.max-chunks:40000}") int maxChunks) {
         this.stores = stores;
         this.availability = availability;
         this.embeddings = embeddings;
         this.indexer = indexer;
+        this.apify = apify;
+        this.transcripts = transcripts;
         this.assistants = assistants;
         this.audit = audit;
         this.clock = clock;
@@ -71,6 +77,10 @@ public class KnowledgeService implements KnowledgeLinks {
 
     public int maxChunksPerAssistant() {
         return maxChunks;
+    }
+
+    public boolean youtubeAvailable() {
+        return apify.available();
     }
 
     public List<KnowledgeBase> bases() {
@@ -181,6 +191,27 @@ public class KnowledgeService implements KnowledgeLinks {
         return add(baseId, fileName, DocumentReader.TEXT, bytes);
     }
 
+    /** The captions of a YouTube video, fetched and indexed in the background. {@code language} may be null. */
+    public KnowledgeDocument addVideo(String baseId, String link, String language) {
+        base(baseId);
+        YoutubeVideo video = YoutubeVideo.of(link, language);
+        if (!apify.available()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "server_error", YOUTUBE_UNAVAILABLE,
+                    "YouTube videos need an Apify account: set APIFY_TOKEN on the server.");
+        }
+        KnowledgeFile file = new KnowledgeFile(Ids.newId("file-"), video.provisionalName(), DocumentReader.TEXT, 0, KnowledgeFile.PANEL,
+                now(), video);
+        try {
+            store().createVideo(baseId, file, Split.AUTO.size(), Split.AUTO.overlap()).ifPresent(existing -> {
+                throw new ConflictException("This video is already in the base, as the document '" + existing + "'.");
+            });
+        } catch (DataIntegrityViolationException e) {
+            base(baseId); // deleted meanwhile
+            throw e;
+        }
+        return queued(baseId, file.id());
+    }
+
     private KnowledgeDocument add(String baseId, String name, String mimeType, byte[] bytes) {
         KnowledgeFile file = new KnowledgeFile(Ids.newId("file-"), name, mimeType, bytes.length, KnowledgeFile.PANEL, now());
         try {
@@ -194,7 +225,7 @@ public class KnowledgeService implements KnowledgeLinks {
 
     private KnowledgeDocument queued(String baseId, String fileId) {
         KnowledgeDocument document = document(baseId, fileId);
-        indexer.submit(document);
+        process(document);
         audited("knowledge_document_added", baseId, fileId);
         return document;
     }
@@ -205,9 +236,17 @@ public class KnowledgeService implements KnowledgeLinks {
             throw new ConflictException("Only a failed document can be tried again.");
         }
         KnowledgeDocument document = document(baseId, fileId);
-        indexer.submit(document);
+        process(document);
         audited("knowledge_document_retried", baseId, fileId);
         return document;
+    }
+
+    private void process(KnowledgeDocument document) {
+        if (document.waitsForText()) {
+            transcripts.submit(document);
+        } else {
+            indexer.submit(document);
+        }
     }
 
     /** Takes the document out of the base; a file sent by the panel goes with the last base that has it. */

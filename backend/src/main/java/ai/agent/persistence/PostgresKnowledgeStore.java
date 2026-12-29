@@ -4,6 +4,7 @@ import ai.agent.knowledge.KnowledgeBase;
 import ai.agent.knowledge.KnowledgeDocument;
 import ai.agent.knowledge.KnowledgeFile;
 import ai.agent.knowledge.KnowledgeStore;
+import ai.agent.knowledge.YoutubeVideo;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.core.type.TypeReference;
@@ -23,9 +24,10 @@ public class PostgresKnowledgeStore implements KnowledgeStore {
 
     private static final TypeReference<Map<String, String>> METADATA = new TypeReference<>() {};
     private static final int INSERT_BATCH = 200;
-    private static final String FILE_COLUMNS = "SELECT id, name, mime_type, size, origin, created_at FROM knowledge_files";
+    private static final String FILE_COLUMNS = "SELECT id, name, mime_type, size, origin, created_at, source_id, source_language,"
+            + " fetch_run_id FROM knowledge_files";
     private static final String DOCUMENTS = """
-            SELECT d.*, f.name AS file_name, f.size AS file_size, f.mime_type FROM knowledge_documents d
+            SELECT d.*, f.name AS file_name, f.size AS file_size, f.mime_type, f.source_url FROM knowledge_documents d
             JOIN knowledge_files f ON f.id = d.file_id
             """;
 
@@ -78,8 +80,11 @@ public class PostgresKnowledgeStore implements KnowledgeStore {
     @Override
     public void createFile(KnowledgeFile file, byte[] bytes) {
         jdbc.sql("""
-                INSERT INTO knowledge_files (id, name, mime_type, size, bytes, origin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-                """).params(file.id(), file.name(), file.mimeType(), file.size(), bytes, file.origin(), file.createdAt()).update();
+                INSERT INTO knowledge_files (id, name, mime_type, size, bytes, origin, created_at, source_url, source_id, source_language)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """).params(file.id(), file.name(), file.mimeType(), file.size(), bytes, file.origin(), file.createdAt(),
+                file.video() == null ? null : file.video().url(), file.video() == null ? null : file.video().id(),
+                file.video() == null ? null : file.video().language()).update();
     }
 
     @Override
@@ -210,6 +215,33 @@ public class PostgresKnowledgeStore implements KnowledgeStore {
     }
 
     @Override
+    public Optional<String> createVideo(String baseId, KnowledgeFile file, int chunkSize, int chunkOverlap) {
+        return database.inTransaction(() -> {
+            // Two requests with the same video wait for each other, or both would pay for it
+            jdbc.sql("SELECT id FROM knowledge_bases WHERE id = ? FOR UPDATE").param(baseId).query(String.class).optional();
+            Optional<String> existing = jdbc.sql("""
+                    SELECT f.id FROM knowledge_files f JOIN knowledge_documents d ON d.file_id = f.id
+                    WHERE d.base_id = ? AND f.source_id = ? LIMIT 1
+                    """).params(baseId, file.video().id()).query(String.class).optional();
+            if (existing.isEmpty()) {
+                createDocument(baseId, file, new byte[0], chunkSize, chunkOverlap);
+            }
+            return existing;
+        });
+    }
+
+    @Override
+    public boolean saveRun(String fileId, String runId) {
+        return jdbc.sql("UPDATE knowledge_files SET fetch_run_id = ? WHERE id = ?").params(runId, fileId).update() > 0;
+    }
+
+    @Override
+    public boolean saveText(String fileId, String name, byte[] text) {
+        return jdbc.sql("UPDATE knowledge_files SET name = ?, bytes = ?, size = ? WHERE id = ?")
+                .params(name, text, text.length, fileId).update() > 0;
+    }
+
+    @Override
     public void assignBatch(String baseId, String fileId, String batchId) {
         jdbc.sql("UPDATE knowledge_documents SET batch_id = ? WHERE base_id = ? AND file_id = ?").params(batchId, baseId, fileId).update();
     }
@@ -263,7 +295,8 @@ public class PostgresKnowledgeStore implements KnowledgeStore {
 
     private static KnowledgeFile file(ResultSet rs) throws SQLException {
         return new KnowledgeFile(rs.getString("id"), rs.getString("name"), rs.getString("mime_type"), rs.getInt("size"),
-                rs.getString("origin"), rs.getLong("created_at"));
+                rs.getString("origin"), rs.getLong("created_at"), rs.getString("source_id") == null ? null
+                : new YoutubeVideo(rs.getString("source_id"), rs.getString("source_language"), rs.getString("fetch_run_id")));
     }
 
     private static List<Integer> numbers(Array array) throws SQLException {
@@ -275,6 +308,6 @@ public class PostgresKnowledgeStore implements KnowledgeStore {
                 rs.getString("file_name"), rs.getInt("file_size"), rs.getString("mime_type"), rs.getString("status"),
                 rs.getString("error_code"), rs.getString("error"), rs.getInt("attempts"), rs.getInt("skipped_pages"), numbers(rs.getArray("skipped_page_numbers")),
                 rs.getInt("chunks"), rs.getInt("tokens"), rs.getInt("chunk_size"), rs.getInt("chunk_overlap"),
-                rs.getString("batch_id"), rs.getLong("created_at"));
+                rs.getString("batch_id"), rs.getLong("created_at"), rs.getString("source_url"));
     }
 }

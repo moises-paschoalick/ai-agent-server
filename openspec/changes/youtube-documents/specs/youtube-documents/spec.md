@@ -7,7 +7,7 @@ Usar a legenda de um vídeo do YouTube como documento de uma base de conheciment
 ## ADDED Requirements
 
 ### Requirement: Envio de um vídeo
-`POST /knowledge-bases/{id}/documents` SHALL aceitar `youtube_url` no lugar de `name` e `text`, com `language` opcional. A resposta é 201 com o documento `in_progress`, e a transcrição é pedida em segundo plano. O documento segue as mesmas regras dos demais: estados, limites, busca e remoção.
+`POST /knowledge-bases/{id}/documents` SHALL aceitar `youtube_url` no lugar de `name` e `text`, com `language` opcional. A resposta é 202 com o documento `in_progress`, e a transcrição é pedida em segundo plano. O documento segue as mesmas regras dos demais: estados, limites, busca e remoção.
 
 #### Scenario: Vídeo com legenda
 - **WHEN** o cliente envia o link de um vídeo público com legenda

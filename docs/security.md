@@ -167,6 +167,7 @@ The [knowledge bases](guide/knowledge-bases.md) hold documents that the model se
 - **Instructions inside a document:** the chunks go to the model marked as reference content, which reduces the risk of [prompt injection](#r8-prompt-injection) but does not remove it. Send only documents you trust.
 - **Limits:** 20 MB, 500 pages and 1,000,000 characters per file, and 2 minutes to read a PDF, with the same limits on decompression as the chat.
 - **What leaves the server:** the text of the documents and each question go to the embedding provider; the chunks found, to the provider of the chat model.
+- **YouTube videos:** Apify gets only the id of the video and the language, never the link you typed, and the server never opens that link. The token of `APIFY_TOKEN` goes in a header and is hidden in the logs. Each request has a ceiling of US$ 0.05, but nothing limits how many videos someone with an API key adds: set a monthly limit in the Apify account. The request is a `transcript_call` event of the audit, with the cost and without the title, the link or the text.
 
 ### WhatsApp
 

@@ -40,6 +40,8 @@ public record AuditEvent(
     public static final String MEDIA_CALL = "media_call";
     /** Texts turned into vectors for the knowledge bases; {@code detail.operation}: index, search or check. */
     public static final String EMBEDDING_CALL = "embedding_call";
+    /** The captions of a video asked to Apify; its cost is not of a model, so it stays out of the costs. */
+    public static final String TRANSCRIPT_CALL = "transcript_call";
     public static final String TOOL_CALL = "tool_call";
     /** A read of data by the table viewer: never the rows, the filter values or the SQL. */
     public static final String DB_QUERY = "db_query";

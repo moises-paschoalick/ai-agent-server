@@ -71,10 +71,16 @@ Dois comportamentos vistos na comparação:
 
 Entre o pedido e a gravação do id há uma janela curta em que um reinício faria um segundo pedido. O teto de gasto limita o prejuízo.
 
+Quando o idioma pedido não existe, o serviço responde `language_not_available`, sem cobrar, e o servidor faz um segundo pedido sem idioma, que traz o original.
+
+Se o token deixa de funcionar durante a espera, o id da execução fica guardado, e a nova tentativa lê o texto já pago. O id só é apagado quando a execução terminou sem texto.
+
+Uma falha de rede no pedido não é repetida, porque ele pode ter sido criado. As consultas são.
+
 O token vai no cabeçalho `Authorization`, nunca na URL, e entra no `SecretMasker`.
 
 ### D5. Banco
-`V3` em `db/knowledge`, com colunas que aceitam nulo em `knowledge_files`: `source_url`, `source_id` (id do vídeo) e `fetch_run_id`. O vídeo repetido é conferido por `source_id` na mesma base, dentro da transação que cria o documento.
+`V3` em `db/knowledge`, com colunas que aceitam nulo em `knowledge_files`: `source_url`, `source_id` (id do vídeo), `source_language` (idioma pedido, para a nova tentativa e a retomada) e `fetch_run_id`. O vídeo repetido é conferido por `source_id` na mesma base, dentro da transação que cria o documento.
 
 ### D6. Link
 O servidor extrai o id (11 caracteres de `A-Za-z0-9_-`) de uma lista fixa de hosts e formatos, e monta ele mesmo o link enviado ao Apify. O link recebido nunca é acessado, então não há como usá-lo para alcançar a rede interna.

@@ -425,6 +425,11 @@ export const apiService = {
   pasteDocument: (baseId: string, name: string, text: string) =>
     request<KnowledgeDocument>(`/knowledge-bases/${encodeURIComponent(baseId)}/documents`, { method: 'POST', body: { name, text } }),
 
+  /** An empty language is the video's own. */
+  addYoutubeVideo: (baseId: string, url: string, language: string) =>
+    request<KnowledgeDocument>(`/knowledge-bases/${encodeURIComponent(baseId)}/documents`,
+      { method: 'POST', body: { youtube_url: url, ...(language ? { language } : {}) } }),
+
   retryDocument: (baseId: string, id: string) =>
     request<KnowledgeDocument>(`/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/retry`, { method: 'POST' }),
 

@@ -43,7 +43,7 @@ class KnowledgeMigrationTest {
         try (PostgresDatabase db = open(server.getUsername(), server.getPassword())) {
             assertThat(db.knowledge().available()).isTrue();
             assertThat(tables()).containsExactly("knowledge_bases", "knowledge_chunks", "knowledge_documents", "knowledge_files");
-            assertThat(history()).containsExactly("0 BASELINE", "1 SQL", "2 SQL");
+            assertThat(history()).containsExactly("0 BASELINE", "1 SQL", "2 SQL", "3 SQL");
             assertThat(db.jdbc().sql("SELECT count(*) FROM provider_keys").query(Long.class).single()).isEqualTo(1);
         }
     }
@@ -53,7 +53,26 @@ class KnowledgeMigrationTest {
         open(server.getUsername(), server.getPassword()).close();
         try (PostgresDatabase db = open(server.getUsername(), server.getPassword())) {
             assertThat(db.knowledge().available()).isTrue();
-            assertThat(history()).containsExactly("0 BASELINE", "1 SQL", "2 SQL");
+            assertThat(history()).containsExactly("0 BASELINE", "1 SQL", "2 SQL", "3 SQL");
+        }
+    }
+
+    @Test
+    void theDocumentsAlreadyThereAreNotVideos() {
+        try (PostgresDatabase db = open(server.getUsername(), server.getPassword())) {
+            db.jdbc().sql("ALTER TABLE knowledge_files DROP COLUMN source_url, DROP COLUMN source_id, DROP COLUMN source_language, "
+                    + "DROP COLUMN fetch_run_id").update();
+            db.jdbc().sql("DELETE FROM " + KnowledgeMigration.HISTORY + " WHERE version = '3'").update();
+            db.jdbc().sql("""
+                    INSERT INTO knowledge_files (id, name, mime_type, size, bytes, origin, created_at)
+                    VALUES ('file-1', 'a.txt', 'text/plain', 2, 'oi', 'panel', 1)
+                    """).update();
+        }
+        try (PostgresDatabase db = open(server.getUsername(), server.getPassword())) {
+            assertThat(history()).endsWith("3 SQL");
+            var file = new PostgresKnowledgeStore(db).file("file-1").orElseThrow();
+            assertThat(file.video()).isNull();
+            assertThat(file.waitsForText()).isFalse();
         }
     }
 

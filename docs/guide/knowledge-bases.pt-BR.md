@@ -36,7 +36,7 @@ O log da run mostra cada busca: a pergunta que o modelo escreveu, os trechos que
 
 | | |
 | --- | --- |
-| Tipos | PDF, TXT e Markdown (texto em UTF-8), ou texto colado |
+| Tipos | PDF, TXT e Markdown (texto em UTF-8), texto colado, ou a legenda de um [vídeo do YouTube](#vídeos-do-youtube) |
 | Arquivo | até 20 MB, 500 páginas e 1.000.000 de caracteres |
 | Páginas que são imagem | páginas escaneadas, capas e desenhos ficam de fora, e a tela diz quais; um PDF só com páginas assim falha. O texto dentro de uma figura, numa página com texto, também não é lido |
 | Trechos | 600 tokens, repetindo 100 do anterior; um trecho nunca passa de uma página do PDF para outra |
@@ -46,6 +46,38 @@ O log da run mostra cada busca: a pergunta que o modelo escreveu, os trechos que
 Sites, DOCX e planilhas ainda não são lidos.
 
 Os arquivos originais ficam guardados no banco, então contam no tamanho dele e nos backups. Se o servidor reiniciar, a indexação continua. Um documento que estava sendo indexado em 3 quedas do servidor fica com falha em vez de voltar à fila; **Retry** zera a conta.
+
+## Vídeos do YouTube
+
+**Add YouTube video**, na base, transforma a legenda de um vídeo em documento, com o título e o link do vídeo. O YouTube não entrega a legenda a um servidor, então um serviço do [Apify](https://apify.com) a busca e **cobra da sua conta do Apify por vídeo**.
+
+1. Crie uma conta no Apify e copie o token em **Settings → API & Integrations**.
+2. Coloque-o no `.env` do servidor e reinicie. O token começa com `apify_api_`:
+
+   ```text
+   APIFY_TOKEN=apify_api_...
+   ```
+
+3. Na base, clique em **Add YouTube video** e cole o link. Ou, pela API:
+
+   ```bash
+   curl -s -H "$AUTH" -H "Content-Type: application/json" $API/knowledge-bases/$BASE/documents \
+     -d '{"youtube_url": "https://www.youtube.com/watch?v=ID_DO_VIDEO", "language": "pt"}'
+   ```
+
+| | |
+| --- | --- |
+| Custo | US$ 0,00075 por vídeo em 2026-12-28, com um teto de US$ 0,05 por pedido. Não aparece em **Costs**, que soma as chamadas a modelos: veja na conta do Apify ou nos eventos `transcript_call` da auditoria |
+| Tempo | alguns segundos, no máximo 5 minutos. São dois vídeos por vez; os outros esperam |
+| Idioma | o que você pedir, se o vídeo tiver; senão, o falado nele. A legenda escrita por uma pessoa vem antes da automática. Nada é traduzido |
+| Vídeo sem legenda, privado ou removido | falha com o motivo e não é cobrado. Use **Paste text** |
+| Mesmo vídeo de novo na base | recusado, para não pagar duas vezes |
+| Links | um vídeo por vez; playlists e canais são recusados |
+
+- **Retry** não paga de novo quando a legenda já chegou. Se o servidor reiniciar durante a espera, ele acompanha o mesmo pedido.
+- A legenda automática tem erros, principalmente em nomes e números: confira em **Test search**.
+- A resposta não diz o minuto do vídeo.
+- Use vídeos seus, ou com autorização do autor, ainda mais num assistant aberto ao público.
 
 ## O limite de trechos por assistant
 
