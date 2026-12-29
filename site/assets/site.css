@@ -34,12 +34,28 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 .site-bar a { color: inherit }
 .site-bar nav a { text-decoration: none }
 .site-bar nav a:hover, .site-bar nav [aria-current] { text-decoration: underline }
-.brand { display: block }
-.brand img {
-  display: block;
-  width: clamp(11rem, 22vw, 14rem);
-  height: clamp(2rem, 4vw, 2.5rem);
-  object-fit: cover;
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+.brand-mark {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+}
+/* Frame the square mark within the original wide artwork. */
+.brand-mark img {
+  position: absolute;
+  width: 650%;
+  height: auto;
+  left: -47%;
+  top: -58%;
 }
 
 .hero {
