@@ -1,0 +1,54 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:06.835
+Your AI assistant on Telegram starts with
+a bot, and it takes less than a minute.
+
+2
+00:00:07.185 --> 00:00:11.503
+Open @BotFather on
+Telegram and send /newbot.
+
+3
+00:00:12.803 --> 00:00:14.484
+Give your bot a name.
+
+4
+00:00:14.484 --> 00:00:17.446
+People see it at the top of the chat.
+
+5
+00:00:18.746 --> 00:00:20.625
+Then choose a username.
+
+6
+00:00:20.625 --> 00:00:22.340
+It must end in "bot".
+
+7
+00:00:23.640 --> 00:00:26.060
+BotFather answers with the token.
+
+8
+00:00:26.410 --> 00:00:30.638
+It's hidden here, because anyone
+with it controls your bot.
+
+9
+00:00:30.638 --> 00:00:31.713
+Keep it secret.
+
+10
+00:00:33.013 --> 00:00:38.489
+Now, in the AI Agent Server, open
+Channels and create a new channel.
+
+11
+00:00:38.839 --> 00:00:42.595
+Paste the token, pick
+the assistant, and save.
+
+12
+00:00:42.595 --> 00:00:44.882
+Your bot is ready to answer.
