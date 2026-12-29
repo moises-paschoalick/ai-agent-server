@@ -37,10 +37,14 @@
 
   <section aria-labelledby="select-model">
     <h2 id="select-model">Select a model</h2>
-    <p>Open the model picker in the playground and choose a model from a provider you connected. When available, the picker shows price and quality information to help you compare models.</p>
+    <p>Use the model picker to search by name or ID, filter by provider or capability, and sort by price or quality. The models you see depend on the providers you connect.</p>
     <figure class="guide-figure">
       <img src="../assets/model-picker.png" width="925" height="876" alt="Model picker showing search, model types, provider filters, quality scores, and prices for OpenAI, Anthropic, and OpenRouter.">
+      <figcaption>This example shows 564 model options across the connected providers.</figcaption>
     </figure>
+    <h3>What IQ means</h3>
+    <p>IQ is the Artificial Analysis Intelligence Index, a score from 0 to 100 based on the model’s average across reasoning, knowledge, math, and coding benchmarks. Higher is better.</p>
+    <p>Scores from <a href="https://artificialanalysis.ai/">Artificial Analysis</a> are provided via <a href="https://openrouter.ai/models">OpenRouter</a>. See the <a href="https://artificialanalysis.ai/leaderboards/models">Artificial Analysis leaderboard</a> and <a href="https://openrouter.ai/rankings">OpenRouter rankings</a>.</p>
     <p>From your application, <a href="./#listModelsV1">list the available models</a> with <code>GET /v1/models</code> and pass a model ID in the <code>model</code> field.</p>
   </section>
 

@@ -89,6 +89,7 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 .guide li + li { margin-top: .55rem }
 .guide-figure { margin: 1.25rem 0 }
 .guide-figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: .65rem }
+.guide-figure figcaption { margin-top: .65rem; color: var(--muted); font-size: .875rem }
 .guide pre {
   padding: 1rem;
   background: var(--panel);
