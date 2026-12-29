@@ -640,7 +640,8 @@ CHANNEL = {"id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj", "object": "channel", "type": "t
            "transcription_model": "openai:gpt-4o-mini-transcribe", "image_model": None, "audio_reply": "never", "speech_model": None,
            "speech_voice": None, "read_pdf": False, "keep_files": False, "active": False,
            "connection": {"status": "inactive", "error": None}}
-CHANNEL["whatsapp"] = None
+CHANNEL.update({"welcome_text": None, "starter_prompts": [], "quick_replies": False, "allowed_origins": [], "block_bots": False,
+                "messages_per_minute_per_ip": None, "messages_per_hour_per_visitor": None, "messages_per_day": None, "whatsapp": None})
 WHATSAPP_CHANNEL = {**CHANNEL, "id": "chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd", "type": "whatsapp", "name": "Store", "bot": None, "bot_token_set": False, "bot_token_hint": None,
                     "whatsapp": {"phone_number_id": "106540352242922", "display_phone": "+55 11 90000-0000", "verified_name": "Example Store",
                                  "access_token_hint": "EAAG…WXYZ", "app_secret_hint": "0a1b…e8f9", "allowed_numbers": [],
@@ -663,8 +664,10 @@ def e409(example):
 
 
 _step = lambda *values: obj({"status": {"type": "string", "enum": list(values)}, "error": NSTR})
+WEB_FIELDS = ("welcome_text", "starter_prompts", "quick_replies", "allowed_origins", "block_bots",
+              "messages_per_minute_per_ip", "messages_per_hour_per_visitor", "messages_per_day")
 CHANNEL_FIELDS = {
-    "type": {"type": "string", "enum": ["telegram", "whatsapp"], "description": "Default telegram. Cannot be changed later."},
+    "type": {"type": "string", "enum": ["telegram", "whatsapp", "web"], "description": "Default telegram. Cannot be changed later."},
     "phone_number_id": {"type": "string", "description": "WhatsApp only, required: id of the number in Meta's panel (not the phone number). One number belongs to one channel."},
     "access_token": {"type": "string", "description": "WhatsApp only, required: Meta's access token. Write only; in an update, missing or empty keeps the current one."},
     "app_secret": {"type": "string", "description": "WhatsApp only, required: secret of the Meta app, which signs the notifications. Write only; in an update, missing or empty keeps the current one."},
@@ -688,14 +691,23 @@ CHANNEL_FIELDS = {
     "speech_voice": {**NSTR, "description": "Voice of the speech model, such as alloy. Required unless audio_reply is never."},
     "read_pdf": {"type": "boolean", "description": "Reads received PDFs, up to 10 MB; scanned pages need image_model. Default false (PDFs are ignored)."},
     "keep_files": {"type": "boolean", "description": "Stores the files received until their message is deleted. Default false (only the text is kept)."},
+    "welcome_text": {**NSTR, "description": "Web only: first message the visitor sees, up to 1,000 characters."},
+    "starter_prompts": {"type": "array", "items": STR, "description": "Web only: up to 6 buttons shown before the first message, 120 characters each."},
+    "quick_replies": {"type": "boolean", "description": "Web only: the assistant may end an answer with a menu of options. Default false."},
+    "allowed_origins": {"type": "array", "items": STR, "description": "Web only: sites that may embed the chat, such as `https://shop.example.com` or `https://*.example.com`, up to 20. Empty refuses every site; the chat page of the server always works."},
+    "block_bots": {"type": "boolean", "description": "Web only: refuses requests without a browser User-Agent. Default false."},
+    "messages_per_minute_per_ip": {"type": "integer", "nullable": True, "description": "Web only: null uses the default of the server."},
+    "messages_per_hour_per_visitor": {"type": "integer", "nullable": True, "description": "Web only: null uses the default of the server."},
+    "messages_per_day": {"type": "integer", "nullable": True, "description": "Web only, for the whole channel: null uses the default of the server."},
 }
 SCHEMAS.update({
     "ChannelRequest": obj(CHANNEL_FIELDS),
-    "Channel": obj({"id": STR, "object": STR, "type": {"type": "string", "enum": ["telegram", "whatsapp"]}, "created_at": {"type": "integer"},
-                    "name": STR, "bot": {"anyOf": [obj({"id": {"type": "integer"}, "username": STR}), {"type": "null"}], "description": "null in WhatsApp channels."}, "bot_token_set": BOOL,
+    "Channel": obj({"id": STR, "object": STR, "type": {"type": "string", "enum": ["telegram", "whatsapp", "web"]}, "created_at": {"type": "integer"},
+                    "name": STR, "bot": {"anyOf": [obj({"id": {"type": "integer"}, "username": STR}), {"type": "null"}], "description": "Only in Telegram channels."}, "bot_token_set": BOOL,
                     "bot_token_hint": {**NSTR, "description": "Start and last 4 characters of the token, to recognize it."},
                     "assistant_id": STR, "required_group_id": NSTR, "refusal_text": STR, "failure_text": STR, "send_failure_text": BOOL, "typing": BOOL,
-                    **{f: CHANNEL_FIELDS[f] for f in ("transcription_model", "image_model", "audio_reply", "speech_model", "speech_voice", "read_pdf", "keep_files")},
+                    **{f: CHANNEL_FIELDS[f] for f in ("transcription_model", "image_model", "audio_reply", "speech_model", "speech_voice", "read_pdf", "keep_files",
+                                                         *WEB_FIELDS)},
                     "active": BOOL,
                     "connection": _step("inactive", "connecting", "connected", "error"),
                     "whatsapp": {"anyOf": [obj({"phone_number_id": STR, "display_phone": STR, "verified_name": STR, "access_token_hint": NSTR, "app_secret_hint": NSTR,
@@ -1434,7 +1446,7 @@ supported in `/v1`.""", [
                         e400(err("Cannot cancel run with status 'completed'.", "invalid_request", True), True)]),
     ]),
     ("Channels", """\
-A channel connects a Telegram bot or a WhatsApp Business number to an assistant: the server receives each private message (text and,
+A channel connects a Telegram bot, a WhatsApp Business number or a web chat to an assistant: the server receives each private message (text and,
 when turned on, audio, images and PDF), runs the assistant
 in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
 in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
@@ -1442,7 +1454,8 @@ it generates in the data directory. Every message shows its three steps:
 `message`, `run` and `output`.""", [
         dict(id="createChannel", name="Create channel", method="POST", path="/channels",
              desc="Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs to one channel. "
-                  "A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`.",
+                  "A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`; a web chat takes `type: web` and no secret. "
+                  "The routes its visitors call, without a key, are in docs/guide/web-channel.md.",
              body={"name": "Support", "bot_token": "{{bot_token}}", "assistant_id": "{{assistant_id}}"}, body_schema=S("ChannelRequest"),
              save={"channel_id": "id"},
              responses=[ok(S("Channel"), CHANNEL), e400(err("bot_token was refused by Telegram: Unauthorized", "invalid_request")),

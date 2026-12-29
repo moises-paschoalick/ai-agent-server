@@ -2389,7 +2389,7 @@ curl -X DELETE "$BASE_URL/tools/get_loyalty_points" \
 
 ## 11. Channels
 
-A channel connects a Telegram bot or a WhatsApp Business number to an assistant: the server receives each private message (text and,
+A channel connects a Telegram bot, a WhatsApp Business number or a web chat to an assistant: the server receives each private message (text and,
 when turned on, audio, images and PDF), runs the assistant
 in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
 in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
@@ -2400,13 +2400,13 @@ it generates in the data directory. Every message shows its three steps:
 
 `POST /channels` · requires `Authorization: Bearer`
 
-Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs to one channel. A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`.
+Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs to one channel. A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`; a web chat takes `type: web` and no secret. The routes its visitors call, without a key, are in docs/guide/web-channel.md.
 
 **Request body** (`application/json`)
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `type` | string |  | Default telegram. Cannot be changed later. One of: `telegram`, `whatsapp`. |
+| `type` | string |  | Default telegram. Cannot be changed later. One of: `telegram`, `whatsapp`, `web`. |
 | `phone_number_id` | string |  | WhatsApp only, required: id of the number in Meta's panel (not the phone number). One number belongs to one channel. |
 | `access_token` | string |  | WhatsApp only, required: Meta's access token. Write only; in an update, missing or empty keeps the current one. |
 | `app_secret` | string |  | WhatsApp only, required: secret of the Meta app, which signs the notifications. Write only; in an update, missing or empty keeps the current one. |
@@ -2426,6 +2426,14 @@ Checks the token with Telegram (or Meta) and creates the channel, inactive. One 
 | `speech_voice` | string, nullable |  | Voice of the speech model, such as alloy. Required unless audio_reply is never. |
 | `read_pdf` | boolean |  | Reads received PDFs, up to 10 MB; scanned pages need image_model. Default false (PDFs are ignored). |
 | `keep_files` | boolean |  | Stores the files received until their message is deleted. Default false (only the text is kept). |
+| `welcome_text` | string, nullable |  | Web only: first message the visitor sees, up to 1,000 characters. |
+| `starter_prompts` | array of string |  | Web only: up to 6 buttons shown before the first message, 120 characters each. |
+| `quick_replies` | boolean |  | Web only: the assistant may end an answer with a menu of options. Default false. |
+| `allowed_origins` | array of string |  | Web only: sites that may embed the chat, such as `https://shop.example.com` or `https://*.example.com`, up to 20. Empty refuses every site; the chat page of the server always works. |
+| `block_bots` | boolean |  | Web only: refuses requests without a browser User-Agent. Default false. |
+| `messages_per_minute_per_ip` | integer, nullable |  | Web only: null uses the default of the server. |
+| `messages_per_hour_per_visitor` | integer, nullable |  | Web only: null uses the default of the server. |
+| `messages_per_day` | integer, nullable |  | Web only, for the whole channel: null uses the default of the server. |
 
 **Example request**
 
@@ -2477,6 +2485,14 @@ In Postman this request saves `{{channel_id}}`.
     "status": "inactive",
     "error": null
   },
+  "welcome_text": null,
+  "starter_prompts": [],
+  "quick_replies": false,
+  "allowed_origins": [],
+  "block_bots": false,
+  "messages_per_minute_per_ip": null,
+  "messages_per_hour_per_visitor": null,
+  "messages_per_day": null,
   "whatsapp": null
 }
 ```
@@ -2552,6 +2568,14 @@ curl -X GET "$BASE_URL/channels" \
       "status": "connected",
       "error": null
     },
+    "welcome_text": null,
+    "starter_prompts": [],
+    "quick_replies": false,
+    "allowed_origins": [],
+    "block_bots": false,
+    "messages_per_minute_per_ip": null,
+    "messages_per_hour_per_visitor": null,
+    "messages_per_day": null,
     "whatsapp": null
   }
 ]
@@ -2611,6 +2635,14 @@ curl -X GET "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
     "status": "connected",
     "error": null
   },
+  "welcome_text": null,
+  "starter_prompts": [],
+  "quick_replies": false,
+  "allowed_origins": [],
+  "block_bots": false,
+  "messages_per_minute_per_ip": null,
+  "messages_per_hour_per_visitor": null,
+  "messages_per_day": null,
   "whatsapp": null
 }
 ```
@@ -2642,7 +2674,7 @@ Changes only the fields sent. `bot_token` can only be changed while the channel 
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `type` | string |  | Default telegram. Cannot be changed later. One of: `telegram`, `whatsapp`. |
+| `type` | string |  | Default telegram. Cannot be changed later. One of: `telegram`, `whatsapp`, `web`. |
 | `phone_number_id` | string |  | WhatsApp only, required: id of the number in Meta's panel (not the phone number). One number belongs to one channel. |
 | `access_token` | string |  | WhatsApp only, required: Meta's access token. Write only; in an update, missing or empty keeps the current one. |
 | `app_secret` | string |  | WhatsApp only, required: secret of the Meta app, which signs the notifications. Write only; in an update, missing or empty keeps the current one. |
@@ -2662,6 +2694,14 @@ Changes only the fields sent. `bot_token` can only be changed while the channel 
 | `speech_voice` | string, nullable |  | Voice of the speech model, such as alloy. Required unless audio_reply is never. |
 | `read_pdf` | boolean |  | Reads received PDFs, up to 10 MB; scanned pages need image_model. Default false (PDFs are ignored). |
 | `keep_files` | boolean |  | Stores the files received until their message is deleted. Default false (only the text is kept). |
+| `welcome_text` | string, nullable |  | Web only: first message the visitor sees, up to 1,000 characters. |
+| `starter_prompts` | array of string |  | Web only: up to 6 buttons shown before the first message, 120 characters each. |
+| `quick_replies` | boolean |  | Web only: the assistant may end an answer with a menu of options. Default false. |
+| `allowed_origins` | array of string |  | Web only: sites that may embed the chat, such as `https://shop.example.com` or `https://*.example.com`, up to 20. Empty refuses every site; the chat page of the server always works. |
+| `block_bots` | boolean |  | Web only: refuses requests without a browser User-Agent. Default false. |
+| `messages_per_minute_per_ip` | integer, nullable |  | Web only: null uses the default of the server. |
+| `messages_per_hour_per_visitor` | integer, nullable |  | Web only: null uses the default of the server. |
+| `messages_per_day` | integer, nullable |  | Web only, for the whole channel: null uses the default of the server. |
 
 **Example request**
 
@@ -2709,6 +2749,14 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj" \
     "status": "connected",
     "error": null
   },
+  "welcome_text": null,
+  "starter_prompts": [],
+  "quick_replies": false,
+  "allowed_origins": [],
+  "block_bots": false,
+  "messages_per_minute_per_ip": null,
+  "messages_per_hour_per_visitor": null,
+  "messages_per_day": null,
   "whatsapp": null
 }
 ```
@@ -2799,6 +2847,14 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/activate" \
     "status": "connecting",
     "error": null
   },
+  "welcome_text": null,
+  "starter_prompts": [],
+  "quick_replies": false,
+  "allowed_origins": [],
+  "block_bots": false,
+  "messages_per_minute_per_ip": null,
+  "messages_per_hour_per_visitor": null,
+  "messages_per_day": null,
   "whatsapp": null
 }
 ```
@@ -2876,6 +2932,14 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/verify-token" \
     "status": "inactive",
     "error": null
   },
+  "welcome_text": null,
+  "starter_prompts": [],
+  "quick_replies": false,
+  "allowed_origins": [],
+  "block_bots": false,
+  "messages_per_minute_per_ip": null,
+  "messages_per_hour_per_visitor": null,
+  "messages_per_day": null,
   "whatsapp": {
     "phone_number_id": "106540352242922",
     "display_phone": "+55 11 90000-0000",
@@ -3318,6 +3382,14 @@ curl -X POST "$BASE_URL/channels/chn_7Yd2KsWq9LmX4vBn8RtZ1cHj/deactivate" \
     "status": "inactive",
     "error": null
   },
+  "welcome_text": null,
+  "starter_prompts": [],
+  "quick_replies": false,
+  "allowed_origins": [],
+  "block_bots": false,
+  "messages_per_minute_per_ip": null,
+  "messages_per_hour_per_visitor": null,
+  "messages_per_day": null,
   "whatsapp": null
 }
 ```
