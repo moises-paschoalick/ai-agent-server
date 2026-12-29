@@ -571,7 +571,7 @@ Ordem para terminar tudo, com o esforço estimado (dias de trabalho, com revisã
 
 - [x] `model-ranking` 5.3: conferir na tela as quatro ordens, a aba Text, a seção de gratuitos e o rodapé
 - [x] Commitar a `model-ranking` (código, docs e coleção)
-- [ ] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI
+- [x] Colocar crédito na conta da OpenAI: as chamadas falham sem saldo, e a transcrição e a voz usam só modelos da OpenAI. Com saldo, conferido em 2026-12-23: transcrição (`gpt-4o-mini-transcribe`) e voz (`gpt-4o-mini-tts`) com sucesso no Telegram local; a demora vista no teste foi a tool do cliente (item do backlog)
 - [x] Abrir a `ai-finops` (PRD 11)
 - [x] Aplicar a `ai-finops`: custo gravado na hora da chamada; custo por mensagem, por thread e total; página Costs; `GET /usage/costs`
 - [x] Conferir a `ai-finops` na tela, commitar e arquivar
@@ -582,7 +582,7 @@ Ordem para terminar tudo, com o esforço estimado (dias de trabalho, com revisã
 - [ ] Escrever as tarefas e aplicar `chat-image-reading`
 - [x] `provider-keys-in-ui`: entregue no #64 (Settings, chaves cifradas, chave da variável de ambiente só de leitura, modelo padrão segue as chaves) e arquivada sem spec
 - [x] Enviar as branches e abrir os PRs para a `main` (#16 docs/v1-plan, #17 playground-polish, e o da zero-config-secrets)
-- [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave)
+- [ ] CA-12 com a Anthropic, agora que há chave (Gemini ainda sem chave), e também com Grok (`XAI_API_KEY`, provedor nativo) e DeepSeek (pela OpenRouter, `openrouter:deepseek/...`; não há provedor nativo)
 - [ ] Testes com bot real do Telegram (019 a 022)
 - [ ] Notas da Anthropic: alguns modelos (Opus 4.x, Sonnet 4.6) ainda vêm sem IQ, porque a OpenRouter não informa
 
@@ -616,6 +616,8 @@ Ordem para terminar tudo, com o esforço estimado (dias de trabalho, com revisã
   - **Backend:** valida o PEM com X.509 do Java ao salvar e no **Test** (rota de rascunho incluída) e devolve o resumo; erros de verificação em palavras simples (CA errada, host diferente do certificado)
   - **Armazenamento:** junto da conexão, persistente: coluna nova em `flow_connections` (migração Flyway) ou campo no `flow-connections.json` no modo sem banco. Em texto, porque uma CA é pública (a senha continua no `SecretCipher`)
   - **Uso:** o PEM é escrito num arquivo de trabalho por conexão, numa pasta temporária do backend, e passado como `sslrootcert` ao driver; refeito quando falta, apagado ao trocar ou remover, com `pools.evict` como na edição. Cada conexão tem a sua CA
+- [ ] Canal com tool do cliente (bug visto em 2026-12-23 no Telegram local): o Bookstore Assistant tinha `get_order_status` (tool do cliente, do `tools.json`) e o fluxo `consultar_pedido_loja` para a mesma coisa. O modelo escolheu `get_order_status`, a run ficou em `requires_action` sem ninguém para enviar o resultado e só expirou após 600 s (`AGENT_RUN_EXPIRES`); as mensagens seguintes do contato ficaram `queued` atrás dela (o canal responde um contato por vez) e o contato recebeu só o aviso genérico de falha. Proposta (change `channel-client-tools`): (1) aviso no nó **2. Run** quando o assistant tem tools do cliente, que no canal esperam um programa; (2) opção no canal, ligada por padrão, de responder na hora a tool do cliente com um erro ("tool não disponível neste canal") para o modelo seguir com outra tool ou em texto, mantendo a espera para quem usa o **Resultado de tool** da tela ou um programa externo; (3) mais informação ao expandir a linha: que a run está esperando a tool (nome, argumentos, desde quando e quando expira) e, ao expirar, o motivo (hoje uma run `expired` não tem `last_error` e a linha não mostra nada), também nas mensagens `queued` presas atrás dela
+- [ ] Chat, gravação de áudio: um mini gráfico do nível do microfone ao lado do contador enquanto grava, para mostrar que o áudio está chegando (microfone errado ou mudo aparece na hora, e não só depois da transcrição). Hoje `useRecorder` só conta os segundos; um `AnalyserNode` (Web Audio) no mesmo stream dá o nível, desenhado em barras ou numa onda pequena, sem gravar nada a mais
 
 ---
 
