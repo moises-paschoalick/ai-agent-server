@@ -27,7 +27,7 @@ What Agent Server protects today, what it does not protect yet, and what is plan
 - [Decisions](#decisions)
 - [If something leaks](#if-something-leaks)
 
-Last review: 2026-12-11, by reading the code and testing in a local container. There has been no penetration test and no vulnerability scan of the dependencies. Only the [Priorities](#priorities) and [Decisions](#decisions) sections describe what is not in the code yet.
+Last review: 2026-12-11, by reading the code and testing in a local container. There has been no penetration test. [Automated checks](#automated-checks) came later. Only the [Priorities](#priorities) and [Decisions](#decisions) sections describe what is not in the code yet.
 
 ## Summary
 
@@ -205,7 +205,22 @@ The [MCP servers](guide/mcp.md) are services outside this one whose tools the as
 ### Dependencies
 
 - **Dependabot** (`.github/dependabot.yml`) opens weekly pull requests for npm, Gradle, the Docker base images, the Compose images and the GitHub Actions, and security fixes as soon as an advisory is published.
-- **`npm audit`:** 0 known vulnerabilities on 2026-12-11. The Java dependencies have not been scanned yet.
+- **Pinned versions:** the GitHub Actions are fixed by commit and the Docker images by digest, so a replaced tag does not reach the CI or the images. Dependabot proposes the updates.
+
+### Automated checks
+
+The **Security** workflow (`.github/workflows/security.yml`) runs on pull requests to `main`, on `main` and every Monday. The checks of secrets, settings and npm also run on every push.
+
+| Check | What it looks at | Where to see it |
+| --- | --- | --- |
+| CodeQL | flaws in the Java and TypeScript code | **Security** tab and the pull request |
+| Trivy | known CVEs in the npm packages, the Java libraries and the system packages of the three images; Dockerfiles and Compose files; committed secrets | **Security** tab and the log |
+| ZAP | the running app: the playground, and the API with a test key | `zap-reports` in the run; report only |
+| Dependency graph | the Java libraries of `main`, so GitHub can warn about a CVE published later | **Insights → Dependency graph** |
+
+**What blocks:** for now nothing does; the first findings are being sorted out. Then Trivy will fail on a HIGH or CRITICAL CVE that has a fix, on a HIGH or CRITICAL setting and on any secret.
+
+**Accepting a finding:** add it to `.trivyignore.yaml` with the reason (`statement`) and an expiry date of at most 90 days (`expired_at`). After that date the check fails again. A CodeQL alert is dismissed in the **Security** tab, with a reason.
 
 ### Containers
 
