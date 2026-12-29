@@ -39,11 +39,22 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 .hero {
   padding: clamp(3rem, 7vw, 6rem) 0 2.4rem;
   text-align: center;
-  background: radial-gradient(ellipse at 50% 23%, #232038, transparent 60%);
+  background:
+    radial-gradient(ellipse 36rem 29rem at 0% 28%, #3ecfb03b, transparent 75%),
+    radial-gradient(ellipse 39rem 32rem at 100% 29%, #a78bfa45, transparent 75%),
+    radial-gradient(ellipse 32rem 25rem at 56% 91%, #fb71852b, transparent 78%),
+    #000;
 }
-.hero h1 span { color: #bfc9f8 }
+.hero h1 span {
+  color: #a78bfa;
+  background: linear-gradient(90deg, #3ecfb0, #a78bfa 55%, #fb7185);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
 .hero p { max-width: 38rem; margin: 1.25rem auto; color: var(--muted); font-size: clamp(1rem, 2.5vw, 1.25rem) }
 .hero .actions { justify-content: center }
+.hero .primary { background: #fff; border-color: #fff; color: #0a0a0a }
+.hero .primary:hover { background: #e4f9f4; border-color: #e4f9f4 }
 .button {
   display: inline-block;
   border: 1px solid #565662;
