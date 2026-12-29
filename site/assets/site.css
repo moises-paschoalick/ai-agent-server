@@ -90,6 +90,10 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 .guide-figure { margin: 1.25rem 0 }
 .guide-figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: .65rem }
 .guide-figure figcaption { margin-top: .65rem; color: var(--muted); font-size: .875rem }
+.guide-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-block: 1.25rem }
+.guide-gallery .guide-figure { margin: 0 }
+.guide-gallery a { display: block; border-radius: .65rem }
+.guide-gallery img { aspect-ratio: 16 / 10; object-fit: contain; background: #111 }
 .guide pre {
   padding: 1rem;
   background: var(--panel);
@@ -104,6 +108,6 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 .copy-row [role="status"] { color: var(--muted) }
 
 @media (max-width: 700px) {
-  .resource-grid { grid-template-columns: 1fr }
+  .resource-grid, .guide-gallery { grid-template-columns: 1fr }
   .site-bar, .site-bar nav { column-gap: .95rem }
 }
