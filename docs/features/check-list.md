@@ -46,9 +46,9 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 024 | [Visualizador de tabelas e conexão Supabase](024-visualizador-de-tabelas.md) | `table-viewer` | 023 | — | ✅ arquivada em 2026-12-27 (conferida no navegador, Supabase pelos dois poolers) |
 | 025 | [Log da run](025-log-da-run.md) | `run-log` | 019 | — | ✅ arquivada em 2026-12-23 |
 | 026 | [O fluxo define a tool](026-fluxo-define-a-tool.md) | `flow-tool-sync` | 023, 024 | — | ✅ arquivada em 2026-12-27 (conferida no navegador) |
-| 027 | [Runs do playground](027-runs-do-playground.md) | `playground-runs` | 025 | — | 🚧 implementada, falta conferir no navegador |
-| 028 | [Várias tools numa resposta](028-tools-em-paralelo.md) | `parallel-tool-calls` | 008, 023 | — | 🚧 implementada, falta conferir no navegador |
-| 029 | [Onboarding de assistants](029-onboarding-de-assistants.md) | `assistant-onboarding` | 016, 026 | — | 🚧 implementada, falta conferir no navegador |
+| 027 | [Runs do playground](027-runs-do-playground.md) | `playground-runs` | 025 | — | ✅ arquivada em 2026-12-22 |
+| 028 | [Várias tools numa resposta](028-tools-em-paralelo.md) | `parallel-tool-calls` | 008, 023 | — | ✅ arquivada em 2026-12-22 |
+| 029 | [Onboarding de assistants](029-onboarding-de-assistants.md) | `assistant-onboarding` | 016, 026 | — | ✅ arquivada em 2026-12-22 |
 | 030 | [Bases de conhecimento (RAG)](030-bases-de-conhecimento.md) | `knowledge-bases` | 007, 017, 021, 025 | — | ✅ arquivada em 2026-12-28, sem o teste num canal |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
@@ -489,11 +489,11 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 | — | Tools internas do servidor | `internal-tools` | ✅ arquivada em 2026-12-09 |
 | [04](../prds/04-zero-config-secrets.md) | Chaves geradas pelo servidor | `zero-config-secrets` | ✅ arquivada em 2026-12-10 |
 | — | Seletor sem modelos só de imagem, aviso de "no tools", log do erro do provedor, ordem por preço | `chat-model-filter` | ✅ arquivada em 2026-12-10 |
-| [10](../prds/10-model-ranking.md) | Escolher o modelo pelo melhor custo-benefício | `model-ranking` | 🟡 11/12 tarefas, commitada; falta a conferência na tela e o arquivamento |
+| [10](../prds/10-model-ranking.md) | Escolher o modelo pelo melhor custo-benefício | `model-ranking` | ✅ arquivada em 2026-12-22 |
 | [09](../prds/09-clearer-env.md) | Nomes de variáveis mais claros e `.env.example` enxuto | `clearer-env` | ✅ arquivada em 2026-12-24 (#85); falta renomear as variáveis na Railway |
 | [06](../prds/06-default-ports.md) | Portas padrão | `default-ports` | ✅ arquivada em 2026-12-26 (#88): portas 3947/8947 e compose só em `127.0.0.1` |
-| [05](../prds/05-provider-keys-in-ui.md) | Chave do provedor pela tela | `provider-keys-in-ui` | 📝 só a proposta (sem tarefas) |
-| [07](../prds/07-assistant-onboarding.md) | Onboarding de assistants | `assistant-onboarding` | 🟡 13/14 tarefas; falta a conferência na tela e o arquivamento |
+| [05](../prds/05-provider-keys-in-ui.md) | Chave do provedor pela tela | `provider-keys-in-ui` | ✅ entregue no #64 e arquivada em 2026-12-22, sem spec |
+| [07](../prds/07-assistant-onboarding.md) | Onboarding de assistants | `assistant-onboarding` | ✅ arquivada em 2026-12-22 |
 | [03](../prds/03-chat-image-reading.md) | Leitura de imagens no chat | `chat-image-reading` | 📝 só a proposta (sem tarefas) |
 | [17](../prds/17-editor-assistants.md) | Assistant de IA nos editores de SQL e de tools, e seletor de propriedades | `editor-assistants` | 💡 ideia registrada |
 | [18](../prds/18-openai-responses-api.md) | Tools nos modelos GPT-5.6 e GPT-6 | `openai-responses-api` | 💡 ideia registrada |
@@ -513,6 +513,7 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 | [32](../prds/32-admin-keys.md) | Chaves de cliente e de administrador | `admin-keys` | 💡 ideia registrada |
 | [33](../prds/33-usage-limits.md) | Limites de uso por contato, canal e chave, e canais fechados por padrão | `usage-limits` | 💡 ideia registrada |
 | [34](../prds/34-knowledge-bases.md) | Bases de conhecimento (RAG) e `file_search` da OpenAI | `knowledge-bases` | ✅ arquivada em 2026-12-28, sem a pergunta por um canal |
+| [35](../prds/35-ci-security-scans.md) | Verificações de segurança no CI: CodeQL, Trivy e ZAP | `ci-security-scans` | 🚧 em andamento |
 | [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | ✅ arquivada em 2026-12-10 |
 
 ### Feito em 2026-12-10
@@ -554,13 +555,13 @@ Para a versão seguinte: PRD 18 (tools no GPT-5.6 e GPT-6; antecipar se esses mo
 
 Ordem para terminar tudo, com o esforço estimado (dias de trabalho, com revisão e teste na tela). Total das fases 0 a 5: cerca de 22 a 30 dias.
 
-- [ ] **Fase 0 — Limpeza (0,5 d)**
+- [x] **Fase 0 — Limpeza (0,5 d)**
   - [x] Arquivar a `default-ports`
   - [x] Remover o worktree e a stack de teste do web chat
   - Railway: renomear as variáveis fica para o fim (só há um cliente); ver "Só o usuário"
-  - [ ] Decidir a #65 (hero do site com o GIF) e a #86 (PRDs de MCP, identidade de contato, chaves admin e limites de uso)
-- [ ] **Fase 1 — Fechar o que está pela metade (2 a 3 d):** `flow-tool-sync` (5 tarefas) e `table-viewer` (8 tarefas; a 8.2 precisa de um projeto Supabase real); conferir na tela e arquivar as duas
-- [ ] **Fase 2 — Segurança como base (6 a 8 d):** `ci-security-scans` (proposta pronta na branch `feat/ci-security-scans`, sem commit); melhorias rápidas (headers do nginx, aviso de senha padrão, `/playground/api-key` só com login, máscara curta da chave); chaves de API com nome, escopo e revogação (a mais cara, 3 a 4 d, pode ir para depois da fase 3)
+  - [x] Decidir a #65 (hero do site com o GIF) e a #86 (PRDs de MCP, identidade de contato, chaves admin e limites de uso)
+- [x] **Fase 1 — Fechar o que está pela metade (2 a 3 d), arquivadas em 2026-12-27:** `flow-tool-sync` (5 tarefas) e `table-viewer` (8 tarefas; a 8.2 precisa de um projeto Supabase real); conferir na tela e arquivar as duas
+- [ ] **Fase 2 — Segurança como base (6 a 8 d):** `ci-security-scans` (em andamento na branch `feat/ci-security-scans`); melhorias rápidas (headers do nginx, aviso de senha padrão, `/playground/api-key` só com login, máscara curta da chave); chaves de API com nome, escopo e revogação (a mais cara, 3 a 4 d, pode ir para depois da fase 3)
 - [ ] **Fase 3 — Web chat até a PR (2 a 3 d):** branch `feat/web-chat` (já com a `main`); sites permitidos recusando tudo por padrão; unificar `AGENT_WEB_CHAT_PROXY_HOPS` com `AGENT_TRUSTED_PROXIES`; renovação do token (24 h com uso, até 7 dias); CHANGELOG e `docs/security.md`; arquivar `web-channel` e `web-channel-security`
 - [ ] **Fase 4 — Fechar a versão (6 a 8 d):** `chat-image-reading` (PRD 03); PRD 21; PRD 17 (seletor de propriedades); PRD 23; PRD 20; PRD 24, itens 1 e 2
 - [ ] **Fase 5 — Backlog de tela (5 a 7 d):** visual de Channels e copiar o resultado; API › Calls (linha do tempo, detalhe de cada chamada, **Copy curl**); os itens pequenos do backlog abaixo; specs pendentes; coleção do Postman

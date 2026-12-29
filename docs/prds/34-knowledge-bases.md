@@ -18,9 +18,9 @@ Como quem publica um assistant, quero enviar os documentos da empresa uma vez e 
 ## Andamento
 
 - [x] Proposta, specs, design e tasks (`/opsx:propose knowledge-bases`)
-- [ ] Implementação (`/opsx:apply knowledge-bases`)
+- [x] Implementação (`/opsx:apply knowledge-bases`)
 - [ ] Conferência dos itens abaixo
-- [ ] Arquivamento (`/opsx:archive knowledge-bases`)
+- [x] Arquivamento (`/opsx:archive knowledge-bases`), em 2026-12-28
 
 ## Itens do PRD
 
