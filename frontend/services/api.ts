@@ -3,7 +3,7 @@
 // the settings show it to be copied (getPlaygroundKey).
 import { readSse } from './sse';
 import type {
-  AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, FlowConnection, FlowConnectionTest,
+  AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, ApiRunPage, ApiCallList, ApiRunTimeline, FlowConnection, FlowConnectionTest,
   DbFilter, DbQueryResult, DbRows, DbStructure, DbTable, RunStep,
   FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
 } from '../types';
@@ -13,6 +13,12 @@ export interface ProviderKey {
   id: string;
   source: 'env' | 'stored' | 'none';
   masked_key: string | null;
+}
+
+/** GET /version: "dev" outside a Gradle build, built_at null when the build did not record it. */
+export interface BackendVersion {
+  version: string;
+  built_at: string | null;
 }
 
 const BASE_URL = '/api';
@@ -54,7 +60,7 @@ export function statusMessage(status: number): string {
     return `The backend did not answer (HTTP ${status}). Check that it is running and that the playground can reach it.`;
   }
   if (status === 401 || status === 403) {
-    return `The backend refused the playground's API key (HTTP ${status}). Check AGENT_API_KEY against AGENT_API_KEYS.`;
+    return `The backend refused the playground's API key (HTTP ${status}). Check that AGENT_PLAYGROUND_KEY is one of AGENT_API_KEYS.`;
   }
   if (status === 404) return 'Not found on the backend (HTTP 404). The backend may be an older version.';
   return `The backend answered HTTP ${status} without details.`;
@@ -256,6 +262,9 @@ export const apiService = {
   activateChannel: (id: string, replaceWebhook = false) =>
     request<Channel>(`/channels/${encodeURIComponent(id)}/activate`, { method: 'POST', body: { replace_webhook: replaceWebhook } }),
 
+  /** WhatsApp only: the previous verify token stops working. */
+  newVerifyToken: (id: string) => request<Channel>(`/channels/${encodeURIComponent(id)}/verify-token`, { method: 'POST' }),
+
   deactivateChannel: (id: string) => request<Channel>(`/channels/${encodeURIComponent(id)}/deactivate`, { method: 'POST' }),
 
   /** The contact who wrote last first. */
@@ -280,6 +289,27 @@ export const apiService = {
     return request<PlaygroundMessagePage>(`/playground/messages?${query}`);
   },
 
+  /** Up to 20 messages older than `messageId`, newest first (the user messages a run answered along with it). */
+  listMessagesBefore: (threadId: string, messageId: string) =>
+    request<{ data: { id: string; role: string; content: { type: string; text?: { value: string } }[] }[] }>(
+      `/v1/threads/${encodeURIComponent(threadId)}/messages?order=desc&limit=20&after=${encodeURIComponent(messageId)}`,
+    ),
+
+  /** The runs of programs (POST /chat with a client's key, and /v1), newest first; `caller`: the hash of one key. */
+  listApiRuns: (assistantId?: string, caller?: string, before?: string) => {
+    const query = new URLSearchParams({ limit: '50' });
+    if (assistantId) query.set('assistant_id', assistantId);
+    if (caller) query.set('caller', caller);
+    if (before) query.set('before', before);
+    return request<ApiRunPage>(`/api-runs?${query}`);
+  },
+
+  /** What the program did around an API run, oldest first. */
+  listApiRunCalls: (runId: string) => request<ApiCallList>(`/api-runs/${encodeURIComponent(runId)}/calls`),
+
+  /** The calls of the program around an API run and what the server did in it, on one axis. */
+  getApiRunTimeline: (runId: string) => request<ApiRunTimeline>(`/api-runs/${encodeURIComponent(runId)}/timeline`),
+
   /** The key the proxy adds, to call the API from curl, scripts and the API docs. */
   getPlaygroundKey: () => request<{ key: string }>('/playground/api-key'),
 
@@ -288,6 +318,9 @@ export const apiService = {
 
   /** Ends the session of the login page in this browser. */
   logout: () => request<{ signed_out: boolean }>('/playground/logout', { method: 'POST' }),
+
+  /** The backend's version and build time (ISO 8601, UTC, or null). */
+  getVersion: () => request<BackendVersion>('/version'),
 
   /** API keys of the LLM providers: where each comes from, shown only by its ends. */
   listProviderKeys: () => request<{ data: ProviderKey[] }>('/providers').then((r) => r.data),
@@ -361,6 +394,9 @@ export const apiService = {
   /** HTTP: GET of `path` on the base URL; Postgres: SELECT 1. */
   testFlowConnection: (id: string, path?: string) =>
     request<FlowConnectionTest>(`/flow-connections/${encodeURIComponent(id)}/test`, { method: 'POST', body: path ? { path } : {} }),
+  /** Tests the form's settings before saving; {@code id}: the connection being edited, whose saved secret is used when the form leaves it empty. */
+  testFlowConnectionDraft: (body: Record<string, unknown>, id?: string) =>
+    request<FlowConnectionTest>(`/flow-connections/test${id ? `?id=${encodeURIComponent(id)}` : ''}`, { method: 'POST', body }),
 
   // Table viewer: read-only, on a postgres connection
   listDbSchemas: async (connectionId: string) =>

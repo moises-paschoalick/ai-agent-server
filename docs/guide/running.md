@@ -7,11 +7,11 @@
 ## Running
 
 ```bash
-cd backend && ./gradlew bootRun     # API on http://localhost:8080 (or PORT)
-cd frontend && npm install && npm run dev   # playground on http://localhost:3000
+cd backend && ./gradlew bootRun     # API on http://localhost:8947 (or PORT)
+cd frontend && npm install && npm run dev   # playground on http://localhost:3947
 ```
 
-The frontend only calls `/api` on its own origin. Its dev server proxies `/api/*` to `BACKEND_URL` (default `http://localhost:8080`) and adds `Authorization: Bearer <playground key>` there, so the key never reaches the browser and the backend needs no CORS. The key is `AGENT_API_KEY` or, without it, the one the backend generated in `backend/data/playground.key`, read at each request: the two can start in any order, and nothing needs to be set. See [`frontend/README.md`](../../frontend/README.md).
+The frontend only calls `/api` on its own origin. Its dev server proxies `/api/*` to `BACKEND_URL` (default `http://localhost:8947`) and adds `Authorization: Bearer <playground key>` there, so the key never reaches the browser and the backend needs no CORS. The key is `AGENT_PLAYGROUND_KEY` (one of the backend's `AGENT_API_KEYS`) or, without it, the one the backend generated in `backend/data/playground.key`, read at each request: the two can start in any order, and nothing needs to be set. See [`frontend/README.md`](../../frontend/README.md).
 
 At the top of the sidebar, the **Assistant** dropdown lists every `/v1` assistant, newest first, with buttons to create (+), edit (✎) and delete (🗑, asks for confirmation). Create opens a short onboarding: the name, what the assistant will do and the model (temperature, top_p, metadata and parallel tool calls under **More settings**). **Generate** asks that model for instructions and tools (`POST /assistants/generate`): it reuses published flows and system tools when they fit and drafts new tools otherwise. The review shows the instructions read-only and the tools with their origin, each one can be left out, and nothing is saved until **Create**; **Start blank** creates with the name only. Edit opens an editor with name, description, model, temperature, top_p, parallel tool calls, tools (JSON list in the OpenAI format, as in an export) and metadata, plus the copyable id and the JSON as saved. Instructions are edited only in the sidebar's **System Instructions**: the editor's **Edit instructions** opens them, and saving them while a conversation is open suggests a new chat, because the model also follows the answers already in the thread. It goes through the same `/v1` routes as any client. With an assistant picked, the model, system instructions and tools of the sidebar are that assistant's and save to it; "No assistant" shows the global settings. Every message goes with the picked `assistant_id`. The thread menu in the chat header lists every thread (`GET /threads/summaries`) grouped by the last assistant that answered, Node-RED threads included, with search; opening a thread picks that assistant, and picking an assistant opens its most recent thread. Threads used by a Telegram contact show the contact's name, and reloading the page opens the last thread again. Debug mode (`</>`) is at the right of the chat header. Anyone who opens the frontend can read, change and delete every assistant, so protect it before exposing it (see [Railway](#railway)).
 
@@ -23,25 +23,41 @@ The model selector lists the chat models of each active provider (`GET /v1/model
 
 ```bash
 docker build -t agent-server .
-docker run -p 8080:8080 -e OPENAI_API_KEY=... -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=... -v agent-server-data:/data agent-server
+docker run -p 127.0.0.1:3947:8080 -e OPENAI_API_KEY=... -e FRONTEND_USER=admin -e FRONTEND_PASSWORD=... -v agent-server-data:/data agent-server
 ```
 
 **Separate images**, with Compose:
 
 ```bash
-docker compose up --build        # reads .env (only a provider key is needed); frontend on :3000, backend on :8080
+docker compose up -d             # reads .env if present; frontend on :3947 (login admin / admin), backend on :8947
 ```
 
-The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 25 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agent-server-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. Without `AGENT_API_KEY`, the backend generates the playground key in the `agent-server-playground-key` volume, which the frontend mounts read-only: the frontend never sees the backend's data nor the key of the Telegram tokens. With `--profile postgres`, a `postgres` service (pgvector image, `agent-server-pg` volume, no published port) starts too; set `AGENT_STORE=postgres` and `DATABASE_URL` to use it (see [Storage](configuration.md#storage)). `AGENT_PORT` and `FRONTEND_PORT` change the host ports.
+Every `up` rebuilds the backend and frontend images (`pull_policy: build`), so after a `git pull` the containers never run the old code; with no change, the build comes from the cache in seconds.
 
-The frontend image (`frontend/Dockerfile`) builds the playground and serves it with nginx, which proxies `/api/` to `BACKEND_URL` (scheme, host and port, with no path and no trailing slash) with `AGENT_API_KEY` or, without it, the key in `AGENT_PLAYGROUND_KEY_FILE` (default `/run/playground-key/playground.key`, a volume shared with the backend). Without either, the container logs a warning and `/api` gets the backend's 401. With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, every page and `/api` need a sign-in on the login page (`/login.html`); the backend checks them, so it needs the same two variables.
+The backend image (`backend/Dockerfile`) builds the jar and runs it on a Java 25 JRE as a non-root user, with a healthcheck on `/health`. It reads its settings from environment variables only; `.env`, `data/` and `build/` never go into the image. Tools and assistants are kept in the `agent-server-data` volume (`/app/data`), so they survive restarts; `docker compose down -v` removes them. The backend generates the playground key in the `agent-server-playground-key` volume (`AGENT_PLAYGROUND_KEY_GENERATE` is `true` in the compose; the backend image alone leaves it off), which the frontend mounts read-only: the frontend never sees the backend's data nor the key of the Telegram tokens. With `--profile postgres`, a `postgres` service (pgvector image, `agent-server-pg` volume, no published port) starts too; set `AGENT_STORE=postgres` and `DATABASE_URL` to use it (see [Storage](configuration.md#storage)). `AGENT_PORT` and `FRONTEND_PORT` change the host ports. Both are published on `127.0.0.1` only; `AGENT_BIND=0.0.0.0` opens them to the network (change `FRONTEND_PASSWORD` first).
+
+The frontend image (`frontend/Dockerfile`) builds the playground and serves it with nginx, which proxies `/api/` to `BACKEND_URL` (scheme, host and port, with no path and no trailing slash) with `AGENT_PLAYGROUND_KEY` (one of the backend's `AGENT_API_KEYS`) or, without it, the key in `AGENT_PLAYGROUND_KEY_FILE` (default `/run/playground-key/playground.key`, a volume shared with the backend). Without either, the container logs a warning and `/api` gets the backend's 401. With `FRONTEND_USER` and `FRONTEND_PASSWORD` set, every page and `/api` need a sign-in on the login page (`/login.html`); the backend checks them, so it needs the same two variables.
 
 Without Compose:
 
 ```bash
 docker build -t agent-server backend
-docker run -p 8080:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agent-server-data:/app/data agent-server
+docker run -p 127.0.0.1:8947:8080 -e OPENAI_API_KEY=... -e AGENT_API_KEYS=... -v agent-server-data:/app/data agent-server
 ```
+
+### Which version is running
+
+- **Playground:** the menu in the top-left corner shows the version and when the frontend was built, in your time zone (`Agent Server v0.1.0`, `built 2026-12-22 15:40`). When the backend is on another version, the menu shows it too, highlighted: one of the two was not rebuilt.
+- **API:** `GET /version` answers the backend's version and build time (ISO 8601, UTC). It needs an API key, unlike `/health`:
+
+  ```bash
+  curl -H "Authorization: Bearer <key>" http://localhost:8947/version
+  # {"version":"0.1.0","built_at":"2026-12-22T18:40:00Z"}
+  ```
+
+- **Log:** the backend writes its version when it starts: `docker compose logs backend | grep "Starting AgentServer"`.
+
+The build time is the clock of the machine that built the image. The commit is not shown: the Docker builds do not get the `.git` folder.
 
 ### Integration with Node-RED
 
@@ -63,9 +79,9 @@ docker run -d --name node-red-local --network agent-server-net -p 1880:1880 \
   nodered/node-red:5.0.10-24
 ```
 
-- **Base URL:** `http://backend:8080/v1` inside the network. `localhost` there is the Node-RED container itself; from the host it stays `http://localhost:8080/v1`.
+- **Base URL:** `http://backend:8080/v1` inside the network. `localhost` there is the Node-RED container itself; from the host it stays `http://localhost:8947/v1`.
 - **Key:** one of `AGENT_API_KEYS`, sent as `Authorization: Bearer <key>`.
-- **Port 3000 taken** (e.g. by another local tool): `FRONTEND_PORT=3001 docker compose -f docker-compose.yml -f docker-compose.integration.yml up --build`.
+- **Port 3947 taken** (e.g. by another local tool): `FRONTEND_PORT=3948 docker compose -f docker-compose.yml -f docker-compose.integration.yml up --build`.
 - **`network agent-server-net declared as external, but could not be found`:** run the `docker network create` above.
 
 The flows of [`e2e/node-red/`](../../e2e/node-red/) and [`examples/node-red/`](../../examples/node-red/) work this way; the E2E suite itself runs on its own network with a mock LLM (see [`e2e/README.md`](../../e2e/README.md)).
@@ -76,7 +92,7 @@ The flows of [`e2e/node-red/`](../../e2e/node-red/) and [`examples/node-red/`](.
 
 Or **two services** from this repository:
 
-1. **Backend**: root directory `backend`. Railway builds `backend/Dockerfile` and injects `PORT`, which the server uses. Set the variables from [`.env.example`](../../.env.example): at least the key of the default provider and `AGENT_API_KEY` (any long random text), since the two services share no disk for a generated key. For data that survives redeploys, add a PostgreSQL service (the template with pgvector, so RAG can use it later) and set `AGENT_STORE=postgres` and `DATABASE_URL=${{Postgres.DATABASE_URL}}` on the backend: everything, conversations included, goes there, and no volume is needed. Without a volume, also set `AGENT_SECRETS_KEY` (32 random bytes in base64) if you use Telegram channels, or their tokens must be typed again after each redeploy. Without PostgreSQL (`AGENT_STORE=memory`), add a volume at `/app/data`, or every redeploy erases tools and assistants; conversations are lost on every restart either way. Optional: the health check path `/health`.
-2. **Frontend**: root directory `frontend`. Set `BACKEND_URL` to the backend's private address (e.g. `http://<backend-service>.railway.internal:<port>`), `AGENT_API_KEY` to the same value as the backend's and, before giving it a public domain, `FRONTEND_USER` and `FRONTEND_PASSWORD`: anyone who can open the frontend can use the API through its proxy and read, change or delete every assistant.
+1. **Backend**: root directory `backend`. Railway builds `backend/Dockerfile` and injects `PORT`, which the server uses. Set the variables from [`.env.example`](../../.env.example): at least the key of the default provider and, in `AGENT_API_KEYS`, a key only for the playground (`openssl rand -hex 24`), set also as `AGENT_PLAYGROUND_KEY`: the two services share no disk for a generated key (see [Two services](../deployment.md#two-services-the-api-alone-or-with-the-playground)). For data that survives redeploys, add a PostgreSQL service (the template with pgvector, so RAG can use it later) and set `AGENT_STORE=postgres` and `DATABASE_URL=${{Postgres.DATABASE_URL}}` on the backend: everything, conversations included, goes there, and no volume is needed. Without a volume, also set `AGENT_SECRETS_KEY` (32 random bytes in base64) if you use Telegram channels, or their tokens must be typed again after each redeploy. Without PostgreSQL (`AGENT_STORE=memory`), add a volume at `/app/data`, or every redeploy erases tools and assistants; conversations are lost on every restart either way. Optional: the health check path `/health`.
+2. **Frontend**: root directory `frontend`. Set `BACKEND_URL` to the backend's private address (e.g. `http://<backend-service>.railway.internal:<port>`), `AGENT_PLAYGROUND_KEY` to the backend's playground key and, before giving it a public domain, `FRONTEND_USER` and `FRONTEND_PASSWORD`: anyone who can open the frontend can use the API through its proxy and read, change or delete every assistant.
 
 Run a **single instance**, with either store: the lock per thread, the run worker and the cancel flags are local to the process (see [Scaling](../deployment.md#scaling)). With `memory`, a restart also loses threads and runs (clients get 404 and start a new thread). Keep the database private: it holds conversations and prompts; the audit trail holds neither text nor keys.

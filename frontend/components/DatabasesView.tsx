@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Database, Eye, Filter, KeyRound, Layers,
-  Loader2, Play, Plus, RefreshCw, Table2, Trash2, X,
+  Loader2, Pencil, Play, Plus, RefreshCw, Table2, Trash2, X,
 } from 'lucide-react';
 import { apiService } from '../services/api';
-import { FILTER_OPS, cellText, copyAsQuery, filtersBody, takesValue } from '../services/databases';
+import { FILTER_OPS, cellText, copyAsQuery, filtersBody, sqlParameterNames, takesValue } from '../services/databases';
+import { SqlParamsDialog } from './flows/SqlRun';
 import type { DbCell, DbFilter, DbFilterOp, DbRows, DbStructure, DbTable, DbTableKind, FlowConnection } from '../types';
 import { ConnectionForm } from './flows/ConnectionField';
 import Grid from './DbGrid';
@@ -15,7 +16,7 @@ interface DatabasesViewProps {
    * The connection to show open (View tables in a Postgres node); `focus.at` changes at each request, so the same
    * connection can be asked again after being closed.
    */
-  focus?: { connectionId: string; at: number } | null;
+  focus?: { connectionId: string; at: number; table?: { schema: string; table: string } | null } | null;
   onError: (message: string) => void;
 }
 
@@ -44,8 +45,20 @@ const ConnectionTree: React.FC<{
   onToggle: () => void;
   onSelect: (s: Selection) => void;
   onSql: () => void;
+  onEdit: () => void;
   sqlActive: boolean;
-}> = ({ connection, open, selected, onToggle, onSelect, onSql, sqlActive }) => {
+  /** Changes at each View tables for this connection: the row is scrolled to and marked for a moment. */
+  focusAt?: number;
+}> = ({ connection, open, selected, onToggle, onSelect, onSql, onEdit, sqlActive, focusAt }) => {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [flash, setFlash] = useState(false);
+  useEffect(() => {
+    if (!focusAt) return;
+    rowRef.current?.scrollIntoView({ block: 'nearest' });
+    setFlash(true);
+    const t = setTimeout(() => setFlash(false), 1800);
+    return () => clearTimeout(t);
+  }, [focusAt]);
   const [schemas, setSchemas] = useState<string[] | null>(null);
   const [tables, setTables] = useState<Record<string, DbTable[] | 'loading'>>({});
   const [openSchemas, setOpenSchemas] = useState<Set<string>>(new Set(['public']));
@@ -94,25 +107,30 @@ const ConnectionTree: React.FC<{
 
   const pg = connection.postgres;
   return (
-    <div>
-      <div className="flex items-center gap-1 group">
+    <div ref={rowRef}>
+      <div className={`flex items-center gap-1 group rounded transition-colors ${flash ? 'bg-violet-500/15 ring-1 ring-violet-400/50' : ''}`}>
         <button onClick={onToggle} className="flex-1 min-w-0 flex items-center gap-1.5 px-2 py-1.5 rounded text-sm text-gray-200 hover:bg-[#262626]" title={pg ? `${pg.username}@${pg.host}:${pg.port}/${pg.database}` : undefined}>
           {open ? <ChevronDown className="w-3.5 h-3.5 shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
           <Database className={`w-3.5 h-3.5 shrink-0 ${pg?.provider === 'supabase' ? 'text-emerald-400' : 'text-sky-300'}`} />
           <span className="truncate">{connection.name}</span>
           {pg?.provider === 'supabase' && <span className="text-[10px] uppercase tracking-wider text-emerald-400/80">supabase</span>}
         </button>
+        {/* SQL always visible: it works without opening the tables */}
+        <button onClick={onSql} title="Run a SELECT on this connection" aria-label={`SQL editor of ${connection.name}`}
+                className={`px-1.5 py-0.5 rounded border text-[11px] font-mono ${sqlActive ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300' : 'border-[#3d3d3d] text-gray-400 hover:text-white hover:bg-[#262626]'}`}>
+          SQL
+        </button>
         {open && (
           <>
-            <button onClick={onSql} title="SQL editor" aria-label={`SQL editor of ${connection.name}`}
-                    className={`px-1.5 py-1 rounded text-[11px] font-mono ${sqlActive ? 'bg-emerald-500/20 text-emerald-300' : 'text-gray-500 hover:text-white hover:bg-[#262626]'}`}>
-              SQL
-            </button>
             <button onClick={loadSchemas} title="Reload" aria-label={`Reload ${connection.name}`} className="p-1 rounded text-gray-500 hover:text-white hover:bg-[#262626]">
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
           </>
         )}
+        <button onClick={onEdit} title="Edit connection" aria-label={`Edit ${connection.name}`}
+                className={`p-1 rounded text-gray-500 hover:text-white hover:bg-[#262626] focus:opacity-100 ${open || error ? '' : 'opacity-0 group-hover:opacity-100'}`}>
+          <Pencil className="w-3.5 h-3.5" />
+        </button>
       </div>
       {open && (
         <div className="ml-4 border-l border-[#2d2d2d] pl-1">
@@ -329,13 +347,27 @@ const SqlTab: React.FC<{ connectionId: string; sql: string; onSql: (sql: string)
   const [result, setResult] = useState<Awaited<ReturnType<typeof apiService.runDbQuery>> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const [asking, setAsking] = useState<string[] | null>(null);
+  const [values, setValues] = useState<Record<string, string>>({});
 
-  const run = async () => {
+  // With :parameters, a value for each is asked first (the last ones typed come back)
+  const run = () => {
     if (!sql.trim() || running) return;
+    const names = sqlParameterNames(sql);
+    if (!names.length) {
+      void execute({});
+      return;
+    }
+    setValues((prev) => Object.fromEntries(names.map((n) => [n, prev[n] ?? ''])));
+    setAsking(names);
+  };
+
+  const execute = async (filled: Record<string, string>) => {
+    setAsking(null);
     setRunning(true);
     setError(null);
     try {
-      setResult(await apiService.runDbQuery(connectionId, sql));
+      setResult(await apiService.runDbQuery(connectionId, sql, filled));
     } catch (err) {
       setResult(null);
       setError(textOf(err, 'The query failed.'));
@@ -361,7 +393,7 @@ const SqlTab: React.FC<{ connectionId: string; sql: string; onSql: (sql: string)
           <button className={primary} onClick={run} disabled={running || !sql.trim()}>
             {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}Run
           </button>
-          <span className="text-xs text-gray-500">Ctrl/⌘+Enter · one SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW · read only</span>
+          <span className="text-xs text-gray-500">Ctrl/⌘+Enter · one SELECT, WITH, TABLE, VALUES, EXPLAIN or SHOW · read only · :name asks a value</span>
           {result && (
             <span className="ml-auto text-xs text-gray-400">
               {result.rows.length} rows · {result.duration_ms} ms
@@ -372,6 +404,8 @@ const SqlTab: React.FC<{ connectionId: string; sql: string; onSql: (sql: string)
       </div>
       {error && <p role="alert" className="px-4 py-3 text-xs text-red-400 whitespace-pre-wrap break-words">{error}</p>}
       {result && !error && <Grid columns={result.columns} rows={result.rows} truncatedCells={result.truncated_cells} />}
+      <SqlParamsDialog names={asking} values={values} onValues={setValues} onCancel={() => setAsking(null)} onRun={() => void execute(values)}
+                       intro="A value for each :parameter of the SQL. They go to the database as parameters, never inside the SQL." />
     </div>
   );
 };
@@ -389,6 +423,7 @@ const DatabasesView: React.FC<DatabasesViewProps> = ({ focus, onError }) => {
   const [tab, setTab] = useState<Tab>('data');
   const [sqlText, setSqlText] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<FlowConnection | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -405,6 +440,8 @@ const DatabasesView: React.FC<DatabasesViewProps> = ({ focus, onError }) => {
     if (!focus) return;
     setOpen((set) => new Set(set).add(focus.connectionId));
     setSqlConnection(null);
+    // The table the node's SQL reads, when there is one: a wrong name only shows the error of its structure
+    if (focus.table) setSelection({ connectionId: focus.connectionId, ...focus.table });
     if (tab === 'sql') setTab('data');
     // A connection made in a node after the list was read
     if (connections && !connections.some((c) => c.id === focus.connectionId)) load();
@@ -436,7 +473,10 @@ const DatabasesView: React.FC<DatabasesViewProps> = ({ focus, onError }) => {
     setTab('sql');
   };
   const showingSql = tab === 'sql' && sqlConnection;
+  const focused = focus ? connections?.find((c) => c.id === focus.connectionId) ?? null : null;
   const connectionName = (id: string) => connections?.find((c) => c.id === id)?.name ?? id;
+  // The table whose Data and Structure the tabs open: the one picked, unless SQL runs on another connection
+  const tableShown = selection && (!showingSql || selection.connectionId === sqlConnection) ? selection : null;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col min-w-0 text-gray-200">
@@ -465,49 +505,83 @@ const DatabasesView: React.FC<DatabasesViewProps> = ({ focus, onError }) => {
                 onToggle={() => toggle(c.id)}
                 onSelect={select}
                 onSql={() => openSql(c.id)}
+                onEdit={() => setEditing(c)}
                 sqlActive={!!showingSql && sqlConnection === c.id}
+                focusAt={focus?.connectionId === c.id ? focus.at : undefined}
               />
             ))}
           </div>
         </aside>
         <main className="flex-1 min-w-0 flex flex-col">
-          {showingSql ? (
-            <>
-              <div className="h-10 shrink-0 flex items-center gap-2 px-4 border-b border-[#2d2d2d] text-sm">
-                <Database className="w-4 h-4 text-sky-300" />
-                <span className="text-white">{connectionName(sqlConnection!)}</span>
-                <span className="text-gray-500">· SQL</span>
-              </div>
-              <SqlTab connectionId={sqlConnection!} sql={sqlText[sqlConnection!] ?? ''}
-                      onSql={(text) => setSqlText((all) => ({ ...all, [sqlConnection!]: text }))} />
-            </>
-          ) : !selection ? (
-            <p className="m-auto max-w-sm text-center text-sm text-gray-500">
-              Open a connection and pick a table to see its rows and structure, or use SQL next to the connection to run a SELECT.
-            </p>
+          {!showingSql && !selection ? (
+            <div className="m-auto max-w-sm text-center space-y-3">
+              <p className="text-sm text-gray-500">
+                {focused
+                  ? <>Pick a table of <span className="text-gray-200">{focused.name}</span> on the left to see its rows and structure, or run a SELECT with <span className="font-mono text-gray-300">SQL</span>.</>
+                  : <>Open a connection and pick a table to see its rows and structure, or run a SELECT with <span className="font-mono text-gray-300">SQL</span>.</>}
+              </p>
+              {(connections?.length ?? 0) > 0 && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {(connections ?? []).slice(0, 6).map((c) => (
+                    <button key={c.id} onClick={() => openSql(c.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#3d3d3d] text-xs text-gray-300 hover:text-white hover:bg-[#262626]">
+                      <Database className="w-3.5 h-3.5 text-sky-300" />SQL on {c.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
             <>
+              {/* Always the same three tabs: Data and Structure need a table of the connection shown */}
               <div className="h-10 shrink-0 flex items-center gap-1 px-4 border-b border-[#2d2d2d]">
                 <span className="text-sm text-white mr-3 truncate">
-                  <span className="text-gray-500">{selection.schema}.</span>{selection.table}
+                  {tableShown
+                    ? <><span className="text-gray-500">{tableShown.schema}.</span>{tableShown.table}</>
+                    : <span className="inline-flex items-center gap-2"><Database className="w-4 h-4 text-sky-300" />{connectionName(sqlConnection!)}</span>}
                 </span>
                 {(['data', 'structure'] as const).map((t) => (
-                  <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t}
-                          className={`px-3 py-1 rounded-full text-xs ${tab === t ? 'bg-emerald-500/20 text-emerald-300' : 'text-gray-400 hover:bg-[#2d2d2d]'}`}>
+                  <button key={t} onClick={() => { setSqlConnection(null); setTab(t); }} disabled={!tableShown}
+                          aria-pressed={!showingSql && tab === t}
+                          title={tableShown ? undefined : 'Pick a table of this connection'}
+                          className={`px-3 py-1 rounded-full text-xs disabled:opacity-40 disabled:cursor-not-allowed ${!showingSql && tab === t ? 'bg-emerald-500/20 text-emerald-300' : 'text-gray-400 hover:bg-[#2d2d2d]'}`}>
                     {t === 'data' ? 'Data' : 'Structure'}
                   </button>
                 ))}
-                <button onClick={() => openSql(selection.connectionId)} className="px-3 py-1 rounded-full text-xs text-gray-400 hover:bg-[#2d2d2d]">SQL</button>
+                <button onClick={() => openSql(tableShown?.connectionId ?? sqlConnection!)} aria-pressed={!!showingSql}
+                        className={`px-3 py-1 rounded-full text-xs ${showingSql ? 'bg-emerald-500/20 text-emerald-300' : 'text-gray-400 hover:bg-[#2d2d2d]'}`}>
+                  SQL
+                </button>
               </div>
-              {structureError && <p role="alert" className="px-4 py-3 text-xs text-red-400">{structureError}</p>}
-              {!structure && !structureError && <p className="px-4 py-3 text-xs text-gray-500">Loading…</p>}
-              {structure && (tab === 'structure'
-                ? <StructureTab structure={structure} />
-                : <DataTab key={`${selection.connectionId}/${selection.schema}/${selection.table}`} selection={selection} structure={structure} />)}
+              {showingSql ? (
+                <SqlTab connectionId={sqlConnection!} sql={sqlText[sqlConnection!] ?? ''}
+                        onSql={(text) => setSqlText((all) => ({ ...all, [sqlConnection!]: text }))} />
+              ) : selection && (
+                <>
+                  {structureError && <p role="alert" className="px-4 py-3 text-xs text-red-400">{structureError}</p>}
+                  {!structure && !structureError && <p className="px-4 py-3 text-xs text-gray-500">Loading…</p>}
+                  {structure && (tab === 'structure'
+                    ? <StructureTab structure={structure} />
+                    : <DataTab key={`${selection.connectionId}/${selection.schema}/${selection.table}`} selection={selection} structure={structure} />)}
+                </>
+              )}
             </>
           )}
         </main>
       </div>
+      {editing && (
+        <ConnectionForm
+          kind="postgres"
+          connection={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(c) => {
+            setEditing(null);
+            // A new updated_at remounts the tree, which reads the schemas again with the new settings
+            setConnections((list) => (list ?? []).map((x) => (x.id === c.id ? c : x)));
+            setOpen((set) => new Set(set).add(c.id));
+          }}
+        />
+      )}
       {creating && (
         <ConnectionForm
           kind="postgres"

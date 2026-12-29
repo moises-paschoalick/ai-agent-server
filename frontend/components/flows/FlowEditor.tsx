@@ -16,6 +16,8 @@ import ExecutionList from './ExecutionList';
 import DebugPanel from './DebugPanel';
 import { button, primary, textOf } from './ui';
 
+const PUBLISH_NOTE_KEY = 'agent.flows.publishNote';
+
 /** Publish with changes the runs do not use yet. */
 const publishPending = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold rounded-md border border-red-400 bg-red-600 text-white shadow-[0_0_0_3px_rgba(239,68,68,0.25)] hover:bg-red-500 transition disabled:opacity-50';
 
@@ -59,7 +61,7 @@ interface FlowEditorProps {
   onChanged: () => void;
   onOpenThread?: (threadId: string) => void;
   /** View tables in a Postgres node: the Databases tab of the run workspace, on that connection. */
-  onViewTables?: (connectionId: string) => void;
+  onViewTables?: (connectionId: string, table?: { schema: string; table: string } | null) => void;
   /** The tab of this flow is the one shown: the connections are read again (one may have been made in Databases). */
   active?: boolean;
   /** The name, the id once saved and whether there are unsaved changes, for the tab and the exit check. */
@@ -375,6 +377,9 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onC
   const state = flow ? flowState(flow) : 'not published';
   // Saved or not, something the runs do not use yet: Publish stands out in red
   const unpublished = dirty || state !== 'published';
+  // The note under the header is read once: Got it hides it in this browser, and the Publish tooltip keeps the gist
+  const [publishNoteHidden, setPublishNoteHidden] = useState(() => localStorage.getItem(PUBLISH_NOTE_KEY) === 'hidden');
+  const hidePublishNote = () => { localStorage.setItem(PUBLISH_NOTE_KEY, 'hidden'); setPublishNoteHidden(true); };
   const nameTaken = !!trigger?.name && takenNames.includes(trigger.name);
   useEffect(() => {
     registerExport?.(exportFile);
@@ -401,15 +406,23 @@ const Editor: React.FC<FlowEditorProps> = ({ flowId, channel, assistantName, onC
           onClick={publish}
           disabled={!!busy || nameTaken || (!unpublished && isDeclared)}
           title={nameTaken ? 'Another flow uses this tool name: rename the Tool (input)'
-            : unpublished ? 'Saves and publishes the changes the assistant does not use yet' : 'Published: nothing new to publish'}
+            : unpublished ? `Saves and publishes the changes: ${assistantName ?? 'the assistant'} then uses them in every conversation` : 'Published: nothing new to publish'}
         >
           <Upload className="w-4 h-4" />{busy === 'publish' ? 'Publishing…' : 'Publish'}
         </button>
       </header>
-      <p className="px-4 py-1.5 text-xs text-amber-300/90 bg-amber-500/5 border-b border-[#2d2d2d]">
-        Publishing makes the tool run for every use of {assistantName ?? 'the assistant'}: this channel, other channels, the chat and the /v1 API.
-        The flow calls APIs and databases with the values the model chooses.
-      </p>
+      {!publishNoteHidden && (
+        <div className="flex items-start gap-2 px-4 py-1.5 text-xs text-amber-300/90 bg-amber-500/5 border-b border-[#2d2d2d]">
+          <p className="flex-1">
+            Once published, <span className="font-medium">{assistantName ?? 'the assistant'}</span> can call this tool in every conversation:
+            this channel, its other channels, the chat and the /v1 API. The model picks the arguments, and the flow sends them to your APIs and databases.
+          </p>
+          <button type="button" onClick={hidePublishNote} aria-label="Hide this note"
+                  className="shrink-0 inline-flex items-center gap-1 text-amber-200/80 hover:text-white">
+            Got it<X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
       {nameTaken && (
         <p role="alert" className="px-4 py-2 text-sm text-red-300 bg-red-500/10 border-b border-[#2d2d2d]">
           Another flow already uses the tool name <span className="font-mono">{trigger?.name}</span>. Rename the Tool (input) to test or publish.

@@ -21,7 +21,7 @@ localmente pelo Python.
   Python                3.10
   SDK                   `openai==3.74.1`
   Ambiente virtual      `venv`
-  Clone da API          `http://localhost:8080/v1`
+  Clone da API          `http://localhost:8947/v1`
 
 O projeto foi executado no diretório [`examples/python`](../../examples/python/), onde
 estão o `orders.py` deste artigo e o `bookstore.py`.
@@ -144,7 +144,7 @@ possa solicitar a consulta do pedido.
 O cliente Python será apontado para o endpoint local:
 
 ``` text
-http://localhost:8080/v1
+http://localhost:8947/v1
 ```
 
 O exemplo utiliza a variável de ambiente `OPENAI_API_KEY` para enviar a
@@ -174,7 +174,7 @@ from openai import OpenAI
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 client = OpenAI(
-    base_url="http://localhost:8080/v1",
+    base_url="http://localhost:8947/v1",
     api_key=os.environ["OPENAI_API_KEY"],
 )
 ASSISTANT_ID = "<ASSISTANT_ID>"  # id of the assistant created in the Agent Server

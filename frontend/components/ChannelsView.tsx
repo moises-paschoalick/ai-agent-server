@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, MessageSquare, Pencil, Plus, Power, Send, Trash2 } from 'lucide-react';
+import { useConfirm } from './ConfirmDialog';
+import { ArrowLeft, MessageCircle, MessageSquare, Pencil, Plug, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { AssistantSummary, Channel, ChannelMessage, ModelInfo } from '../types';
 import { ApiError, apiService } from '../services/api';
-import { LoadedMessages, refreshMessages } from '../services/flow';
+import { LoadedMessages, channelHandle, refreshMessages } from '../services/flow';
 import { useVisiblePolling } from '../hooks/useVisiblePolling';
 import ChannelEditor, { ChannelSection } from './ChannelEditor';
 import ChannelFlow from './ChannelFlow';
 import ChannelMessages from './ChannelMessages';
-import PlaygroundMessages from './PlaygroundMessages';
+import RunMessages, { RunListKind } from './RunMessages';
 import StatusBadge from './StatusBadge';
+import WhatsAppWebhook from './WhatsAppWebhook';
 import RunWorkspace from './RunWorkspace';
 import { flowState } from '../services/flows';
 import { useAssistantFlows } from '../hooks/useAssistantFlows';
@@ -33,7 +35,7 @@ const primary = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-mediu
 
 const textOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
-/** Telegram channels: the list, and for the selected one its flow and the messages received. */
+/** Telegram and WhatsApp channels: the list, and for the selected one its flow and the messages received. */
 const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloadAssistants, onBack, onOpenThread, onError, openFlow = null }) => {
   const [channels, setChannels] = useState<Channel[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -42,10 +44,11 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
   const [messageId, setMessageId] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ section: ChannelSection; channel: Channel | null } | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const confirm = useConfirm();
   /** The run workspace of the selected channel is open in place of the channel. */
   const [runOpen, setRunOpen] = useState(false);
-  /** The Playground item is selected in place of a channel. */
-  const [playground, setPlayground] = useState(false);
+  /** The Playground or the API item is selected in place of a channel. */
+  const [runList, setRunList] = useState<RunListKind | null>(null);
   // A flow to open from the playground, until the channels are loaded; then the tab it starts on
   const [target, setTarget] = useState(openFlow);
   const [initialFlowId, setInitialFlowId] = useState<string | null>(null);
@@ -100,7 +103,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
 
   const select = (id: string) => {
     version.current++;
-    setPlayground(false);
+    setRunList(null);
     setSelectedId(id);
     setMessages(EMPTY);
     setMessageId(null);
@@ -122,7 +125,11 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
         replaceChannel(await apiService.activateChannel(target.id));
       } catch (err) {
         if (!(err instanceof ApiError) || err.status !== 409 || !err.message.includes('replace_webhook')) throw err;
-        if (window.confirm(`Another integration receives the messages of @${target.bot.username}. Activate this channel and stop that integration from receiving them?`)) {
+        if (await confirm.ask({
+          title: 'Take over the bot?',
+          message: <>Another integration receives the messages of <strong className="text-gray-200">{channelHandle(target)}</strong>. Activating this channel stops that integration from receiving them.</>,
+          confirmLabel: 'Activate here', danger: false,
+        })) {
           replaceChannel(await apiService.activateChannel(target.id, true));
         }
       }
@@ -134,7 +141,11 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
   };
 
   const remove = async (target: Channel) => {
-    if (!window.confirm(`Delete channel "${target.name}"? Its contacts and messages are deleted; the threads are kept.`)) return;
+    if (!(await confirm.ask({
+      title: 'Delete the channel?',
+      message: <><strong className="text-gray-200">{target.name}</strong> is deleted with its contacts and messages. The threads are kept.</>,
+      confirmLabel: 'Delete channel',
+    }))) return;
     try {
       await apiService.deleteChannel(target.id);
       version.current++;
@@ -206,6 +217,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
 
   return (
     <div className="flex-1 flex min-w-0 text-gray-200">
+      {confirm.dialog}
       <aside className="w-72 shrink-0 flex flex-col bg-[#171717] border-r border-[#2d2d2d]">
         <div className="h-14 flex items-center justify-between px-4 border-b border-[#2d2d2d]">
           <button onClick={onBack} className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white">
@@ -222,12 +234,20 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
         {loadError && <p role="alert" className="p-4 text-xs text-red-400">{loadError}</p>}
         <div className="px-2 pt-2">
           <button
-            onClick={() => setPlayground(true)}
-            aria-current={playground}
-            className={`w-full text-left p-3 rounded-lg border transition ${playground ? 'bg-violet-500/15 border-violet-500/50' : 'border-violet-500/20 hover:bg-violet-500/5'}`}
+            onClick={() => setRunList('playground')}
+            aria-current={runList === 'playground'}
+            className={`w-full text-left p-3 rounded-lg border transition ${runList === 'playground' ? 'bg-violet-500/15 border-violet-500/50' : 'border-violet-500/20 hover:bg-violet-500/5'}`}
           >
             <span className="flex items-center gap-2 text-sm font-medium text-violet-200"><MessageSquare className="w-4 h-4 text-violet-300" />Playground</span>
             <span className="block text-xs text-gray-500 mt-1">The messages sent in the chat, with their runs and tools</span>
+          </button>
+          <button
+            onClick={() => setRunList('api')}
+            aria-current={runList === 'api'}
+            className={`mt-2 w-full text-left p-3 rounded-lg border transition ${runList === 'api' ? 'bg-sky-500/15 border-sky-500/50' : 'border-sky-500/20 hover:bg-sky-500/5'}`}
+          >
+            <span className="flex items-center gap-2 text-sm font-medium text-sky-200"><Plug className="w-4 h-4 text-sky-300" />API</span>
+            <span className="block text-xs text-gray-500 mt-1">The calls of programs, by /chat or /v1, with the key of each</span>
           </button>
           <div className="mt-2 border-t border-[#2d2d2d]" />
         </div>
@@ -236,15 +256,18 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
             <button
               key={c.id}
               onClick={() => select(c.id)}
-              aria-current={!playground && c.id === channel?.id}
-              className={`w-full text-left p-3 rounded-lg border transition ${!playground && c.id === channel?.id ? 'bg-emerald-500/10 border-emerald-500/40' : 'border-transparent hover:bg-[#212121]'}`}
+              aria-current={!runList && c.id === channel?.id}
+              className={`w-full text-left p-3 rounded-lg border transition ${!runList && c.id === channel?.id ? 'bg-emerald-500/10 border-emerald-500/40' : 'border-transparent hover:bg-[#212121]'}`}
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="text-sm font-medium truncate">{c.name}</span>
+                <span className="flex items-center gap-1.5 min-w-0">
+                  {c.whatsapp ? <MessageCircle className="w-3.5 h-3.5 shrink-0 text-emerald-400" aria-label="WhatsApp" /> : <Send className="w-3.5 h-3.5 shrink-0 text-sky-400" aria-label="Telegram" />}
+                  <span className="text-sm font-medium truncate">{c.name}</span>
+                </span>
                 <StatusBadge status={c.connection.status} />
               </span>
               <span className="block text-xs text-gray-500 truncate mt-1">
-                @{c.bot.username} · {assistants.find((a) => a.id === c.assistant_id)?.name ?? c.assistant_id}
+                {channelHandle(c)} · {assistants.find((a) => a.id === c.assistant_id)?.name ?? c.assistant_id}
               </span>
             </button>
           ))}
@@ -252,16 +275,24 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
       </aside>
 
       <main className="flex-1 min-w-0 flex flex-col bg-[#0b0b0b]">
-        {playground ? (
-          <PlaygroundMessages assistants={assistants} onOpenThread={onOpenThread} />
+        {runList ? (
+          <RunMessages key={runList} kind={runList} assistants={assistants} onOpenThread={onOpenThread} />
         ) : channel ? (
           <>
             <header className="min-h-14 flex items-center gap-3 px-6 py-2 border-b border-[#2d2d2d] bg-[#111]">
-              <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-sky-500/15"><Send className="w-4 h-4 text-sky-400" /></span>
+              {channel.whatsapp ? (
+                <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-emerald-500/15"><MessageCircle className="w-4 h-4 text-emerald-400" aria-label="WhatsApp" /></span>
+              ) : (
+                <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-sky-500/15"><Send className="w-4 h-4 text-sky-400" aria-label="Telegram" /></span>
+              )}
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-white truncate">{channel.name}</h2>
-                <a href={`https://t.me/${channel.bot.username}`} target="_blank" rel="noreferrer" title="Open the bot on Telegram" className="block text-xs text-sky-400 hover:underline truncate">
-                  @{channel.bot.username}
+                <a
+                  href={channel.whatsapp ? `https://wa.me/${channel.whatsapp.display_phone.replace(/\D/g, '')}` : `https://t.me/${channel.bot?.username}`}
+                  target="_blank" rel="noreferrer" title={channel.whatsapp ? 'Write to the number on WhatsApp' : 'Open the bot on Telegram'}
+                  className={`block text-xs hover:underline truncate ${channel.whatsapp ? 'text-emerald-400' : 'text-sky-400'}`}
+                >
+                  {channelHandle(channel)}{channel.whatsapp?.verified_name ? ` · ${channel.whatsapp.verified_name}` : ''}
                 </a>
               </div>
               <StatusBadge status={channel.connection.status} />
@@ -275,6 +306,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
               <button className={button} onClick={() => setEditor({ section: 'all', channel })} title="Edit channel" aria-label="Edit channel"><Pencil className="w-4 h-4" /></button>
               <button className={button} onClick={() => remove(channel)} title="Delete channel" aria-label="Delete channel"><Trash2 className="w-4 h-4" /></button>
             </header>
+            {channel.whatsapp && <WhatsAppWebhook key={`webhook-${channel.id}`} channel={channel} onChanged={replaceChannel} onError={onError} />}
             <section aria-label="Flow" className="h-72 shrink-0 border-b border-[#2d2d2d]">
               <ChannelFlow
                 key={channel.id}
@@ -288,6 +320,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
             </section>
             <section aria-label="Messages" className="flex-1 overflow-y-auto">
               <ChannelMessages
+                type={channel.type}
                 messages={messages.items}
                 hasMore={messages.hasMore}
                 selectedId={messageId}
@@ -304,9 +337,9 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
           channels && (
             <div className="m-auto max-w-md text-center p-6">
               <span className="grid place-items-center w-14 h-14 mx-auto mb-4 rounded-full bg-sky-500/15"><Send className="w-6 h-6 text-sky-400" /></span>
-              <h2 className="text-lg font-semibold text-white">Answer on Telegram</h2>
+              <h2 className="text-lg font-semibold text-white">Answer on Telegram and WhatsApp</h2>
               <p className="mt-2 text-sm text-gray-400">
-                A channel connects a Telegram bot to one of your assistants. Each person gets their own conversation, and you follow every
+                A channel connects a Telegram bot or a WhatsApp Business number to one of your assistants. Each person gets their own conversation, and you follow every
                 message here: received, run and answered.
               </p>
               <button className={`${primary} mt-5`} onClick={() => setEditor({ section: 'all', channel: null })}><Plus className="w-4 h-4" />New channel</button>

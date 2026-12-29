@@ -15,12 +15,12 @@ class PlaygroundFailedToolTest {
 
     @Test
     void flowErrorsSystemErrorsAndToolsThatNeverRanAreFailures() {
-        assertThat(PlaygroundController.failed(call("flow", "{}", "error"))).isTrue();
-        assertThat(PlaygroundController.failed(call("flow", "{}", "success"))).isFalse();
-        assertThat(PlaygroundController.failed(call("system", "Error: timeout", null))).isTrue();
-        assertThat(PlaygroundController.failed(call("client", "Error: is just text here", null))).isFalse();
-        assertThat(PlaygroundController.failed(call("client", "Tool call not executed.", null))).isTrue();
-        assertThat(PlaygroundController.failed(call("unknown", "Unknown tool 'x'.", null))).isTrue();
-        assertThat(PlaygroundController.failed(call("client", null, null))).isFalse();
+        assertThat(RunItems.failed(call("flow", "{}", "error"))).isTrue();
+        assertThat(RunItems.failed(call("flow", "{}", "success"))).isFalse();
+        assertThat(RunItems.failed(call("system", "Error: timeout", null))).isTrue();
+        assertThat(RunItems.failed(call("client", "Error: is just text here", null))).isFalse();
+        assertThat(RunItems.failed(call("client", "Tool call not executed.", null))).isTrue();
+        assertThat(RunItems.failed(call("unknown", "Unknown tool 'x'.", null))).isTrue();
+        assertThat(RunItems.failed(call("client", null, null))).isFalse();
     }
 }

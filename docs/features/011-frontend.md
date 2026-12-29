@@ -53,9 +53,9 @@ O working tree do repo Python só difere do HEAD por CRLF e por linhas `"peer"` 
 | RF-W01 | Monorepo | Java em `backend/` (Gradle, `src/`, `Dockerfile`), movido com `git mv` para manter o histórico; na raiz ficam `docs/`, `openspec/`, `e2e/`, composes, CI e README; `cd backend && ./gradlew test` passa; links de docs e checklist resolvem |
 | RF-W02 | Front no repositório | `frontend/` com o HEAD do `front-web`, origem citada no commit e no README; sem chave nem resto do AI Studio |
 | RF-W03 | Cliente adaptado | Base relativa `/api`; `GET /threads` como lista de ids; `kind === "system"` como tool de sistema; `tool_call_id` enviado no `/tools/result`; a mensagem de erro do backend (`error.message`) aparece no toast |
-| RF-W04 | Chave fora do navegador | O front chama `/api/...`; o proxy (Vite em dev, nginx no container) repassa ao backend e injeta `Authorization: Bearer <AGENT_API_KEY>`; a chave não aparece no bundle (`grep` no `dist/`) nem em variáveis `VITE_*` |
+| RF-W04 | Chave fora do navegador | O front chama `/api/...`; o proxy (Vite em dev, nginx no container) repassa ao backend e injeta `Authorization: Bearer <AGENT_PLAYGROUND_KEY>`; a chave não aparece no bundle (`grep` no `dist/`) nem em variáveis `VITE_*` |
 | RF-W05 | `GET /models` | 200 com a lista de modelos para o seletor: o padrão, os aliases e os modelos declarados por provedor ativo (`agent.llm.providers.<id>.models`), sem duplicatas; protegido por chave como as demais rotas |
-| RF-W06 | Compose e CI | `docker compose up --build` na raiz sobe backend e frontend (front em `http://localhost:3000`); E2E continua passando com o backend em `backend/`; CI roda os testes do backend e o build do front |
+| RF-W06 | Compose e CI | `docker compose up --build` na raiz sobe backend e frontend (front em `http://localhost:3947`); E2E continua passando com o backend em `backend/`; CI roda os testes do backend e o build do front |
 | RF-W07 | Documentação | README do monorepo (estrutura, como rodar cada parte, compose, Railway com dois serviços); `frontend/README.md` próprio |
 
 ## Detalhes
@@ -75,8 +75,8 @@ O working tree do repo Python só difere do HEAD por CRLF e por linhas `"peer"` 
 ```
 
 **Proxy:**
-- **Em dev:** `vite.config.ts` lê `BACKEND_URL` (padrão `http://localhost:8080`) e `AGENT_API_KEY` do ambiente do servidor de dev, nunca de `VITE_*`. Ele faz proxy de `/api/*` para `BACKEND_URL/*`, com o header de autorização.
-- **No container:** o nginx usa um template com `envsubst` (`BACKEND_URL`, `AGENT_API_KEY`), serve o `dist/` e repassa `/api/` ao backend. O mesmo vale para a Railway, com o endereço interno do backend.
+- **Em dev:** `vite.config.ts` lê `BACKEND_URL` (padrão `http://localhost:8947`) e `AGENT_PLAYGROUND_KEY` do ambiente do servidor de dev, nunca de `VITE_*`. Ele faz proxy de `/api/*` para `BACKEND_URL/*`, com o header de autorização.
+- **No container:** o nginx usa um template com `envsubst` (`BACKEND_URL`, `AGENT_PLAYGROUND_KEY`), serve o `dist/` e repassa `/api/` ao backend. O mesmo vale para a Railway, com o endereço interno do backend.
 
 **`GET /models`:** responde uma lista de strings, no formato que o front já usa:
 
@@ -88,7 +88,7 @@ O primeiro item é o padrão (`agent.llm.default`). Depois vêm os aliases e, po
 
 **Railway:** são dois serviços do mesmo repositório.
 - **Backend:** root `backend/` (Dockerfile atual).
-- **Frontend:** root `frontend/`, com `BACKEND_URL` apontando para o endereço privado do backend e `AGENT_API_KEY` como variável do serviço.
+- **Frontend:** root `frontend/`, com `BACKEND_URL` apontando para o endereço privado do backend e `AGENT_PLAYGROUND_KEY` como variável do serviço.
 
 ## Critérios de aceite globais cobertos
 

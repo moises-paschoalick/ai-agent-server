@@ -1,6 +1,7 @@
 package ai.agent.persistence;
 
 import ai.agent.llm.CancelSignal;
+import ai.agent.runs.PlaygroundRuns;
 import ai.agent.runs.Run;
 import ai.agent.runs.RunStatus;
 import ai.agent.runs.RunStore;
@@ -68,19 +69,31 @@ public class PostgresRunStore implements RunStore {
     }
 
     @Override
-    public List<Run> bySource(String source, String assistantId, boolean withoutAssistant, String beforeRunId, int limit) {
-        // body is json: the domain record as written, so camelCase keys
-        String sql = "SELECT body FROM runs WHERE body::jsonb -> 'metadata' ->> 'source' = :source"
-                + (withoutAssistant ? " AND body::jsonb ->> 'assistantId' IS NULL"
-                        : assistantId != null ? " AND body::jsonb ->> 'assistantId' = :assistant" : "")
-                + (beforeRunId != null ? " AND seq < (SELECT seq FROM runs WHERE id = :before)" : "")
+    public List<Run> byOrigin(OriginQuery q) {
+        // body is json: the domain record as written, so camelCase keys; runs stored before the origin have none
+        boolean withAssistant = !q.withoutAssistant() && q.assistantId() != null;
+        String sql = "SELECT body FROM runs WHERE "
+                + (Run.ORIGIN_PLAYGROUND.equals(q.origin())
+                        ? "(body::jsonb ->> 'origin' = :origin OR (body::jsonb ->> 'origin' IS NULL"
+                                + " AND body::jsonb -> 'metadata' ->> 'source' = :legacy))"
+                        : "body::jsonb ->> 'origin' = :origin")
+                + (q.withoutAssistant() ? " AND body::jsonb ->> 'assistantId' IS NULL"
+                        : withAssistant ? " AND body::jsonb ->> 'assistantId' = :assistant" : "")
+                + (q.caller() != null ? " AND body::jsonb ->> 'caller' = :caller" : "")
+                + (q.beforeRunId() != null ? " AND seq < (SELECT seq FROM runs WHERE id = :before)" : "")
                 + " ORDER BY seq DESC LIMIT :limit";
-        var query = jdbc.sql(sql).param("source", source).param("limit", limit);
-        if (!withoutAssistant && assistantId != null) {
-            query = query.param("assistant", assistantId);
+        var query = jdbc.sql(sql).param("origin", q.origin()).param("limit", q.limit());
+        if (Run.ORIGIN_PLAYGROUND.equals(q.origin())) {
+            query = query.param("legacy", PlaygroundRuns.SOURCE);
         }
-        if (beforeRunId != null) {
-            query = query.param("before", beforeRunId);
+        if (withAssistant) {
+            query = query.param("assistant", q.assistantId());
+        }
+        if (q.caller() != null) {
+            query = query.param("caller", q.caller());
+        }
+        if (q.beforeRunId() != null) {
+            query = query.param("before", q.beforeRunId());
         }
         return query.query((rs, n) -> Json.read(rs.getString(1), Run.class)).list();
     }

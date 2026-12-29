@@ -1,4 +1,4 @@
-// Key the dev server's proxy adds to /api calls: AGENT_API_KEY or, without it and only for a backend on this
+// Key the dev server's proxy adds to /api calls: AGENT_PLAYGROUND_KEY (one of the backend's AGENT_API_KEYS) or, without it and only for a backend on this
 // machine, the key the backend generated in its data directory. Read at each request, so `npm run dev` can start
 // before the backend; never sent to another machine, nor to the browser.
 import fs from 'fs';
@@ -33,8 +33,8 @@ export function playgroundKey(
   repoRoot: string,
   read: (file: string) => string = (file) => fs.readFileSync(file, 'utf8'),
 ): string | null {
-  if (env.AGENT_API_KEY) return env.AGENT_API_KEY;
-  if (!isLocalBackend(env.BACKEND_URL || 'http://localhost:8080')) return null;
+  if (env.AGENT_PLAYGROUND_KEY) return env.AGENT_PLAYGROUND_KEY;
+  if (!isLocalBackend(env.BACKEND_URL || 'http://localhost:8947')) return null;
   try {
     return read(playgroundKeyFile(env, repoRoot)).trim() || null;
   } catch {

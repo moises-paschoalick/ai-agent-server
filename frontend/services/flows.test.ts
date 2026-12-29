@@ -3,7 +3,7 @@ import {
   argumentsOf, canConnect, debugEntries, exportFileName, exportFlow, importFlow, citedNode, danglingEdges, declaredNames, flowState, flowsOf, newDraft, newNodeId, outputCount, publishedCount,
   looseText, looseValue, schemaOf, stepStates, testArguments, toCanvas, toDraft, travelledEdges, withFunction, withoutFunction, withoutRule, flowToolStates,
 } from './flows';
-import { msgFieldsOf, parameterValue, unknownExpressions } from './flows';
+import { expressionOptions, msgFieldsOf, parameterValue, unknownExpressions } from './flows';
 import type { FlowConnection, FlowDraft, FlowStep, FlowView } from '../types';
 import type { EditorNode, FlowNode } from './flows';
 
@@ -282,7 +282,10 @@ describe('fields of msg', () => {
   });
 
   it('fills a new SQL parameter from the argument of the same name', () => {
-    expect(parameterValue('id', draft.trigger)).toBe('{{msg.payload.id}}');
-    expect(parameterValue('other', draft.trigger)).toBe('');
+    expect(parameterValue('id')).toBe('{{msg.payload.id}}');
+    expect(parameterValue('other')).toBe('{{msg.payload.other}}');
+    expect(parameterValue('')).toBe('');
+    expect(expressionOptions(draft.trigger, { payload: { status: 'pago', cliente: { id: 7 } }, rowCount: 2, rows: [1] }))
+      .toEqual(['{{msg.payload.id}}', '{{msg.payload.status}}', '{{msg.payload.cliente.id}}', '{{msg.rowCount}}', '{{msg.rows}}']);
   });
 });

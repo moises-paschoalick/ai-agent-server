@@ -1,5 +1,6 @@
 package ai.agent.controller;
 
+import ai.agent.audit.ApiCallScope;
 import ai.agent.dto.ChatReply;
 import ai.agent.dto.ToolResultRequest;
 import ai.agent.errors.ValidationException;
@@ -22,6 +23,7 @@ public class ToolResultController {
         if (request.conversationId() == null) {
             throw new ValidationException("conversation_id is required");
         }
+        ApiCallScope.thread(request.conversationId());
         if (!request.streaming()) {
             return chatService.toolResult(request);
         }

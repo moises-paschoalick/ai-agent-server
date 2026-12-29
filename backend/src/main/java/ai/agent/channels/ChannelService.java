@@ -25,7 +25,10 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
-/** Channel rules: the token is checked with Telegram and stored encrypted, and one bot belongs to one channel. */
+/**
+ * Channel rules: the token is checked with Telegram or Meta and stored encrypted, and one bot or number belongs to one
+ * channel. What is particular to WhatsApp is in {@link WhatsAppChannels}.
+ */
 @Service
 public class ChannelService {
 
@@ -35,22 +38,25 @@ public class ChannelService {
     private static final int MAX_NAME = 100;
     /** Real tokens have over 40 characters; a short one would be mostly shown by its hint. */
     private static final int MIN_HINTED_TOKEN = 30;
+    private static final int EVENT_PRECISION = 10;
     private static final Pattern GROUP = Pattern.compile("-?\\d{1,19}|@\\w+");
 
     private final ChannelStore store;
     private final ChannelConnections connections;
     private final TelegramClient telegram;
+    private final WhatsAppChannels whatsapp;
     private final AssistantService assistants;
     private final ConversationStore conversations;
     private final MediaReader media;
     private final SecretCipher cipher;
     private final Clock clock;
 
-    public ChannelService(ChannelStore store, ChannelConnections connections, TelegramClient telegram, AssistantService assistants,
-                          ConversationStore conversations, MediaReader media, SecretCipher cipher, Clock clock) {
+    ChannelService(ChannelStore store, ChannelConnections connections, TelegramClient telegram, WhatsAppChannels whatsapp,
+                   AssistantService assistants, ConversationStore conversations, MediaReader media, SecretCipher cipher, Clock clock) {
         this.store = store;
         this.connections = connections;
         this.telegram = telegram;
+        this.whatsapp = whatsapp;
         this.assistants = assistants;
         this.conversations = conversations;
         this.media = media;
@@ -68,9 +74,15 @@ public class ChannelService {
 
     public synchronized Channel create(JsonNode body) {
         JsonNode json = object(body);
+        ChannelType type = type(json, ChannelType.TELEGRAM);
         requireKey();
         Channel channel = withFields(new Channel(Ids.newId("chn_"), clock.instant().getEpochSecond(), null, 0, null, null, null, null,
-                DEFAULT_REFUSAL, DEFAULT_FAILURE, false, true, MediaSettings.NONE, true), json);
+                DEFAULT_REFUSAL, DEFAULT_FAILURE, false, true, MediaSettings.NONE, true, type, null), json);
+        if (type == ChannelType.WHATSAPP) {
+            channel = whatsapp.withFields(channel, json);
+            store.saveChannel(channel);
+            return channel;
+        }
         if (text(json, "bot_token") == null) {
             throw new ValidationException("bot_token is required", "bot_token");
         }
@@ -80,14 +92,22 @@ public class ChannelService {
     }
 
     /**
-     * Changes only the fields present in the body; an empty bot_token keeps the current one. Another assistant
+     * Changes only the fields present in the body, never the type; an empty secret keeps the current one. Another assistant
      * starts new threads: in the old ones, the model tends to go on as the previous assistant.
      */
     public synchronized Channel update(String id, JsonNode body) {
         JsonNode json = object(body);
         Channel current = get(id);
+        if (type(json, current.type()) != current.type()) {
+            throw new ValidationException("type cannot be changed: create another channel", "type");
+        }
         Channel channel = withFields(current, json);
-        if (text(json, "bot_token") != null) {
+        if (current.type() == ChannelType.WHATSAPP) {
+            if (text(json, "access_token") != null || text(json, "app_secret") != null) {
+                requireKey();
+            }
+            channel = whatsapp.withFields(channel, json);
+        } else if (text(json, "bot_token") != null) {
             if (current.active()) {
                 throw new ConflictException("Deactivate the channel before changing bot_token.");
             }
@@ -109,6 +129,11 @@ public class ChannelService {
 
     public synchronized Channel activate(String id, boolean replaceWebhook) {
         Channel channel = get(id);
+        if (channel.type() == ChannelType.WHATSAPP) {
+            Channel active = whatsapp.checked(channel).withActive(true);
+            store.saveChannel(active);
+            return active;
+        }
         String token;
         try {
             token = cipher.decrypt(channel.id(), channel.encryptedToken());
@@ -191,11 +216,59 @@ public class ChannelService {
         return new ValidationException("No thread found with id '" + threadId + "'.", "thread_id");
     }
 
-    /** Start (the bot id, which is public) and last 4 characters of the token, to recognize it; null when it cannot be read. */
+    /** Another verify token: Meta's checks with the previous one are refused from now on. */
+    public synchronized Channel newVerifyToken(String id) {
+        Channel channel = get(id);
+        if (channel.type() != ChannelType.WHATSAPP) {
+            throw new ValidationException("Only WhatsApp channels have a verify token.");
+        }
+        Channel changed = channel.withWhatsapp(channel.whatsapp().withVerifyToken(WhatsAppChannels.newVerifyToken()));
+        store.saveChannel(changed);
+        return changed;
+    }
+
+    /** Meta checked the webhook of the channel. */
+    synchronized void webhookVerified(String id) {
+        store.channel(id).ifPresent(c -> store.saveChannel(c.withWhatsapp(c.whatsapp().withVerifiedAt(clock.instant().getEpochSecond()))));
+    }
+
+    /**
+     * Meta delivered a notification. Saved at most every {@link #EVENT_PRECISION} seconds, and apart from the
+     * delivery: another change of the channel may be waiting for Meta with the lock.
+     */
+    void webhookReceived(String id) {
+        long now = clock.instant().getEpochSecond();
+        if (store.channel(id).filter(c -> isOld(c, now)).isPresent()) {
+            Thread.ofVirtual().name("webhook-" + id).start(() -> {
+                synchronized (this) {
+                    store.channel(id).filter(c -> isOld(c, now)).ifPresent(c -> store.saveChannel(c.withWhatsapp(c.whatsapp().withLastEventAt(now))));
+                }
+            });
+        }
+    }
+
+    private static boolean isOld(Channel channel, long now) {
+        Long last = channel.whatsapp().lastEventAt();
+        return last == null || now - last >= EVENT_PRECISION;
+    }
+
+    /** {@link #tokenHint} of the app secret of a WhatsApp channel. */
+    String appSecretHint(Channel channel) {
+        try {
+            return hint(whatsapp.appSecret(channel), 4);
+        } catch (SecretCipher.UnreadableSecretException e) {
+            return null;
+        }
+    }
+
+    private static String hint(String secret, int start) {
+        return secret.length() < MIN_HINTED_TOKEN ? "…" : secret.substring(0, start) + "…" + secret.substring(secret.length() - 4);
+    }
+
+    /** Start (for Telegram, the bot id, which is public) and last 4 characters of the token, to recognize it; null when it cannot be read. */
     public String tokenHint(Channel channel) {
         try {
-            String token = cipher.decrypt(channel.id(), channel.encryptedToken());
-            return token.length() < MIN_HINTED_TOKEN ? "…" : token.substring(0, 6) + "…" + token.substring(token.length() - 4);
+            return hint(cipher.decrypt(channel.id(), channel.encryptedToken()), channel.type() == ChannelType.TELEGRAM ? 6 : 4);
         } catch (SecretCipher.UnreadableSecretException e) {
             return null;
         }
@@ -306,6 +379,12 @@ public class ChannelService {
                 : new ApiException(HttpStatus.BAD_GATEWAY, "server_error", "server_error", "Telegram: " + e.getMessage());
     }
 
+    private static ChannelType type(JsonNode json, ChannelType current) {
+        String type = text(json, "type");
+        return type == null ? current : ChannelType.of(type)
+                .orElseThrow(() -> new ValidationException("type must be telegram or whatsapp", "type"));
+    }
+
     private static JsonNode object(JsonNode body) {
         if (body == null) {
             return JsonNodeFactory.instance.objectNode();
@@ -317,7 +396,7 @@ public class ChannelService {
     }
 
     /** Stripped text, or null when the field is missing, null or blank. */
-    private static String text(JsonNode json, String field) {
+    static String text(JsonNode json, String field) {
         JsonNode value = json.get(field);
         if (value == null || value.isNull()) {
             return null;

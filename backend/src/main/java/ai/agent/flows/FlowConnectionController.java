@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
@@ -60,6 +61,16 @@ public class FlowConnectionController {
         connections.delete(id);
         record("flow_connection_deleted", id);
         return new DeletedResponse(id, "flow_connection", true);
+    }
+
+    /**
+     * Tests settings before saving them: the body is the same as to create or update. {@code id}: the connection being
+     * edited, whose saved secret is used when the body leaves it empty. {@code path}: for HTTP, the path of the GET.
+     */
+    @PostMapping("/test")
+    public FlowConnectionViews.TestResult testDraft(@RequestParam(required = false) String id, @RequestParam(required = false) String path,
+                                                    @RequestBody(required = false) FlowConnectionViews.Request body) {
+        return connections.testDraft(id, body, path);
     }
 
     /** HTTP: a GET on {@code path} (body optional); Postgres: select 1. Status and duration, never the body or secrets. */

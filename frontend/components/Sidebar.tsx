@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useConfirm } from './ConfirmDialog';
 import { AssistantConfig, ModelInfo, ToolDefinition } from '../types';
 import { Plus, Settings, Trash2, Save, FileJson, Lock, Eye, Maximize2, PanelLeftClose, Pencil, Unlink, Workflow } from 'lucide-react';
 import { FlowToolInfo } from '../services/flows';
@@ -67,6 +68,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const audio = useAudioModels();
   const imageModels = useMemo(() => availableModels.filter((m) => inCategory(m, 'image') || inCategory(m, 'ocr')), [availableModels]);
   const [isToolModalOpen, setIsToolModalOpen] = useState(false);
+  const confirm = useConfirm();
   const [editingToolId, setEditingToolId] = useState<string | null>(null);
   const [isReadOnly, setIsReadOnly] = useState(false);
   const [toolForm, setToolForm] = useState<{ name: string; description: string; inputStructure: string }>({
@@ -124,12 +126,16 @@ const Sidebar: React.FC<SidebarProps> = ({
     });
   };
 
-  const deleteTool = (name: string) => {
+  const deleteTool = async (name: string) => {
     if (!assistant) {
       onDeleteTool(name);
       return;
     }
-    if (!confirm(`Remove tool "${name}" from this assistant?`)) return;
+    if (!(await confirm.ask({
+      title: 'Remove the tool?',
+      message: <><strong className="text-gray-200">{name}</strong> leaves this assistant. The tool itself is kept.</>,
+      confirmLabel: 'Remove tool',
+    }))) return;
     onUpdateAssistant({ tools: (assistant.tools ?? []).filter((t: any) => t?.function?.name !== name) });
   };
 
@@ -215,6 +221,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <div className="w-80 shrink-0 bg-[#171717] border-r border-[#2d2d2d] flex flex-col overflow-hidden">
+      {confirm.dialog}
       <div className="p-4 border-b border-[#2d2d2d] flex items-center justify-between">
         <div className="flex items-center space-x-2">
           {menu ?? <Settings className="w-5 h-5 text-emerald-500" />}

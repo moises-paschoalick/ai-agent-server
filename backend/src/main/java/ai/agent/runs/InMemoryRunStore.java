@@ -54,12 +54,12 @@ public class InMemoryRunStore implements RunStore {
     }
 
     @Override
-    public List<Run> bySource(String source, String assistantId, boolean withoutAssistant, String beforeRunId, int limit) {
+    public List<Run> byOrigin(OriginQuery query) {
         List<Run> oldestFirst;
         synchronized (order) {
             oldestFirst = order.stream().map(runs::get).toList();
         }
-        return RunStore.newestFirst(oldestFirst, source, assistantId, withoutAssistant, beforeRunId, limit);
+        return RunStore.newestFirst(oldestFirst, query);
     }
 
     @Override

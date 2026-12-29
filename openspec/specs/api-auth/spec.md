@@ -7,7 +7,7 @@ Protege a API com chaves do próprio servidor: define quais rotas exigem chave, 
 ## Requirements
 
 ### Requirement: Rotas protegidas por API key
-Toda rota, exceto as rotas abertas, SHALL exigir o header `Authorization: Bearer <chave>` com uma chave presente em `agent.api-keys` ou com a chave do playground. Sem o header, com outro esquema ou com chave desconhecida, a resposta é 401 e a requisição não chega ao endpoint.
+Toda rota, exceto as rotas abertas, SHALL exigir o header `Authorization: Bearer <chave>` com uma chave presente em `agent.api-keys` ou com a chave do playground gerada pelo servidor, quando a geração está ligada. Sem o header, com outro esquema ou com chave desconhecida, a resposta é 401 e a requisição não chega ao endpoint.
 
 #### Scenario: Chave válida
 - **WHEN** o cliente envia `GET /tools` com `Authorization: Bearer <chave configurada>`
@@ -29,12 +29,16 @@ Toda rota, exceto as rotas abertas, SHALL exigir o header `Authorization: Bearer
 - **WHEN** `agent.api-keys` contém `chave-a,chave-b` e o cliente usa `chave-b`
 - **THEN** a requisição é aceita
 
-#### Scenario: Chave do playground fora da lista
-- **WHEN** `AGENT_API_KEYS` contém só `chave-a`, `AGENT_API_KEY` é `chave-b` e o cliente usa `chave-b`
+#### Scenario: Chave gerada fora da lista
+- **WHEN** `AGENT_API_KEYS` contém só `chave-a`, a geração está ligada e o cliente usa a chave do arquivo gerado
 - **THEN** a requisição é aceita
 
+#### Scenario: Chave do playground fora da lista
+- **WHEN** `AGENT_API_KEYS` contém só `chave-a`, a geração está desligada e o front envia `chave-b`
+- **THEN** a resposta é 401: a chave do front precisa estar em `AGENT_API_KEYS`
+
 ### Requirement: Rotas abertas
-`GET /health` e requisições `OPTIONS` SHALL ser atendidas sem chave. `GET /health` responde 200 `{"status":"UP"}` sem chamar o modelo.
+`GET /health` e requisições `OPTIONS` SHALL ser atendidas sem chave. `GET /health` responde 200 `{"status":"UP"}` sem chamar o modelo. As rotas do webhook do WhatsApp, em `/public/whatsapp/**`, também são atendidas sem chave: quem as protege é a verificação e a assinatura da Meta, com o segredo de cada canal. Fora desse caminho, nenhuma rota nova fica aberta.
 
 #### Scenario: Health sem chave
 - **WHEN** o cliente envia `GET /health` sem `Authorization`
@@ -43,6 +47,14 @@ Toda rota, exceto as rotas abertas, SHALL exigir o header `Authorization: Bearer
 #### Scenario: Preflight
 - **WHEN** o navegador envia `OPTIONS /chat` sem `Authorization`
 - **THEN** a resposta não é 401
+
+#### Scenario: Webhook do WhatsApp sem chave
+- **WHEN** a Meta envia `POST /public/whatsapp/{channelId}/webhook` sem `Authorization` e com a assinatura válida
+- **THEN** a resposta não é 401 por falta de chave
+
+#### Scenario: Outro caminho em /public
+- **WHEN** o cliente envia `GET /public/outra-coisa` sem `Authorization`
+- **THEN** a resposta é 401
 
 ### Requirement: Formato do 401
 A recusa SHALL usar o formato de erro síncrono `{"error":{"message","code":"invalid_api_key"}}` e, para rotas sob `/v1/`, o formato /v1 `{"error":{"message","type":"invalid_request_error","param":null,"code":"invalid_api_key"}}`, sempre em JSON.
@@ -67,7 +79,7 @@ Quando uma chave é recusada, a mensagem de erro e o log SHALL mostrar a chave m
 - **THEN** a mensagem é `Incorrect API key provided: ***`
 
 ### Requirement: Sem chaves configuradas
-Se `agent.api-keys` estiver vazio, a aplicação SHALL iniciar normalmente e aceitar só a chave do playground. Se também não houver chave do playground, porque ela não foi informada nem pôde ser gravada, a aplicação SHALL iniciar, registrar um aviso no log e responder 401 em todas as rotas protegidas. As rotas abertas continuam funcionando.
+Se `agent.api-keys` estiver vazio, a aplicação SHALL iniciar normalmente e aceitar só a chave do playground gerada. Se também não houver chave gerada, porque a geração está desligada ou o arquivo não pôde ser gravado, a aplicação SHALL iniciar, registrar um aviso no log que cita `AGENT_API_KEYS` e responder 401 em todas as rotas protegidas. As rotas abertas continuam funcionando.
 
 #### Scenario: Servidor sem chaves
 - **WHEN** a aplicação sobe com `agent.api-keys` vazio e o cliente envia `GET /tools` com uma chave que não é a do playground
@@ -75,12 +87,16 @@ Se `agent.api-keys` estiver vazio, a aplicação SHALL iniciar normalmente e ace
 - **AND** `GET /health` responde 200
 
 #### Scenario: Só o playground
-- **WHEN** a aplicação sobe com `agent.api-keys` vazio e o proxy do front envia a chave do playground
+- **WHEN** a aplicação sobe com `agent.api-keys` vazio, a geração ligada, e o proxy do front envia a chave gerada
 - **THEN** a requisição é aceita
 
+#### Scenario: Nenhuma chave
+- **WHEN** a geração está desligada e `AGENT_API_KEYS` está vazia
+- **THEN** o servidor sobe, o log avisa e cita `AGENT_API_KEYS`, e as rotas protegidas respondem 401
+
 #### Scenario: Chave do playground não pôde ser gravada
-- **WHEN** nenhuma chave está definida e o servidor não consegue gravar o arquivo da chave
-- **THEN** o servidor sobe, o log avisa e cita `AGENT_API_KEY`, e as rotas protegidas respondem 401
+- **WHEN** a geração está ligada, `AGENT_API_KEYS` está vazia e o servidor não consegue gravar o arquivo da chave
+- **THEN** o servidor sobe, o log avisa e cita `AGENT_API_KEYS`, e as rotas protegidas respondem 401
 
 ### Requirement: API sem sessão
 A API SHALL ser stateless: nenhuma resposta cria sessão HTTP nem define cookie de sessão, e requisições de escrita com chave válida não exigem token CSRF.

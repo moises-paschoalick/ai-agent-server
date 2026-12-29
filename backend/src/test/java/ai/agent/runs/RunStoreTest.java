@@ -16,6 +16,17 @@ class RunStoreTest {
     }
 
     @Test
+    void aChatRunIsKnownByItsEntryAndAnOldOneByItsMetadata() {
+        Map<String, String> playground = Map.of("source", "playground");
+        Run old = run("run_1", "thread_1", RunStatus.COMPLETED).withMetadata(playground);
+        assertThat(PlaygroundRuns.isPlayground(old)).isTrue();
+        assertThat(PlaygroundRuns.isPlayground(old.withEntry(Run.ENTRY_CHAT).withMetadata(Map.of()))).isTrue();
+        // A /v1 client can send the metadata, not the entry
+        assertThat(PlaygroundRuns.isPlayground(old.withEntry(Run.ENTRY_V1))).isFalse();
+        assertThat(PlaygroundRuns.isPlayground(run("run_2", "thread_1", RunStatus.COMPLETED))).isFalse();
+    }
+
+    @Test
     void statusFlags() {
         assertThat(List.of(RunStatus.QUEUED, RunStatus.IN_PROGRESS, RunStatus.REQUIRES_ACTION, RunStatus.CANCELLING))
                 .allMatch(RunStatus::isActive);

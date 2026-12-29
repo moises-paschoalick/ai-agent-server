@@ -57,7 +57,7 @@ export interface Thread {
   messageCount: number;
   createdAt: number;
   lastActivityAt: number;
-  contact: ThreadContact | null; // the Telegram contact talking in it now
+  contact: ThreadContact | null; // the contact of a channel talking in it now
 }
 
 export interface ThreadContact {
@@ -166,11 +166,34 @@ export interface StepState {
 
 export type AudioReply = 'never' | 'on_audio' | 'always';
 
-/** A Telegram bot answered by an assistant: GET /channels. The token is write-only. */
+export type ChannelType = 'telegram' | 'whatsapp';
+
+/** The number of a WhatsApp channel. The access token and the app secret are write-only; the hints are null when unreadable. */
+export interface WhatsAppChannel {
+  phone_number_id: string;
+  display_phone: string;
+  verified_name: string;
+  access_token_hint: string | null;
+  app_secret_hint: string | null;
+  /** Empty: anyone is answered. */
+  allowed_numbers: string[];
+  /** Goes after the public address of the server. */
+  webhook_path: string;
+  verify_token: string;
+  /** Seconds; null until Meta calls. */
+  verified_at: number | null;
+  last_event_at: number | null;
+}
+
+/** A Telegram bot or a WhatsApp number answered by an assistant: GET /channels. The token is write-only. */
 export interface Channel {
   id: string;
+  type: ChannelType;
   name: string;
-  bot: { id: number; username: string };
+  /** null in WhatsApp channels. */
+  bot: { id: number; username: string } | null;
+  /** null in Telegram channels. */
+  whatsapp: WhatsAppChannel | null;
   /** Start and end of the token, such as 123456…WXYZ; null when the server cannot read it. */
   bot_token_hint: string | null;
   assistant_id: string;
@@ -240,13 +263,73 @@ export interface PlaygroundMessage {
   last_error: { code: string; message: string } | null;
   incomplete_reason: string | null;
   /** null when the thread was deleted. */
-  input: { text: string; input_truncated?: boolean | null; images: number; files: number } | null;
+  input: { message_id?: string; text: string; input_truncated?: boolean | null; images: number; files: number; earlier_messages?: number } | null;
   tools: { count: number; failed: number; names: string[] };
   answer: string | null;
 }
 
 export interface PlaygroundMessagePage {
   data: PlaygroundMessage[];
+  last_id: string | null;
+  has_more: boolean;
+}
+
+/** A run that came from a program, through POST /chat or /v1: GET /api-runs. */
+export interface ApiRun extends PlaygroundMessage {
+  entry: 'chat' | 'v1';
+  /** First 12 hex characters of the SHA-256 of the key that created it. */
+  caller: string | null;
+  /** The key is the playground's (a script using the key shown under Configuration). */
+  playground_key: boolean;
+}
+
+/** One call of a program around an API run, or reads in a row of the same route grouped (count > 1). */
+export interface ApiCall {
+  at: string;
+  method: string;
+  /** The route's pattern, e.g. /v1/threads/{thread_id}/runs/{run_id}. */
+  route: string;
+  status: number | null;
+  latency_ms: number | null;
+  count: number;
+  last_at: string | null;
+  run_status: string | null;
+}
+
+export interface ApiCallList {
+  data: ApiCall[];
+}
+
+/** What the server did in an API run: a call to the model or a tool. */
+export interface ApiRunServerItem {
+  kind: 'model' | 'tool';
+  /** When it began. */
+  start: string;
+  /** Of a client tool, until the program sent the result; null while waiting. */
+  latency_ms: number | null;
+  /** Of a model call, the time to its first piece of text. */
+  ttft_ms: number | null;
+  model: string | null;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  outcome: string | null;
+  name: string | null;
+  /** system, internal, flow, client or unknown. */
+  tool_kind: string | null;
+  waiting: boolean | null;
+}
+
+/** The calls of the program around an API run and what the server did in it, on one axis. */
+export interface ApiRunTimeline {
+  run_id: string;
+  start: string | null;
+  end: string | null;
+  calls: ApiCall[];
+  server: ApiRunServerItem[];
+}
+
+export interface ApiRunPage {
+  data: ApiRun[];
   last_id: string | null;
   has_more: boolean;
 }

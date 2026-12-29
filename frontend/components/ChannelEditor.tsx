@@ -2,9 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { FileUp, KeyRound, Plus, Workflow } from 'lucide-react';
 import Modal from './Modal';
 import ModelSelect from './ModelSelect';
-import { AssistantSummary, AudioReply, Channel, ModelInfo } from '../types';
+import { AssistantSummary, AudioReply, Channel, ChannelType, ModelInfo } from '../types';
 import { apiService } from '../services/api';
-import { ChannelForm, SPEECH_VOICES, Step, audioOptions, channelBody, toChannelForm } from '../services/flow';
+import { ChannelForm, SPEECH_VOICES, Step, audioOptions, channelBody, parseNumbers, toChannelForm } from '../services/flow';
 import { useAudioModels } from '../hooks/useAudioModels';
 import { inCategory } from '../services/mappers';
 
@@ -63,6 +63,15 @@ const AUDIO_REPLIES: { id: AudioReply; label: string }[] = [
   { id: 'always', label: 'Always' },
 ];
 
+const CHANNEL_TYPES: { id: ChannelType; label: string }[] = [
+  { id: 'telegram', label: 'Telegram' },
+  { id: 'whatsapp', label: 'WhatsApp' },
+];
+
+/** `saved`: undefined for a new channel, null when the server cannot read the secret. */
+const secretHint = (saved: string | null | undefined, whenNew: string) =>
+  saved === undefined ? whenNew : saved === null ? 'The saved one cannot be read: set it again.' : `Saved as ${saved}. Leave empty to keep it.`;
+
 const COST = 'Each use is a paid call to the provider of the model';
 
 const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assistants, models, onClose, onSaved }) => {
@@ -82,6 +91,7 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
   }, [section, channel?.id]);
 
   const set = (patch: Partial<ChannelForm>) => setForm((prev) => ({ ...prev, ...patch }));
+  const isWhatsApp = form.type === 'whatsapp';
   const shows = (step: Step) => section === 'all' || section === step;
 
 
@@ -126,9 +136,37 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
             <input className={input} value={form.name} onChange={(e) => set({ name: e.target.value })} maxLength={100} required />
           </Field>
         )}
+        {!channel && (
+          <fieldset>
+            <legend className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Where people write from</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {CHANNEL_TYPES.map((t) => (
+                <label
+                  key={t.id}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-md border text-sm cursor-pointer ${form.type === t.id ? 'border-emerald-500/60 bg-emerald-500/10 text-white' : 'border-[#2d2d2d] text-gray-400 hover:text-white'}`}
+                >
+                  <input type="radio" name="channel-type" checked={form.type === t.id} onChange={() => set({ type: t.id, token: '' })} className="accent-emerald-500" />
+                  {t.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         {shows('message') && (
           <>
-            {channel && !replacesToken ? (
+            {isWhatsApp ? (
+              <>
+                <Field label="Phone number ID" hint="In Meta's panel, WhatsApp, API Setup. It is the id below the number, not the phone number.">
+                  <input className={`${input} font-mono`} inputMode="numeric" value={form.phoneNumberId} onChange={(e) => set({ phoneNumberId: e.target.value })} required />
+                </Field>
+                <Field label="Access token" hint={secretHint(channel?.whatsapp?.access_token_hint, 'From a system user: the one of API Setup lasts only a few hours. It is stored encrypted.')}>
+                  <input className={input} type="password" autoComplete="new-password" value={form.token} onChange={(e) => set({ token: e.target.value })} required={!channel} />
+                </Field>
+                <Field label="App secret" hint={secretHint(channel?.whatsapp?.app_secret_hint, "In Meta's panel, App settings, Basic. It proves that each message came from Meta. It is stored encrypted.")}>
+                  <input className={input} type="password" autoComplete="new-password" value={form.appSecret} onChange={(e) => set({ appSecret: e.target.value })} required={!channel} />
+                </Field>
+              </>
+            ) : channel && !replacesToken ? (
               <div>
                 <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Bot token</span>
                 <div className="flex items-center gap-2 bg-[#212121] border border-[#2d2d2d] rounded-md pl-3 pr-1.5 py-1.5">
@@ -166,7 +204,7 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
             )}
             <Toggle
               label='Show "typing…"'
-              hint="The contact sees the bot typing while the assistant prepares the answer."
+              hint={isWhatsApp ? 'The contact sees it while the assistant prepares the answer. Off, the message is only marked as read.' : 'The contact sees the bot typing while the assistant prepares the answer.'}
               checked={form.typing}
               onChange={(typing) => set({ typing })}
             />
@@ -217,15 +255,32 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
                 )}
               </>
             )}
-            <Field label="Required group (optional)" hint="Telegram group id, such as -1001234567890, or @name. The bot must be an administrator of the group.">
-              <input className={input} value={form.groupId} onChange={(e) => set({ groupId: e.target.value })} />
-            </Field>
-            {form.groupId.trim() === '' ? (
-              <p className="text-xs text-amber-400">Without a group, anyone who finds the bot is answered, and every message uses the model.</p>
+            {isWhatsApp ? (
+              <>
+                <Field label="Allowed numbers (optional)" hint="One per line, with the country code, such as +55 11 98765-4321. Who hides the number is not answered when there is a list.">
+                  <textarea className={`${input} font-mono`} rows={3} value={form.allowedNumbers} onChange={(e) => set({ allowedNumbers: e.target.value })} />
+                </Field>
+                {parseNumbers(form.allowedNumbers).length === 0 ? (
+                  <p className="text-xs text-amber-400">Without a list, anyone who writes to the number is answered, and every message uses the model.</p>
+                ) : (
+                  <Field label="Text for who is not on the list" hint="Empty uses the default text.">
+                    <textarea className={input} rows={2} maxLength={4096} value={form.refusalText} onChange={(e) => set({ refusalText: e.target.value })} />
+                  </Field>
+                )}
+              </>
             ) : (
-              <Field label="Text for who is not in the group" hint="Empty uses the default text.">
-                <textarea className={input} rows={2} maxLength={4096} value={form.refusalText} onChange={(e) => set({ refusalText: e.target.value })} />
-              </Field>
+              <>
+                <Field label="Required group (optional)" hint="Telegram group id, such as -1001234567890, or @name. The bot must be an administrator of the group.">
+                  <input className={input} value={form.groupId} onChange={(e) => set({ groupId: e.target.value })} />
+                </Field>
+                {form.groupId.trim() === '' ? (
+                  <p className="text-xs text-amber-400">Without a group, anyone who finds the bot is answered, and every message uses the model.</p>
+                ) : (
+                  <Field label="Text for who is not in the group" hint="Empty uses the default text.">
+                    <textarea className={input} rows={2} maxLength={4096} value={form.refusalText} onChange={(e) => set({ refusalText: e.target.value })} />
+                  </Field>
+                )}
+              </>
             )}
           </>
         )}

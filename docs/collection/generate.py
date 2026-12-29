@@ -19,18 +19,23 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 PROD_URL = "https://your-app.up.railway.app"
-LOCAL_URL = "http://localhost:8080"
+LOCAL_URL = "http://localhost:8947"
 NODE_RED_URL = "http://localhost:1880"
 
 INTRO = """\
-Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations:
+Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations, in two
+parts of this reference:
 
-* **Sync API** (`/chat`, `/threads`, `/tools`...): one call per user message; the answer is either a
-  message or a **client tool call** that you execute and send back with `POST /tools/result`.
-  Optional streaming with server-sent events (`"stream": true`).
-* **OpenAI-compatible API** (`/v1`): assistants, threads, messages and runs with polling, in the format
-  of the OpenAI Assistants API. Function tools pause the run in `requires_action` until you call
-  `submit_tool_outputs`.
+* **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
+  message, where the answer is either a message or a **client tool call** that you execute and send back
+  with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
+  Telegram channels, tool flows and audit trail.
+* **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
+  format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
+  `requires_action` until you call `submit_tool_outputs`.
+
+`conversation_id` in the sync chat and `thread_id` in `/v1` are the same id: a conversation can go on in
+either API.
 
 ## Authentication
 
@@ -282,12 +287,47 @@ SCHEMAS = {
         "usage": obj({"prompt_tokens": INT, "completion_tokens": INT, "total_tokens": INT}),
         "last_error": {"anyOf": [obj({"code": STR, "message": STR}), {"type": "null"}]},
         "incomplete_reason": NSTR,
-        "input": {"anyOf": [obj({"text": {**STR, "description": "Up to 2000 characters."},
-                                 "input_truncated": {"type": "boolean", "nullable": True}, "images": INT, "files": INT}),
+        "input": {"anyOf": [obj({"message_id": {**STR, "description": "The user message; the earlier ones are in `GET /v1/threads/{thread_id}/messages?order=desc&after={message_id}`."},
+                                 "text": {**STR, "description": "Up to 2000 characters."},
+                                 "input_truncated": {"type": "boolean", "nullable": True}, "images": INT, "files": INT,
+                                 "earlier_messages": {**INT, "description": "User messages before this one that the run also answered (a `/v1` run after several messages); 0 for `/chat`."}}),
                             {"type": "null"}], "description": "The user message that started the run; null when the thread was deleted."},
         "tools": obj({"count": INT, "failed": {**INT, "description": "Flows that ended in error, system tools that answered an error and tools never run."},
                       "names": {"type": "array", "items": STR}}),
         "answer": {**NSTR, "description": "Start of the answer (up to 300 characters)."}}),
+    "ApiRun": {"allOf": [S("PlaygroundMessage"), obj({
+        "entry": {"type": "string", "enum": ["chat", "v1"], "description": "`chat`: created by `POST /chat`; `v1`: by the `/v1` runs."},
+        "caller": {**STR, "description": "First 12 hex characters of the SHA-256 of the key that created the run, as in the audit trail. "
+                                         "Never the key: compute it with `printf %s '<key>' | sha256sum | cut -c1-12`."},
+        "playground_key": {**BOOL, "description": "Whether that key is the playground key (a script using the key shown under Configuration → API key)."}})]},
+    "ApiCall": obj({
+        "at": {"type": "string", "format": "date-time", "description": "When the call started; of a group, its first read."},
+        "method": STR,
+        "route": {**STR, "description": "The route's pattern, without its values, e.g. `/v1/threads/{thread_id}/runs/{run_id}`."},
+        "status": {**INT, "description": "HTTP status of the answer (of a group, the last one)."},
+        "latency_ms": {**INT, "nullable": True},
+        "count": {**INT, "description": "Reads in a row of the same route grouped here (a client polling the run); 1 for a single call."},
+        "last_at": {**NSTR, "description": "Of a group, when its last read was."},
+        "run_status": {**NSTR, "description": "Of a read of the run, the status it answered (of a group, the last)."}}),
+    "ApiRunServerItem": obj({
+        "kind": {"type": "string", "enum": ["model", "tool"]},
+        "start": {"type": "string", "format": "date-time", "description": "When it began."},
+        "latency_ms": {**INT, "nullable": True, "description": "How long it took; of a client tool, until the program sent the result (null while `waiting`)."},
+        "ttft_ms": {**INT, "nullable": True, "description": "Of a model call, the time to its first piece of text."},
+        "model": NSTR,
+        "prompt_tokens": {**INT, "nullable": True},
+        "completion_tokens": {**INT, "nullable": True},
+        "outcome": {**NSTR, "description": "Of a model call: `tool_call`, `message` or the error."},
+        "name": {**NSTR, "description": "Of a tool, its name."},
+        "tool_kind": {**NSTR, "description": "Of a tool: `system`, `internal`, `flow`, `client` or `unknown`."},
+        "waiting": {"type": "boolean", "nullable": True, "description": "Of a tool: true while the program has not sent its result."}}),
+    "ApiRunTimeline": obj({
+        "object": {"type": "string", "enum": ["api_run.timeline"]},
+        "run_id": STR,
+        "start": {"type": "string", "format": "date-time", "nullable": True, "description": "The earliest start of all items."},
+        "end": {"type": "string", "format": "date-time", "nullable": True, "description": "The latest end of all items."},
+        "calls": {"type": "array", "items": S("ApiCall"), "description": "The same as `GET /api-runs/{run_id}/calls`."},
+        "server": {"type": "array", "items": S("ApiRunServerItem"), "description": "What the server did in the run, by start."}}),
     "MessageText": obj({"message": STR}),
     "ModelValue": obj({"model": STR}, ["model"]),
     "Model": obj({
@@ -449,7 +489,7 @@ SCHEMAS = {
     "Deleted": obj({"id": STR, "object": {**STR, "example": "thread.deleted"}, "deleted": BOOL}),
     "AuditEvent": obj({
         "id": INT, "at": {"type": "string", "format": "date-time"},
-        "type": {**STR, "description": "e.g. llm_call, tool_call, media_call, run_status, thread_created, assistant_created..."},
+        "type": {**STR, "description": "e.g. llm_call, tool_call, media_call, run_status, api_call, thread_created, assistant_created..."},
         "thread_id": NSTR, "run_id": NSTR, "assistant_id": NSTR,
         "api_key_hash": {**STR, "description": "Hash of the caller's key (never the key)."},
         "model": NSTR, "latency_ms": {**INT, "nullable": True}, "ttft_ms": {**INT, "nullable": True},
@@ -499,6 +539,12 @@ CHANNEL = {"id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj", "object": "channel", "type": "t
            "transcription_model": "openai:gpt-4o-mini-transcribe", "image_model": None, "audio_reply": "never", "speech_model": None,
            "speech_voice": None, "read_pdf": False, "keep_files": False, "active": False,
            "connection": {"status": "inactive", "error": None}}
+CHANNEL["whatsapp"] = None
+WHATSAPP_CHANNEL = {**CHANNEL, "id": "chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd", "type": "whatsapp", "name": "Store", "bot": None, "bot_token_set": False, "bot_token_hint": None,
+                    "whatsapp": {"phone_number_id": "106540352242922", "display_phone": "+55 11 90000-0000", "verified_name": "Example Store",
+                                 "access_token_hint": "EAAG…WXYZ", "app_secret_hint": "0a1b…e8f9", "allowed_numbers": [],
+                                 "webhook_path": "/public/whatsapp/chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd/webhook",
+                                 "verify_token": "ExampleVerifyToken0000000000000A", "verified_at": None, "last_event_at": None}}
 CHANNEL_ON = {**CHANNEL, "active": True, "connection": {"status": "connected", "error": None}}
 CHANNEL_MSG = {"id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F", "object": "channel.message", "created_at": T0,
                "contact": {"id": "987654321", "name": "Ana Lima"}, "text": "How is the weather in Campinas?",
@@ -517,6 +563,11 @@ def e409(example):
 
 _step = lambda *values: obj({"status": {"type": "string", "enum": list(values)}, "error": NSTR})
 CHANNEL_FIELDS = {
+    "type": {"type": "string", "enum": ["telegram", "whatsapp"], "description": "Default telegram. Cannot be changed later."},
+    "phone_number_id": {"type": "string", "description": "WhatsApp only, required: id of the number in Meta's panel (not the phone number). One number belongs to one channel."},
+    "access_token": {"type": "string", "description": "WhatsApp only, required: Meta's access token. Write only; in an update, missing or empty keeps the current one."},
+    "app_secret": {"type": "string", "description": "WhatsApp only, required: secret of the Meta app, which signs the notifications. Write only; in an update, missing or empty keeps the current one."},
+    "allowed_numbers": {"type": "array", "items": STR, "description": "WhatsApp only: who is answered, as international numbers with only digits. Empty answers anyone."},
     "name": {"type": "string", "description": "Up to 100 characters."},
     "bot_token": {"type": "string", "description": "Token given by @BotFather. Write only: stored encrypted, never returned. "
                                                    "In an update, missing or empty keeps the current one."},
@@ -539,14 +590,19 @@ CHANNEL_FIELDS = {
 }
 SCHEMAS.update({
     "ChannelRequest": obj(CHANNEL_FIELDS),
-    "Channel": obj({"id": STR, "object": STR, "type": {"type": "string", "enum": ["telegram"]}, "created_at": {"type": "integer"},
-                    "name": STR, "bot": obj({"id": {"type": "integer"}, "username": STR}), "bot_token_set": BOOL,
+    "Channel": obj({"id": STR, "object": STR, "type": {"type": "string", "enum": ["telegram", "whatsapp"]}, "created_at": {"type": "integer"},
+                    "name": STR, "bot": {"anyOf": [obj({"id": {"type": "integer"}, "username": STR}), {"type": "null"}], "description": "null in WhatsApp channels."}, "bot_token_set": BOOL,
                     "bot_token_hint": {**NSTR, "description": "Start and last 4 characters of the token, to recognize it."},
                     "assistant_id": STR, "required_group_id": NSTR, "refusal_text": STR, "failure_text": STR, "send_failure_text": BOOL, "typing": BOOL,
                     **{f: CHANNEL_FIELDS[f] for f in ("transcription_model", "image_model", "audio_reply", "speech_model", "speech_voice", "read_pdf", "keep_files")},
                     "active": BOOL,
-                    "connection": _step("inactive", "connecting", "connected", "error")}),
-    "ChannelContact": obj({"id": {**STR, "description": "Telegram user id."}, "name": STR,
+                    "connection": _step("inactive", "connecting", "connected", "error"),
+                    "whatsapp": {"anyOf": [obj({"phone_number_id": STR, "display_phone": STR, "verified_name": STR, "access_token_hint": NSTR, "app_secret_hint": NSTR,
+                                                "allowed_numbers": {"type": "array", "items": STR},
+                                                "webhook_path": {**STR, "description": "Goes after the public address of the server, in Meta's panel."},
+                                                "verify_token": STR, "verified_at": {"type": ["integer", "null"]}, "last_event_at": {"type": ["integer", "null"]}}), {"type": "null"}],
+                                 "description": "null in Telegram channels. The times are null until Meta calls the webhook."}}),
+    "ChannelContact": obj({"id": {**STR, "description": "Telegram user id, WhatsApp number, or Meta's id of who hides the number."}, "name": STR,
                            "thread_id": {**NSTR, "description": "null: the next message starts a new thread."}}),
     "ChannelContactRequest": obj({"thread_id": {**NSTR, "description": "An existing thread, or null to start a new one."}}, ["thread_id"]),
     "ChannelMessage": obj({
@@ -771,10 +827,16 @@ def e404(what, v1=False):
 
 
 FOLDERS = [
-    ("Health and diagnostics", "Checks that need no data: liveness and a real model call.", [
+    ("Health and diagnostics", "Checks that need no data: liveness, the running version and a real model call.", [
         dict(id="health", name="Health check", method="GET", path="/health", auth=False,
              desc="Liveness check of the backend. Open (no API key) and does not call the model.",
              responses=[ok(obj({"status": STR}), {"status": "UP"})]),
+        dict(id="version", name="Version", method="GET", path="/version",
+             desc="The version of the backend and when it was built (ISO 8601, UTC). Needs the API key, unlike the "
+                  "health check, so a visitor cannot tell which version is installed. `built_at` is null when the build "
+                  "did not record it; `version` is `dev` outside a Gradle build.",
+             responses=[ok(obj({"version": STR, "built_at": {**STR, "format": "date-time", "nullable": True}}),
+                           {"version": "0.1.0", "built_at": "2026-12-22T18:40:00Z"})]),
         dict(id="jokeGet", name="Random joke (LLM check)", method="GET", path="/ai/joke",
              desc="Asks the model for a joke on random terms: a quick end-to-end check of the provider. "
                   "Reports which model answered and the latency.",
@@ -792,7 +854,13 @@ FOLDERS = [
                         e400(err("adjective must have at most 100 characters", "invalid_request"))]),
     ]),
     ("Chat (sync API)", """\
-One call per user message. Flow:
+An API of this server, not of OpenAI: one call per user message and the answer in the response, for
+integrations that want an answer and not a protocol (a chat widget, n8n or Make with one HTTP node, a
+WhatsApp or ERP integration). The `/v1` routes copy the OpenAI Assistants API instead, for code made for it:
+add the message, create the run, poll it, read the messages. Both work on the same threads:
+`conversation_id` here is the same id as `thread_id` in `/v1`, so a conversation can go on in either.
+
+Flow:
 
 1. `POST /threads` creates a conversation and returns `conversation_id` (saved to `{{conversation_id}}`).
 2. `POST /chat` sends a message. The answer is either `type: message` or `type: tool_call`.
@@ -844,8 +912,9 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
                                "metadata": {"latency_ms": 1320, "ttft_ms": 1180, "total_tokens": 240, "model": "gpt-5.4-mini-2026-03-17"}})],
              save_tool_call=True),
         dict(id="listPlaygroundMessages", name="List playground messages", method="GET", path="/playground/messages",
-             desc="The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called "
-                  "(how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.",
+             desc="The runs of the playground (`POST /chat` with the playground key), newest first: the input, the status, the tools called "
+                  "(how many failed) and the start of the answer. A `POST /chat` made with a key of `AGENT_API_KEYS` is in "
+                  "`GET /api-runs`. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`.",
              query=[("assistant_id", "string", "One assistant; `none` for messages without one.", None),
                     ("limit", "integer", "1 to 100, default 50.", "50"),
                     ("before", "string", "Cursor: the last run_id of the previous page.", None)],
@@ -854,10 +923,58 @@ and a thread with an active `/v1` run does not accept `/chat` messages (`400`)."
                  "model": "openai:gpt-5.4-mini", "created_at": T0, "completed_at": T0 + 3,
                  "usage": {"prompt_tokens": 410, "completion_tokens": 38, "total_tokens": 448},
                  "last_error": None, "incomplete_reason": None,
-                 "input": {"text": "Look up order A1002", "input_truncated": None, "images": 0, "files": 0},
+                 "input": {"message_id": "msg_abc123", "text": "Look up order A1002", "input_truncated": None, "images": 0, "files": 0, "earlier_messages": 0},
                  "tools": {"count": 1, "failed": 0, "names": ["get_order"]},
                  "answer": "Order A1002 was shipped yesterday."}]}),
                         e400(err("No playground run found with id 'run_x'.", "invalid_request"))]),
+        dict(id="listApiRuns", name="List API runs", method="GET", path="/api-runs",
+             desc="The runs that came from programs, newest first: every `/v1` run, whatever the key, and every `POST /chat` "
+                  "made with a key of `AGENT_API_KEYS`. The same fields as `GET /playground/messages`, plus `entry`, `caller` "
+                  "(the hash of the key) and `playground_key`. Runs stored before this list existed are not in it.",
+             query=[("assistant_id", "string", "One assistant; `none` for runs without one.", None),
+                    ("caller", "string", "Only the runs of one key: its hash, as in `caller`.", None),
+                    ("limit", "integer", "1 to 100, default 50.", "50"),
+                    ("before", "string", "Cursor: the last run_id of the previous page.", None)],
+             responses=[ok(list_of("ApiRun"), {"object": "list", "first_id": RUN_ID, "last_id": RUN_ID, "has_more": False, "data": [{
+                 "run_id": RUN_ID, "thread_id": THREAD_ID, "assistant_id": ASST_ID, "status": "requires_action",
+                 "model": "openai:gpt-5.4-mini", "created_at": T0, "completed_at": None,
+                 "usage": {"prompt_tokens": 410, "completion_tokens": 22, "total_tokens": 432},
+                 "last_error": None, "incomplete_reason": None,
+                 "input": {"message_id": "msg_abc123", "text": "Look up order A1002", "input_truncated": None, "images": 0, "files": 0, "earlier_messages": 0},
+                 "tools": {"count": 1, "failed": 0, "names": ["get_order_status"]},
+                 "answer": None, "entry": "v1", "caller": "3f9a0c2b7d41", "playground_key": False}]}),
+                        e400(err("No api run found with id 'run_x'.", "invalid_request"))]),
+        dict(id="listApiRunCalls", name="List the calls of an API run", method="GET", path="/api-runs/{runId}/calls",
+             desc="What the program did around one run of `GET /api-runs`, oldest first: its calls to the conversation "
+                  "routes with this run; those of the same thread without a run since the previous run of the thread "
+                  "(creating the thread, adding the messages); and the reads without a run right after it, until the next "
+                  "call that is not a read (reading the answer). Reads in a row of the same route, such as polling the run, "
+                  "come as one item with `count`; a group is written when the program makes another call on the thread, "
+                  "after 10 s without a read, or when the server stops. Never the bodies, the messages or the tool "
+                  "results. The calls of the playground screen are not recorded.",
+             responses=[ok(list_of("ApiCall"), {"object": "list", "first_id": "2026-11-20T12:00:00Z", "last_id": "2026-11-20T12:00:09Z", "has_more": False, "data": [
+                 {"at": "2026-11-20T12:00:00Z", "method": "POST", "route": "/v1/threads/{thread_id}/messages", "status": 200, "latency_ms": 12, "count": 1, "last_at": None, "run_status": None},
+                 {"at": "2026-11-20T12:00:01Z", "method": "POST", "route": "/v1/threads/{thread_id}/runs", "status": 200, "latency_ms": 20, "count": 1, "last_at": None, "run_status": None},
+                 {"at": "2026-11-20T12:00:01Z", "method": "GET", "route": "/v1/threads/{thread_id}/runs/{run_id}", "status": 200, "latency_ms": 4, "count": 14, "last_at": "2026-11-20T12:00:08Z", "run_status": "requires_action"},
+                 {"at": "2026-11-20T12:00:09Z", "method": "POST", "route": "/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs", "status": 200, "latency_ms": 15, "count": 1, "last_at": None, "run_status": None}]}),
+                        e404x(err("No api run found with id 'run_x'.", "not_found"))]),
+        dict(id="getApiRunTimeline", name="Get the timeline of an API run", method="GET", path="/api-runs/{runId}/timeline",
+             desc="The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) and what the server did "
+                  "in it, on one axis in milliseconds: each call to the model with its start, the time to its first token, "
+                  "its duration, tokens and outcome, and each tool with its kind, start and duration. A client tool lasts "
+                  "from the model asking for it until the program sent its result (`submit_tool_outputs` or `/tools/result`); "
+                  "until then it is `waiting`. Taken from the audit trail: nothing is recorded for it.",
+             responses=[ok(S("ApiRunTimeline"), {"object": "api_run.timeline", "run_id": "run_abc123",
+                 "start": "2026-11-20T12:00:00Z", "end": "2026-11-20T12:00:10.100Z",
+                 "calls": [
+                     {"at": "2026-11-20T12:00:00Z", "method": "POST", "route": "/v1/threads/{thread_id}/runs", "status": 200, "latency_ms": 20, "count": 1, "last_at": None, "run_status": None},
+                     {"at": "2026-11-20T12:00:00.500Z", "method": "GET", "route": "/v1/threads/{thread_id}/runs/{run_id}", "status": 200, "latency_ms": 4, "count": 6, "last_at": "2026-11-20T12:00:03Z", "run_status": "requires_action"},
+                     {"at": "2026-11-20T12:00:06Z", "method": "POST", "route": "/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs", "status": 200, "latency_ms": 15, "count": 1, "last_at": None, "run_status": None}],
+                 "server": [
+                     {"kind": "model", "start": "2026-11-20T12:00:00.020Z", "latency_ms": 2500, "ttft_ms": 800, "model": "openai:gpt-5.4-mini", "prompt_tokens": 653, "completion_tokens": 22, "outcome": "tool_call", "name": None, "tool_kind": None, "waiting": None},
+                     {"kind": "tool", "start": "2026-11-20T12:00:02.520Z", "latency_ms": 3480, "ttft_ms": None, "model": None, "prompt_tokens": None, "completion_tokens": None, "outcome": None, "name": "get_order_status", "tool_kind": "client", "waiting": False},
+                     {"kind": "model", "start": "2026-11-20T12:00:06.020Z", "latency_ms": 1100, "ttft_ms": 400, "model": "openai:gpt-5.4-mini", "prompt_tokens": 692, "completion_tokens": 23, "outcome": "message", "name": None, "tool_kind": None, "waiting": None}]}),
+                        e404x(err("No api run found with id 'run_x'.", "not_found"))]),
         dict(id="getPlaygroundKey", name="Get the playground key", method="GET", path="/playground/api-key",
              desc="The key the playground's proxy adds to its calls, shown in the playground under Configuration → API key "
                   "to be copied into curl, scripts and this page. Answered only to a request that carries that same key "
@@ -1170,14 +1287,15 @@ supported in `/v1`.""", [
                         e400(err("Cannot cancel run with status 'completed'.", "invalid_request", True), True)]),
     ]),
     ("Channels", """\
-A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
+A channel connects a Telegram bot or a WhatsApp Business number to an assistant: the server receives each private message (text and,
 when turned on, audio, images and PDF), runs the assistant
 in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
 in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
 it generates in the data directory. Every message shows its three steps:
 `message`, `run` and `output`.""", [
         dict(id="createChannel", name="Create channel", method="POST", path="/channels",
-             desc="Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.",
+             desc="Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs to one channel. "
+                  "A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`.",
              body={"name": "Support", "bot_token": "{{bot_token}}", "assistant_id": "{{assistant_id}}"}, body_schema=S("ChannelRequest"),
              save={"channel_id": "id"},
              responses=[ok(S("Channel"), CHANNEL), e400(err("bot_token was refused by Telegram: Unauthorized", "invalid_request")),
@@ -1187,7 +1305,7 @@ it generates in the data directory. Every message shows its three steps:
         dict(id="getChannel", name="Get channel", method="GET", path="/channels/{channelId}",
              desc="One channel, with the state of its connection.", responses=[ok(S("Channel"), CHANNEL_ON), e404("channel")]),
         dict(id="updateChannel", name="Update channel", method="POST", path="/channels/{channelId}",
-             desc="Changes only the fields sent. The token can only be changed while the channel is inactive.",
+             desc="Changes only the fields sent. `bot_token` can only be changed while the channel is inactive.",
              body={"failure_text": "Sorry, I could not answer now. Please try again."}, body_schema=S("ChannelRequest"),
              responses=[ok(S("Channel"), CHANNEL_ON), e404("channel"),
                         e409(err("Deactivate the channel before changing bot_token.", "conflict"))]),
@@ -1198,6 +1316,9 @@ it generates in the data directory. Every message shows its three steps:
              responses=[ok(S("Channel"), {**CHANNEL_ON, "connection": {"status": "connecting", "error": None}}), e404("channel"),
                         e409(err("Another integration receives the messages of this bot through a webhook. "
                                  "Send replace_webhook: true to remove it and activate the channel.", "conflict"))]),
+        dict(id="newVerifyToken", name="New verify token", method="POST", path="/channels/{channelId}/verify-token",
+             desc="WhatsApp only: replaces the token Meta sends when it checks the webhook. A webhook already verified keeps working.",
+             responses=[ok(S("Channel"), WHATSAPP_CHANNEL), e400(err("Only WhatsApp channels have a verify token.", "invalid_request")), e404("channel")]),
         dict(id="listChannelContacts", name="List channel contacts", method="GET", path="/channels/{channelId}/contacts",
              desc="Who wrote to the channel, the latest first, with the thread of each one.",
              query=[q for q in PAGINATION if q[0] in ("limit", "after")],
@@ -1378,7 +1499,7 @@ to the server's own database is refused. The HTTP node only calls public address
                   "results, instructions or keys.",
              query=[("thread_id", "string", "Filter by thread.", None), ("run_id", "string", "Filter by run.", None),
                     ("assistant_id", "string", "Filter by assistant.", None),
-                    ("type", "string", "Filter by type, e.g. llm_call, tool_call, run_status, db_query.", None),
+                    ("type", "string", "Filter by type, e.g. llm_call, tool_call, run_status, db_query, api_call (a program's call to a conversation route: method, route and status in `detail`, plus count, last_at and run_status for polls grouped).", None),
                     ("since", "string", "ISO-8601 instant, e.g. 2026-11-01T12:00:00Z.", None),
                     ("limit", "integer", "1 to 500, default 50.", "50")],
              responses=[ok({"type": "array", "items": S("AuditEvent")}, [AUDIT_EVENT, DB_QUERY_EVENT]),
@@ -1408,6 +1529,25 @@ to the server's own database is refused. The HTTP node only calls public address
                         e400(err("since must not be after until", "invalid_request"))]),
     ]),
 ]
+
+# The two APIs, each with its sections, in this order in the OpenAPI file and in api-reference.md
+# (x-tagGroups for the docs page; the Postman collection keeps POSTMAN_ORDER).
+TAG_GROUPS = [
+    ("Agent Server API",
+     "Made for this server: the sync chat (one call, one answer), its settings and tools, the Telegram channels, "
+     "the tool flows and their connections, and the audit trail. The playground uses these routes.",
+     ["Health and diagnostics", "Chat (sync API)", "Settings", "Tools catalog", "Channels", "Tool flows",
+      "Flow connections", "Table viewer", "Audit"]),
+    ("OpenAI Assistants API (/v1, legacy)",
+     "A copy of the OpenAI Assistants API, so that code and flows written for it (the OpenAI SDKs, n8n, Node-RED) "
+     "work by changing only the address and the key: assistants, threads, messages and runs with polling. "
+     "Kept for compatibility; for a new integration, the sync chat is simpler.",
+     ["Models (/v1)", "Assistants (/v1)", "Threads (/v1)", "Messages (/v1)", "Runs (/v1)"]),
+]
+_GROUP_ORDER = [t for _, _, tags in TAG_GROUPS for t in tags]
+assert sorted(_GROUP_ORDER) == sorted(f for f, _, _ in FOLDERS), "every folder belongs to one group"
+FOLDERS = sorted(FOLDERS, key=lambda folder: _GROUP_ORDER.index(folder[0]))
+GROUP_OF = {t: name for name, _, tags in TAG_GROUPS for t in tags}
 
 # Postman only: the Node-RED flows of the local E2E stack (docker compose -f docker-compose.e2e.yml).
 NODE_RED_FOLDER = ("Node-RED E2E flows (local)", """\
@@ -1477,6 +1617,7 @@ def build_openapi():
                     {"url": LOCAL_URL, "description": "Local (docker compose or ./gradlew bootRun)"}],
         "security": [{"bearerAuth": []}],
         "tags": [{"name": f, "description": d} for f, d, _ in FOLDERS],
+        "x-tagGroups": [{"name": name, "tags": tags} for name, _, tags in TAG_GROUPS],
         "paths": paths,
         "components": {
             "securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer",
@@ -1616,10 +1757,10 @@ def postman_item(ep):
 # Order of the Postman collection: runnable top to bottom with the Collection Runner (create, use,
 # then delete in Cleanup). The OpenAPI file keeps the reference order of FOLDERS.
 POSTMAN_ORDER = [
-    ("Health and diagnostics", ["health", "jokeGet", "jokePost"]),
+    ("Health and diagnostics", ["health", "version", "jokeGet", "jokePost"]),
     ("Settings", ["listModels", "listAudioModels", "getModel", "setModel", "getSystemPrompt", "setSystemPrompt"]),
     ("Chat (sync API)", ["createSyncThread", "chat", "toolResult", "chatStream", "threadHistory", "stopThread", "getMedia",
-                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "getPlaygroundKey", "listProviderKeys", "saveProviderKey", "removeProviderKey", "getPlaygroundSession", "playgroundLogin", "playgroundLogout", "deleteSyncThread"]),
+                         "listSyncThreads", "listThreadSummaries", "listPlaygroundMessages", "listApiRuns", "listApiRunCalls", "getApiRunTimeline", "getPlaygroundKey", "listProviderKeys", "saveProviderKey", "removeProviderKey", "getPlaygroundSession", "playgroundLogin", "playgroundLogout", "deleteSyncThread"]),
     ("Tools catalog", ["listTools", "generateTool", "generateAssistant", "createTool", "getTool", "updateTool"]),
     ("Models (/v1)", ["listModelsV1"]),
     ("Assistants (/v1)", ["createAssistant", "listAssistants", "getAssistant", "updateAssistant"]),
@@ -1631,7 +1772,7 @@ POSTMAN_ORDER = [
     ("Audit", ["auditEvents", "usageCosts"]),
     ("Cleanup", ["deleteThread", "deleteAssistant", "deleteTool"]),
     # After Cleanup: needs a real bot, so it is not part of the runnable flow
-    ("Channels", ["createChannel", "listChannels", "getChannel", "updateChannel", "activateChannel", "listChannelContacts", "updateChannelContact", "listChannelMessages",
+    ("Channels", ["createChannel", "listChannels", "getChannel", "updateChannel", "activateChannel", "newVerifyToken", "listChannelContacts", "updateChannelContact", "listChannelMessages",
                   "cancelChannelMessage", "retryChannelMessage", "deactivateChannel", "deleteChannel"]),
     # Needs a real API or database to test against
     ("Flow connections", ["createFlowConnection", "listFlowConnections", "getFlowConnection", "updateFlowConnection",
@@ -1696,7 +1837,7 @@ def build_environment():
 # ---------------------------------------------------------------- Markdown (single-file reference)
 
 POSTMAN_VARS = [
-    ("baseUrl", "environment", "API address; production by default, `http://localhost:8080` locally"),
+    ("baseUrl", "environment", "API address; production by default, `http://localhost:8947` locally"),
     ("apiKey", "environment", "your key (one of `AGENT_API_KEYS`); fill **Current value** only"),
     ("nodeRedUrl", "environment", "Node-RED of the E2E stack, `http://localhost:1880`"),
     ("conversation_id", "collection", "saved by **Create thread** (sync API)"),
@@ -1783,7 +1924,7 @@ def md_curl(ep):
     stream = isinstance(body, dict) and body.get("stream") is True
     lines = [f"curl {'-N ' if stream else ''}-X {ep['method']} \"{url}\""]
     if ep.get("auth") is not False:
-        lines.append('-H "Authorization: Bearer $AGENT_API_KEY"')
+        lines.append('-H "Authorization: Bearer $API_KEY"')
     if body is not None:
         lines.append('-H "Content-Type: application/json"')
         lines.append("-d '" + json.dumps(openapi_value(body), indent=2, ensure_ascii=False).replace("'", "'\\''") + "'")
@@ -1851,9 +1992,13 @@ def build_markdown():
         "- [5. Overview of the API](#5-overview-of-the-api)",
         "- [6. Endpoints at a glance](#6-endpoints-at-a-glance)",
     ]
+    group = None
     for i, (f, _, _) in enumerate(folders, start=7):
+        if GROUP_OF.get(f) and GROUP_OF[f] != group:
+            group = GROUP_OF[f]
+            out.append(f"- **[{group}](#{re.sub(r'[^a-z0-9 -]', '', group.lower()).replace(' ', '-')})**")
         anchor = re.sub(r"[^a-z0-9 -]", "", f"{i}. {f}".lower()).replace(" ", "-")
-        out.append(f"- [{i}. {f}](#{anchor})")
+        out.append(f"{'  ' if GROUP_OF.get(f) else ''}- [{i}. {f}](#{anchor})")
     out += ["", "## 1. Files", "", "All in `docs/collection/`:", "",
             "| File | What it is | Use it in |", "| --- | --- | --- |",
             "| `openapi.yaml` | OpenAPI 3.0, grouped by resource, with schemas, examples and errors | Theneo, Swagger UI, Redoc, code generators |",
@@ -1861,7 +2006,7 @@ def build_markdown():
             "| `agent-server.postman_environment.json` | environment template: `baseUrl`, `apiKey` (empty), `nodeRedUrl` | Postman |",
             "| `api-reference.md` | this file | reading, docs sites, onboarding |",
             "| `generate.py` | the single source of the four files above | editing |",
-            "", "Never put a real API key in any of these files: requests use `{{apiKey}}` (Postman) or `$AGENT_API_KEY` (shell).",
+            "", "Never put a real API key in any of these files: requests use `{{apiKey}}` (Postman) or `$API_KEY` (shell).",
             "", "## 2. Postman", "", "### 2.1 Import", "",
             "1. **File → Import** and drop `agent-server.postman_collection.json` and `agent-server.postman_environment.json`.",
             "2. Select the **Agent Server** environment (top right).",
@@ -1902,8 +2047,8 @@ def build_markdown():
             "The flows answer at `{{nodeRedUrl}}` (`http://localhost:1880` by default) and drive the Agent Server with a mock model.",
             "", "## 3. Theneo and the Try it console", "",
             "1. In Theneo, create a project → **Import API** → upload `openapi.yaml`, or point it at the raw file URL on GitHub so later imports pick up changes. The Postman collection also imports, but the OpenAPI file carries the schemas.",
-            "2. Theneo builds one section per tag (Health and diagnostics, Chat, Settings, Tools catalog, Assistants, Threads, Messages, Runs, Audit), with descriptions, schemas and an example for each response code.",
-            "3. **Try it** offers the spec's two `servers` (production and `localhost:8080`) and asks for the bearer token (`bearerAuth`). Readers paste their own key; never save a key in the settings of a public doc.",
+            "2. Theneo builds one section per tag, with descriptions, schemas and an example for each response code. The tags come in two groups (`x-tagGroups`): **Agent Server API** and **OpenAI Assistants API (/v1, legacy)**.",
+            "3. **Try it** offers the spec's two `servers` (production and `localhost:8947`) and asks for the bearer token (`bearerAuth`). Readers paste their own key; never save a key in the settings of a public doc.",
             "4. After changing a route, regenerate the files (section 4) and re-import or sync `openapi.yaml`.",
             "",
             "The paschoalick.com site has the same reference with its own Try it (`docs/` of the site, built from `openapi.yaml`).",
@@ -1919,14 +2064,21 @@ def build_markdown():
             "", "## 5. Overview of the API", "",
             "Base URLs:", "", f"- Production: `{PROD_URL}`", f"- Local: `{LOCAL_URL}`", "",
             "In the `curl` examples below, set:", "",
-            "```bash", f"export BASE_URL={PROD_URL}", "export AGENT_API_KEY=...        # one of the server's AGENT_API_KEYS",
+            "```bash", f"export BASE_URL={PROD_URL}", "export API_KEY=...        # one of the server's AGENT_API_KEYS",
             f"export NODE_RED_URL={NODE_RED_URL}   # only for the Node-RED flows", "```", ""]
     out += [line.replace("## ", "### 5.x ", 1) if line.startswith("## ") else line for line in INTRO.rstrip().split("\n")]
-    out += ["", "## 6. Endpoints at a glance", "", "| Group | Method | Path | Name |", "| --- | --- | --- | --- |"]
+    out += ["", "## 6. Endpoints at a glance", "", "| API | Group | Method | Path | Name |", "| --- | --- | --- | --- | --- |"]
     for f, _, eps in folders:
-        out += [f"| {f} | `{e['method']}` | `{e['path']}` | {e['name']} |" for e in eps]
+        api = GROUP_OF.get(f, "Tests")
+        out += [f"| {api} | {f} | `{e['method']}` | `{e['path']}` | {e['name']} |" for e in eps]
     out.append("")
+    group_desc = {name: desc for name, desc, _ in TAG_GROUPS}
+    current = None
     for i, (f, d, eps) in enumerate(folders, start=7):
+        group = GROUP_OF.get(f)
+        if group and group != current:
+            out += [f"## {group}", "", group_desc[group], ""]
+            current = group
         out += [f"## {i}. {f}", "", d, ""]
         for j, ep in enumerate(eps, start=1):
             out += md_endpoint(ep, f"{i}.{j}")

@@ -19,6 +19,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JsonFormatTest {
 
     @Test
+    void runWithoutOriginReadsAsNull() {
+        String beforeOrigin = """
+                {"id":"run_1","threadId":"thread_1","assistantId":"asst_1","createdAt":1793000000,"status":"completed",
+                 "requiredToolCalls":[],"model":"stub:m","tools":[],"metadata":{"source":"playground","user_message_id":"msg_1"},
+                 "usage":{"promptTokens":1,"completionTokens":2,"totalTokens":3},"parallelToolCalls":true}
+                """;
+
+        ai.agent.runs.Run run = Json.read(beforeOrigin, ai.agent.runs.Run.class);
+        assertThat(run.origin()).isNull();
+        assertThat(run.entry()).isNull();
+        assertThat(run.caller()).isNull();
+        assertThat(run.userMessageId()).isNull();
+        assertThat(run.metadata()).containsEntry("source", "playground");
+    }
+
+    @Test
     void storedMessageV1() {
         String v1 = """
                 {"id":"msg_1","threadId":"thread_1","role":"ASSISTANT","content":"",
@@ -107,6 +123,8 @@ class JsonFormatTest {
 
         ai.agent.channels.Channel channel = Json.read(v1, ai.agent.channels.Channel.class);
         assertThat(channel.sendFailureText()).isTrue();
+        assertThat(channel.type()).isEqualTo(ai.agent.channels.ChannelType.TELEGRAM);
+        assertThat(channel.whatsapp()).isNull();
         assertThat(Json.read(Json.write(channel.withSendFailureText(false)), ai.agent.channels.Channel.class).sendFailureText()).isFalse();
     }
 }

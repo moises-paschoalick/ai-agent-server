@@ -177,7 +177,7 @@ const RunLog: React.FC<{ threadId: string; runId: string; runStatus: string | nu
                   <ul className="mt-1.5 space-y-1">{tools.map((tool) => <ToolRow key={tool.id} tool={tool} />)}</ul>
                 ) : (
                   <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-gray-500">
-                    <MessageSquareText className="w-3.5 h-3.5" />The answer was sent to the contact (step 3).
+                    <MessageSquareText className="w-3.5 h-3.5" />This answer goes to the contact in step 3.
                   </p>
                 )}
               </li>

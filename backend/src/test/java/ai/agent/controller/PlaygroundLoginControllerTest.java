@@ -7,7 +7,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import ai.agent.security.PlaygroundKeyFiles;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -32,6 +35,11 @@ class PlaygroundLoginControllerTest {
     static final String AUTH = "Bearer " + KEY;
 
     abstract static class Base {
+        @DynamicPropertySource
+        static void playgroundKey(DynamicPropertyRegistry registry) {
+            registry.add("agent.playground-key-file", () -> PlaygroundKeyFiles.write(KEY));
+        }
+
         @Autowired
         WebApplicationContext context;
         @Autowired
@@ -46,7 +54,7 @@ class PlaygroundLoginControllerTest {
     }
 
     @Nested
-    @SpringBootTest(properties = {"agent.api-key=" + KEY, "agent.playground.user=admin", "agent.playground.password=s3cret-pass"})
+    @SpringBootTest(properties = { "agent.playground.user=admin", "agent.playground.password=s3cret-pass"})
     class On extends Base {
 
         @Test
@@ -110,6 +118,20 @@ class PlaygroundLoginControllerTest {
         }
 
         @Test
+        void aClientOnAPrivateNetworkCannotDodgeTheLimitByForgingAddresses() throws Exception {
+            for (int i = 0; i < 10; i++) {
+                mvc.perform(post("/playground/login").header(HttpHeaders.AUTHORIZATION, AUTH)
+                                .header("X-Forwarded-For", "198.51.100." + i + ", 10.9.9.66")
+                                .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"admin\",\"password\":\"nope\"}"))
+                        .andExpect(status().isUnauthorized());
+            }
+            mvc.perform(post("/playground/login").header(HttpHeaders.AUTHORIZATION, AUTH)
+                            .header("X-Forwarded-For", "198.51.100.99, 10.9.9.66")
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"admin\",\"password\":\"s3cret-pass\"}"))
+                    .andExpect(status().isTooManyRequests());
+        }
+
+        @Test
         void needsTheApiKeyLikeAnyRoute() throws Exception {
             mvc.perform(post("/playground/login").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"username\":\"admin\",\"password\":\"s3cret-pass\"}"))
@@ -118,7 +140,7 @@ class PlaygroundLoginControllerTest {
     }
 
     @Nested
-    @SpringBootTest(properties = {"agent.api-key=" + KEY, "agent.playground.user=", "agent.playground.password="})
+    @SpringBootTest(properties = { "agent.playground.user=", "agent.playground.password="})
     class Off extends Base {
 
         @Test
@@ -138,14 +160,5 @@ class PlaygroundLoginControllerTest {
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.error.code").value("login_not_configured"));
         }
-    }
-
-    @Test
-    void clientIsTheLastPublicForwardedAddress() {
-        MockHttpServletRequest r = new MockHttpServletRequest();
-        r.setRemoteAddr("172.18.0.3");
-        assertThat(PlaygroundLoginController.client(r)).isEqualTo("172.18.0.3");
-        r.addHeader("X-Forwarded-For", "1.1.1.1, 203.0.113.9, 100.64.0.5, 10.0.0.1");
-        assertThat(PlaygroundLoginController.client(r)).isEqualTo("203.0.113.9");
     }
 }

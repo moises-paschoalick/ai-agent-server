@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { connectionBody, fromExported, fromConnectionString, supabasePreset, toForm } from './ConnectionField';
+import { supabaseMethodFields, supabaseMethodOf } from '../../services/databases';
+import { connectionBody, fromExported, fromConnectionString, pastedPassword, postgresPreset, supabasePreset, toForm } from './ConnectionField';
 
 describe('Postgres connection form', () => {
   it('the Supabase button fills in the session pooler and keeps what was typed for it', () => {
@@ -10,6 +11,36 @@ describe('Postgres connection form', () => {
     });
     const typed = { ...empty, host: 'aws-1-sa-east-1.pooler.supabase.com', pgUser: 'postgres.abcd', database: 'app' };
     expect(supabasePreset(typed)).toMatchObject({ host: 'aws-1-sa-east-1.pooler.supabase.com', pgUser: 'postgres.abcd', database: 'app' });
+  });
+
+  it('going back to Postgres clears the untouched Supabase templates and keeps what was typed', () => {
+    const empty = toForm(null);
+    const preset = { ...empty, ...supabasePreset(empty), transactionPooler: true };
+    expect(postgresPreset(preset)).toEqual({ provider: 'postgres', host: '', pgUser: '', transactionPooler: false });
+    const typed = { ...preset, host: 'db.minha-empresa.com', pgUser: 'leitor' };
+    expect(postgresPreset(typed)).toMatchObject({ host: 'db.minha-empresa.com', pgUser: 'leitor' });
+  });
+
+  it('a placeholder password from the dashboard is not taken as the password', () => {
+    const uri = 'postgresql://postgres.abcd:[YOUR-PASSWORD]@aws-0-sa-east-1.pooler.supabase.com:5432/postgres';
+    expect(fromConnectionString(uri)).not.toHaveProperty('secret');
+    expect(pastedPassword(uri)).toBe('placeholder');
+    expect(pastedPassword('postgresql://u:<password>@h/db')).toBe('placeholder');
+    expect(pastedPassword('postgresql://u:YOUR_DATABASE_PASSWORD@h/db')).toBe('placeholder');
+    expect(pastedPassword('postgresql://u:s3gr3d0@h/db')).toBe('taken');
+    expect(pastedPassword('postgresql://u@h/db')).toBe('missing');
+  });
+
+  it('the Supabase connection methods keep the project ref and region', () => {
+    const session = { host: 'aws-1-sa-east-1.pooler.supabase.com', pgUser: 'postgres.abcd' };
+    expect(supabaseMethodOf(session.host, '5432')).toBe('session');
+    expect(supabaseMethodFields('transaction', session)).toEqual({ host: 'aws-1-sa-east-1.pooler.supabase.com', port: '6543', pgUser: 'postgres.abcd', transactionPooler: true });
+    const direct = supabaseMethodFields('direct', session);
+    expect(direct).toEqual({ host: 'db.abcd.supabase.co', port: '5432', pgUser: 'postgres', transactionPooler: false });
+    expect(supabaseMethodOf(direct.host, direct.port)).toBe('direct');
+    // From the direct host back to a pooler: the ref stays, the region is a template to fill in
+    expect(supabaseMethodFields('session', direct)).toEqual({ host: 'aws-0-<region>.pooler.supabase.com', port: '5432', pgUser: 'postgres.abcd', transactionPooler: false });
+    expect(supabaseMethodOf('aws-1-sa-east-1.pooler.supabase.com', '6543')).toBe('transaction');
   });
 
   it('a pasted Supabase URI on 6543 fills the fields, the secret and the pooler', () => {

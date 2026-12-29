@@ -29,7 +29,7 @@ Ao salvar, o sistema SHALL recusar com 400 `invalid_request`, citando o nó ou o
 - **THEN** a resposta é 400 com a mesma mensagem que `POST /tools` daria
 
 ### Requirement: Publicação
-`POST /flows/{id}/publish` SHALL copiar o rascunho para uma nova versão numerada e torná-la a publicada. O sistema SHALL recusar com 400 um rascunho sem nó Tool output alcançável a partir do gatilho, e com 409 `conflict` um nome de tool já usado por tool dinâmica, de sistema, interna ou por outro fluxo publicado.
+`POST /flows/{id}/publish` SHALL copiar o rascunho para uma nova versão numerada e torná-la a publicada. O sistema SHALL recusar com 400 um rascunho sem nó Tool output alcançável a partir do gatilho, e com 409 `conflict` um nome de tool já usado por tool dinâmica, de sistema, interna ou por outro fluxo publicado. Depois de publicar, todo assistant que declara o fluxo SHALL ter a function igual ao gatilho publicado.
 
 #### Scenario: Primeira publicação
 - **WHEN** o cliente publica um fluxo válido pela primeira vez
@@ -43,12 +43,20 @@ Ao salvar, o sistema SHALL recusar com 400 `invalid_request`, citando o nó ou o
 - **WHEN** o gatilho usa o nome `calculate`
 - **THEN** a publicação responde 409 `conflict`
 
+#### Scenario: Descrição nova chega ao assistant
+- **WHEN** o assistant "Loja" declara `consultar_pedido` e o cliente publica uma versão com outra descrição e um argumento a mais
+- **THEN** `GET /v1/assistants/{id}` de "Loja" traz a function com a descrição e os argumentos novos
+
 ### Requirement: Despublicação e remoção
-`POST /flows/{id}/unpublish` SHALL tirar a tool do fluxo de uso a partir da próxima chamada. `DELETE /flows/{id}` SHALL apagar o fluxo, suas versões e suas execuções.
+`POST /flows/{id}/unpublish` SHALL tirar a tool do fluxo de uso a partir da próxima chamada. `DELETE /flows/{id}` SHALL apagar o fluxo, suas versões e suas execuções, e tirar a function do fluxo das tools de todo assistant que a declara.
 
 #### Scenario: Despublicar
 - **WHEN** o cliente despublica um fluxo e um assistant que declara a tool roda depois
-- **THEN** a function com esse nome volta a ser tratada como tool do cliente
+- **THEN** o modelo não recebe essa tool, e a run não fica esperando em `requires_action` por ela
+
+#### Scenario: Apagar
+- **WHEN** o cliente apaga o fluxo `consultar_pedido`, declarado pelo assistant "Loja"
+- **THEN** as tools de "Loja" não têm mais `consultar_pedido`, e as outras tools dele não mudam
 
 ### Requirement: Mensagem entre nós
 Cada execução SHALL começar com `msg.payload` igual aos argumentos da tool, já validados pelo schema do gatilho. Cada nó recebe uma cópia do `msg`; um nó com várias saídas ligadas entrega uma cópia a cada uma. O `msg` é JSON.
@@ -231,3 +239,46 @@ Com `AGENT_FLOWS_ENABLED=false`, as rotas `/flows` e `/flow-connections` SHALL r
 #### Scenario: Rota desligada
 - **WHEN** `AGENT_FLOWS_ENABLED=false` e o cliente chama `GET /flows`
 - **THEN** a resposta é 404
+
+### Requirement: Provedor da conexão Postgres
+Uma conexão `postgres` SHALL aceitar `provider`, `postgres` (padrão) ou `supabase`, devolvido na leitura e usado só pela tela, sem mudar como o servidor conecta. Conexões gravadas antes do campo são lidas como `postgres`. Outro valor responde 400.
+
+#### Scenario: Conexão Supabase
+- **WHEN** o cliente cria uma conexão `postgres` com `provider` `supabase`
+- **THEN** `GET /flow-connections/{id}` devolve `provider` `supabase`, e o nó Postgres a usa como qualquer outra
+
+#### Scenario: Conexão antiga
+- **WHEN** o cliente lê uma conexão gravada antes desta change
+- **THEN** a resposta traz `provider` `postgres` e `transaction_pooler` falso
+
+### Requirement: Conexão atrás de pooler em modo transação
+Uma conexão `postgres` SHALL aceitar `transaction_pooler` (padrão falso). Ligado, o servidor SHALL conectar sem prepared statements no servidor do banco, para que consultas repetidas funcionem atrás do transaction pooler do Supabase (porta 6543) ou de um PgBouncer em modo transação. Vale para o teste da conexão, os nós Postgres e o visualizador de tabelas.
+
+#### Scenario: Consulta repetida no pooler
+- **WHEN** um nó Postgres com uma conexão `transaction_pooler` executa a mesma consulta 10 vezes seguidas
+- **THEN** todas as execuções terminam com sucesso, sem erro de prepared statement inexistente
+
+### Requirement: Troca do nome da tool
+Quando uma publicação muda o nome da tool, cada assistant que declarava o nome anterior SHALL passar a declarar o novo, na mesma posição da lista e sem duplicar.
+
+#### Scenario: Renomear e publicar
+- **WHEN** o fluxo publicado como `buscar_pedido` é publicado de novo com o gatilho `consultar_pedido`
+- **THEN** os assistants que declaravam `buscar_pedido` passam a declarar `consultar_pedido`, e nenhum declara os dois
+
+### Requirement: Fluxo declarado e não publicado
+Uma function de um assistant com o nome do gatilho de um fluxo que existe mas não está publicado SHALL ficar fora da run: o modelo não a recebe e ela não é tratada como tool do cliente.
+
+#### Scenario: Rascunho declarado
+- **WHEN** o assistant declara `consultar_pedido`, cujo fluxo ainda é só rascunho, e um contato manda uma mensagem
+- **THEN** a run roda sem essa tool e termina sem `requires_action`
+
+### Requirement: Nome de tool único entre fluxos
+`POST /flows` e `PUT /flows/{id}` SHALL recusar com 409 `conflict` um gatilho com o nome de tool de outro fluxo, publicado ou não: o do rascunho, o da versão publicada ou o nome pelo qual os assistants o declaram. Assistants acham um fluxo pelo nome, e dois fluxos com o mesmo nome se confundiriam.
+
+#### Scenario: Rascunho com nome de outro fluxo
+- **WHEN** existe o fluxo `consultar_pedido`, publicado ou não, e o cliente cria outro com esse nome
+- **THEN** a resposta é 409 e a mensagem cita o fluxo que usa o nome
+
+#### Scenario: Renomear para um nome em uso
+- **WHEN** o cliente salva um fluxo com o gatilho renomeado para o nome de outro fluxo
+- **THEN** a resposta é 409 e o rascunho não muda

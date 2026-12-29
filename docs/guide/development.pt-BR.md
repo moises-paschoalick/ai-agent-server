@@ -45,7 +45,7 @@ API_KEY=<uma chave de AGENT_API_KEYS> e2e/smoke-providers.sh \
 # FAIL anthropic:claude-sonnet-4-5: run not created: {"message":"Provider 'anthropic' is not configured.", ...}
 ```
 
-O padrão de `BASE_URL` é `http://localhost:8080/v1`. O script precisa de `curl` e `jq` e termina com `1` se algum modelo falhar.
+O padrão de `BASE_URL` é `http://localhost:8947/v1`. O script precisa de `curl` e `jq` e termina com `1` se algum modelo falhar.
 
 ## Estrutura do projeto
 

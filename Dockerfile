@@ -39,6 +39,7 @@ USER app
 ENV PORT=8080 \
     BACKEND_PORT=8081 \
     AGENT_DATA_DIR=/data \
+    AGENT_PLAYGROUND_KEY_GENERATE=false \
     JAVA_OPTS="-XX:MaxRAMPercentage=60"
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \

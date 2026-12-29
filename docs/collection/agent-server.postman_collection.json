@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "e09708b3-3bbc-5ecf-918f-29e0e7eea963",
     "name": "Agent Server API",
-    "description": "Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations:\n\n* **Sync API** (`/chat`, `/threads`, `/tools`...): one call per user message; the answer is either a\n  message or a **client tool call** that you execute and send back with `POST /tools/result`.\n  Optional streaming with server-sent events (`\"stream\": true`).\n* **OpenAI-compatible API** (`/v1`): assistants, threads, messages and runs with polling, in the format\n  of the OpenAI Assistants API. Function tools pause the run in `requires_action` until you call\n  `submit_tool_outputs`.\n\n## Authentication\n\nEvery route except `GET /health` needs an API key: one of the server's `AGENT_API_KEYS`, or the playground's own key, which the playground shows under **Configuration → API key**:\n\n```\nAuthorization: Bearer <your-api-key>\n```\n\nA missing or wrong key answers `401` with `code: invalid_api_key`. On the hosted single image, a\nnon-`/v1` route called **without** the header falls through to the playground and answers an HTML\n`401` from nginx, so always send the header.\n\n## Errors\n\nOutside `/v1` errors are `{\"error\": {\"message\", \"code\"}}`; under `/v1` they follow OpenAI:\n`{\"error\": {\"message\", \"type\", \"param\", \"code\"}}`.\n\n| Status | code | When |\n|---|---|---|\n| 400 | `invalid_request` | missing or invalid field (`param` names it under `/v1`) |\n| 400 | `tools_not_supported` | the model takes no tools and the assistant (or the global settings) declares some |\n| 401 | `invalid_api_key` | missing or wrong API key |\n| 404 | `not_found` | unknown thread, run, assistant, message, tool or route |\n| 405 | `method_not_allowed` | wrong HTTP method |\n| 409 | `conflict` | name already taken, system tool changed, or no pending tool call |\n| 429 | `rate_limit_exceeded` | the model provider's rate limit |\n| 502 | `server_error` | the model provider failed |\n| 503 | `service_unavailable` | the database is unreachable (`AGENT_STORE=postgres`) |\n| 504 | `timeout` | the model call timed out |\n\n## Models\n\nA `model` value is an alias, `provider:model` (`openai:gpt-5.4-mini`, `anthropic:...`, `gemini:...`,\n`openrouter:...`, `xai:...`) or a plain name sent to the default provider. `GET /v1/models` lists the\nfavorites configured on the server (default model, aliases, `AGENT_<PROVIDER>_MODELS`) followed by the\nmodels each active provider publishes, discovered from its own API and cached for an hour\n(`AGENT_LLM_DISCOVERY=false` turns discovery off). `GET /models` lists only the configured ones.\n\n\n## Quick start in Postman\n\n1. Import this collection and `agent-server.postman_environment.json`.\n2. In the environment, set `apiKey` (current value only, so it is not synced) and pick `baseUrl`.\n3. Sync API: run **Create thread** → **Send message**. On a `tool_call`, run **Send tool result**.\n4. `/v1`: **Create assistant** → **Create thread** → **Create run** → **Get run (poll)** (waits until\n   `requires_action` or a final status) → **Submit tool outputs** (waits until done) → **List messages**.\n\nIds returned by the create calls are saved to collection variables automatically, so the whole collection\nalso runs top to bottom in the Collection Runner; **Cleanup** deletes what it created.\nUncheck **Channels** in the runner: it needs a real Telegram bot and an existing assistant.\n\n> ⚠️ **Set global model** and **Set system prompt** change the server for everyone. Skip them in the\n> runner when pointing at production.",
+    "description": "Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations, in two\nparts of this reference:\n\n* **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user\n  message, where the answer is either a message or a **client tool call** that you execute and send back\n  with `POST /tools/result`, with optional streaming (`\"stream\": true`); plus its settings, tools,\n  Telegram channels, tool flows and audit trail.\n* **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the\n  format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in\n  `requires_action` until you call `submit_tool_outputs`.\n\n`conversation_id` in the sync chat and `thread_id` in `/v1` are the same id: a conversation can go on in\neither API.\n\n## Authentication\n\nEvery route except `GET /health` needs an API key: one of the server's `AGENT_API_KEYS`, or the playground's own key, which the playground shows under **Configuration → API key**:\n\n```\nAuthorization: Bearer <your-api-key>\n```\n\nA missing or wrong key answers `401` with `code: invalid_api_key`. On the hosted single image, a\nnon-`/v1` route called **without** the header falls through to the playground and answers an HTML\n`401` from nginx, so always send the header.\n\n## Errors\n\nOutside `/v1` errors are `{\"error\": {\"message\", \"code\"}}`; under `/v1` they follow OpenAI:\n`{\"error\": {\"message\", \"type\", \"param\", \"code\"}}`.\n\n| Status | code | When |\n|---|---|---|\n| 400 | `invalid_request` | missing or invalid field (`param` names it under `/v1`) |\n| 400 | `tools_not_supported` | the model takes no tools and the assistant (or the global settings) declares some |\n| 401 | `invalid_api_key` | missing or wrong API key |\n| 404 | `not_found` | unknown thread, run, assistant, message, tool or route |\n| 405 | `method_not_allowed` | wrong HTTP method |\n| 409 | `conflict` | name already taken, system tool changed, or no pending tool call |\n| 429 | `rate_limit_exceeded` | the model provider's rate limit |\n| 502 | `server_error` | the model provider failed |\n| 503 | `service_unavailable` | the database is unreachable (`AGENT_STORE=postgres`) |\n| 504 | `timeout` | the model call timed out |\n\n## Models\n\nA `model` value is an alias, `provider:model` (`openai:gpt-5.4-mini`, `anthropic:...`, `gemini:...`,\n`openrouter:...`, `xai:...`) or a plain name sent to the default provider. `GET /v1/models` lists the\nfavorites configured on the server (default model, aliases, `AGENT_<PROVIDER>_MODELS`) followed by the\nmodels each active provider publishes, discovered from its own API and cached for an hour\n(`AGENT_LLM_DISCOVERY=false` turns discovery off). `GET /models` lists only the configured ones.\n\n\n## Quick start in Postman\n\n1. Import this collection and `agent-server.postman_environment.json`.\n2. In the environment, set `apiKey` (current value only, so it is not synced) and pick `baseUrl`.\n3. Sync API: run **Create thread** → **Send message**. On a `tool_call`, run **Send tool result**.\n4. `/v1`: **Create assistant** → **Create thread** → **Create run** → **Get run (poll)** (waits until\n   `requires_action` or a final status) → **Submit tool outputs** (waits until done) → **List messages**.\n\nIds returned by the create calls are saved to collection variables automatically, so the whole collection\nalso runs top to bottom in the Collection Runner; **Cleanup** deletes what it created.\nUncheck **Channels** in the runner: it needs a real Telegram bot and an existing assistant.\n\n> ⚠️ **Set global model** and **Set system prompt** change the server for everyone. Skip them in the\n> runner when pointing at production.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -19,7 +19,7 @@
     {
       "id": "ddb8984a-c471-5f51-9589-b06adcb67691",
       "name": "Health and diagnostics",
-      "description": "Checks that need no data: liveness and a real model call.",
+      "description": "Checks that need no data: liveness, the running version and a real model call.",
       "item": [
         {
           "id": "42ba1e03-11b6-50be-ba2d-286743b36f7a",
@@ -72,6 +72,65 @@
                 }
               ],
               "body": "{\n  \"status\": \"UP\"\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "8e3165db-d281-54f0-8012-194868d9a05f",
+          "name": "Version",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/version",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "version"
+              ]
+            },
+            "description": "The version of the backend and when it was built (ISO 8601, UTC). Needs the API key, unlike the health check, so a visitor cannot tell which version is installed. `built_at` is null when the build did not record it; `version` is `dev` outside a Gradle build."
+          },
+          "response": [
+            {
+              "id": "3111ae59-c404-54d6-aeb6-28a68a166dc2",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/version",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "version"
+                  ]
+                },
+                "description": "The version of the backend and when it was built (ISO 8601, UTC). Needs the API key, unlike the health check, so a visitor cannot tell which version is installed. `built_at` is null when the build did not record it; `version` is `dev` outside a Gradle build."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"version\": \"0.1.0\",\n  \"built_at\": \"2026-12-22T18:40:00Z\"\n}"
             }
           ],
           "event": [
@@ -743,7 +802,7 @@
     {
       "id": "2c998b90-70d2-5d14-b228-08f8f78ae587",
       "name": "Chat (sync API)",
-      "description": "One call per user message. Flow:\n\n1. `POST /threads` creates a conversation and returns `conversation_id` (saved to `{{conversation_id}}`).\n2. `POST /chat` sends a message. The answer is either `type: message` or `type: tool_call`.\n3. On `tool_call`, run the tool on your side and send the result with `POST /tools/result`; the answer is\n   again a message or another tool call.\n\nSystem tools (`calculate`, `get_current_datetime`, `date_calc`, `convert_timezone`) run on the server\nand never reach the client. Calls on the same thread are serialized (a second call waits for the first),\nand a thread with an active `/v1` run does not accept `/chat` messages (`400`).",
+      "description": "An API of this server, not of OpenAI: one call per user message and the answer in the response, for\nintegrations that want an answer and not a protocol (a chat widget, n8n or Make with one HTTP node, a\nWhatsApp or ERP integration). The `/v1` routes copy the OpenAI Assistants API instead, for code made for it:\nadd the message, create the run, poll it, read the messages. Both work on the same threads:\n`conversation_id` here is the same id as `thread_id` in `/v1`, so a conversation can go on in either.\n\nFlow:\n\n1. `POST /threads` creates a conversation and returns `conversation_id` (saved to `{{conversation_id}}`).\n2. `POST /chat` sends a message. The answer is either `type: message` or `type: tool_call`.\n3. On `tool_call`, run the tool on your side and send the result with `POST /tools/result`; the answer is\n   again a message or another tool call.\n\nSystem tools (`calculate`, `get_current_datetime`, `date_calc`, `convert_timezone`) run on the server\nand never reach the client. Calls on the same thread are serialized (a second call waits for the first),\nand a thread with an active `/v1` run does not accept `/chat` messages (`400`).",
       "item": [
         {
           "id": "022db331-bc8b-5d62-a4b8-5a1a3084009b",
@@ -1895,7 +1954,7 @@
                 }
               ]
             },
-            "description": "The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
+            "description": "The runs of the playground (`POST /chat` with the playground key), newest first: the input, the status, the tools called (how many failed) and the start of the answer. A `POST /chat` made with a key of `AGENT_API_KEYS` is in `GET /api-runs`. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
           },
           "response": [
             {
@@ -1934,7 +1993,7 @@
                     }
                   ]
                 },
-                "description": "The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
+                "description": "The runs of the playground (`POST /chat` with the playground key), newest first: the input, the status, the tools called (how many failed) and the start of the answer. A `POST /chat` made with a key of `AGENT_API_KEYS` is in `GET /api-runs`. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
               },
               "status": "OK",
               "code": 200,
@@ -1945,7 +2004,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"object\": \"list\",\n  \"first_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"last_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"has_more\": false,\n  \"data\": [\n    {\n      \"run_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n      \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n      \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n      \"status\": \"completed\",\n      \"model\": \"openai:gpt-5.4-mini\",\n      \"created_at\": 1794524506,\n      \"completed_at\": 1794524509,\n      \"usage\": {\n        \"prompt_tokens\": 410,\n        \"completion_tokens\": 38,\n        \"total_tokens\": 448\n      },\n      \"last_error\": null,\n      \"incomplete_reason\": null,\n      \"input\": {\n        \"text\": \"Look up order A1002\",\n        \"input_truncated\": null,\n        \"images\": 0,\n        \"files\": 0\n      },\n      \"tools\": {\n        \"count\": 1,\n        \"failed\": 0,\n        \"names\": [\n          \"get_order\"\n        ]\n      },\n      \"answer\": \"Order A1002 was shipped yesterday.\"\n    }\n  ]\n}"
+              "body": "{\n  \"object\": \"list\",\n  \"first_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"last_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"has_more\": false,\n  \"data\": [\n    {\n      \"run_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n      \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n      \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n      \"status\": \"completed\",\n      \"model\": \"openai:gpt-5.4-mini\",\n      \"created_at\": 1794524506,\n      \"completed_at\": 1794524509,\n      \"usage\": {\n        \"prompt_tokens\": 410,\n        \"completion_tokens\": 38,\n        \"total_tokens\": 448\n      },\n      \"last_error\": null,\n      \"incomplete_reason\": null,\n      \"input\": {\n        \"message_id\": \"msg_abc123\",\n        \"text\": \"Look up order A1002\",\n        \"input_truncated\": null,\n        \"images\": 0,\n        \"files\": 0,\n        \"earlier_messages\": 0\n      },\n      \"tools\": {\n        \"count\": 1,\n        \"failed\": 0,\n        \"names\": [\n          \"get_order\"\n        ]\n      },\n      \"answer\": \"Order A1002 was shipped yesterday.\"\n    }\n  ]\n}"
             },
             {
               "id": "5b931c55-9d1d-5cff-9d77-c33c3845a403",
@@ -1983,7 +2042,7 @@
                     }
                   ]
                 },
-                "description": "The runs of the playground (`POST /chat`), newest first: the input, the status, the tools called (how many failed) and the start of the answer. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
+                "description": "The runs of the playground (`POST /chat` with the playground key), newest first: the input, the status, the tools called (how many failed) and the start of the answer. A `POST /chat` made with a key of `AGENT_API_KEYS` is in `GET /api-runs`. The steps of each are in `/v1/threads/{thread_id}/runs/{run_id}/steps`."
               },
               "status": "Bad Request",
               "code": 400,
@@ -1995,6 +2054,357 @@
                 }
               ],
               "body": "{\n  \"error\": {\n    \"message\": \"No playground run found with id 'run_x'.\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "72f93184-d5cf-542e-b051-32a640cd3b64",
+          "name": "List API runs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api-runs?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api-runs"
+              ],
+              "query": [
+                {
+                  "key": "assistant_id",
+                  "value": "",
+                  "description": "One assistant; `none` for runs without one.",
+                  "disabled": true
+                },
+                {
+                  "key": "caller",
+                  "value": "",
+                  "description": "Only the runs of one key: its hash, as in `caller`.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "1 to 100, default 50.",
+                  "disabled": false
+                },
+                {
+                  "key": "before",
+                  "value": "",
+                  "description": "Cursor: the last run_id of the previous page.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The runs that came from programs, newest first: every `/v1` run, whatever the key, and every `POST /chat` made with a key of `AGENT_API_KEYS`. The same fields as `GET /playground/messages`, plus `entry`, `caller` (the hash of the key) and `playground_key`. Runs stored before this list existed are not in it."
+          },
+          "response": [
+            {
+              "id": "01fd51c0-68f3-506f-9051-a8aa01acc9ee",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs?limit=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs"
+                  ],
+                  "query": [
+                    {
+                      "key": "assistant_id",
+                      "value": "",
+                      "description": "One assistant; `none` for runs without one.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "caller",
+                      "value": "",
+                      "description": "Only the runs of one key: its hash, as in `caller`.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "1 to 100, default 50.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "Cursor: the last run_id of the previous page.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The runs that came from programs, newest first: every `/v1` run, whatever the key, and every `POST /chat` made with a key of `AGENT_API_KEYS`. The same fields as `GET /playground/messages`, plus `entry`, `caller` (the hash of the key) and `playground_key`. Runs stored before this list existed are not in it."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"first_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"last_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n  \"has_more\": false,\n  \"data\": [\n    {\n      \"run_id\": \"run_Po2cKgF1BotHLiThX1gkBi1w\",\n      \"thread_id\": \"thread_8fK2mQ1xZr7LpA3sVb9nCd4E\",\n      \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n      \"status\": \"requires_action\",\n      \"model\": \"openai:gpt-5.4-mini\",\n      \"created_at\": 1794524506,\n      \"completed_at\": null,\n      \"usage\": {\n        \"prompt_tokens\": 410,\n        \"completion_tokens\": 22,\n        \"total_tokens\": 432\n      },\n      \"last_error\": null,\n      \"incomplete_reason\": null,\n      \"input\": {\n        \"message_id\": \"msg_abc123\",\n        \"text\": \"Look up order A1002\",\n        \"input_truncated\": null,\n        \"images\": 0,\n        \"files\": 0,\n        \"earlier_messages\": 0\n      },\n      \"tools\": {\n        \"count\": 1,\n        \"failed\": 0,\n        \"names\": [\n          \"get_order_status\"\n        ]\n      },\n      \"answer\": null,\n      \"entry\": \"v1\",\n      \"caller\": \"3f9a0c2b7d41\",\n      \"playground_key\": false\n    }\n  ]\n}"
+            },
+            {
+              "id": "59aa7514-5bd3-5269-b603-36ae69a0c91b",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs?limit=50",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs"
+                  ],
+                  "query": [
+                    {
+                      "key": "assistant_id",
+                      "value": "",
+                      "description": "One assistant; `none` for runs without one.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "caller",
+                      "value": "",
+                      "description": "Only the runs of one key: its hash, as in `caller`.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "1 to 100, default 50.",
+                      "disabled": false
+                    },
+                    {
+                      "key": "before",
+                      "value": "",
+                      "description": "Cursor: the last run_id of the previous page.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The runs that came from programs, newest first: every `/v1` run, whatever the key, and every `POST /chat` made with a key of `AGENT_API_KEYS`. The same fields as `GET /playground/messages`, plus `entry`, `caller` (the hash of the key) and `playground_key`. Runs stored before this list existed are not in it."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No api run found with id 'run_x'.\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "7fb1719a-fcc9-549a-b15f-3b86ad0ebeed",
+          "name": "List the calls of an API run",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api-runs/{{run_id}}/calls",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api-runs",
+                "{{run_id}}",
+                "calls"
+              ]
+            },
+            "description": "What the program did around one run of `GET /api-runs`, oldest first: its calls to the conversation routes with this run; those of the same thread without a run since the previous run of the thread (creating the thread, adding the messages); and the reads without a run right after it, until the next call that is not a read (reading the answer). Reads in a row of the same route, such as polling the run, come as one item with `count`; a group is written when the program makes another call on the thread, after 10 s without a read, or when the server stops. Never the bodies, the messages or the tool results. The calls of the playground screen are not recorded."
+          },
+          "response": [
+            {
+              "id": "1838b277-c262-5379-a6e7-7c9f6fb8a851",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs/{{run_id}}/calls",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs",
+                    "{{run_id}}",
+                    "calls"
+                  ]
+                },
+                "description": "What the program did around one run of `GET /api-runs`, oldest first: its calls to the conversation routes with this run; those of the same thread without a run since the previous run of the thread (creating the thread, adding the messages); and the reads without a run right after it, until the next call that is not a read (reading the answer). Reads in a row of the same route, such as polling the run, come as one item with `count`; a group is written when the program makes another call on the thread, after 10 s without a read, or when the server stops. Never the bodies, the messages or the tool results. The calls of the playground screen are not recorded."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"first_id\": \"2026-11-20T12:00:00Z\",\n  \"last_id\": \"2026-11-20T12:00:09Z\",\n  \"has_more\": false,\n  \"data\": [\n    {\n      \"at\": \"2026-11-20T12:00:00Z\",\n      \"method\": \"POST\",\n      \"route\": \"/v1/threads/{thread_id}/messages\",\n      \"status\": 200,\n      \"latency_ms\": 12,\n      \"count\": 1,\n      \"last_at\": null,\n      \"run_status\": null\n    },\n    {\n      \"at\": \"2026-11-20T12:00:01Z\",\n      \"method\": \"POST\",\n      \"route\": \"/v1/threads/{thread_id}/runs\",\n      \"status\": 200,\n      \"latency_ms\": 20,\n      \"count\": 1,\n      \"last_at\": null,\n      \"run_status\": null\n    },\n    {\n      \"at\": \"2026-11-20T12:00:01Z\",\n      \"method\": \"GET\",\n      \"route\": \"/v1/threads/{thread_id}/runs/{run_id}\",\n      \"status\": 200,\n      \"latency_ms\": 4,\n      \"count\": 14,\n      \"last_at\": \"2026-11-20T12:00:08Z\",\n      \"run_status\": \"requires_action\"\n    },\n    {\n      \"at\": \"2026-11-20T12:00:09Z\",\n      \"method\": \"POST\",\n      \"route\": \"/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs\",\n      \"status\": 200,\n      \"latency_ms\": 15,\n      \"count\": 1,\n      \"last_at\": null,\n      \"run_status\": null\n    }\n  ]\n}"
+            },
+            {
+              "id": "1edb71cc-4e71-524e-84b6-a34c65d01ba1",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs/{{run_id}}/calls",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs",
+                    "{{run_id}}",
+                    "calls"
+                  ]
+                },
+                "description": "What the program did around one run of `GET /api-runs`, oldest first: its calls to the conversation routes with this run; those of the same thread without a run since the previous run of the thread (creating the thread, adding the messages); and the reads without a run right after it, until the next call that is not a read (reading the answer). Reads in a row of the same route, such as polling the run, come as one item with `count`; a group is written when the program makes another call on the thread, after 10 s without a read, or when the server stops. Never the bodies, the messages or the tool results. The calls of the playground screen are not recorded."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No api run found with id 'run_x'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "0bff4271-6bd1-57c2-a34c-9d6e98e6e61c",
+          "name": "Get the timeline of an API run",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api-runs/{{run_id}}/timeline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api-runs",
+                "{{run_id}}",
+                "timeline"
+              ]
+            },
+            "description": "The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) and what the server did in it, on one axis in milliseconds: each call to the model with its start, the time to its first token, its duration, tokens and outcome, and each tool with its kind, start and duration. A client tool lasts from the model asking for it until the program sent its result (`submit_tool_outputs` or `/tools/result`); until then it is `waiting`. Taken from the audit trail: nothing is recorded for it."
+          },
+          "response": [
+            {
+              "id": "7053e322-505d-5c03-9f10-1c36e99808be",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs/{{run_id}}/timeline",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs",
+                    "{{run_id}}",
+                    "timeline"
+                  ]
+                },
+                "description": "The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) and what the server did in it, on one axis in milliseconds: each call to the model with its start, the time to its first token, its duration, tokens and outcome, and each tool with its kind, start and duration. A client tool lasts from the model asking for it until the program sent its result (`submit_tool_outputs` or `/tools/result`); until then it is `waiting`. Taken from the audit trail: nothing is recorded for it."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"api_run.timeline\",\n  \"run_id\": \"run_abc123\",\n  \"start\": \"2026-11-20T12:00:00Z\",\n  \"end\": \"2026-11-20T12:00:10.100Z\",\n  \"calls\": [\n    {\n      \"at\": \"2026-11-20T12:00:00Z\",\n      \"method\": \"POST\",\n      \"route\": \"/v1/threads/{thread_id}/runs\",\n      \"status\": 200,\n      \"latency_ms\": 20,\n      \"count\": 1,\n      \"last_at\": null,\n      \"run_status\": null\n    },\n    {\n      \"at\": \"2026-11-20T12:00:00.500Z\",\n      \"method\": \"GET\",\n      \"route\": \"/v1/threads/{thread_id}/runs/{run_id}\",\n      \"status\": 200,\n      \"latency_ms\": 4,\n      \"count\": 6,\n      \"last_at\": \"2026-11-20T12:00:03Z\",\n      \"run_status\": \"requires_action\"\n    },\n    {\n      \"at\": \"2026-11-20T12:00:06Z\",\n      \"method\": \"POST\",\n      \"route\": \"/v1/threads/{thread_id}/runs/{run_id}/submit_tool_outputs\",\n      \"status\": 200,\n      \"latency_ms\": 15,\n      \"count\": 1,\n      \"last_at\": null,\n      \"run_status\": null\n    }\n  ],\n  \"server\": [\n    {\n      \"kind\": \"model\",\n      \"start\": \"2026-11-20T12:00:00.020Z\",\n      \"latency_ms\": 2500,\n      \"ttft_ms\": 800,\n      \"model\": \"openai:gpt-5.4-mini\",\n      \"prompt_tokens\": 653,\n      \"completion_tokens\": 22,\n      \"outcome\": \"tool_call\",\n      \"name\": null,\n      \"tool_kind\": null,\n      \"waiting\": null\n    },\n    {\n      \"kind\": \"tool\",\n      \"start\": \"2026-11-20T12:00:02.520Z\",\n      \"latency_ms\": 3480,\n      \"ttft_ms\": null,\n      \"model\": null,\n      \"prompt_tokens\": null,\n      \"completion_tokens\": null,\n      \"outcome\": null,\n      \"name\": \"get_order_status\",\n      \"tool_kind\": \"client\",\n      \"waiting\": false\n    },\n    {\n      \"kind\": \"model\",\n      \"start\": \"2026-11-20T12:00:06.020Z\",\n      \"latency_ms\": 1100,\n      \"ttft_ms\": 400,\n      \"model\": \"openai:gpt-5.4-mini\",\n      \"prompt_tokens\": 692,\n      \"completion_tokens\": 23,\n      \"outcome\": \"message\",\n      \"name\": null,\n      \"tool_kind\": null,\n      \"waiting\": null\n    }\n  ]\n}"
+            },
+            {
+              "id": "c85d44d8-5a0d-5d40-ab54-75be722b437c",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api-runs/{{run_id}}/timeline",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api-runs",
+                    "{{run_id}}",
+                    "timeline"
+                  ]
+                },
+                "description": "The calls of the program around one run (as in `GET /api-runs/{run_id}/calls`) and what the server did in it, on one axis in milliseconds: each call to the model with its start, the time to its first token, its duration, tokens and outcome, and each tool with its kind, start and duration. A client tool lasts from the model asking for it until the program sent its result (`submit_tool_outputs` or `/tools/result`); until then it is `waiting`. Taken from the audit trail: nothing is recorded for it."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No api run found with id 'run_x'.\",\n    \"code\": \"not_found\"\n  }\n}"
             }
           ],
           "event": [
@@ -7260,7 +7670,7 @@
                 {
                   "key": "type",
                   "value": "",
-                  "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query.",
+                  "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query, api_call (a program's call to a conversation route: method, route and status in `detail`, plus count, last_at and run_status for polls grouped).",
                   "disabled": true
                 },
                 {
@@ -7317,7 +7727,7 @@
                     {
                       "key": "type",
                       "value": "",
-                      "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query.",
+                      "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query, api_call (a program's call to a conversation route: method, route and status in `detail`, plus count, last_at and run_status for polls grouped).",
                       "disabled": true
                     },
                     {
@@ -7384,7 +7794,7 @@
                     {
                       "key": "type",
                       "value": "",
-                      "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query.",
+                      "description": "Filter by type, e.g. llm_call, tool_call, run_status, db_query, api_call (a program's call to a conversation route: method, route and status in `detail`, plus count, last_at and run_status for polls grouped).",
                       "disabled": true
                     },
                     {
@@ -7894,7 +8304,7 @@
     {
       "id": "d26874b2-a266-57f5-8131-debe55f09cd7",
       "name": "Channels",
-      "description": "A channel connects a Telegram bot to an assistant: the server receives each private message (text and,\nwhen turned on, audio, images and PDF), runs the assistant\nin the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token\nin the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key\nit generates in the data directory. Every message shows its three steps:\n`message`, `run` and `output`.",
+      "description": "A channel connects a Telegram bot or a WhatsApp Business number to an assistant: the server receives each private message (text and,\nwhen turned on, audio, images and PDF), runs the assistant\nin the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token\nin the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key\nit generates in the data directory. Every message shows its three steps:\n`message`, `run` and `output`.",
       "item": [
         {
           "id": "2d9ec1a4-5148-53ec-839d-6aab4033d070",
@@ -7916,7 +8326,7 @@
                 "channels"
               ]
             },
-            "description": "Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.",
+            "description": "Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs to one channel. A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Support\",\n  \"bot_token\": \"{{bot_token}}\",\n  \"assistant_id\": \"{{assistant_id}}\"\n}",
@@ -7948,7 +8358,7 @@
                     "channels"
                   ]
                 },
-                "description": "Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.",
+                "description": "Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs to one channel. A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Support\",\n  \"bot_token\": \"{{bot_token}}\",\n  \"assistant_id\": \"{{assistant_id}}\"\n}",
@@ -7968,7 +8378,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": false,\n  \"connection\": {\n    \"status\": \"inactive\",\n    \"error\": null\n  }\n}"
+              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": false,\n  \"connection\": {\n    \"status\": \"inactive\",\n    \"error\": null\n  },\n  \"whatsapp\": null\n}"
             },
             {
               "id": "43c757ed-3c5e-5cfb-a032-40c2ed763446",
@@ -7990,7 +8400,7 @@
                     "channels"
                   ]
                 },
-                "description": "Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.",
+                "description": "Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs to one channel. A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Support\",\n  \"bot_token\": \"{{bot_token}}\",\n  \"assistant_id\": \"{{assistant_id}}\"\n}",
@@ -8032,7 +8442,7 @@
                     "channels"
                   ]
                 },
-                "description": "Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.",
+                "description": "Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs to one channel. A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Support\",\n  \"bot_token\": \"{{bot_token}}\",\n  \"assistant_id\": \"{{assistant_id}}\"\n}",
@@ -8113,7 +8523,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "[\n  {\n    \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n    \"object\": \"channel\",\n    \"type\": \"telegram\",\n    \"created_at\": 1794524506,\n    \"name\": \"Support\",\n    \"bot\": {\n      \"id\": 123456789,\n      \"username\": \"example_support_bot\"\n    },\n    \"bot_token_set\": true,\n    \"bot_token_hint\": \"123456…WXYZ\",\n    \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n    \"required_group_id\": null,\n    \"refusal_text\": \"You do not have access to this service.\",\n    \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n    \"send_failure_text\": true,\n    \"typing\": true,\n    \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n    \"image_model\": null,\n    \"audio_reply\": \"never\",\n    \"speech_model\": null,\n    \"speech_voice\": null,\n    \"read_pdf\": false,\n    \"keep_files\": false,\n    \"active\": true,\n    \"connection\": {\n      \"status\": \"connected\",\n      \"error\": null\n    }\n  }\n]"
+              "body": "[\n  {\n    \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n    \"object\": \"channel\",\n    \"type\": \"telegram\",\n    \"created_at\": 1794524506,\n    \"name\": \"Support\",\n    \"bot\": {\n      \"id\": 123456789,\n      \"username\": \"example_support_bot\"\n    },\n    \"bot_token_set\": true,\n    \"bot_token_hint\": \"123456…WXYZ\",\n    \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n    \"required_group_id\": null,\n    \"refusal_text\": \"You do not have access to this service.\",\n    \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n    \"send_failure_text\": true,\n    \"typing\": true,\n    \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n    \"image_model\": null,\n    \"audio_reply\": \"never\",\n    \"speech_model\": null,\n    \"speech_voice\": null,\n    \"read_pdf\": false,\n    \"keep_files\": false,\n    \"active\": true,\n    \"connection\": {\n      \"status\": \"connected\",\n      \"error\": null\n    },\n    \"whatsapp\": null\n  }\n]"
             }
           ],
           "event": [
@@ -8174,7 +8584,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connected\",\n    \"error\": null\n  }\n}"
+              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connected\",\n    \"error\": null\n  },\n  \"whatsapp\": null\n}"
             },
             {
               "id": "581c160a-4074-568b-abdc-b4a7afca8e34",
@@ -8239,7 +8649,7 @@
                 "{{channel_id}}"
               ]
             },
-            "description": "Changes only the fields sent. The token can only be changed while the channel is inactive.",
+            "description": "Changes only the fields sent. `bot_token` can only be changed while the channel is inactive.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\"\n}",
@@ -8272,7 +8682,7 @@
                     "{{channel_id}}"
                   ]
                 },
-                "description": "Changes only the fields sent. The token can only be changed while the channel is inactive.",
+                "description": "Changes only the fields sent. `bot_token` can only be changed while the channel is inactive.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\"\n}",
@@ -8292,7 +8702,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connected\",\n    \"error\": null\n  }\n}"
+              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connected\",\n    \"error\": null\n  },\n  \"whatsapp\": null\n}"
             },
             {
               "id": "25b3295c-5ac7-51a0-82b0-38b67cfeae31",
@@ -8315,7 +8725,7 @@
                     "{{channel_id}}"
                   ]
                 },
-                "description": "Changes only the fields sent. The token can only be changed while the channel is inactive.",
+                "description": "Changes only the fields sent. `bot_token` can only be changed while the channel is inactive.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\"\n}",
@@ -8358,7 +8768,7 @@
                     "{{channel_id}}"
                   ]
                 },
-                "description": "Changes only the fields sent. The token can only be changed while the channel is inactive.",
+                "description": "Changes only the fields sent. `bot_token` can only be changed while the channel is inactive.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\"\n}",
@@ -8469,7 +8879,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connecting\",\n    \"error\": null\n  }\n}"
+              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": true,\n  \"connection\": {\n    \"status\": \"connecting\",\n    \"error\": null\n  },\n  \"whatsapp\": null\n}"
             },
             {
               "id": "3c4e2f1e-b991-5fd0-bc05-bbdc2fa9967e",
@@ -8558,6 +8968,129 @@
                 }
               ],
               "body": "{\n  \"error\": {\n    \"message\": \"Another integration receives the messages of this bot through a webhook. Send replace_webhook: true to remove it and activate the channel.\",\n    \"code\": \"conflict\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "3bcbec64-da79-5b4c-aea0-acf32d5427f1",
+          "name": "New verify token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/channels/{{channel_id}}/verify-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "channels",
+                "{{channel_id}}",
+                "verify-token"
+              ]
+            },
+            "description": "WhatsApp only: replaces the token Meta sends when it checks the webhook. A webhook already verified keeps working."
+          },
+          "response": [
+            {
+              "id": "80e8fee6-46b0-508d-80d0-513d72cb2ea3",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/channels/{{channel_id}}/verify-token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "channels",
+                    "{{channel_id}}",
+                    "verify-token"
+                  ]
+                },
+                "description": "WhatsApp only: replaces the token Meta sends when it checks the webhook. A webhook already verified keeps working."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd\",\n  \"object\": \"channel\",\n  \"type\": \"whatsapp\",\n  \"created_at\": 1794524506,\n  \"name\": \"Store\",\n  \"bot\": null,\n  \"bot_token_set\": false,\n  \"bot_token_hint\": null,\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": false,\n  \"connection\": {\n    \"status\": \"inactive\",\n    \"error\": null\n  },\n  \"whatsapp\": {\n    \"phone_number_id\": \"106540352242922\",\n    \"display_phone\": \"+55 11 90000-0000\",\n    \"verified_name\": \"Example Store\",\n    \"access_token_hint\": \"EAAG…WXYZ\",\n    \"app_secret_hint\": \"0a1b…e8f9\",\n    \"allowed_numbers\": [],\n    \"webhook_path\": \"/public/whatsapp/chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd/webhook\",\n    \"verify_token\": \"ExampleVerifyToken0000000000000A\",\n    \"verified_at\": null,\n    \"last_event_at\": null\n  }\n}"
+            },
+            {
+              "id": "d63041bd-8086-5b29-a343-26b461d5a3c8",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/channels/{{channel_id}}/verify-token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "channels",
+                    "{{channel_id}}",
+                    "verify-token"
+                  ]
+                },
+                "description": "WhatsApp only: replaces the token Meta sends when it checks the webhook. A webhook already verified keeps working."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"Only WhatsApp channels have a verify token.\",\n    \"code\": \"invalid_request\"\n  }\n}"
+            },
+            {
+              "id": "2579c4c6-5d16-589a-88cc-6b50d50adfd1",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/channels/{{channel_id}}/verify-token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "channels",
+                    "{{channel_id}}",
+                    "verify-token"
+                  ]
+                },
+                "description": "WhatsApp only: replaces the token Meta sends when it checks the webhook. A webhook already verified keeps working."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No channel found with id 'channel_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
             }
           ],
           "event": [
@@ -9271,7 +9804,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": false,\n  \"connection\": {\n    \"status\": \"inactive\",\n    \"error\": null\n  }\n}"
+              "body": "{\n  \"id\": \"chn_7Yd2KsWq9LmX4vBn8RtZ1cHj\",\n  \"object\": \"channel\",\n  \"type\": \"telegram\",\n  \"created_at\": 1794524506,\n  \"name\": \"Support\",\n  \"bot\": {\n    \"id\": 123456789,\n    \"username\": \"example_support_bot\"\n  },\n  \"bot_token_set\": true,\n  \"bot_token_hint\": \"123456…WXYZ\",\n  \"assistant_id\": \"asst_3Hq9TzLw2XkP7mRc5Vn1YbGs\",\n  \"required_group_id\": null,\n  \"refusal_text\": \"You do not have access to this service.\",\n  \"failure_text\": \"Sorry, I could not answer now. Please try again.\",\n  \"send_failure_text\": true,\n  \"typing\": true,\n  \"transcription_model\": \"openai:gpt-4o-mini-transcribe\",\n  \"image_model\": null,\n  \"audio_reply\": \"never\",\n  \"speech_model\": null,\n  \"speech_voice\": null,\n  \"read_pdf\": false,\n  \"keep_files\": false,\n  \"active\": false,\n  \"connection\": {\n    \"status\": \"inactive\",\n    \"error\": null\n  },\n  \"whatsapp\": null\n}"
             },
             {
               "id": "10b48639-632f-5e92-83ce-f078f748750a",

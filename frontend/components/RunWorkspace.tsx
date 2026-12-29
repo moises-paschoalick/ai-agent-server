@@ -10,6 +10,7 @@ import { AssistantFlows } from '../hooks/useAssistantFlows';
 import { useContactThreads } from '../hooks/useContactThreads';
 import ContactThreads from './ContactThreads';
 import DatabasesView from './DatabasesView';
+import { useConfirm } from './ConfirmDialog';
 import FlowEditor from './flows/FlowEditor';
 import ImportConnections from './flows/ImportConnections';
 import { Field, button, input, primary, textOf } from './flows/ui';
@@ -98,7 +99,7 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
   const [visited, setVisited] = useState<Set<string>>(() => new Set([active]));
   const [statuses, setStatuses] = useState<Record<string, TabStatus>>({});
   const [closed, setClosed] = useState<Set<string>>(new Set());
-  const [focus, setFocus] = useState<{ connectionId: string; at: number } | null>(null);
+  const [focus, setFocus] = useState<{ connectionId: string; at: number; table?: { schema: string; table: string } | null } | null>(null);
   const [importing, setImporting] = useState(false);
   // An imported file waiting for its connections to be set up
   const [pending, setPending] = useState<{ fileName: string; data: unknown; missing: MissingConnection[]; connections: FlowConnection[]; error: string | null } | null>(null);
@@ -132,12 +133,18 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
     setVisited((set) => (set.has(key) ? set : new Set(set).add(key)));
   };
 
+  const confirm = useConfirm();
   const dirtyTabs = tabs.filter((t) => statuses[t.key]?.dirty);
   const others = useMemo(() => flowsWithoutTab(flows.all, tabs, statuses), [flows.all, tabs, statuses]);
   const flowById = (id: string | null) => (id ? flows.all.find((f) => f.id === id) ?? null : null);
 
-  const back = () => {
-    if (dirtyTabs.length && !window.confirm(`Discard the changes not saved in ${dirtyTabs.map((t) => statuses[t.key].name).join(', ')}?`)) return;
+  const names = (list: string[]) => list.map((n, i) => <React.Fragment key={i}>{i > 0 && ', '}<strong className="text-gray-200">{n}</strong></React.Fragment>);
+  const back = async () => {
+    if (dirtyTabs.length && !(await confirm.ask({
+      title: 'Leave without saving?',
+      message: <>{names(dirtyTabs.map((t) => statuses[t.key].name))} {dirtyTabs.length === 1 ? 'has' : 'have'} changes not saved. They are lost if you leave.</>,
+      confirmLabel: 'Discard and leave', cancelLabel: 'Keep editing',
+    }))) return;
     onBack();
   };
 
@@ -153,9 +160,13 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
     show(key);
   };
 
-  const closeTab = (tab: FlowTab) => {
+  const closeTab = async (tab: FlowTab) => {
     const status = statuses[tab.key];
-    if (status?.dirty && !window.confirm(`Discard the changes not saved in ${status.name}?`)) return;
+    if (status?.dirty && !(await confirm.ask({
+      title: 'Close without saving?',
+      message: <>{names([status.name])} has changes not saved. They are lost if you close the tab.</>,
+      confirmLabel: 'Discard and close', cancelLabel: 'Keep editing',
+    }))) return;
     const id = tabFlowId(tab, statuses);
     if (id) setClosed((set) => new Set(set).add(id));
     if (active === tab.key) show(afterClosing(tabs, tab.key));
@@ -170,7 +181,11 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
     const view = flowById(id);
     const name = statuses[tab.key]?.name ?? view?.trigger.name ?? 'New flow';
     const published = view?.status === 'published';
-    if (!window.confirm(`Delete the flow ${name}?${published ? ' It is published: the assistants stop calling it.' : ''} This cannot be undone.`)) return;
+    if (!(await confirm.ask({
+      title: 'Delete the flow?',
+      message: <>{names([name])} is deleted.{published ? ' It is published: the assistants stop calling its tool.' : ''} This cannot be undone.</>,
+      confirmLabel: 'Delete flow',
+    }))) return;
     if (id) {
       try {
         await apiService.deleteFlow(id);
@@ -243,8 +258,8 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
     }
   };
 
-  const viewTables = (connectionId: string) => {
-    setFocus({ connectionId, at: Date.now() });
+  const viewTables = (connectionId: string, table?: { schema: string; table: string } | null) => {
+    setFocus({ connectionId, at: Date.now(), table });
     show(DATABASES_TAB);
   };
 
@@ -253,8 +268,9 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
 
   return (
     <div className="flex-1 min-w-0 flex flex-col text-gray-200 bg-[#0b0b0b]">
+      {confirm.dialog}
       <header className="h-14 shrink-0 flex items-center gap-3 px-4 border-b border-[#2d2d2d] bg-[#111]">
-        <button onClick={back} className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white">
+        <button onClick={() => void back()} className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white">
           <ArrowLeft className="w-4 h-4" /><span className="max-w-[12rem] truncate">{channel.name}</span>
         </button>
         <span className="h-6 w-px bg-[#2d2d2d]" />
@@ -331,7 +347,7 @@ const RunWorkspace: React.FC<RunWorkspaceProps> = ({ channel, assistants, flows,
                     {status?.dirty && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" aria-label="not saved" />}
                     {!status?.dirty && view && flowState(view) !== 'published' && <span className="w-1.5 h-1.5 rounded-full bg-gray-500" aria-label={flowState(view)} />}
                   </button>
-                  <button onClick={() => closeTab(tab)} aria-label={`Close ${name}`}
+                  <button onClick={() => void closeTab(tab)} aria-label={`Close ${name}`}
                           className="p-0.5 rounded text-gray-600 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-white hover:bg-[#2d2d2d]">
                     <X className="w-3 h-3" />
                   </button>
@@ -435,14 +451,18 @@ const RunSettings: React.FC<{
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const contactThreads = useContactThreads(channel.id);
+  const confirm = useConfirm();
   const changesAssistant = assistantId !== channel.assistant_id;
   const threadChanges = Object.keys(contactThreads.choices).length > 0;
 
   useEffect(() => setAssistantId(channel.assistant_id), [channel.assistant_id]);
 
   const save = async () => {
-    if (changesAssistant && dirtyFlows.length
-        && !window.confirm(`The flows open in tabs belong to the current assistant, and ${dirtyFlows.join(', ')} ${dirtyFlows.length === 1 ? 'has' : 'have'} unsaved changes that are lost. Change the assistant?`)) return;
+    if (changesAssistant && dirtyFlows.length && !(await confirm.ask({
+      title: 'Change the assistant?',
+      message: <>The flows open in tabs belong to the current assistant, and {dirtyFlows.join(', ')} {dirtyFlows.length === 1 ? 'has' : 'have'} changes not saved that are lost.</>,
+      confirmLabel: 'Change assistant', cancelLabel: 'Keep editing',
+    }))) return;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -462,6 +482,7 @@ const RunSettings: React.FC<{
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-6">
+      {confirm.dialog}
       <section className="p-4 rounded-xl border border-[#2d2d2d] bg-[#111] space-y-3">
         <Field label="Assistant" hint="Model, instructions and tools are edited in the assistant. Changing it starts a new conversation with each contact; the old ones are kept.">
           <select className={input} value={assistantId} onChange={(e) => setAssistantId(e.target.value)}>

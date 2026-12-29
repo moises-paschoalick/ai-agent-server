@@ -109,3 +109,33 @@ O campo `tool_resources` do assistant SHALL ser sempre `{}`, porque `code_interp
 #### Scenario: tool_resources enviado
 - **WHEN** o cliente cria um assistant com `tool_resources` `{"code_interpreter":{"file_ids":[]}}`
 - **THEN** a resposta traz `tool_resources` `{}`
+
+### Requirement: Chamadas paralelas de tools do assistant
+O assistant SHALL ter o campo `parallel_tool_calls` (booleano), aceito em `POST /v1/assistants` e na atualização parcial e devolvido em todas as respostas do assistant. Ausente na criação, ou `null`, vale `true`. Um valor que não é booleano responde 400 com `param` `parallel_tool_calls`. O campo é uma extensão ao objeto da OpenAI, que o tem só na run; é o padrão das runs do assistant e vale para o `/chat` e para os canais.
+
+#### Scenario: Padrão ligado
+- **WHEN** o cliente cria um assistant sem `parallel_tool_calls`
+- **THEN** a resposta traz `parallel_tool_calls` `true`
+
+#### Scenario: Desligar
+- **WHEN** o cliente envia `POST /v1/assistants/{id}` com `{"parallel_tool_calls": false}`
+- **THEN** a resposta e o `GET` seguinte trazem `false`, e os outros campos não mudam
+
+#### Scenario: Valor inválido
+- **WHEN** o cliente envia `parallel_tool_calls` `"sim"`
+- **THEN** a resposta é 400 com `param` `parallel_tool_calls`
+
+### Requirement: Declaração de fluxo no assistant
+Com fluxos ligados, uma `function` cujo nome é a tool publicada de um fluxo, ou o gatilho de um fluxo ainda não publicado, SHALL ser uma declaração desse fluxo. Ao criar ou atualizar o assistant, o servidor SHALL gravar a descrição e os argumentos do fluxo (do gatilho publicado, ou do rascunho quando nunca publicado) no lugar dos enviados, e a resposta SHALL trazer o que foi gravado.
+
+#### Scenario: Declarar só pelo nome
+- **WHEN** o cliente atualiza o assistant com `{"type":"function","function":{"name":"consultar_pedido"}}`, nome de um fluxo publicado
+- **THEN** a resposta é 200 e a function volta com a descrição e os `parameters` do gatilho publicado
+
+#### Scenario: Definição diferente da do fluxo
+- **WHEN** o cliente envia `consultar_pedido` com outra descrição
+- **THEN** a resposta traz a descrição do fluxo, e não a enviada
+
+#### Scenario: Fluxos desligados
+- **WHEN** `AGENT_FLOWS_ENABLED=false` e o cliente envia uma function com o nome de um fluxo
+- **THEN** a function é gravada como enviada

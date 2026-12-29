@@ -20,7 +20,7 @@ orders through a tool (`get_order_status`) run locally by Python.
   Python                3.10
   SDK                   `openai==3.74.1`
   Virtual environment   `venv`
-  API clone             `http://localhost:8080/v1`
+  API clone             `http://localhost:8947/v1`
 
 The project was run in the [`examples/python`](../../examples/python/)
 directory, which holds the `orders.py` from this article and
@@ -144,7 +144,7 @@ order lookup.
 The Python client points at the local endpoint:
 
 ``` text
-http://localhost:8080/v1
+http://localhost:8947/v1
 ```
 
 The example uses the `OPENAI_API_KEY` environment variable to send the
@@ -174,7 +174,7 @@ from openai import OpenAI
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 client = OpenAI(
-    base_url="http://localhost:8080/v1",
+    base_url="http://localhost:8947/v1",
     api_key=os.environ["OPENAI_API_KEY"],
 )
 ASSISTANT_ID = "<ASSISTANT_ID>"  # id of the assistant created in the Agent Server

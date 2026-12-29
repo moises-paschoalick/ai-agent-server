@@ -1,5 +1,5 @@
 // Exemplos de cliente Java do Agent Server. Rodar a partir da raiz do repositório:
-//   AGENT_API_KEY=<chave> backend/gradlew -p examples/java run
+//   API_KEY=<chave> backend/gradlew -p examples/java run
 plugins {
 	id 'application'
 }

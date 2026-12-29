@@ -16,5 +16,5 @@ Exemplos de clientes do Agent Server, um por linguagem ou ferramenta. Eles usam 
 
 **Regras para os exemplos:**
 - Nenhum exemplo traz chave, token, telefone ou outro dado real.
-- Valores que dependem de cada instalação ficam como placeholder: `<ASSISTANT_ID>`, `<AGENT_API_KEY>`, `<BASE_URL>`.
+- Valores que dependem de cada instalação ficam como placeholder: `<ASSISTANT_ID>`, `<API_KEY>`, `<BASE_URL>`.
 - Flows exportados (n8n, Node-RED) passam por limpeza antes de entrar aqui: sai o `pinData` com dados de execuções reais, saem os ids de credenciais e saem os tokens escritos direto nos nós.

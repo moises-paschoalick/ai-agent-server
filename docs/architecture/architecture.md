@@ -100,7 +100,7 @@ Runs execute on `Executors.newVirtualThreadPerTaskExecutor()`. Most of a run's t
 - **Closed by default:** with `AGENT_API_KEYS` empty, every protected route answers 401.
 - **Several keys at once**, so a key can be rotated without downtime.
 - **Telegram tokens encrypted with AES-256-GCM** (`AGENT_SECRETS_KEY`), with a random nonce and the channel id as associated data, so an encrypted token copied to another channel does not decrypt.
-- **The playground never sees the API key:** nginx adds the `Authorization` header on the server side. That is why there are two variables: `AGENT_API_KEYS` (the keys the server accepts) and `AGENT_API_KEY` (the one the playground proxy sends).
+- **The playground never sees the API key:** nginx adds the `Authorization` header on the server side. The server accepts `AGENT_API_KEYS` and, locally and in Compose, a playground key it generates in a file the proxy reads. A playground in another service sends one of `AGENT_API_KEYS`, set as `AGENT_PLAYGROUND_KEY` on both (see [Keys](../guide/configuration.md#keys)).
 - **Uploaded PDFs are treated as hostile:** at most 100 pages, 10 scanned pages, their own threads and a 30 s limit.
 - **Errors:** unexpected failures reach the client as a generic `server_error`; the stack trace stays in the log.
  

@@ -158,8 +158,8 @@ public class AgentRunner {
                         conversations.messages(threadId), media::base64);
                 LlmResult result = gateway.stream(config.model(), messages, tools, config.options(), piece -> {
                     written.append(piece);
+                    firstPiece.compareAndSet(0, System.nanoTime());
                     if (ctx.listener() != null) {
-                        firstPiece.compareAndSet(0, System.nanoTime());
                         ctx.listener().onDelta(piece);
                     }
                 }, ctx.cancel());

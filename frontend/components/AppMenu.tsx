@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogOut, Menu, Settings } from 'lucide-react';
+import { AlertTriangle, LogOut, Menu, Settings } from 'lucide-react';
 import { apiService } from '../services/api';
+import { BuildVersion, builtAtLabel, frontendVersion, fromBackend, versionNotice } from '../services/version';
 
 interface Props {
   onOpenSettings: () => void;
@@ -8,10 +9,20 @@ interface Props {
   user: string | null;
 }
 
-/** The menu in the top-left corner: the settings and, with the login on, signing out. */
+/**
+ * The menu in the top-left corner: the settings, signing out with the login on, and the running version at the bottom,
+ * with the backend's when it differs (one of the two was not rebuilt).
+ */
 const AppMenu: React.FC<Props> = ({ onOpenSettings, user }) => {
   const [open, setOpen] = useState(false);
+  // undefined: not asked yet; null: the backend did not answer
+  const [backend, setBackend] = useState<BuildVersion | null | undefined>(undefined);
   const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open || backend !== undefined) return;
+    apiService.getVersion().then((v) => setBackend(fromBackend(v))).catch(() => setBackend(null));
+  }, [open, backend]);
 
   useEffect(() => {
     if (!open) return;
@@ -52,6 +63,27 @@ const AppMenu: React.FC<Props> = ({ onOpenSettings, user }) => {
               <LogOut className="w-4 h-4 text-gray-400" />Sign out
             </button>
           )}
+          <VersionFooter front={frontendVersion} notice={versionNotice(frontendVersion, backend ?? null)} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+const VersionFooter: React.FC<{ front: BuildVersion; notice: BuildVersion | null }> = ({ front, notice }) => {
+  const built = builtAtLabel(front.builtAt);
+  const backBuilt = notice && builtAtLabel(notice.builtAt);
+  return (
+    <div className="mt-1 border-t border-[#2d2d2d] px-3 pt-2 pb-1.5 text-[11px] text-gray-500" aria-label="Version">
+      <p>Agent Server v{front.version}</p>
+      {built && <p>built {built}</p>}
+      {notice && (
+        <div role="status" className="mt-1.5 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-amber-200">
+          <p className="flex items-center gap-1.5 font-medium">
+            <AlertTriangle className="w-3 h-3 shrink-0" />backend v{notice.version}
+          </p>
+          {backBuilt && <p>built {backBuilt}</p>}
+          <p className="mt-1 text-amber-200/80">The frontend and the backend are on different versions: one of them was not rebuilt.</p>
         </div>
       )}
     </div>

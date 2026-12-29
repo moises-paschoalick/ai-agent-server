@@ -34,7 +34,7 @@ jobs:
         working-directory: frontend
     env:
       # Canary: the build must never embed the key the proxy uses
-      AGENT_API_KEY: ci-canary-key-do-not-ship
+      AGENT_PLAYGROUND_KEY: ci-canary-key-do-not-ship
     steps:
       - uses: actions/checkout@v4
 
@@ -55,7 +55,7 @@ jobs:
 
       - name: API key stays out of the bundle
         run: |
-          if grep -r "$AGENT_API_KEY" dist; then
+          if grep -r "$AGENT_PLAYGROUND_KEY" dist; then
             echo "The API key leaked into dist/"
             exit 1
           fi

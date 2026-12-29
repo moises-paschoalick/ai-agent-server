@@ -2,7 +2,7 @@
 
 # Agent Server
 
-Rode agentes de IA na sua infraestrutura. Crie e teste assistentes no playground web, chame-os pela sua aplicação ou conecte-os ao Telegram.
+Rode agentes de IA na sua infraestrutura. Crie e teste assistentes no playground web, chame-os pela sua aplicação ou conecte-os ao Telegram e ao WhatsApp.
 
 - Escolha modelos da OpenAI, Anthropic, Gemini, xAI, OpenRouter e de outros provedores compatíveis com a API da OpenAI.
 - Use a API síncrona `/chat` com streaming ou as rotas `/v1` para clientes da Assistants API. Veja o [guia de compatibilidade](docs/guide/assistants-api.pt-BR.md).
@@ -36,20 +36,20 @@ as credenciais fora da conversa e informe se algo impedir a instalação.
 
 ## Início rápido
 
-Com Docker e Compose v2, rode na raiz do repositório. Em uma rede compartilhada, configure primeiro o [endereço de escuta e o login do playground](docs/guide/running.pt-BR.md).
+Com Docker e Compose v2, rode na raiz do repositório.
 
 ```bash
-docker compose up --build -d
-docker compose port frontend 80
-docker compose port backend 8080
+docker compose up -d --build
 ```
 
-Abra `http://localhost:<porta-do-frontend>` e cadastre a chave do provedor em **Configuration → Settings**. Para clientes externos da API, defina `AGENT_API_KEYS` no `.env` usando o [`.env.example`](.env.example) como referência.
+Abra o playground em http://localhost:3947, entre com `admin` / `admin` e cadastre a chave do provedor em **Configuration → Settings**. A API fica em http://localhost:8947. Para clientes externos da API, defina `AGENT_API_KEYS` no `.env` usando o [`.env.example`](.env.example) como referência.
+
+Por padrão, as duas portas aceitam conexões apenas desta máquina. Consulte o [guia de execução](docs/guide/running.pt-BR.md) antes de abrir o acesso na rede.
 
 ## Documentação
 
 - [Configuração e provedores](docs/guide/configuration.pt-BR.md) · [Deploy](docs/deployment.pt-BR.md) · [Desenvolvimento](docs/guide/development.pt-BR.md)
 - [API síncrona](docs/guide/sync-api.pt-BR.md) · [Compatibilidade com a Assistants API](docs/guide/assistants-api.pt-BR.md) · [OpenAPI e Postman](docs/collection/)
-- [Telegram](docs/guide/telegram.pt-BR.md) · [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) · [Exemplos de clientes](examples/README.pt-BR.md)
+- [Telegram](docs/guide/telegram.pt-BR.md) · [WhatsApp](docs/guide/whatsapp.pt-BR.md) · [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) · [Exemplos de clientes](examples/README.pt-BR.md)
 
 [Apache License 2.0](LICENSE)

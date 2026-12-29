@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cellText, copyAsQuery, filtersBody, parseConnectionString, quoteIdent, sqlParameterNames, testValueOf } from './databases';
+import { cellText, copyAsQuery, firstTableOf, filtersBody, parseConnectionString, quoteIdent, sqlParameterNames, testValueOf } from './databases';
 import { apiService, ApiError } from './api';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -125,5 +125,16 @@ describe('Run in the Postgres node', () => {
     await apiService.runDbQuery('fconn_1', 'select 1', {});
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ sql: 'select :id', params: { id: '7' } });
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ sql: 'select 1' });
+  });
+});
+
+describe('firstTableOf', () => {
+  it('finds the first table a SQL reads, for View tables', () => {
+    expect(firstTableOf('SELECT "id" FROM "public"."pedidos" WHERE "status" = :status')).toEqual({ schema: 'public', table: 'pedidos' });
+    expect(firstTableOf('select * from Pedidos p join clientes c on c.id = p.cliente_id')).toEqual({ schema: 'public', table: 'pedidos' });
+    expect(firstTableOf('select * from vendas.itens')).toEqual({ schema: 'vendas', table: 'itens' });
+    expect(firstTableOf("select 'from x' as t, * from (select 1) s join clientes c on true")).toEqual({ schema: 'public', table: 'clientes' });
+    expect(firstTableOf('select * from generate_series(1, 3)')).toBeNull();
+    expect(firstTableOf('select 1')).toBeNull();
   });
 });

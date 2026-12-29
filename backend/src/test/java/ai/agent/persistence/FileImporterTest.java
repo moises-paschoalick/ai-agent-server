@@ -2,6 +2,7 @@ package ai.agent.persistence;
 
 import ai.agent.assistants.Assistant;
 import ai.agent.assistants.FileAssistantRepository;
+import ai.agent.llm.keys.InMemoryProviderKeyStore;
 import ai.agent.support.PostgresTestDatabase;
 import ai.agent.tools.FileToolRepository;
 import ai.agent.tools.ToolDefinition;
@@ -61,6 +62,30 @@ class FileImporterTest {
         assertThat(new PostgresToolRepository(database, CLOCK).findAll()).extracting(ToolDefinition::name)
                 .containsExactly("get_weather", "get_order_status", "list_orders");
         assertThat(dir.resolve("tools.json")).doesNotExist();
+    }
+
+    @Test
+    void providerKeysComeOverStillEncrypted() {
+        InMemoryProviderKeyStore files = new InMemoryProviderKeyStore(dir.toString(), CLOCK);
+        files.save("openai", "ciphertext-openai", 1_700_000_000L);
+        files.save("anthropic", "ciphertext-anthropic", 1_700_000_100L);
+
+        new FileImporter(database, dir.toString(), CLOCK).importIfEmpty();
+
+        assertThat(new PostgresProviderKeyStore(database).all())
+                .containsExactlyInAnyOrderEntriesOf(Map.of("openai", "ciphertext-openai", "anthropic", "ciphertext-anthropic"));
+        assertThat(database.jdbc().sql("SELECT updated_at FROM provider_keys WHERE provider_id = 'anthropic'")
+                .query(Long.class).single()).isEqualTo(1_700_000_100L);
+    }
+
+    @Test
+    void savedProviderKeysAreNotReplacedByTheFile() {
+        new PostgresProviderKeyStore(database).save("openai", "from-database", 1L);
+        new InMemoryProviderKeyStore(dir.toString(), CLOCK).save("openai", "from-file", 2L);
+
+        new FileImporter(database, dir.toString(), CLOCK).importIfEmpty();
+
+        assertThat(new PostgresProviderKeyStore(database).all()).containsExactlyEntriesOf(Map.of("openai", "from-database"));
     }
 
     @Test

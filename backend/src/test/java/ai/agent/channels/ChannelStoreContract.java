@@ -1,6 +1,5 @@
 package ai.agent.channels;
 
-import ai.agent.channels.telegram.TelegramUpdate;
 import ai.agent.media.MediaKind;
 import ai.agent.media.MediaStore;
 import ai.agent.common.Page;
@@ -36,7 +35,7 @@ public abstract class ChannelStoreContract {
 
     static Channel channel(String id, long botId) {
         return new Channel(id, 1, "Canal", botId, "bot" + botId, "cifrado", "asst_1", "-100", "recusa", "falha", false, true,
-                new MediaSettings("openai:a", "x:b", MediaSettings.AudioReply.ON_AUDIO, "openai:c", "nova", true, true), false);
+                new MediaSettings("openai:a", "x:b", MediaSettings.AudioReply.ON_AUDIO, "openai:c", "nova", true, true), false, ChannelType.TELEGRAM, null);
     }
 
     private ChannelMessage receive(String id, long updateId, String contact) {
@@ -118,7 +117,7 @@ public abstract class ChannelStoreContract {
         receive("chm_1", 1, "1");
         ChannelMessage full = new ChannelMessage("chm_1", "chn_1", 10, 1, "1", "Ana", "oi", 100, thread, "msg_1",
                 ChannelMessage.Inbound.ACCEPTED, "e1", 2, "run_1", RunStatus.FAILED, "e2", ChannelMessage.Output.FAILED, "e3", 3, true, 300L,
-                new TelegramUpdate.Media(MediaKind.AUDIO, "file", "audio/ogg", 10L, 4, null), true, ChannelMessage.Audio.FAILED, "sem voz", null);
+                new ChannelMessage.Media(MediaKind.AUDIO, "file", "audio/ogg", 10L, 4, null), true, ChannelMessage.Audio.FAILED, "sem voz", null, "wamid.1");
 
         assertThat(store.update("chm_1", m -> full)).contains(full);
         assertThat(store.message("chm_1")).contains(full);
@@ -255,5 +254,33 @@ public abstract class ChannelStoreContract {
 
         assertThat(store.deleteFinishedBefore(200)).isEqualTo(1);
         assertThat(store.messages("chn_1", 10, null).data()).extracting(ChannelMessage::id).containsExactly("chm_3", "chm_2");
+    }
+
+    private static Channel whatsApp(String id, String phoneNumberId) {
+        return channel(id, 0).withBotUsername(null).withRequiredGroupId(null).withType(ChannelType.WHATSAPP).withWhatsapp(new WhatsAppSettings(
+                phoneNumberId, "+55 11 90000-0000", "Loja", "cifrado", "verificar", List.of("5511900000000"), 5L, null));
+    }
+
+    @Test
+    void whatsAppChannelsHaveNoBotAndLiveTogether() {
+        store.saveChannel(whatsApp("chn_w1", "1"));
+        store.saveChannel(whatsApp("chn_w2", "2"));
+        store.saveChannel(whatsApp("chn_w1", "3"));
+
+        assertThat(store.channel("chn_w1")).contains(whatsApp("chn_w1", "3"));
+        assertThat(store.channel("chn_w2")).contains(whatsApp("chn_w2", "2"));
+        assertThat(store.channels()).extracting(Channel::type).containsExactly(ChannelType.TELEGRAM, ChannelType.WHATSAPP, ChannelType.WHATSAPP);
+    }
+
+    @Test
+    void theSameWhatsAppMessageIsStoredOnce() {
+        Channel whatsApp = whatsApp("chn_w1", "1");
+        store.saveChannel(whatsApp);
+        for (String[] each : new String[][] {{"chm_1", "wamid.A", "true"}, {"chm_2", "wamid.A", "false"}, {"chm_3", "wamid.B", "true"}}) {
+            assertThat(store.receive(ChannelMessage.received(each[0], whatsApp, WhatsAppWebhookController.updateId(each[1]), "5511", "Ana", "oi",
+                    null, 100).withExternalId(each[1]))).isEqualTo(Boolean.valueOf(each[2]));
+        }
+        assertThat(store.message("chm_1")).map(ChannelMessage::externalId).contains("wamid.A");
+        assertThat(store.message("chm_2")).isEmpty();
     }
 }

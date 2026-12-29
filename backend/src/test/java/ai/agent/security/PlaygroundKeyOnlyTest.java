@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Without client keys nor AGENT_API_KEY, the generated playground key is the only one accepted. */
+/** Without client keys, the generated playground key is the only one accepted. */
 @SpringBootTest(properties = "agent.api-keys=")
 class PlaygroundKeyOnlyTest {
 

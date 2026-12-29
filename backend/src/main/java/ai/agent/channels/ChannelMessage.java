@@ -1,6 +1,6 @@
 package ai.agent.channels;
 
-import ai.agent.channels.telegram.TelegramUpdate.Media;
+import ai.agent.media.MediaKind;
 import ai.agent.runs.RunStatus;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.With;
@@ -19,6 +19,7 @@ import lombok.With;
  * @param mediaRead     the text already has what the media says, so it is not read (and paid) again
  * @param audio         the answer as a voice message, sent after the text; null when it was not asked for
  * @param mediaId       the received file in the media store; null when the channel does not keep files
+ * @param externalId    id of the message in WhatsApp (wamid), for the reply and the read mark; null in Telegram
  */
 @With
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -48,11 +49,16 @@ public record ChannelMessage(
         Boolean mediaRead,
         Audio audio,
         String audioError,
-        String mediaId) {
+        String mediaId,
+        String externalId) {
 
     public ChannelMessage {
         mediaRead = mediaRead != null && mediaRead;
     }
+
+    /** A file to be downloaded by {@code fileId}. {@code size} (bytes) and {@code duration} (seconds, audio) are null when not told,
+     * {@code name} when it is not a document. */
+    public record Media(MediaKind kind, String fileId, String mimeType, Long size, Integer duration, String name) {}
 
     public enum Inbound {
         /** READING: the file is being downloaded and turned into text. */
@@ -89,10 +95,26 @@ public record ChannelMessage(
                                           String text, Media media, long now) {
         return new ChannelMessage(id, channel.id(), channel.botId(), updateId, contactId, contactName, text, now, null, null,
                 Inbound.QUEUED, null, 1, null, null, null, Output.PENDING, null, 0, false, null,
-                media, false, null, null, null);
+                media, false, null, null, null, null);
     }
 
     public boolean finished() {
         return finishedAt != null;
+    }
+
+    /**
+     * WhatsApp accepted part {@code index} of the answer (or, when null, the audio) and told later that the contact did
+     * not get it. While the answer is still being sent, only the error is noted, for the sender to stop.
+     */
+    ChannelMessage undelivered(Integer index, String error) {
+        if (index == null) {
+            return audio == null ? this : withAudio(audio == Audio.SENT ? Audio.FAILED : audio).withAudioError(error);
+        }
+        return switch (output) {
+            // Trying again goes on from the first part that did not arrive
+            case SENDING, SENT, NOTICE_SENT, FAILED -> withOutput(output == Output.SENDING ? output : Output.FAILED)
+                    .withOutputError(error).withPartsSent(Math.min(partsSent, index));
+            case PENDING, NOTICE_SKIPPED -> this;
+        };
     }
 }

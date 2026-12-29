@@ -2,7 +2,7 @@
 
 # Agent Server
 
-Run AI agents on your own infrastructure. Build and test assistants in the web playground, call them from your application, or connect them to Telegram.
+Run AI agents on your own infrastructure. Build and test assistants in the web playground, call them from your application, or connect them to Telegram and WhatsApp.
 
 - Choose models from OpenAI, Anthropic, Gemini, xAI, OpenRouter, and other OpenAI-compatible providers.
 - Use the synchronous `/chat` API with streaming or the `/v1` endpoints for Assistants API clients. See the [compatibility guide](docs/guide/assistants-api.md).
@@ -35,20 +35,20 @@ credentials out of the conversation and report any setup blockers.
 
 ## Quick start
 
-With Docker and Compose v2, run this from the repository root. On a shared network, configure the [port bindings and playground login](docs/guide/running.md) first.
+With Docker and Compose v2, run this from the repository root.
 
 ```bash
-docker compose up --build -d
-docker compose port frontend 80
-docker compose port backend 8080
+docker compose up -d --build
 ```
 
-Open `http://localhost:<frontend-port>` and add a model provider key under **Configuration → Settings**. For external API clients, set `AGENT_API_KEYS` in `.env` using [`.env.example`](.env.example) as a reference.
+Open the playground at http://localhost:3947, sign in with `admin` / `admin`, and add a model provider key under **Configuration → Settings**. The API is at http://localhost:8947. For external API clients, set `AGENT_API_KEYS` in `.env` using [`.env.example`](.env.example) as a reference.
+
+Both ports bind to localhost by default. See the [running guide](docs/guide/running.md) before opening access on the network.
 
 ## Documentation
 
 - [Configuration and providers](docs/guide/configuration.md) · [Deployment](docs/deployment.md) · [Development](docs/guide/development.md)
 - [Synchronous API](docs/guide/sync-api.md) · [Assistants API compatibility](docs/guide/assistants-api.md) · [OpenAPI and Postman](docs/collection/)
-- [Telegram](docs/guide/telegram.md) · [Tool flows](docs/guide/tool-flows.md) · [Client examples](examples/)
+- [Telegram](docs/guide/telegram.md) · [WhatsApp](docs/guide/whatsapp.md) · [Tool flows](docs/guide/tool-flows.md) · [Client examples](examples/)
 
 [Apache License 2.0](LICENSE)

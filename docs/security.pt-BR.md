@@ -20,17 +20,17 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 ## Resumo
 
-- Toda rota do backend exige uma chave, exceto `GET /health` e `OPTIONS`.
-- **Quem abre o playground tem acesso total**, porque o proxy dele acrescenta a chave. Sem `FRONTEND_USER` e `FRONTEND_PASSWORD`, basta alcançar a porta.
+- Toda rota do backend exige uma chave, exceto `GET /health`, `OPTIONS` e o webhook dos canais do WhatsApp (`/public/whatsapp/`), protegido pela assinatura da Meta.
+- **Quem abre o playground tem acesso total**, porque o proxy dele acrescenta a chave. O `docker compose` liga a página de login com **admin / admin** por padrão, uma senha que qualquer um adivinha; a imagem única e a Railway não têm padrão. Sem `FRONTEND_USER` e `FRONTEND_PASSWORD`, basta alcançar a porta.
 - Não há usuários nem níveis de acesso: qualquer chave pode fazer tudo.
-- Os bots do Telegram respondem qualquer pessoa, a menos que o canal exija um grupo.
+- Os bots do Telegram respondem qualquer pessoa, a menos que o canal exija um grupo; os números do WhatsApp, a menos que o canal tenha uma lista de números permitidos.
 - Os tokens dos bots, os segredos das conexões dos fluxos e as chaves de provedor salvas no playground são cifrados. Conversas, prompts e arquivos não são.
 - **Fluxos de tools chamam APIs e bancos a partir do servidor**, e qualquer chave cria fluxos. Endereços internos são bloqueados no nó HTTP; desligue com `AGENT_FLOWS_ENABLED=false` se não usar.
 - O servidor não tem HTTPS nem limite de requisições próprios, exceto para senhas erradas na página de login do playground. Os dois ficam por conta do proxy ou da plataforma.
 
 ## Antes de expor o servidor
 
-- [ ] Definir `FRONTEND_USER` e `FRONTEND_PASSWORD`, com uma senha longa e aleatória (`openssl rand -hex 12`). Isso vale também para a Railway: o domínio público dela abre o playground para a internet.
+- [ ] Definir `FRONTEND_USER` e `FRONTEND_PASSWORD`, com uma senha longa e aleatória (`openssl rand -hex 12`); no `docker compose`, trocar o admin / admin padrão. Isso vale também para a Railway: o domínio público dela abre o playground para a internet.
 - [ ] Usar HTTPS (a Railway já entrega; ou Caddy, nginx, Cloudflare). Sem ele, a senha e as chaves passam abertas pela rede.
 - [ ] Criar uma chave longa e aleatória para cada cliente em `AGENT_API_KEYS` (`openssl rand -hex 24`). O servidor não sobe com uma chave de menos de 24 caracteres.
 - [ ] Publicar só as portas necessárias. Se os clientes usam apenas o playground, o backend não precisa de endereço público.
@@ -47,12 +47,12 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 | --- | --- | --- | --- |
 | `OPENAI_API_KEY` e as dos outros provedores, ou as salvas nas configurações do playground | chamar os modelos | backend (as salvas, cifradas) | gasto na sua conta: revogue no provedor |
 | `AGENT_API_KEYS` | clientes externos (SDK, n8n, Node-RED) | backend e clientes | acesso total à API: troque a chave e reinicie |
-| `AGENT_API_KEY` ou `playground.key` | proxy do playground | backend e proxy, nunca o navegador | acesso total à API: troque a chave (ou apague `playground.key`) e reinicie os dois |
+| `playground.key`, ou `AGENT_PLAYGROUND_KEY` | proxy do playground | backend e proxy, nunca o navegador | acesso total à API: apague `playground.key` (ou troque a chave em `AGENT_API_KEYS` e em `AGENT_PLAYGROUND_KEY`) e reinicie os dois |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | abrir o playground | proxy e pessoas | acesso total pelo playground: troque e reinicie |
 | `AGENT_SECRETS_KEY` ou `secrets.key` | cifrar os tokens dos bots, os segredos das conexões dos fluxos e as chaves de provedor salvas no playground | backend | só é útil junto dos dados: veja abaixo |
 | `DATABASE_URL` | PostgreSQL | backend | leitura e escrita de tudo: troque a senha do banco |
 
-- **Chave do playground:** sem `AGENT_API_KEY`, o backend a gera uma vez em `playground.key`, no diretório de dados (no Compose, num volume que o front monta só para leitura). **Na imagem única**, ela é gerada a cada início. Front e backend em serviços separados, sem disco em comum, precisam de `AGENT_API_KEY` igual nos dois.
+- **Chave do playground:** com `AGENT_PLAYGROUND_KEY_GENERATE` ligada (local e no Compose), o backend a gera uma vez em `playground.key`, no diretório de dados (no Compose, num volume que o front monta só para leitura). A imagem do backend a deixa desligada, então um backend sozinho em produção aceita só as `AGENT_API_KEYS`, e um `playground.key` antigo é ignorado. **Na imagem única**, ela é gerada na memória a cada início e nunca é gravada em `/data`. Front e backend em serviços separados, sem disco em comum, usam uma chave só para o playground, em `AGENT_API_KEYS` e em `AGENT_PLAYGROUND_KEY` nos dois; no backend, `AGENT_PLAYGROUND_KEY` só marca qual chave é a do playground e nunca acrescenta uma. O `AGENT_API_KEY` de instalações antigas é ignorado, com um aviso que não mostra o valor.
 - **Chave dos segredos:** sem `AGENT_SECRETS_KEY`, é gerada em `secrets.key` com o primeiro canal. Os arquivos gerados têm permissão `600`, são ignorados pelo Git e o valor nunca vai para o log.
 - **Trocar a chave de um cliente sem parada:** inclua a nova em `AGENT_API_KEYS`, reinicie, atualize o cliente, remova a antiga e reinicie de novo.
 - **Chaves de provedor salvas no playground** (Settings → LLM providers): cifradas com a chave dos segredos, com o id do provedor amarrado ao texto cifrado. A API devolve só os 7 primeiros e os 4 últimos caracteres, e a chave aparece mascarada nos logs. Quem abre o playground pode trocá-las ou removê-las, então proteja-o com `FRONTEND_USER` e `FRONTEND_PASSWORD`.
@@ -64,7 +64,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 ### API
 
-- **Autenticação:** `Authorization: Bearer <chave>`, comparada em tempo constante com todas as chaves. Cada chave de `AGENT_API_KEYS` e `AGENT_API_KEY` precisa de pelo menos 24 caracteres, ou o servidor não sobe; o erro cita a variável e o tamanho, nunca a chave. Na imagem única, um pedido com chave pula a página de login e vai direto ao backend, então uma chave curta poderia ser adivinhada pela internet. Sem nenhuma (nem variável, nem `playground.key` que possa ser gravada), o servidor sobe e responde 401.
+- **Autenticação:** `Authorization: Bearer <chave>`, comparada em tempo constante com todas as chaves. Cada chave de `AGENT_API_KEYS` precisa de pelo menos 24 caracteres, ou o servidor não sobe; o erro cita a variável e o tamanho, nunca a chave. Na imagem única, um pedido com chave pula a página de login e vai direto ao backend, então uma chave curta poderia ser adivinhada pela internet. Sem nenhuma (`AGENT_API_KEYS` vazia e nenhum `playground.key` gerado), o servidor sobe e responde 401.
 - **Sem estado:** não há sessão nem cookie.
 - **CORS:** só as origens de `AGENT_CORS_ALLOWED_ORIGINS` (vazio por padrão; o `docker compose` libera a documentação da API do projeto). O proxy do playground remove o `Origin` do navegador antes de chamar o backend: é a própria origem do navegador, então a lista nunca bloqueia o playground.
 - **Erros:** falhas inesperadas, do modelo e do banco respondem com mensagens genéricas, sem stack trace.
@@ -72,7 +72,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 ### Playground
 
 - **A chave fica no proxy** (Vite em desenvolvimento, nginx nas imagens). O CI confere que ela não entra nos arquivos enviados ao navegador.
-- **Página de login opcional** nas páginas e em `/api` (`FRONTEND_USER` e `FRONTEND_PASSWORD`). O nginx pergunta ao backend (`GET /playground/session`, via `auth_request`) antes de cada página e de cada chamada a `/api`; sem sessão válida, as páginas vão para `/login.html` e `/api` responde 401. O backend compara usuário e senha em tempo constante e responde com um cookie de sessão: `HttpOnly`, `SameSite=Strict`, `Secure` em HTTPS, válido por 7 dias, com a validade assinada em HMAC-SHA256 por uma chave sorteada a cada início (reiniciar encerra todas as sessões). Depois de 10 tentativas erradas em 15 minutos vindas de um endereço, esse endereço espera. Front e backend precisam das mesmas duas variáveis; um front com login e um backend sem ele recusam todo mundo em vez de deixar entrar.
+- **Página de login opcional** nas páginas e em `/api` (`FRONTEND_USER` e `FRONTEND_PASSWORD`). O nginx pergunta ao backend (`GET /playground/session`, via `auth_request`) antes de cada página e de cada chamada a `/api`; sem sessão válida, as páginas vão para `/login.html` e `/api` responde 401. O backend compara usuário e senha em tempo constante e responde com um cookie de sessão: `HttpOnly`, `SameSite=Strict`, `Secure` em HTTPS, válido por 7 dias, com a validade assinada em HMAC-SHA256 por uma chave sorteada a cada início (reiniciar encerra todas as sessões). Depois de 10 tentativas erradas em 15 minutos vindas de um endereço, esse endereço espera. O endereço é lido do `X-Forwarded-For` da direita para a esquerda, pulando só os proxies de `AGENT_TRUSTED_PROXIES` (padrão: loopback e `100.64.0.0/10`, de onde a borda da Railway repassa), então um cliente não escapa do limite escrevendo outros endereços no cabeçalho. Atrás de um proxy reverso da empresa, inclua o endereço dele (por exemplo `AGENT_TRUSTED_PROXIES=127.0.0.0/8,::1/128,100.64.0.0/10,10.0.0.2/32`), ou todo visitante conta como esse proxy. Front e backend precisam das mesmas duas variáveis; um front com login e um backend sem ele recusam todo mundo em vez de deixar entrar.
 - **Menu de configurações** (canto superior esquerdo do painel Configuration): as chaves dos provedores, guardadas cifradas e mostradas só pelas pontas, e a chave de API do playground, escondida até ser pedida. Com o login ligado, ele também encerra a sessão (`POST /playground/logout` expira o cookie).
 - **Conteúdo das mensagens:** é exibido pelo React, sem inserir HTML direto na página.
 - **`npm run dev`** escuta só em `localhost`. Outras máquinas não alcançam o servidor de desenvolvimento, que não tem página de login e, em versões antigas do Vite, deixava quem o alcançasse ler arquivos da máquina. Para testar de um celular, `npm run dev -- --host`, numa rede de confiança.
@@ -147,6 +147,14 @@ Um [fluxo de tool](guide/tool-flows.pt-BR.md) é uma tool que o servidor executa
   - Cada leitura é um evento `db_query` com a conexão, a tabela, o número de linhas e a duração, **sem o SQL, os valores dos filtros ou os dados**.
 - **Auditoria:** cada chamada é um `tool_call` com `outcome: "flow"`, e criar, alterar e apagar fluxos e conexões fica registrado, sem argumentos nem resultados.
 
+### WhatsApp
+
+- **Um webhook público**, a única parte do endereço do playground aberta sem login além da página de login: `/public/whatsapp/{canal}/webhook`. Cada corpo é conferido com um HMAC do app secret do canal, em tempo constante, antes de ser lido ou gravado. Sem assinatura válida: 401, igual para um canal que não existe.
+- **Limites:** 1 MB por notificação e 600 notificações assinadas por minuto em cada canal. Não há limite para as recusadas: use o do proxy.
+- **Segredos:** o access token e o app secret são cifrados como os tokens dos bots, e só o começo e o fim aparecem. O verify token não é um segredo do mesmo tipo: só prova à Meta que o endereço é seu.
+- **Dados pessoais:** o número de telefone de cada contato fica guardado com as mensagens, pelo mesmo prazo delas, e não vai para os logs.
+- **Na sua máquina:** abra um túnel só para esse caminho, como no [guia](guide/whatsapp.pt-BR.md#o-endereço-público).
+
 ### Telegram
 
 - **Só chamadas de saída:** não precisa de endereço público nem webhook.
@@ -206,13 +214,13 @@ Cada risco diz o que é, quando acontece e o que fazer enquanto não há correç
 
 ### R1. Playground aberto na rede local
 
-**O que é:** o Compose publica as portas em todas as interfaces da máquina. Qualquer pessoa na mesma rede, como no Wi-Fi de um escritório ou de um café, abre `http://<seu-ip>:3000` e usa o playground.
+**O que é:** um playground publicado em todas as interfaces da máquina (Compose com `AGENT_BIND=0.0.0.0`, ou `docker run -p 3947:8080`). Qualquer pessoa na mesma rede, como no Wi-Fi de um escritório ou de um café, abre `http://<seu-ip>:3947` e usa o playground.
 
-**Quando acontece:** com a chave do playground configurada e sem `FRONTEND_USER` e `FRONTEND_PASSWORD`. Depende também do firewall da máquina.
+**Quando acontece:** com a porta aberta na rede e sem `FRONTEND_USER` e `FRONTEND_PASSWORD`, ou com o padrão `admin` / `admin` do Compose. Depende também do firewall da máquina.
 
 **O que essa pessoa pode fazer:** tudo o que você faz no playground: gastar os créditos do provedor, ler as conversas, apagar assistants e mexer nos canais.
 
-**O que fazer hoje:** definir usuário e senha no Compose. O `npm run dev` já escuta só em `localhost`; com `--host`, bloquear a porta no firewall.
+**O que fazer hoje:** o Compose publica as portas só em `127.0.0.1` por padrão (`default-ports`); mantenha assim, ou troque `FRONTEND_PASSWORD` antes de definir `AGENT_BIND=0.0.0.0`. O `npm run dev` já escuta só em `localhost`; com `--host`, bloquear a porta no firewall.
 
 ### R2. Outro site usando o playground por DNS rebinding
 
@@ -311,7 +319,7 @@ Ordem por risco e esforço. Nada desta seção está implementado. A origem de c
 - **A senha gerada não muda a cada reinício:** só o hash fica guardado no volume de dados, e a senha aparece no log só quando é gerada. Para trocá-la, a pessoa define `FRONTEND_PASSWORD`, ou apaga o arquivo e reinicia. Sem volume, como na Railway com PostgreSQL, uma senha nova é gerada a cada deploy.
 - **Alerta amarelo no topo do playground**, como o do usuário administrador temporário do Keycloak. Diz que o acesso está sem senha, ou com uma senha gerada, e tem um link para a documentação de como definir `FRONTEND_USER` e `FRONTEND_PASSWORD`. Some quando a senha é definida pela pessoa.
 - **Como o playground sabe qual alerta mostrar:** o proxy informa o modo (`open`, `generated` ou `configured`) em um arquivo de configuração público, sem nenhum segredo. Nas imagens, o nginx o gera ao iniciar; no `npm run dev`, o Vite o responde.
-- **Portas só nesta máquina:** o Compose publica as portas em `127.0.0.1` (o `npm run dev` já escuta em `localhost`). Uma variável abre para a rede quando for preciso, por exemplo para testar de um celular.
+- **Portas só nesta máquina (feito na `default-ports`):** o Compose publica as portas em `127.0.0.1` (o `npm run dev` já escuta em `localhost`). `AGENT_BIND=0.0.0.0` abre para a rede quando for preciso, por exemplo para testar de um celular.
 - **Conferir de onde vem o pedido (R2 e R3):** o proxy só aceita pedidos com um `Host` conhecido, como `localhost` ou o domínio configurado, e recusa pedidos que alteram dados com `Origin` de outro site. Isso também protege quem tem a senha salva no navegador.
 - **Senha mais forte (R4):** o arquivo de senha guarda só o hash, e o nginx limita as tentativas por IP. Falta conferir se o nginx das duas imagens (Alpine e Ubuntu) aceita bcrypt; se não aceitar, usar outro formato de hash que ele aceite.
 - **Cabeçalhos (R9):** CSP e `frame-ancestors`, para o playground não abrir dentro de outro site.
@@ -365,9 +373,9 @@ Ordem por risco e esforço. Nada desta seção está implementado. A origem de c
 
 ### Complemento: portas diferentes das padrão
 
-Mudança [`default-ports`](../openspec/changes/default-ports/proposal.md): playground em `3900` e API em `8900` na máquina local (portas ainda a confirmar). Dentro dos containers, nada muda.
+Feito na mudança [`default-ports`](../openspec/changes/default-ports/proposal.md): playground em `3947` e API em `8947` na máquina local. Dentro dos containers, nada muda.
 
-**Por que fazer:** `3000` e `8080` são as portas mais disputadas em máquinas de desenvolvimento, e o principal ganho é evitar o erro de porta em uso. Também reduz um pouco o ruído: alguns robôs e malwares testam só uma lista curta de portas comuns, onde estão a `3000` e a `8080`.
+**Por quê:** `3000` e `8080` são as portas mais disputadas em máquinas de desenvolvimento, e o principal ganho é evitar o erro de porta em uso. Também reduz um pouco o ruído: alguns robôs e malwares testam só uma lista curta de portas comuns, onde estão a `3000` e a `8080`.
 
 **Por que não basta:** programas como o masscan testam as 65 mil portas de um endereço em segundos, e serviços como Shodan e Censys fazem isso o tempo todo na internet. Um vírus na rede local pode fazer o mesmo. Quem encontra a porta tem o mesmo acesso de antes. No servidor, o acesso público costuma ser pela 443, atrás do proxy ou da plataforma, então a porta interna nem fica exposta.
 
@@ -394,11 +402,11 @@ A troca de portas não substitui nenhum item do P1.
 
 Sem senha, quem estiver na mesma rede e alcançar a porta usa o playground (R1). Isso foi aceito para o uso local, porque é um ambiente de teste. As três proteções abaixo continuam, porque **não acrescentam nenhum passo** para quem testa:
 
-- **Portas só em `127.0.0.1`:** `http://localhost:3000` continua funcionando, e só outras máquinas deixam de acessar. Pesa mais no computador do trabalho, que divide a rede com muitas pessoas.
+- **Portas só em `127.0.0.1`:** `http://localhost:3947` continua funcionando, e só outras máquinas deixam de acessar. Pesa mais no computador do trabalho, que divide a rede com muitas pessoas.
 - **Conferência de `Host` e `Origin`:** sem senha, é a única proteção contra um site malicioso usando o playground pelo navegador de quem testa (R2 e R3). Esse risco existe mesmo com a porta só em `127.0.0.1`.
 - **Alerta amarelo:** lembra que o acesso está sem senha.
 
-**O que fica sem proteção:** quem edita a linha `ports` do `docker-compose.yml` e tira o `127.0.0.1` abre o playground para a rede sem senha, e o servidor não tem como perceber. O alerta continua aparecendo, e um comentário ao lado da linha `ports` aponta para a variável que abre a rede.
+**O que fica sem proteção:** quem define `AGENT_BIND=0.0.0.0` (ou edita a linha `ports` do `docker-compose.yml`) sem trocar a senha abre o playground para a rede, e o servidor não tem como perceber. Os comentários ao lado das linhas `ports` e no `.env.example` pedem para trocar a senha antes.
 
 **Já disponível:** a `zero-config-secrets` foi implementada, então o Compose roda só com a chave do provedor no `.env`.
 

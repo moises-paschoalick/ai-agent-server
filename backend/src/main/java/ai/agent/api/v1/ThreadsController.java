@@ -1,5 +1,6 @@
 package ai.agent.api.v1;
 
+import ai.agent.audit.ApiCallScope;
 import ai.agent.api.v1.dto.DeletedResponse;
 import ai.agent.api.v1.dto.ThreadView;
 import ai.agent.common.MetadataRules;
@@ -41,6 +42,7 @@ public class ThreadsController {
         }
 
         String id = conversations.create(metadata);
+        ApiCallScope.thread(id);
         messages.forEach(m -> conversations.append(id, m.toStored(id)));
         return ThreadView.of(conversations.thread(id));
     }
