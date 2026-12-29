@@ -5,6 +5,7 @@ import ai.agent.channels.WebChatService.History;
 import ai.agent.channels.WebChatService.Tracked;
 import ai.agent.errors.ValidationException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,7 +23,7 @@ import java.util.List;
 
 /**
  * The web chat of a web channel, open to anyone (no API key, see SecurityConfig): what the widget shows, the visitor and
- * its messages. Nothing here tells which assistant or model answers.
+ * its messages. The answers to a visitor bring its renewed token in {@code X-Visitor-Token}. Nothing here tells which assistant or model answers.
  */
 @RestController
 @RequestMapping("/public/channels/{id}")
@@ -80,13 +81,16 @@ public class WebChatController {
 
     @GetMapping("/messages")
     public HistoryView history(@PathVariable String id, @RequestHeader(value = VISITOR_HEADER, required = false) String token,
-                               HttpServletRequest request) {
-        return HistoryView.of(chat.history(id, token, guard.caller(request)));
+                               HttpServletRequest request, HttpServletResponse response) {
+        HistoryView history = HistoryView.of(chat.history(id, token, guard.caller(request)));
+        response.setHeader(VISITOR_HEADER, chat.renew(id, token));
+        return history;
     }
 
     @PostMapping("/messages")
     public MessageStatusView send(@PathVariable String id, @RequestHeader(value = VISITOR_HEADER, required = false) String token,
-                                  @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
+                                  @RequestBody(required = false) JsonNode body, HttpServletRequest request,
+                                  HttpServletResponse response) {
         if (body == null || !body.isObject()) {
             throw new ValidationException("The body must be a JSON object with text.");
         }
@@ -94,14 +98,18 @@ public class WebChatController {
         if (text != null && !text.isNull() && !text.isString()) {
             throw new ValidationException("text must be a string", "text");
         }
-        return MessageStatusView.of(chat.send(id, token, text == null || text.isNull() ? null : text.asString(), guard.caller(request)));
+        Tracked sent = chat.send(id, token, text == null || text.isNull() ? null : text.asString(), guard.caller(request));
+        response.setHeader(VISITOR_HEADER, chat.renew(id, token));
+        return MessageStatusView.of(sent);
     }
 
     @GetMapping("/messages/{messageId}")
     public MessageStatusView status(@PathVariable String id, @PathVariable String messageId,
                                     @RequestHeader(value = VISITOR_HEADER, required = false) String token,
-                                    HttpServletRequest request) {
-        return MessageStatusView.of(chat.status(id, token, messageId, guard.caller(request)));
+                                    HttpServletRequest request, HttpServletResponse response) {
+        Tracked message = chat.status(id, token, messageId, guard.caller(request));
+        response.setHeader(VISITOR_HEADER, chat.renew(id, token));
+        return MessageStatusView.of(message);
     }
 
     /** The chat on a page of its own, to share as a link: the same widget, full screen. */

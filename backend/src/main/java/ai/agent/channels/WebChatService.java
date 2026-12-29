@@ -24,7 +24,8 @@ import java.util.List;
  * token is its id encrypted (AES-GCM, so it cannot be forged) for that channel alone, so nothing else is stored for it.
  * Each visitor has at most one message being answered, which also limits how fast a page can spend the model. Every call
  * goes through the channel's site and browser checks ({@link WebChatGuard}); new visitors and messages also go through
- * the rate limits ({@link WebChatLimiter}). A token carries when it was issued and expires after {@code agent.web-chat.token-ttl}.
+ * the rate limits ({@link WebChatLimiter}). A token expires {@code agent.web-chat.token-ttl}
+ * after its last use, each use giving a new one ({@link #renew}), and {@code agent.web-chat.token-max-age} after it was created.
  */
 @Service
 public class WebChatService {
@@ -39,6 +40,9 @@ public class WebChatService {
             return name().toLowerCase();
         }
     }
+
+    /** Epoch seconds. */
+    private record Token(String visitorId, long createdAt, long usedAt) {}
 
     public record Visitor(String id, String token) {}
 
@@ -58,10 +62,12 @@ public class WebChatService {
     private final WebChatLimiter limiter;
     private final Clock clock;
     private final Duration tokenTtl;
+    private final Duration tokenMaxAge;
 
     public WebChatService(ChannelStore store, ChannelProcessor processor, ConversationStore conversations, SecretCipher cipher,
                           WebChatGuard guard, WebChatLimiter limiter, Clock clock,
-                          @Value("${agent.web-chat.token-ttl:30d}") Duration tokenTtl) {
+                          @Value("${agent.web-chat.token-ttl:24h}") Duration tokenTtl,
+                          @Value("${agent.web-chat.token-max-age:7d}") Duration tokenMaxAge) {
         this.store = store;
         this.processor = processor;
         this.conversations = conversations;
@@ -70,6 +76,7 @@ public class WebChatService {
         this.limiter = limiter;
         this.clock = clock;
         this.tokenTtl = tokenTtl;
+        this.tokenMaxAge = tokenMaxAge;
     }
 
     /** The channel, if this caller may use it. */
@@ -89,8 +96,19 @@ public class WebChatService {
         Channel channel = channel(channelId, caller);
         limiter.visitor(channel, caller.ip());
         String visitorId = Ids.newId("vis_");
+        long now = clock.instant().getEpochSecond();
+        return new Visitor(visitorId, encrypt(channelId, new Token(visitorId, now, now)));
+    }
+
+    /** The same visitor with a token used now; its creation stays, so it still ends at the maximum age. */
+    public String renew(String channelId, String token) {
+        Token current = token(channelId, token);
+        return encrypt(channelId, new Token(current.visitorId(), current.createdAt(), clock.instant().getEpochSecond()));
+    }
+
+    private String encrypt(String channelId, Token token) {
         try {
-            return new Visitor(visitorId, cipher.encrypt(owner(channelId), visitorId + "|" + clock.instant().getEpochSecond()));
+            return cipher.encrypt(owner(channelId), token.visitorId() + "|" + token.createdAt() + "|" + token.usedAt());
         } catch (SecretCipher.KeyUnavailableException e) {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "server_error", "server_error", "The chat is not available now.");
         }
@@ -177,30 +195,28 @@ public class WebChatService {
     }
 
     private String visitor(String channelId, String token) {
-        if (token == null || token.isBlank()) {
+        return token(channelId, token).visitorId();
+    }
+
+    private Token token(String channelId, String value) {
+        if (value == null || value.isBlank()) {
             throw unauthorized();
         }
-        String payload;
+        Token token;
         try {
-            payload = cipher.decrypt(owner(channelId), token.strip());
-        } catch (SecretCipher.UnreadableSecretException e) {
+            String[] parts = cipher.decrypt(owner(channelId), value.strip()).split("\\|");
+            if (parts.length != 3) {
+                throw unauthorized();
+            }
+            token = new Token(parts[0], Long.parseLong(parts[1]), Long.parseLong(parts[2]));
+        } catch (SecretCipher.UnreadableSecretException | NumberFormatException e) {
             throw unauthorized();
         }
-        // visitorId|issuedAt; a token without the time (first version) is treated as expired
-        int bar = payload.indexOf('|');
-        if (bar < 0) {
+        long now = clock.instant().getEpochSecond();
+        if (now - token.usedAt() > tokenTtl.toSeconds() || now - token.createdAt() > tokenMaxAge.toSeconds()) {
             throw unauthorized();
         }
-        long issuedAt;
-        try {
-            issuedAt = Long.parseLong(payload.substring(bar + 1));
-        } catch (NumberFormatException e) {
-            throw unauthorized();
-        }
-        if (clock.instant().getEpochSecond() - issuedAt > tokenTtl.toSeconds()) {
-            throw unauthorized();
-        }
-        return payload.substring(0, bar);
+        return token;
     }
 
     private static String owner(String channelId) {

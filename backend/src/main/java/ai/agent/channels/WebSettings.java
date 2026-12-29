@@ -5,7 +5,8 @@ import java.util.List;
 /**
  * What the web chat shows and who may use it. {@code starterPrompts}: buttons shown before the first message;
  * {@code quickReplies}: the assistant may end an answer with a menu of options (see {@link WebReply}).
- * {@code allowedOrigins}: sites that may use the chat ({@code https://site.com}, {@code https://*.site.com}); empty = any.
+ * {@code allowedOrigins}: sites that may use the chat ({@code https://site.com}, {@code https://*.site.com});
+ * empty = only the chat page of this server.
  * {@code blockBots}: requests without a browser User-Agent are refused. The limits are null to use the server's defaults
  * ({@code agent.web-chat.*}). All null in Telegram channels and in channels saved before they existed.
  */

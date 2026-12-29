@@ -79,7 +79,19 @@ class CorsTest {
 
     @Test
     void noOriginsMeansNoCorsConfiguration() {
-        assertThat(SecurityConfig.corsSource(List.of()).getCorsConfigurations()).containsOnlyKeys("/public/**");
-        assertThat(SecurityConfig.corsSource(List.of("", " ")).getCorsConfigurations()).containsOnlyKeys("/public/**");
+        assertThat(SecurityConfig.corsSource(List.of()).getCorsConfigurations()).containsOnlyKeys("/public/channels/**");
+        assertThat(SecurityConfig.corsSource(List.of("", " ")).getCorsConfigurations()).containsOnlyKeys("/public/channels/**");
+    }
+
+    @Test
+    void onlyTheWebChatIsOpenToAnySite() throws Exception {
+        mvc.perform(options("/public/channels/chn_1/messages")
+                        .header(HttpHeaders.ORIGIN, "https://any.example")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "content-type, x-visitor-token"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*"));
+        mvc.perform(get("/public/web-chat.js")).andExpect(status().isOk());
+        mvc.perform(get("/public/other")).andExpect(status().isUnauthorized());
     }
 }

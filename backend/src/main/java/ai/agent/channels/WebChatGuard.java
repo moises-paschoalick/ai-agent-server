@@ -2,6 +2,7 @@ package ai.agent.channels;
 
 import ai.agent.errors.ApiException;
 import ai.agent.errors.ValidationException;
+import ai.agent.security.TrustedProxies;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -34,30 +35,21 @@ public class WebChatGuard {
                     + "|postman|insomnia|scrapy|headlesschrome|phantomjs|puppeteer|playwright|selenium|bot\\b|bot/|crawler|spider|slurp",
             Pattern.CASE_INSENSITIVE);
 
-    private final int proxyHops;
+    private final TrustedProxies proxies;
 
-    public WebChatGuard(@Value("${agent.web-chat.proxy-hops:1}") int proxyHops) {
-        this.proxyHops = Math.max(0, proxyHops);
+    public WebChatGuard(@Value("${agent.playground.trusted-proxies:" + TrustedProxies.DEFAULT + "}") String trustedProxies) {
+        this.proxies = new TrustedProxies(trustedProxies);
     }
 
     /**
-     * X-Forwarded-For is read only from a proxy (a private or loopback address): each of the {@code proxyHops} proxies
-     * appends who called it, so the client is that many entries from the end; entries before it may be made up.
+     * The X-Forwarded headers are read only when the connection comes from a private address, where a proxy of ours would
+     * be: who reaches the backend directly from the internet cannot make up an IP. {@link TrustedProxies} picks the client.
      */
     public Caller caller(HttpServletRequest request) {
-        String remote = request.getRemoteAddr();
-        boolean fromProxy = isPrivate(remote);
-        String ip = remote;
+        String ip = request.getRemoteAddr();
         String host = request.getHeader("Host");
-        if (fromProxy && proxyHops > 0) {
-            String forwarded = request.getHeader("X-Forwarded-For");
-            if (forwarded != null && !forwarded.isBlank()) {
-                String[] hops = forwarded.split(",");
-                String client = hops[Math.max(0, hops.length - proxyHops)].strip();
-                if (!client.isEmpty()) {
-                    ip = client;
-                }
-            }
+        if (isPrivate(ip)) {
+            ip = proxies.client(request.getHeader("X-Forwarded-For"), ip);
             String forwardedHost = request.getHeader("X-Forwarded-Host");
             if (forwardedHost != null && !forwardedHost.isBlank()) {
                 host = forwardedHost.split(",")[0].strip();
@@ -66,13 +58,13 @@ public class WebChatGuard {
         return new Caller(ip, request.getHeader("Origin"), request.getHeader("Referer"), request.getHeader("User-Agent"), host);
     }
 
-    /** 403 when the channel does not take requests from this site or from this kind of client. */
+    /** 403 when the site is not one of the channel (an empty list allows only the chat's own page) or for this kind of client. */
     public void check(Channel channel, Caller caller) {
         WebSettings web = channel.web();
         if (web.blockBots() && !looksLikeBrowser(caller.userAgent())) {
             throw forbidden("This chat only answers browsers.");
         }
-        if (!web.allowedOrigins().isEmpty() && !allowedSite(web.allowedOrigins(), caller)) {
+        if (!allowedSite(web.allowedOrigins(), caller)) {
             throw forbidden("This chat is not enabled for this site.");
         }
     }

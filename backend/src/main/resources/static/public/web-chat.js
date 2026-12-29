@@ -77,6 +77,12 @@
           err.retryAfter = parseInt(res.headers.get('Retry-After') || '', 10) || null;
           throw err;
         }
+        // Each answer renews the token, so an open conversation does not expire
+        var renewed = token && res.headers.get('X-Visitor-Token');
+        if (renewed && visitor && visitor.token === token) {
+          visitor.token = renewed;
+          saveVisitor(visitor);
+        }
         return data;
       });
     });

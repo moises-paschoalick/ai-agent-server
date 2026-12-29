@@ -14,6 +14,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -38,6 +39,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class WebChannelTest {
 
+    /** A request of the chat page of the server, which every channel accepts. */
+    private static final RequestPostProcessor CHAT_PAGE = request -> {
+        request.addHeader("Host", "chat.example");
+        request.addHeader("Origin", "https://chat.example");
+        return request;
+    };
     private static final String VISITOR = WebChatController.VISITOR_HEADER;
 
     @TempDir
@@ -92,18 +99,18 @@ class WebChannelTest {
     }
 
     private String visitor(String channelId) throws Exception {
-        return read(mvc.perform(post("/public/channels/{id}/visitors", channelId)).andExpect(status().isOk()), "$.token");
+        return read(mvc.perform(post("/public/channels/{id}/visitors", channelId).with(CHAT_PAGE)).andExpect(status().isOk()), "$.token");
     }
 
     private ResultActions ask(String channelId, String token, String text) throws Exception {
-        return mvc.perform(post("/public/channels/{id}/messages", channelId).header(VISITOR, token)
+        return mvc.perform(post("/public/channels/{id}/messages", channelId).with(CHAT_PAGE).header(VISITOR, token)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"" + text + "\"}"));
     }
 
     private String awaitStatus(String channelId, String token, String messageId, String expected) {
         String[] body = new String[1];
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
-            body[0] = mvc.perform(get("/public/channels/{id}/messages/{m}", channelId, messageId).header(VISITOR, token))
+            body[0] = mvc.perform(get("/public/channels/{id}/messages/{m}", channelId, messageId).with(CHAT_PAGE).header(VISITOR, token))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             assertThat((String) JsonPath.read(body[0], "$.status")).isEqualTo(expected);
         });
@@ -143,7 +150,7 @@ class WebChannelTest {
 
     @Test
     void publicConfigurationHidesTheAssistant() throws Exception {
-        String id = webChannel(",\"welcome_text\":\"Oi\",\"starter_prompts\":[\"Horários\"]");
+        String id = webChannel(",\"allowed_origins\":[\"https://loja.example\"],\"welcome_text\":\"Oi\",\"starter_prompts\":[\"Horários\"]");
 
         mvc.perform(get("/public/channels/{id}", id).header("Origin", "https://loja.example"))
                 .andExpect(status().isOk())
@@ -176,7 +183,7 @@ class WebChannelTest {
         assertThat((List<String>) JsonPath.read(done, "$.reply.options")).containsExactly("Rastrear pedido", "Trocar produto");
         assertThat(model.lastRequest().messages().toString()).contains("```options");
 
-        mvc.perform(get("/public/channels/{id}/messages", id).header(VISITOR, token))
+        mvc.perform(get("/public/channels/{id}/messages", id).with(CHAT_PAGE).header(VISITOR, token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].role").value("user"))
@@ -219,7 +226,7 @@ class WebChannelTest {
 
         ask(second, token, "Oi").andExpect(status().isUnauthorized());
         ask(first, "forged", "Oi").andExpect(status().isUnauthorized());
-        mvc.perform(get("/public/channels/{id}/messages", first)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/public/channels/{id}/messages", first).with(CHAT_PAGE)).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -260,5 +267,40 @@ class WebChannelTest {
                 .andExpect(header().exists("Retry-After"))
                 .andExpect(jsonPath("$.error.code").value("rate_limit_exceeded"));
         postJson("/channels/{id}", "{\"messages_per_hour_per_visitor\":0}", id).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aNewChannelRefusesOtherSites() throws Exception {
+        String id = activeWebChannel("");
+
+        mvc.perform(get("/public/channels/{id}", id).with(CHAT_PAGE)).andExpect(status().isOk());
+        for (String path : List.of("/public/channels/{id}", "/public/channels/{id}/messages")) {
+            mvc.perform(get(path, id).header("Origin", "https://loja.example")).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("web_chat_forbidden"));
+        }
+    }
+
+    @Test
+    void theAnswersRenewTheTokenOfTheSameVisitor() throws Exception {
+        String id = activeWebChannel("");
+        String token = visitor(id);
+        model.enqueueText("Às 18h.");
+
+        ResultActions sent = ask(id, token, "Que horas fecha?").andExpect(status().isOk());
+        String renewed = sent.andReturn().getResponse().getHeader(VISITOR);
+        assertThat(renewed).isNotBlank().isNotEqualTo(token);
+        awaitStatus(id, renewed, read(sent, "$.id"), "answered");
+        mvc.perform(get("/public/channels/{id}/messages", id).with(CHAT_PAGE).header(VISITOR, renewed))
+                .andExpect(header().exists(VISITOR))
+                .andExpect(header().string("Access-Control-Expose-Headers", containsString(VISITOR)))
+                .andExpect(jsonPath("$.data.length()").value(2));
+        ask(id, "forged", "Oi").andExpect(status().isUnauthorized()).andExpect(header().doesNotExist(VISITOR));
+    }
+
+    @Test
+    void telegramChannelsHaveNoWebChat() throws Exception {
+        store.saveChannel(ChannelStoreContract.channel("chn_t", 1));
+        mvc.perform(get("/public/channels/chn_t").with(CHAT_PAGE)).andExpect(status().isNotFound());
+        mvc.perform(get("/public/channels/chn_t/chat")).andExpect(status().isNotFound());
     }
 }
