@@ -34,15 +34,8 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 .site-bar a { color: inherit }
 .site-bar nav a { text-decoration: none }
 .site-bar nav a:hover, .site-bar nav [aria-current] { text-decoration: underline }
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: .7rem;
-  color: inherit;
-  font-weight: 700;
-  text-decoration: none;
-}
-.brand img { display: block; flex: none }
+.brand { display: block }
+.brand img { display: block }
 
 .hero {
   padding: clamp(3rem, 7vw, 6rem) 0 2.4rem;
