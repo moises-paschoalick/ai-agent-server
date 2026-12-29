@@ -1,0 +1,14 @@
+# Accepted findings of the Trivy checks (.github/workflows/security.yml). Each entry needs:
+#   id          the CVE, setting or secret rule, as Trivy shows it
+#   statement   why it is accepted here
+#   expired_at  at most 90 days ahead (yyyy-mm-dd); after it the check fails again
+# paths or purls limit an entry to one file or package. Example:
+#
+# vulnerabilities:
+#   - id: CVE-2026-00000
+#     purls: ["pkg:maven/org.example/library"]
+#     statement: The vulnerable class is not used here
+#     expired_at: 2027-03-01
+vulnerabilities: []
+misconfigurations: []
+secrets: []

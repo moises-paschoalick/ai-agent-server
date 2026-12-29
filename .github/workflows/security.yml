@@ -1,0 +1,205 @@
+# Security checks: CodeQL (code), Trivy (dependencies, images, settings, secrets) and ZAP (the running app).
+# What each one covers, what blocks and how to accept a finding: docs/security.md, "Automated checks".
+name: Security
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # "1" makes the Trivy checks fail; "0" only reports, while the first findings are sorted out
+  TRIVY_BLOCK: "0"
+
+jobs:
+  # Fast, so it runs on every push of every branch
+  repository:
+    name: Secrets, settings and npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Trivy
+        run: .github/scripts/install-trivy.sh
+      - name: Secrets
+        run: .github/scripts/trivy-scan.sh secret secrets .
+      - name: Dockerfiles and Compose files
+        if: ${{ !cancelled() }}
+        run: .github/scripts/trivy-scan.sh config config .
+      - name: npm dependencies
+        if: ${{ !cancelled() }}
+        run: .github/scripts/trivy-scan.sh vuln-files npm frontend
+      # The other branches have the result in the log; their alerts come with the pull request
+      - name: Send to the Security tab
+        if: ${{ !cancelled() && (github.event_name != 'push' || github.ref == 'refs/heads/main') }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy-reports
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [java-kotlin, javascript-typescript]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+
+  images:
+    name: Image (${{ matrix.name }})
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: backend, context: backend }
+          - { name: frontend, context: frontend }
+          - { name: single, context: . }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Trivy
+        run: .github/scripts/install-trivy.sh
+      - name: Build
+        run: docker build --tag "scan:${{ matrix.name }}" "${{ matrix.context }}"
+      - name: System packages and libraries
+        run: .github/scripts/trivy-scan.sh vuln-image "image-${{ matrix.name }}" "scan:${{ matrix.name }}"
+      - name: Send to the Security tab
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy-reports
+
+  # Attacks a stack that exists only in this runner, with no provider key. It reports and never blocks.
+  dast:
+    name: ZAP
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+      # Set and empty: no login page, so ZAP sees the playground
+      FRONTEND_USER: ""
+      FRONTEND_PASSWORD: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the stack
+        run: |
+          key="$(openssl rand -hex 24)"
+          echo "::add-mask::$key"
+          echo "API_KEY=$key" >> "$GITHUB_ENV"
+          echo "AGENT_API_KEYS=$key" > .env
+          docker compose up --build --detach --wait --wait-timeout 300
+          curl -fsS -o /dev/null -H "Authorization: Bearer $key" http://localhost:8947/v1/assistants
+      - name: Prepare the scan
+        run: |
+          mkdir -p zap && cp .zap/rules.tsv zap/ && chmod 777 zap
+          # Only the local server: the contract also lists a public address, which must never be attacked
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import yaml
+          spec = yaml.safe_load(open("docs/collection/openapi.yaml"))
+          spec["servers"] = [{"url": "http://localhost:8947"}]
+          yaml.safe_dump(spec, open("zap/openapi.yaml", "w"), sort_keys=False)
+          PY
+      - name: Playground (passive)
+        run: |
+          code=0
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" "$ZAP_IMAGE" \
+            zap-baseline.py -t http://localhost:3947 -c rules.tsv -I -r playground.html -J playground.json || code=$?
+          # 1 and 2 are findings; anything else means that the scan itself did not work
+          [ "$code" -le 2 ]
+      - name: API (active)
+        if: ${{ !cancelled() }}
+        run: |
+          code=0
+          export ZAP_AUTH_HEADER_VALUE="Bearer $API_KEY" ZAP_AUTH_HEADER_SITE=localhost
+          timeout 12m docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            -e ZAP_AUTH_HEADER_VALUE -e ZAP_AUTH_HEADER_SITE "$ZAP_IMAGE" \
+            zap-api-scan.py -t openapi.yaml -f openapi -c rules.tsv -I -r api.html -J api.json || code=$?
+          [ "$code" -le 2 ]
+      # The reports quote requests, so the key of this run is removed before they are published
+      - name: Remove the key from the reports
+        if: ${{ !cancelled() }}
+        run: |
+          sudo chown -R "$USER" zap
+          find zap -type f \( -name '*.html' -o -name '*.json' \) -exec sed -i "s/$API_KEY/REDACTED/g" {} +
+      - name: Upload the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-reports
+          path: |
+            zap/*.html
+            zap/*.json
+      - name: Backend log
+        if: failure()
+        run: docker compose logs --tail 200 backend
+
+  # Tells GitHub which Java libraries are in use, so Dependabot warns about a CVE published after the merge
+  dependency-graph:
+    name: Java dependency graph (${{ matrix.project }})
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: backend
+          # No Gradle wrapper there
+          - project: examples/java
+            gradle: "9.9.4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          build-root-directory: ${{ matrix.project }}
+          gradle-version: ${{ matrix.gradle }}
