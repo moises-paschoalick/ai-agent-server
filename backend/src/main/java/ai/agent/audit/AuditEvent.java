@@ -38,6 +38,8 @@ public record AuditEvent(
     public static final String LLM_CALL = "llm_call";
     /** A transcription, image reading or speech of a channel; {@code detail} says which. */
     public static final String MEDIA_CALL = "media_call";
+    /** Texts turned into vectors for the knowledge bases; {@code detail.operation}: index, search or check. */
+    public static final String EMBEDDING_CALL = "embedding_call";
     public static final String TOOL_CALL = "tool_call";
     /** A read of data by the table viewer: never the rows, the filter values or the SQL. */
     public static final String DB_QUERY = "db_query";

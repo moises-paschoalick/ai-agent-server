@@ -148,7 +148,7 @@ Then start the container with:
 ```
 
 - **Version:** tested with PostgreSQL 17. The tables use plain SQL and `json`, so any supported version should work.
-- **pgvector:** not needed today. The startup log says whether the `vector` extension is available; RAG will use it later.
+- **pgvector:** needed only by the [knowledge bases](guide/knowledge-bases.md). The server creates the `vector` extension when it can; otherwise an administrator runs `CREATE EXTENSION vector;` and restarts the server.
 - **Network:** the container must reach the server's port. Keep the database private, because it holds conversations and prompts.
 - **Permissions:** the owner of the database is enough, since Flyway creates and changes the tables at startup.
 - **Database down:** the server does not start; while running, routes that need it answer 503 and `GET /health` stays up.

@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { CostTotals, Message, MessageRole } from '../types';
 import { formatCost, formatTokens } from '../services/mappers';
 import MessageItem from './MessageItem';
-import { CircleDollarSign, Database, Send, Terminal, Loader2, PanelLeftOpen, Code, FileText, Mic, Paperclip, Square, Trash2, X } from 'lucide-react';
+import { BookOpen, CircleDollarSign, Database, Send, Terminal, Loader2, PanelLeftOpen, Code, FileText, Mic, Paperclip, Square, Trash2, X } from 'lucide-react';
 import { useRecorder } from '../hooks/useRecorder';
 import { ACCEPTED, Attachment, checkFile, formatDuration, formatSize, kindOf } from '../services/files';
 import AudioPlayer from './AudioPlayer';
@@ -35,6 +35,7 @@ interface ChatContainerProps {
   onOpenChannels: () => void;
   /** Absent when the flows are off: the connections and the table viewer belong to them. */
   onOpenDatabases?: () => void;
+  onOpenKnowledge: () => void;
   onOpenCosts: () => void;
   /** Costs of the open thread (GET /usage/costs?thread_id=); null while unknown. */
   threadCost: CostTotals | null;
@@ -57,6 +58,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
   onOpenSidebar,
   onOpenChannels,
   onOpenDatabases,
+  onOpenKnowledge,
   onOpenCosts,
   threadCost
 }) => {
@@ -157,7 +159,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
     <div className="flex-1 flex flex-col h-full bg-[#0b0b0b]">
       {/* Header */}
       <div className="h-14 border-b border-[#2d2d2d] flex items-center px-6 justify-between bg-[#111]">
-        <div className="flex items-center space-x-3 min-w-0">
+        <div className="flex items-center space-x-3 min-w-0 mr-3">
           {onOpenSidebar && (
             <button onClick={onOpenSidebar} title="Open panel" className="p-1.5 -ml-2 rounded transition text-gray-400 hover:bg-[#2d2d2d] hover:text-white">
               <PanelLeftOpen className="w-4 h-4" />
@@ -201,6 +203,14 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
           >
             <Send className="w-3.5 h-3.5" />
             Channels
+          </button>
+          <button
+            onClick={onOpenKnowledge}
+            title="Knowledge: documents your assistants search before answering"
+            className="flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 hover:border-emerald-400 hover:text-white transition"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            Knowledge
           </button>
           {onOpenDatabases && (
             <button

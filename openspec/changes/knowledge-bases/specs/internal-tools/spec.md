@@ -11,4 +11,4 @@
 
 #### Scenario: Catálogo
 - **WHEN** o cliente cria no catálogo uma tool chamada `search_knowledge`
-- **THEN** a resposta é 400, como nas outras ferramentas internas
+- **THEN** a resposta é 409 com `code` `conflict`, como nas outras ferramentas internas

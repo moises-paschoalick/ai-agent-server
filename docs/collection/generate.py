@@ -29,7 +29,7 @@ parts of this reference:
 * **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
   message, where the answer is either a message or a **client tool call** that you execute and send back
   with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
-  Telegram channels, tool flows and audit trail.
+  Telegram channels, tool flows, knowledge bases and audit trail.
 * **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
   format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
   `requires_action` until you call `submit_tool_outputs`.
@@ -190,6 +190,9 @@ DB_QUERY_EVENT = {"id": 141, "at": "2026-11-12T18:06:02.311Z", "type": "db_query
 
 # 1x1 PNG, the smallest valid image for the examples
 MEDIA_ID = "med_4fGh7KlPq2RtVwXy9ZaBc3De"
+BASE_ID = "vs_8Kd3LmQp5RtWxYz2BnVc7HjF"
+FILE_ID = "file-6Yh2JkMn9PqRsTv4WxZb8CdG"
+BATCH_ID = "vsfb_3Fg5HjKl7MnPqRt9VwXy2ZaB"
 TINY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
 
 # ---------------------------------------------------------------- schemas (OpenAPI components)
@@ -406,17 +409,28 @@ SCHEMAS = {
     "AssistantTool": obj({"type": {"type": "string", "enum": ["function"]},
                           "function": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA,
                                            "strict": {**BOOL, "nullable": True}}, ["name"])}, ["type", "function"]),
+    "FileSearchTool": obj({"type": {"type": "string", "enum": ["file_search"]},
+                           "file_search": obj({
+                               "max_num_results": {**INT, "description": "1 to 50; default 5."},
+                               "ranking_options": obj({
+                                   "score_threshold": {**NUM, "description": "0 to 1; default 0. Chunks below it are left out."},
+                                   "ranker": {**STR, "description": "Accepted, with no effect."}})})},
+                          ["type"], "Searches the knowledge bases linked in `tool_resources`. At most one per assistant."),
+    "ToolResources": obj({"file_search": obj({"vector_store_ids": {
+        "type": "array", "items": STR, "description": "Up to 10 knowledge bases (vector stores) of this server, with the same embedding model. "
+                                                        "An empty list unlinks them."}})}),
     "AssistantRequest": obj({
         "model": {**STR, "description": "Required on create."}, "name": NSTR, "description": NSTR,
-        "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
+        "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool")]}},
+        "tool_resources": S("ToolResources"),
         "metadata": METADATA, "temperature": {**NUM, "nullable": True}, "top_p": {**NUM, "nullable": True},
         "response_format": {"description": "Kept as sent and ignored."},
         "parallel_tool_calls": {**BOOL, "nullable": True, "description": "Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object."},
     }),
     "Assistant": obj({
         "id": STR, "object": {"type": "string", "enum": ["assistant"]}, "created_at": INT, "name": NSTR,
-        "description": NSTR, "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
-        "tool_resources": {"type": "object"}, "metadata": METADATA, "temperature": {**NUM, "nullable": True},
+        "description": NSTR, "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool")]}},
+        "tool_resources": S("ToolResources"), "metadata": METADATA, "temperature": {**NUM, "nullable": True},
         "top_p": {**NUM, "nullable": True}, "response_format": {"nullable": True},
         "parallel_tool_calls": {**BOOL, "description": "The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object."},
     }),
@@ -453,7 +467,7 @@ SCHEMAS = {
         "instructions": {**STR, "description": "Replaces the assistant's instructions."},
         "additional_instructions": {**STR, "description": "Appended to the instructions."},
         "additional_messages": {"type": "array", "items": S("MessageInput")},
-        "tools": {"type": "array", "items": S("AssistantTool"), "description": "Replaces the assistant's tools."},
+        "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool")]}, "description": "Replaces the assistant's tools; without `file_search`, the run does not search its knowledge bases."},
         "tool_choice": {"description": "auto | none | required | {type:function,function:{name}}"},
         "parallel_tool_calls": {**BOOL, "description": "Default: the assistant's (on). Off asks for one tool per answer."}, "temperature": NUM, "top_p": NUM, "metadata": METADATA,
         "stream": {**BOOL, "description": "Not supported: true answers 400. Poll the run instead."},
@@ -472,7 +486,7 @@ SCHEMAS = {
         "expires_at": {**INT, "nullable": True}, "started_at": {**INT, "nullable": True},
         "cancelled_at": {**INT, "nullable": True}, "failed_at": {**INT, "nullable": True},
         "completed_at": {**INT, "nullable": True}, "incomplete_details": {"nullable": True, **obj({"reason": STR})},
-        "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
+        "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool")]}},
         "metadata": METADATA,
         "usage": {"nullable": True, "description": "null until the run is terminal.",
                   **obj({"prompt_tokens": INT, "completion_tokens": INT, "total_tokens": INT})},
@@ -486,10 +500,67 @@ SCHEMAS = {
         {"tool_call_id": STR, "output": {**STR, "description": "The tool's result (objects are sent as JSON text)."}},
         ["tool_call_id", "output"])}}, ["tool_outputs"],
         "One output for every tool call listed in required_action."),
+    "KnowledgeBaseRequest": obj({
+        "name": {**STR, "description": "Required on create, up to 100 characters, unique."},
+        "description": {**STR, "description": "Up to 500 characters. The model reads it to know when to search. Empty removes it."},
+        "embedding_model": {**STR, "description": "`provider:model`, only on create: it never changes. Default: `AGENT_EMBEDDING_MODEL`, or the suggested model of the first of OpenAI and Gemini with a key."}}),
+    "KnowledgeBase": obj({
+        "id": STR, "name": STR, "description": NSTR, "embedding_model": STR, "created_at": INT,
+        "documents": obj({"total": INT, "completed": INT, "in_progress": INT, "failed": INT}),
+        "chunks": {**INT, "description": "Chunks of the completed documents."},
+        "assistants": {"type": "array", "description": "The assistants that use the base.", "items": obj({
+            "id": STR, "name": NSTR, "chunks": {**INT, "description": "Chunks of every base of the assistant."},
+            "over_limit": {**BOOL, "description": "Over `max_chunks_per_assistant`: everything is still searched, but it may be slow."}})}}),
+    "KnowledgeDocument": obj({
+        "id": {**STR, "description": "The id of the file, also in `/v1/files`."}, "name": STR, "mime_type": STR, "size": INT,
+        "status": {"type": "string", "enum": ["in_progress", "completed", "failed"]},
+        "error": {**NSTR, "description": "Why it failed."},
+        "skipped_pages": {**INT, "description": "Pages of a PDF that are only images, left out of the index."},
+        "skipped_page_numbers": {"type": "array", "items": INT, "description": "Which ones, from 1. Empty in a document indexed before the server kept them."},
+        "chunks": INT, "tokens": INT, "created_at": INT}),
+    "File": obj({"id": STR, "object": {"type": "string", "enum": ["file"]}, "bytes": INT, "created_at": INT, "filename": STR,
+                 "purpose": {"type": "string", "enum": ["assistants"]}, "status": {"type": "string", "enum": ["processed"]}}),
+    "ChunkingStrategy": obj({"type": {"type": "string", "enum": ["auto", "static"]},
+                             "static": obj({"max_chunk_size_tokens": {**INT, "description": "100 to 4096."},
+                                            "chunk_overlap_tokens": {**INT, "description": "Up to half of the size."}})},
+                            ["type"], "Default `auto`: 600 tokens, 100 of them repeated from the chunk before."),
+    "FileCounts": obj({"in_progress": INT, "completed": INT, "failed": INT, "cancelled": INT, "total": INT}),
+    "VectorStoreRequest": obj({
+        "name": {**STR, "description": "Default: the id. May be repeated."}, "metadata": METADATA,
+        "file_ids": {"type": "array", "items": STR, "description": "Only on create, up to 100."},
+        "chunking_strategy": S("ChunkingStrategy")}),
+    "VectorStore": obj({
+        "id": STR, "object": {"type": "string", "enum": ["vector_store"]}, "created_at": INT, "name": STR, "usage_bytes": INT,
+        "file_counts": S("FileCounts"), "status": {"type": "string", "enum": ["in_progress", "completed"]},
+        "expires_after": {**NSTR, "description": "Always null: vector stores do not expire."}, "expires_at": {"type": "integer", "nullable": True},
+        "last_active_at": INT, "metadata": METADATA}),
+    "VectorStoreFileRequest": obj({"file_id": STR, "chunking_strategy": S("ChunkingStrategy")}, ["file_id"]),
+    "VectorStoreFile": obj({
+        "id": STR, "object": {"type": "string", "enum": ["vector_store.file"]}, "usage_bytes": INT, "created_at": INT, "vector_store_id": STR,
+        "status": {"type": "string", "enum": ["in_progress", "completed", "failed"]},
+        "last_error": {"type": "object", "nullable": True, "properties": {
+            "code": {"type": "string", "enum": ["unsupported_file", "invalid_file", "server_error", "rate_limit_exceeded"]}, "message": STR}},
+        "chunking_strategy": S("ChunkingStrategy"), "attributes": {"type": "object"}}),
+    "FileBatchRequest": obj({"file_ids": {"type": "array", "items": STR, "description": "Up to 100."},
+                             "files": {"type": "array", "items": S("VectorStoreFileRequest"), "description": "Instead of `file_ids`, with a split for each file."},
+                             "chunking_strategy": S("ChunkingStrategy")}),
+    "FileBatch": obj({"id": STR, "object": {"type": "string", "enum": ["vector_store.file_batch"]}, "created_at": INT, "vector_store_id": STR,
+                      "status": {"type": "string", "enum": ["in_progress", "completed"]}, "file_counts": S("FileCounts")}),
+    "VectorStoreSearchRequest": obj({
+        "query": {"oneOf": [STR, {"type": "array", "items": STR}], "description": "A text or a list of texts."},
+        "max_num_results": {**INT, "description": "1 to 50; default 10."},
+        "ranking_options": obj({"score_threshold": {**NUM, "description": "0 to 1; default 0."}})}, ["query"]),
+    "VectorStoreSearchPage": obj({
+        "object": {"type": "string", "enum": ["vector_store.search_results.page"]}, "search_query": {"type": "array", "items": STR},
+        "data": {"type": "array", "items": obj({
+            "file_id": STR, "filename": STR, "score": {**NUM, "description": "0 to 1, best first."},
+            "attributes": {"type": "object", "description": "`page` in PDFs."},
+            "content": {"type": "array", "items": obj({"type": {"type": "string", "enum": ["text"]}, "text": STR})}})},
+        "has_more": BOOL, "next_page": NSTR}),
     "Deleted": obj({"id": STR, "object": {**STR, "example": "thread.deleted"}, "deleted": BOOL}),
     "AuditEvent": obj({
         "id": INT, "at": {"type": "string", "format": "date-time"},
-        "type": {**STR, "description": "e.g. llm_call, tool_call, media_call, run_status, api_call, thread_created, assistant_created..."},
+        "type": {**STR, "description": "e.g. llm_call, tool_call, media_call, embedding_call, run_status, api_call, thread_created, assistant_created..."},
         "thread_id": NSTR, "run_id": NSTR, "assistant_id": NSTR,
         "api_key_hash": {**STR, "description": "Hash of the caller's key (never the key)."},
         "model": NSTR, "latency_ms": {**INT, "nullable": True}, "ttft_ms": {**INT, "nullable": True},
@@ -516,9 +587,13 @@ SCHEMAS = {
         "by_model": {"type": "array", "items": S("CostGroup")},
         "by_thread": {"type": "array", "items": S("CostGroup")},
         "by_assistant": {"type": "array", "items": S("CostGroup")},
+        "embeddings": {**obj({"total": S("CostTotals"), "by_operation": {"type": "array", "items": S("CostGroup")}},
+                             ["total", "by_operation"]),
+                       "description": "Only the embedding calls of the knowledge bases, also in the sums above. The id of each "
+                                      "group is index (documents), search or check (the test of the model of a new base)."},
         "store": {**STR, "enum": ["memory", "postgres"],
                   "description": "memory: the totals cover only the last 1,000 audit events."},
-    }, ["total", "by_model", "by_thread", "by_assistant", "store"],
+    }, ["total", "by_model", "by_thread", "by_assistant", "embeddings", "store"],
         "Groups come most expensive first. Estimated at public prices; transcription, speech and images not counted."),
 }
 
@@ -775,6 +850,36 @@ E404_FCONN = {"status": "404", "desc": "Not found", "schema": {"$ref": "#/compon
               "example": {"error": {"message": "No flow connection found with id 'fconn_nope'.", "code": "not_found"}}}
 
 # Path parameters use {name} and map to Postman variables {{var}}.
+KNOWLEDGE_BASE = {"id": BASE_ID, "name": "Catalog", "description": "Prices and products", "embedding_model": "openai:text-embedding-3-small",
+                  "created_at": T0, "documents": {"total": 1, "completed": 1, "in_progress": 0, "failed": 0}, "chunks": 42,
+                  "assistants": [{"id": ASST_ID, "name": "Store", "chunks": 42, "over_limit": False}]}
+KNOWLEDGE_DOC = {"id": FILE_ID, "name": "catalog.pdf", "mime_type": "application/pdf", "size": 182034, "status": "completed", "error": None,
+                 "skipped_pages": 2, "skipped_page_numbers": [1, 24], "chunks": 42, "tokens": 21350, "created_at": T0}
+KNOWLEDGE_DOC_NEW = {**KNOWLEDGE_DOC, "status": "in_progress", "chunks": 0, "tokens": 0}
+V1_FILE = {"id": FILE_ID, "object": "file", "bytes": 182034, "created_at": T0, "filename": "catalog.pdf", "purpose": "assistants", "status": "processed"}
+VECTOR_STORE = {"id": BASE_ID, "object": "vector_store", "created_at": T0, "name": "Catalog", "usage_bytes": 182034,
+                "file_counts": {"in_progress": 0, "completed": 1, "failed": 0, "cancelled": 0, "total": 1}, "status": "completed",
+                "expires_after": None, "expires_at": None, "last_active_at": T0, "metadata": {}}
+VECTOR_STORE_FILE = {"id": FILE_ID, "object": "vector_store.file", "usage_bytes": 182034, "created_at": T0, "vector_store_id": BASE_ID,
+                     "status": "completed", "last_error": None,
+                     "chunking_strategy": {"type": "static", "static": {"max_chunk_size_tokens": 600, "chunk_overlap_tokens": 100}}, "attributes": {}}
+FILE_BATCH = {"id": BATCH_ID, "object": "vector_store.file_batch", "created_at": T0, "vector_store_id": BASE_ID, "status": "completed",
+              "file_counts": VECTOR_STORE["file_counts"]}
+UNAVAILABLE = "Knowledge bases need PostgreSQL with pgvector: set AGENT_STORE=postgres and DATABASE_URL."
+EMBEDDING_MODELS = [
+    {"id": "openai:text-embedding-3-small", "recommended": True, "price": 0.02, "note": "Low cost: the default choice."},
+    {"id": "openai:text-embedding-3-large", "recommended": False, "price": 0.13, "note": "Better results, costs more and takes twice the space."}]
+FILE_PART = {"type": "string", "format": "binary", "description": "PDF, TXT or Markdown (UTF-8), up to 20 MB."}
+LIST_QUERY = [("limit", "integer", "1 to 100; default 20.", None), ("order", "string", "`desc` (default) or `asc`, by creation.", None),
+              ("after", "string", "Items after this id.", None), ("before", "string", "Items before this id.", None)]
+FILTER_QUERY = [("filter", "string", "Only files with this status: in_progress, completed or failed.", None)]
+
+
+def e413(v1=False):
+    return {"status": "413", "desc": "File too large", "schema": S("V1Error" if v1 else "Error"),
+            "example": err("The file is larger than 20 MB, the limit.", "file_too_large", v1, "file")}
+
+
 PATH_VARS = {
     "conversationId": ("conversation_id", "Thread id of the sync API (POST /threads)."),
     "threadId": ("thread_id", "Thread id (thread_...)."),
@@ -790,6 +895,10 @@ PATH_VARS = {
     "connectionId": ("flow_connection_id", "Flow connection id (fconn_...)."),
     "schema": ("db_schema", "Schema name, as the catalog has it (e.g. public)."),
     "table": ("db_table", "Table or view name, as the catalog has it (case matters)."),
+    "baseId": ("knowledge_base_id", "Knowledge base or vector store id (vs_...)."),
+    "documentId": ("file_id", "Document id, the same as the id of its file (file-...)."),
+    "fileId": ("file_id", "File id (file-...)."),
+    "batchId": ("file_batch_id", "File batch id (vsfb_...)."),
     "providerId": ("provider_id", "LLM provider id: openai, anthropic, openrouter, gemini or xai."),
     "mediaId": ("media_id", "Media id (med_...), the last segment of a `/media/{id}` path of the history."),
 }
@@ -1437,6 +1546,118 @@ to the server's own database is refused. The HTTP node only calls public address
              responses=[ok(S("Deleted"), {"id": FCONN_ID, "object": "flow_connection", "deleted": True}), E404_FCONN,
                         e409(err("The connection is used by the flow(s) Order lookup; change them before deleting it.", "conflict"))]),
     ]),
+    ("Knowledge bases", """\
+Documents of yours that an assistant searches by meaning before answering. A base holds PDF, TXT and Markdown files or
+pasted texts, is shared between assistants, and is searched by the model with the tool `search_knowledge`, in `/chat`, `/v1`
+and the channels. Link it to an assistant with `file_search` and `tool_resources` in `/v1/assistants`. The bases need
+`AGENT_STORE=postgres` with the `pgvector` extension; without them every route but the status answers 400 `knowledge_unavailable`.
+They are the same as the vector stores of `/v1`.""", [
+        dict(id="knowledgeStatus", name="Knowledge bases status", method="GET", path="/knowledge-bases/status",
+             desc="Whether the bases can be used, and the embedding models of the providers with a key.",
+             responses=[ok(obj({"available": BOOL, "reason": {**NSTR, "description": "Why not, when unavailable."}, "default_embedding_model": NSTR,
+                                "embedding_models": {"type": "array", "description": "The suggested ones, of the providers with a key.", "items": obj({
+                                    "id": STR, "recommended": BOOL, "price": {**NUM, "description": "US$ per 1M tokens."}, "note": STR})}, "max_chunks_per_assistant": INT}),
+                           {"available": True, "reason": None, "default_embedding_model": "openai:text-embedding-3-small",
+                            "embedding_models": EMBEDDING_MODELS, "max_chunks_per_assistant": 40000})]),
+        dict(id="createKnowledgeBase", name="Create knowledge base", method="POST", path="/knowledge-bases",
+             desc="Creates an empty base. The embedding model is checked with a real call and never changes.",
+             body={"name": "Catalog", "description": "Prices and products"}, body_schema=S("KnowledgeBaseRequest"), save={"knowledge_base_id": "id"},
+             responses=[ok(S("KnowledgeBase"), {**KNOWLEDGE_BASE, "documents": {"total": 0, "completed": 0, "in_progress": 0, "failed": 0},
+                                                "chunks": 0, "assistants": []}, "201", "Created"),
+                        e400(err(UNAVAILABLE, "knowledge_unavailable")), e409(err("There is already a knowledge base named 'Catalog'.", "conflict"))]),
+        dict(id="listKnowledgeBases", name="List knowledge bases", method="GET", path="/knowledge-bases", desc="Every base, with its documents and assistants.",
+             responses=[ok(list_of("KnowledgeBase"), plain_list([KNOWLEDGE_BASE]))]),
+        dict(id="getKnowledgeBase", name="Get knowledge base", method="GET", path="/knowledge-bases/{baseId}", desc="One base.",
+             responses=[ok(S("KnowledgeBase"), KNOWLEDGE_BASE), e404("knowledge base")]),
+        dict(id="updateKnowledgeBase", name="Update knowledge base", method="PATCH", path="/knowledge-bases/{baseId}",
+             desc="Changes the name or the description. Another `embedding_model` answers 400: create another base.",
+             body={"description": "Prices, sizes and products"}, body_schema=S("KnowledgeBaseRequest"),
+             responses=[ok(S("KnowledgeBase"), {**KNOWLEDGE_BASE, "description": "Prices, sizes and products"}), e404("knowledge base")]),
+        dict(id="uploadDocument", name="Send document", method="POST", path="/knowledge-bases/{baseId}/documents",
+             desc="Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and "
+                  "20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text.",
+             form={"file": "catalog.pdf"}, form_schema=obj({"file": FILE_PART}, ["file"]),
+             json_alternative=obj({"name": STR, "text": STR}, ["name", "text"]), save={"file_id": "id"},
+             responses=[ok(S("KnowledgeDocument"), KNOWLEDGE_DOC_NEW, "202", "Accepted"),
+                        e400(err("'catalog.pdf' is not a PDF. Send a PDF, TXT or Markdown file.", "invalid_request")), e413()]),
+        dict(id="listDocuments", name="List documents", method="GET", path="/knowledge-bases/{baseId}/documents", desc="The documents of the base.",
+             responses=[ok(list_of("KnowledgeDocument"), plain_list([KNOWLEDGE_DOC])), e404("knowledge base")]),
+        dict(id="retryDocument", name="Try document again", method="POST", path="/knowledge-bases/{baseId}/documents/{documentId}/retry",
+             desc="Indexes a failed document again, with no new upload.",
+             postman_test="pm.test('Tried again, or not failed', () => pm.expect(pm.response.code).to.be.oneOf([202, 409]));",
+             responses=[ok(S("KnowledgeDocument"), KNOWLEDGE_DOC_NEW, "202", "Accepted"),
+                        e409(err("Only a failed document can be tried again.", "conflict"))]),
+        dict(id="deleteDocument", name="Remove document", method="DELETE", path="/knowledge-bases/{baseId}/documents/{documentId}",
+             desc="Takes the document out of the base and of the searches. A file sent by these routes is deleted with the last base that has it.",
+             responses=[ok(S("Deleted"), {"id": FILE_ID, "object": "knowledge_document", "deleted": True}), e404("document")]),
+        dict(id="deleteKnowledgeBase", name="Delete knowledge base", method="DELETE", path="/knowledge-bases/{baseId}",
+             desc="Deletes the base and its index, and takes it out of the assistants. Files sent by `/v1/files` stay.",
+             responses=[ok(S("Deleted"), {"id": BASE_ID, "object": "knowledge_base", "deleted": True}), e404("knowledge base")]),
+    ]),
+    ("Files (/v1)", "OpenAI files, only with the purpose `assistants`. Also lists the files sent by `/knowledge-bases`.", [
+        dict(id="createFile", name="Send file", method="POST", path="/v1/files", desc="Sends a file to use in vector stores.",
+             form={"file": "catalog.pdf", "purpose": "assistants"},
+             form_schema=obj({"file": FILE_PART, "purpose": {"type": "string", "enum": ["assistants"]}}, ["file", "purpose"]), save={"file_id": "id"},
+             responses=[ok(S("File"), V1_FILE), e400(err("purpose must be 'assistants'", "invalid_request", True, "purpose"), True), e413(True)]),
+        dict(id="listFiles", name="List files", method="GET", path="/v1/files", desc="The files, newest first.",
+             query=[("purpose", "string", "Only `assistants` has files.", None), ("limit", "integer", "1 to 10,000 (the default).", None),
+                    LIST_QUERY[1], LIST_QUERY[2]],
+             responses=[ok(list_of("File"), v1_list([V1_FILE]))]),
+        dict(id="getFile", name="Get file", method="GET", path="/v1/files/{fileId}", desc="One file.", responses=[ok(S("File"), V1_FILE), e404("file", True)]),
+        dict(id="getFileContent", name="Download file", method="GET", path="/v1/files/{fileId}/content", desc="The file as it was sent, as a download.",
+             responses=[ok({"type": "string", "format": "binary"}, None, content_type="application/octet-stream"), e404("file", True)]),
+        dict(id="deleteFile", name="Delete file", method="DELETE", path="/v1/files/{fileId}", desc="Deletes the file, also from every vector store.",
+             responses=[ok(S("Deleted"), {"id": FILE_ID, "object": "file", "deleted": True}), e404("file", True)]),
+    ]),
+    ("Vector stores (/v1)", """\
+The knowledge bases in the format of the OpenAI vector stores: a base made here shows in the panel, and the reverse. Differences: they
+never expire, batches cannot be cancelled, `filters` and `attributes` are not supported, and a vector store is linked to the assistant,
+not to a thread.""", [
+        dict(id="createVectorStore", name="Create vector store", method="POST", path="/v1/vector_stores",
+             desc="Creates a vector store with the default embedding model, optionally with files.",
+             body={"name": "Catalog", "file_ids": ["{{file_id}}"]}, body_schema=S("VectorStoreRequest"), save={"knowledge_base_id": "id"},
+             responses=[ok(S("VectorStore"), {**VECTOR_STORE, "status": "in_progress",
+                                              "file_counts": {"in_progress": 1, "completed": 0, "failed": 0, "cancelled": 0, "total": 1}}),
+                        e400(err(UNAVAILABLE, "knowledge_unavailable", True), True)]),
+        dict(id="listVectorStores", name="List vector stores", method="GET", path="/v1/vector_stores", desc="The vector stores, newest first.", query=LIST_QUERY,
+             responses=[ok(list_of("VectorStore"), v1_list([VECTOR_STORE]))]),
+        dict(id="getVectorStore", name="Get vector store", method="GET", path="/v1/vector_stores/{baseId}", desc="One vector store.",
+             responses=[ok(S("VectorStore"), VECTOR_STORE), e404("knowledge base", True)]),
+        dict(id="updateVectorStore", name="Update vector store", method="POST", path="/v1/vector_stores/{baseId}", desc="Changes `name` and `metadata`.",
+             body={"metadata": {"team": "store"}}, body_schema=S("VectorStoreRequest"),
+             responses=[ok(S("VectorStore"), {**VECTOR_STORE, "metadata": {"team": "store"}}), e404("knowledge base", True)]),
+        dict(id="attachFile", name="Attach file", method="POST", path="/v1/vector_stores/{baseId}/files",
+             desc="Indexes a file in the vector store. A file already there comes back as it is.", body={"file_id": "{{file_id}}"},
+             body_schema=S("VectorStoreFileRequest"),
+             responses=[ok(S("VectorStoreFile"), {**VECTOR_STORE_FILE, "status": "in_progress"}),
+                        e400(err("chunk_overlap_tokens must be at most half of max_chunk_size_tokens", "invalid_request", True, "chunking_strategy"), True)]),
+        dict(id="listVectorStoreFiles", name="List vector store files", method="GET", path="/v1/vector_stores/{baseId}/files",
+             desc="The files of the vector store, newest first.", query=FILTER_QUERY + LIST_QUERY,
+             responses=[ok(list_of("VectorStoreFile"), v1_list([VECTOR_STORE_FILE]))]),
+        dict(id="getVectorStoreFile", name="Get vector store file", method="GET", path="/v1/vector_stores/{baseId}/files/{fileId}",
+             desc="One file, with its `status` and `last_error`.", responses=[ok(S("VectorStoreFile"), VECTOR_STORE_FILE), e404("document", True)]),
+        dict(id="createFileBatch", name="Create file batch", method="POST", path="/v1/vector_stores/{baseId}/file_batches",
+             desc="Attaches up to 100 files at once.", body={"file_ids": ["{{file_id}}"]}, body_schema=S("FileBatchRequest"), save={"file_batch_id": "id"},
+             responses=[ok(S("FileBatch"), {**FILE_BATCH, "status": "in_progress",
+                                            "file_counts": {"in_progress": 1, "completed": 0, "failed": 0, "cancelled": 0, "total": 1}})]),
+        dict(id="getFileBatch", name="Get file batch", method="GET", path="/v1/vector_stores/{baseId}/file_batches/{batchId}",
+             desc="One batch, to poll until `completed`.", responses=[ok(S("FileBatch"), FILE_BATCH), e404("file batch", True)]),
+        dict(id="listFileBatchFiles", name="List file batch files", method="GET", path="/v1/vector_stores/{baseId}/file_batches/{batchId}/files",
+             desc="The files of the batch.", query=FILTER_QUERY + LIST_QUERY, responses=[ok(list_of("VectorStoreFile"), v1_list([VECTOR_STORE_FILE]))]),
+        dict(id="searchVectorStore", name="Search vector store", method="POST", path="/v1/vector_stores/{baseId}/search",
+             desc="The chunks closest to the question, best first. `filters` answers 400.", body={"query": "blue shirt price", "max_num_results": 3},
+             body_schema=S("VectorStoreSearchRequest"),
+             responses=[ok(S("VectorStoreSearchPage"), {"object": "vector_store.search_results.page", "search_query": ["blue shirt price"], "data": [
+                 {"file_id": FILE_ID, "filename": "catalog.pdf", "score": 0.82, "attributes": {"page": 4},
+                  "content": [{"type": "text", "text": "Blue shirt, sizes S to XL: US$ 12."}]}], "has_more": False, "next_page": None}),
+                        e400(err("filters are not supported", "invalid_request", True, "filters"), True)]),
+        dict(id="detachFile", name="Detach file", method="DELETE", path="/v1/vector_stores/{baseId}/files/{fileId}",
+             desc="Takes the file out of the vector store; the file stays in `/v1/files`.",
+             responses=[ok(S("Deleted"), {"id": FILE_ID, "object": "vector_store.file.deleted", "deleted": True}), e404("document", True)]),
+        dict(id="deleteVectorStore", name="Delete vector store", method="DELETE", path="/v1/vector_stores/{baseId}",
+             desc="Deletes the vector store and takes it out of the assistants. The files stay.",
+             responses=[ok(S("Deleted"), {"id": BASE_ID, "object": "vector_store.deleted", "deleted": True}), e404("knowledge base", True)]),
+    ]),
     ("Table viewer", "Read-only view of the tables of a `postgres` flow connection: catalog, rows, count and one read "
                      "statement. Every query runs in a read-only transaction with the statement timeout, on a pool of its own; "
                      "names come from the catalog, filter values go as parameters, and the server's own database is refused. "
@@ -1525,6 +1746,12 @@ to the server's own database is refused. The HTTP node only calls public address
                  "by_assistant": [{"id": ASST_ID, "cost_usd": 0.0123, "input_cost_usd": 0.0081,
                                    "output_cost_usd": 0.0042, "prompt_tokens": 18240, "completion_tokens": 1650,
                                    "calls": 14, "unpriced_calls": 1, "cost_per_million_tokens": 0.65}],
+                 "embeddings": {
+                     "total": {"cost_usd": 0.0002, "input_cost_usd": 0.0002, "output_cost_usd": 0, "prompt_tokens": 10000,
+                               "completion_tokens": 0, "calls": 1, "unpriced_calls": 0, "cost_per_million_tokens": 0.02},
+                     "by_operation": [{"id": "index", "cost_usd": 0.0002, "input_cost_usd": 0.0002, "output_cost_usd": 0,
+                                       "prompt_tokens": 10000, "completion_tokens": 0, "calls": 1, "unpriced_calls": 0,
+                                       "cost_per_million_tokens": 0.02}]},
                  "store": "postgres"}),
                         e400(err("since must not be after until", "invalid_request"))]),
     ]),
@@ -1535,14 +1762,14 @@ to the server's own database is refused. The HTTP node only calls public address
 TAG_GROUPS = [
     ("Agent Server API",
      "Made for this server: the sync chat (one call, one answer), its settings and tools, the Telegram channels, "
-     "the tool flows and their connections, and the audit trail. The playground uses these routes.",
+     "the tool flows and their connections, the knowledge bases, and the audit trail. The playground uses these routes.",
      ["Health and diagnostics", "Chat (sync API)", "Settings", "Tools catalog", "Channels", "Tool flows",
-      "Flow connections", "Table viewer", "Audit"]),
+      "Flow connections", "Table viewer", "Knowledge bases", "Audit"]),
     ("OpenAI Assistants API (/v1, legacy)",
      "A copy of the OpenAI Assistants API, so that code and flows written for it (the OpenAI SDKs, n8n, Node-RED) "
-     "work by changing only the address and the key: assistants, threads, messages and runs with polling. "
+     "work by changing only the address and the key: assistants, threads, messages, runs with polling, files and vector stores. "
      "Kept for compatibility; for a new integration, the sync chat is simpler.",
-     ["Models (/v1)", "Assistants (/v1)", "Threads (/v1)", "Messages (/v1)", "Runs (/v1)"]),
+     ["Models (/v1)", "Assistants (/v1)", "Threads (/v1)", "Messages (/v1)", "Runs (/v1)", "Files (/v1)", "Vector stores (/v1)"]),
 ]
 _GROUP_ORDER = [t for _, _, tags in TAG_GROUPS for t in tags]
 assert sorted(_GROUP_ORDER) == sorted(f for f, _, _ in FOLDERS), "every folder belongs to one group"
@@ -1591,6 +1818,10 @@ def build_openapi():
             if "body" in ep:
                 op["requestBody"] = {"required": True, "content": {"application/json": {
                     "schema": ep["body_schema"], "example": openapi_value(ep["body"])}}}
+            if "form" in ep:
+                op["requestBody"] = {"required": True, "content": {"multipart/form-data": {"schema": ep["form_schema"]}}}
+                if "json_alternative" in ep:
+                    op["requestBody"]["content"]["application/json"] = {"schema": ep["json_alternative"]}
             op["responses"] = {}
             for r in ep.get("responses", []):
                 media = {"schema": r["schema"]} if r["example"] is None else {"schema": r["schema"], "example": r["example"]}
@@ -1636,13 +1867,13 @@ def example_id(var, ep):
         "assistant_id": ASST_ID, "tool_name": "get_weather", "media_id": MEDIA_ID, "channel_id": CHANNEL["id"],
         "channel_message_id": CHANNEL_MSG["id"], "contact_id": CHANNEL_CONTACT["id"],
         "flow_id": FLOW_ID, "execution_id": FEXEC_ID, "flow_connection_id": FCONN_ID, "db_schema": "public",
-        "db_table": "orders"}[var]
+        "db_table": "orders", "knowledge_base_id": BASE_ID, "file_id": FILE_ID, "file_batch_id": BATCH_ID}[var]
 
 
 def openapi_value(v):
     """Replaces Postman {{vars}} in examples with realistic ids."""
     s = json.dumps(v)
-    for var in ("conversation_id", "thread_id", "run_id", "message_id", "assistant_id", "tool_call_id"):
+    for var in ("conversation_id", "thread_id", "run_id", "message_id", "assistant_id", "tool_call_id", "file_id"):
         s = s.replace("{{%s}}" % var, {"tool_call_id": CALL_ID}.get(var) or example_id(var, {}))
     return json.loads(s.replace("{{bot_token}}", "<token from @BotFather>"))
 
@@ -1726,6 +1957,10 @@ def postman_request(ep, body=None):
         req["auth"] = {"type": "noauth"}
     for k, v in ep.get("headers", []):
         req["header"].append({"key": k, "value": v})
+    if "form" in ep:
+        req["body"] = {"mode": "formdata", "formdata": [
+            {"key": k, "type": "file", "src": []} if k == "file" else {"key": k, "type": "text", "value": v} for k, v in ep["form"].items()]}
+        return req
     b = ep.get("postman_body", ep.get("body")) if body is None else body
     if b is not None:
         req["header"].append({"key": "Content-Type", "value": "application/json"})
@@ -1779,6 +2014,13 @@ POSTMAN_ORDER = [
                           "testFlowConnection", "deleteFlowConnection"]),
     # Needs a Postgres connection with tables
     ("Table viewer", ["listDbSchemas", "listDbTables", "getDbTable", "listDbRows", "countDbRows", "runDbQuery"]),
+    # Need PostgreSQL, an embedding model and a file chosen by hand
+    ("Files (/v1)", ["createFile", "listFiles", "getFile", "getFileContent"]),
+    ("Vector stores (/v1)", ["createVectorStore", "listVectorStores", "getVectorStore", "updateVectorStore", "attachFile", "listVectorStoreFiles",
+                             "getVectorStoreFile", "createFileBatch", "getFileBatch", "listFileBatchFiles", "searchVectorStore", "detachFile",
+                             "deleteVectorStore", "deleteFile"]),
+    ("Knowledge bases", ["knowledgeStatus", "createKnowledgeBase", "listKnowledgeBases", "getKnowledgeBase", "updateKnowledgeBase",
+                         "uploadDocument", "listDocuments", "retryDocument", "deleteDocument", "deleteKnowledgeBase"]),
 ]
 CLEANUP_DESC = "Deletes what the requests above created: the last `/v1` thread, the assistant and the dynamic tool."
 
@@ -1795,7 +2037,8 @@ def build_postman():
     variables = [("baseUrl", PROD_URL), ("nodeRedUrl", NODE_RED_URL), ("conversation_id", ""), ("thread_id", ""),
                  ("assistant_id", ""), ("run_id", ""), ("message_id", ""), ("tool_call_id", ""), ("tool_name", "get_weather"), ("run_status", ""),
                  ("media_id", ""), ("bot_token", ""), ("channel_id", ""), ("channel_message_id", ""), ("contact_id", ""),
-                 ("flow_id", ""), ("execution_id", ""), ("flow_connection_id", ""), ("db_schema", "public"), ("db_table", "orders")]
+                 ("flow_id", ""), ("execution_id", ""), ("flow_connection_id", ""), ("db_schema", "public"), ("db_table", "orders"),
+                 ("knowledge_base_id", ""), ("file_id", ""), ("file_batch_id", "")]
     quick = """
 
 ## Quick start in Postman
@@ -1808,7 +2051,8 @@ def build_postman():
 
 Ids returned by the create calls are saved to collection variables automatically, so the whole collection
 also runs top to bottom in the Collection Runner; **Cleanup** deletes what it created.
-Uncheck **Channels** in the runner: it needs a real Telegram bot and an existing assistant.
+Uncheck **Channels** in the runner: it needs a real Telegram bot and an existing assistant. Uncheck **Files**,
+**Vector stores** and **Knowledge bases** too, unless the server has PostgreSQL and you chose the file of **Send file** and **Send document**.
 
 > ⚠️ **Set global model** and **Set system prompt** change the server for everyone. Skip them in the
 > runner when pointing at production."""
@@ -1852,6 +2096,9 @@ POSTMAN_VARS = [
     ("channel_id", "collection", "saved by **Create channel**"),
     ("contact_id", "collection", "copy it from **List channel contacts**"),
     ("channel_message_id", "collection", "copy it from **List channel messages**"),
+    ("knowledge_base_id", "collection", "saved by **Create knowledge base** and **Create vector store**"),
+    ("file_id", "collection", "saved by **Send file** and **Send document**"),
+    ("file_batch_id", "collection", "saved by **Create file batch**"),
     ("run_status", "collection", "last status seen by the polling scripts"),
 ]
 
@@ -1925,6 +2172,7 @@ def md_curl(ep):
     lines = [f"curl {'-N ' if stream else ''}-X {ep['method']} \"{url}\""]
     if ep.get("auth") is not False:
         lines.append('-H "Authorization: Bearer $API_KEY"')
+    lines += [f"-F {k}={'@' if k == 'file' else ''}{v}" for k, v in ep.get("form", {}).items()]
     if body is not None:
         lines.append('-H "Content-Type: application/json"')
         lines.append("-d '" + json.dumps(openapi_value(body), indent=2, ensure_ascii=False).replace("'", "'\\''") + "'")
@@ -1944,6 +2192,9 @@ def md_endpoint(ep, number):
     if "body_schema" in ep:
         out += ["**Request body** (`application/json`)", "", "| Field | Type | Required | Description |", "| --- | --- | --- | --- |"]
         out += [f"| `{n}` | {md_cell(t)} | {'yes' if r else ''} | {md_cell(d)} |" for n, t, r, d in md_fields(ep["body_schema"])] + [""]
+    if "form_schema" in ep:
+        out += ["**Request body** (`multipart/form-data`)", "", "| Field | Type | Required | Description |", "| --- | --- | --- | --- |"]
+        out += [f"| `{n}` | {md_cell(t)} | {'yes' if r else ''} | {md_cell(d)} |" for n, t, r, d in md_fields(ep["form_schema"])] + [""]
     out += ["**Example request**", "", "```bash", md_curl(ep), "```", ""]
     saves = list((ep.get("save") or {}).keys())
     if ep.get("save_tool_call") or ep.get("save_required_call"):

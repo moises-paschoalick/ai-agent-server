@@ -1,0 +1,13 @@
+{
+  "id": "id:vs",
+  "object": "const:vector_store",
+  "created_at": "integer",
+  "name": "string",
+  "usage_bytes": "integer",
+  "file_counts": "ref:file_counts",
+  "status": "const:in_progress|const:completed",
+  "expires_after": "null",
+  "expires_at": "null",
+  "last_active_at": "integer",
+  "metadata": "map"
+}

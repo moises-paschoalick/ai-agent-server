@@ -81,13 +81,13 @@ public class RunWorker {
         long start = System.nanoTime();
         CancelSignal cancel = runs.cancelSignal(runId);
         RunOutcome outcome;
-        AssistantToolPolicy.ExecutionTools tools = toolPolicy.resolve(run.tools());
+        AssistantToolPolicy.ExecutionTools tools = toolPolicy.resolve(run.tools(), run.fileSearch());
         try {
             outcome = runner.run(threadId,
                     new RunConfig(run.instructions(), run.model(), tools.clientTools(),
                             new CallOptions(run.temperature(), run.topP(), null, Boolean.FALSE.equals(run.parallelToolCalls())),
                             tools.systemTools(),
-                            tools.internalTools(), tools.flowTools()),
+                            tools.internalTools(), tools.flowTools(), tools.knowledge()),
                     new RunContext(run.id(), run.assistantId(), cancel,
                             conversations.toolRoundsSinceLastUserMessage(threadId)));
         } catch (ApiException e) {

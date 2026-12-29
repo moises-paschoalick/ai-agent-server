@@ -125,6 +125,8 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | `AGENT_LLM_DISCOVERY_TTL` | `1h` | how long a provider's model list is kept |
 | `AGENT_LLM_DISCOVERY_FAILURE_TTL` | `1m` | how long a failed listing waits before it is tried again |
 | `AGENT_LLM_DISCOVERY_TIMEOUT` | `5s` | longest wait for one provider's listing |
+| `AGENT_EMBEDDING_MODEL` | (empty) | `provider:model` that new knowledge bases use when none is chosen. Empty: `openai:text-embedding-3-small` with an OpenAI key, else `gemini:gemini-embedding-001` with a Gemini key. See [embedding models](providers.md#embedding-models) |
+| `AGENT_KNOWLEDGE_MAX_CHUNKS` | `40000` | chunks an assistant can search, over all its knowledge bases. Linking a base past it answers 400; when a linked base grows past it, everything is still searched and the panel warns that the search may be slow |
 | `AGENT_IMAGE_MODEL` | (empty) | image generation (`generate_image` tool), off when empty, e.g. `openai:gpt-image-2`: each image is a paid call to OpenAI with the openai key. On, `/chat` without an assistant can generate images, and a `/v1` assistant only when it declares a function named `generate_image` |
 | `AGENT_IMAGE_SIZE` | `1024x1024` | `1024x1024`, `1536x1024` or `1024x1536` |
 | `AGENT_IMAGE_MAX_PER_MESSAGE` | `2` | images per user message |
@@ -157,7 +159,7 @@ With the default `AGENT_STORE=memory`, conversations and runs live in memory (a 
 - **First start on an empty database:** `assistants.json`, `tools.json`, the flows, their connections and the provider keys saved in the playground (`provider-keys.json`) from `AGENT_DATA_DIR` are imported with the same ids, so the `assistant_id` of existing flows keeps working. Without `tools.json`, the catalog starts with the seed. A table that already has rows is never imported into.
 - **After a restart:** runs that were `queued` or `in_progress` become `failed` with `server_error` ("The server restarted while the run was in progress."); `cancelling` becomes `cancelled`; `requires_action` stays, and `submit_tool_outputs` resumes it.
 - **Database down:** the server does not start (the message shows `DATABASE_URL` without the password); while running, routes that need it answer 503 `service_unavailable`, and `GET /health` stays up.
-- **pgvector:** the compose image (`pgvector/pgvector:pg17`) has the `vector` extension for RAG later; the startup log says whether it is available. Nothing uses it yet.
+- **pgvector:** the compose image (`pgvector/pgvector:pg17`) has the `vector` extension, which the [knowledge bases](knowledge-bases.md) need. Without it, only they are unavailable; the startup log says whether it is there.
 
 ```bash
 # .env: AGENT_STORE=postgres and DATABASE_URL=postgresql://agent:agent@postgres:5432/agent

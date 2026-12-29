@@ -1,0 +1,8 @@
+{
+  "id": "id:vsfb",
+  "object": "const:vector_store.file_batch",
+  "created_at": "integer",
+  "vector_store_id": "id:vs",
+  "status": "const:in_progress|const:completed",
+  "file_counts": "ref:file_counts"
+}

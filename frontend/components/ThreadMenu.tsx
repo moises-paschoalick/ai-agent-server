@@ -68,7 +68,7 @@ const ThreadMenu: React.FC<ThreadMenuProps> = ({
         onClick={() => setIsOpen(!isOpen)}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className="flex items-center space-x-1.5 max-w-md min-w-0 px-2 py-1 rounded hover:bg-[#212121] transition"
+        className="flex items-center space-x-1.5 max-w-[min(28rem,100%)] min-w-0 px-2 py-1 rounded hover:bg-[#212121] transition"
         title={currentThreadId ?? 'Open the thread menu'}
       >
         <span className="text-sm font-medium truncate">{label}</span>

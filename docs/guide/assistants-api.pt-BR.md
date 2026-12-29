@@ -8,7 +8,7 @@ Clientes da Assistants API da OpenAI podem apontar para este servidor mudando s�
 
 | Método | Caminho | Descrição |
 | --- | --- | --- |
-| `POST` | `/v1/assistants` | cria; aceita uma exportação da OpenAI como ela é (novo id `asst_`; `code_interpreter`/`file_search` → 400, `retrieval` é ignorado) |
+| `POST` | `/v1/assistants` | cria; aceita uma exportação da OpenAI como ela é (novo id `asst_`; `code_interpreter` → 400, `retrieval` é ignorado) |
 | `GET` | `/v1/assistants` | lista (`limit`, `order`, `after`, `before`) |
 | `GET` / `POST` / `DELETE` | `/v1/assistants/{id}` | lê, altera parcialmente, apaga (`assistant.deleted`) |
 | `POST` | `/v1/threads` | cria, opcionalmente com `messages` e `metadata` |
@@ -28,7 +28,7 @@ Clientes da Assistants API da OpenAI podem apontar para este servidor mudando s�
 
 Um cliente escrito para a Assistants API da OpenAI (um SDK, Node-RED, Postman...) migra em quatro passos:
 
-1. **Cadastre o assistant**: envie a exportação dele da OpenAI, ou o mesmo JSON usado para criá-lo, para `POST /v1/assistants`. O servidor o cria com um novo id `asst_`; em `model`, use um modelo deste servidor (por exemplo, `openai:gpt-5.4-mini`).
+1. **Cadastre o assistant** (envie antes os arquivos dele, se usa `file_search`: os ids de vector store da OpenAI não existem aqui): envie a exportação dele da OpenAI, ou o mesmo JSON usado para criá-lo, para `POST /v1/assistants`. O servidor o cria com um novo id `asst_`; em `model`, use um modelo deste servidor (por exemplo, `openai:gpt-5.4-mini`).
 2. **Troque a URL base**: `https://api.openai.com/v1` → `https://<seu-host>/v1`.
 3. **Troque a chave**: envie uma chave de `AGENT_API_KEYS` no lugar da chave da OpenAI (`Authorization: Bearer ...`).
 4. **Troque o `assistant_id`**: use o id devolvido no passo 1.
@@ -38,7 +38,7 @@ Nada mais muda: são as mesmas chamadas, o mesmo polling e o mesmo `submit_tool_
 ## Diferenças conhecidas em relação à OpenAI
 
 - Sem streaming nas runs do `/v1` (`stream: true` → 400); o `/chat` síncrono tem streaming (veja [Streaming](sync-api.pt-BR.md#streaming)).
-- Só tools `function`; `code_interpreter` e `file_search` → 400 (`retrieval` é ignorado). `tool_resources` é sempre `{}`.
+- As tools são `function` e [`file_search`](#arquivos-vector-stores-e-file_search); `code_interpreter` → 400 (`retrieval` é ignorado). `tool_resources` só tem `file_search`.
 - `tool_choice`, `max_prompt_tokens`, `max_completion_tokens`, `truncation_strategy` e `response_format` nas runs são aceitos, mas não têm efeito (voltam como `auto`/`null`).
 - As mensagens são só de texto; `attachments` e `annotations` são sempre vazios.
 - Uma única instância. Com `AGENT_STORE=memory` (padrão), threads e runs se perdem no restart, e assistants e tools são salvos em `data/`; com `postgres`, tudo sobrevive (veja [Armazenamento](configuration.pt-BR.md#armazenamento)).
@@ -62,6 +62,43 @@ TID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/v1/t
   | sed 's/.*"id":"\([^"]*\)".*/\1/')
 curl -s -H "Authorization: Bearer $KEY" "http://localhost:8947/v1/threads/$TID/messages?limit=2"
 ```
+
+## Arquivos, vector stores e file_search
+
+Um assistant pode pesquisar os seus documentos antes de responder. Os vector stores do `/v1` são as bases de conhecimento do painel, com os mesmos ids. Eles precisam de `AGENT_STORE=postgres` com `pgvector` e de um provedor com embeddings; sem isso, estas rotas devolvem 400 `knowledge_unavailable`.
+
+| Método | Caminho | Descrição |
+| --- | --- | --- |
+| `POST` / `GET` | `/v1/files` | envia um arquivo (multipart: `file`, `purpose=assistants`), lista |
+| `GET` / `DELETE` | `/v1/files/{id}` | lê, apaga (também de todos os vector stores) |
+| `GET` | `/v1/files/{id}/content` | baixa |
+| `POST` / `GET` | `/v1/vector_stores` | cria (`name`, `file_ids`, `chunking_strategy`, `metadata`), lista |
+| `GET` / `POST` / `DELETE` | `/v1/vector_stores/{id}` | lê, altera `name` e `metadata`, apaga (os arquivos ficam) |
+| `POST` / `GET` | `/v1/vector_stores/{id}/files` | associa um arquivo (`file_id`), lista (`filter` por status) |
+| `GET` / `DELETE` | `/v1/vector_stores/{id}/files/{file_id}` | status e `last_error`; desassocia |
+| `POST` / `GET` | `/v1/vector_stores/{id}/file_batches`, `.../{batch_id}`, `.../{batch_id}/files` | associa até 100 arquivos de uma vez, consulta o lote, lista os arquivos dele |
+| `POST` | `/v1/vector_stores/{id}/search` | os trechos mais próximos de uma `query` |
+
+Os arquivos são PDF, TXT ou Markdown (UTF-8), de até 20 MB, 500 páginas e 1.000.000 de caracteres. Páginas escaneadas ficam de fora. Os arquivos são divididos em trechos de 600 tokens, com 100 repetidos, a não ser que `chunking_strategy` diga outra coisa.
+
+Para um assistant pesquisar, adicione a tool `file_search` e ligue até 10 vector stores com o mesmo modelo de embedding. O modelo recebe uma tool chamada `search_knowledge` e decide quando usá-la, no `/v1`, no `/chat` e nos canais. `max_num_results` (padrão 5, até 50) e `ranking_options.score_threshold` limitam o que ele lê.
+
+```bash
+AUTH="Authorization: Bearer $KEY"; V1=http://localhost:8947/v1
+printf 'Exchanges: up to 30 days after the purchase, with the receipt.' > policies.txt
+FILE=$(curl -s -H "$AUTH" $V1/files -F purpose=assistants -F file=@policies.txt | jq -r .id)
+STORE=$(curl -s -H "$AUTH" -H "Content-Type: application/json" $V1/vector_stores \
+  -d "{\"name\":\"Policies\",\"file_ids\":[\"$FILE\"]}" | jq -r .id)
+until [ "$(curl -s -H "$AUTH" $V1/vector_stores/$STORE | jq -r .status)" = completed ]; do sleep 1; done
+curl -s -H "$AUTH" -H "Content-Type: application/json" $V1/vector_stores/$STORE/search -d '{"query":"how long to exchange?"}'
+curl -s -H "$AUTH" -H "Content-Type: application/json" $V1/assistants -d "{
+  \"model\": \"openai:gpt-5.4-mini\", \"name\": \"Store\", \"tools\": [{\"type\": \"file_search\"}],
+  \"tool_resources\": {\"file_search\": {\"vector_store_ids\": [\"$STORE\"]}}}"
+```
+
+[`docs/examples/file_search.py`](../examples/file_search.py) faz o mesmo com o SDK oficial em Python e tem uma conversa.
+
+Não há suporte a: `annotations` (a resposta não traz citações), vector stores ou `attachments` em threads e mensagens (400 na thread, ignorados na mensagem), `filters` e `attributes`, `expires_after` (ignorado) e cancelamento de lote.
 
 ## Runs
 

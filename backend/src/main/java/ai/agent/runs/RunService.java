@@ -7,6 +7,7 @@ import ai.agent.memory.StoredMessage;
 import ai.agent.assistants.Assistant;
 import ai.agent.assistants.AssistantService;
 import ai.agent.assistants.AssistantTool;
+import ai.agent.assistants.FileSearch;
 import ai.agent.common.Ids;
 import ai.agent.common.ListQuery;
 import ai.agent.common.Page;
@@ -87,6 +88,10 @@ public class RunService {
         List<AssistantTool> tools = request.tools() != null && !request.tools().isNull()
                 ? assistants.parseTools(JsonNodeFactory.instance.objectNode().set("tools", request.tools()))
                 : assistant.tools();
+        FileSearch fileSearch = request.tools() != null && !request.tools().isNull()
+                ? assistants.parseFileSearch(JsonNodeFactory.instance.objectNode().set("tools", request.tools()))
+                        .withBases(assistant.fileSearch().baseIds())
+                : assistant.fileSearch();
         Double temperature = request.temperature() != null ? request.temperature() : assistant.temperature();
         Double topP = request.topP() != null ? request.topP() : assistant.topP();
         range("temperature", temperature, 2);
@@ -101,7 +106,7 @@ public class RunService {
                 // The run's value, else the assistant's (on by default)
                 request.parallelToolCalls() != null ? request.parallelToolCalls() : Boolean.valueOf(assistant.parallel()),
                 // Every /v1 run is an api run, whatever the key: the playground itself only uses POST /chat
-                Run.ORIGIN_API, Run.ENTRY_V1, caller, null);
+                Run.ORIGIN_API, Run.ENTRY_V1, caller, null, fileSearch);
     }
 
     /** A /v1 run: origin api, with the hash of the caller's key. */

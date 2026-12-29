@@ -147,6 +147,16 @@ Um [fluxo de tool](guide/tool-flows.pt-BR.md) é uma tool que o servidor executa
   - Cada leitura é um evento `db_query` com a conexão, a tabela, o número de linhas e a duração, **sem o SQL, os valores dos filtros ou os dados**.
 - **Auditoria:** cada chamada é um `tool_call` com `outcome: "flow"`, e criar, alterar e apagar fluxos e conexões fica registrado, sem argumentos nem resultados.
 
+### Bases de conhecimento
+
+As [bases de conhecimento](guide/knowledge-bases.pt-BR.md) guardam documentos em que o modelo pesquisa.
+
+- **Quem conversa com um assistant pode obter o que está nas bases dele**, em trechos, perguntando. Não ligue documentos internos a um canal público. O modelo escolhe só a pergunta: as bases vêm sempre do assistant.
+- **Quem envia e lê:** qualquer chave de API (veja [R7](#r7-qualquer-chave-é-administradora)), inclusive os arquivos originais em `GET /v1/files/{id}/content`.
+- **Instruções dentro de um documento:** os trechos vão ao modelo marcados como conteúdo de referência, o que reduz o risco de [prompt injection](#r8-prompt-injection), mas não o elimina. Envie só documentos em que você confia.
+- **Limites:** 20 MB, 500 páginas e 1.000.000 de caracteres por arquivo, e 2 minutos para ler um PDF, com os mesmos limites de descompressão do chat.
+- **O que sai do servidor:** o texto dos documentos e cada pergunta vão para o provedor de embeddings; os trechos encontrados, para o provedor do modelo do chat.
+
 ### WhatsApp
 
 - **Um webhook público**, a única parte do endereço do playground aberta sem login além da página de login: `/public/whatsapp/{canal}/webhook`. Cada corpo é conferido com um HMAC do app secret do canal, em tempo constante, antes de ser lido ou gravado. Sem assinatura válida: 401, igual para um canal que não existe.
@@ -188,6 +198,7 @@ Um [fluxo de tool](guide/tool-flows.pt-BR.md) é uma tool que o servidor executa
 | Fluxos e conexões dos fluxos | `flows.json` e `flow-connections.json` | banco | só os segredos das conexões |
 | Execuções dos fluxos | últimas 500, na memória | banco, por 30 dias (`AGENT_FLOWS_EXECUTION_RETENTION`) | não; segredos trocados por `***` |
 | Conversas, runs e arquivos | memória, até reiniciar | banco | não |
+| Bases de conhecimento e seus arquivos originais | não disponível | banco, até serem apagados | não |
 | Auditoria | últimos 1.000 eventos, na memória | banco, por 90 dias (`AGENT_AUDIT_RETENTION`) | não |
 
 - **Provedores de modelos:** mensagens, instruções, resultados de tools e arquivos que precisam de um modelo são enviados ao provedor escolhido. Valem as regras de retenção dele. **O resultado de um fluxo também vai ao provedor:** devolva no Tool output só os campos de que a resposta precisa.
@@ -373,7 +384,7 @@ Ordem por risco e esforço. Nada desta seção está implementado. A origem de c
 
 ### Complemento: portas diferentes das padrão
 
-Feito na mudança [`default-ports`](../openspec/changes/default-ports/proposal.md): playground em `3947` e API em `8947` na máquina local. Dentro dos containers, nada muda.
+Feito na mudança [`default-ports`](../openspec/changes/archive/2026-12-26-default-ports/proposal.md): playground em `3947` e API em `8947` na máquina local. Dentro dos containers, nada muda.
 
 **Por quê:** `3000` e `8080` são as portas mais disputadas em máquinas de desenvolvimento, e o principal ganho é evitar o erro de porta em uso. Também reduz um pouco o ruído: alguns robôs e malwares testam só uma lista curta de portas comuns, onde estão a `3000` e a `8080`.
 
@@ -426,7 +437,7 @@ Só a última versão e o `main` recebem correções de segurança.
 ## Mudanças relacionadas
 
 - **[`zero-config-secrets`](../openspec/changes/archive/2026-12-10-zero-config-secrets/proposal.md)** (implementada e arquivada): gera a chave do playground e a dos segredos quando não são definidas. As chaves geradas são aleatórias, gravadas com permissão `600`, ignoradas pelo Git e nunca aparecem em logs. O container do front recebe só a chave do playground. **Limite:** a chave dos segredos gerada fica junto dos dados, então quem copia o diretório inteiro decifra os tokens dos bots. Em produção, use `AGENT_SECRETS_KEY`.
-- **[`provider-keys-in-ui`](../openspec/changes/provider-keys-in-ui/proposal.md)** (só a proposta): chave do provedor definida pela tela, gravada cifrada e nunca devolvida inteira. Depende do P1, porque sem senha qualquer pessoa com acesso ao playground poderia trocá-la.
+- **[`provider-keys-in-ui`](../openspec/changes/archive/2026-12-22-provider-keys-in-ui/proposal.md)** (só a proposta): chave do provedor definida pela tela, gravada cifrada e nunca devolvida inteira. Depende do P1, porque sem senha qualquer pessoa com acesso ao playground poderia trocá-la.
 
 ## Onde está no código
 

@@ -1,0 +1,13 @@
+{
+  "object": "const:vector_store.search_results.page",
+  "search_query": ["string"],
+  "data": [{
+    "file_id": "string",
+    "filename": "string",
+    "score": "number",
+    "attributes": "object",
+    "content": [{"type": "const:text", "text": "string"}]
+  }],
+  "has_more": "boolean",
+  "next_page": "string|null"
+}

@@ -9,6 +9,7 @@ where the technical detail and the test plan are.
 
 ### Added
 
+- **Knowledge bases:** the **Knowledge** screen keeps documents (PDF, TXT, Markdown or pasted text) that the assistants search before answering, in the chat, in the API and in the channels, with a test search and the searches in the run log and in **Costs**. On `/v1`, they are the files, vector stores and `file_search` of the OpenAI API. They need PostgreSQL with pgvector and a provider with embeddings; without them, only this feature is unavailable ([guide](docs/guide/knowledge-bases.md)).
 - The playground's menu shows the running version and when it was built, and warns when the frontend and the backend are on different versions; `GET /version` answers the backend's, with an API key.
 - **API** in the Channels screen: the runs that programs created (`POST /chat` with a key of `AGENT_API_KEYS`, and every `/v1` run), with the same row, run log and **Stop** as the Playground, which API was called and the end of the hash of the key, filtered by key and assistant. `GET /api-runs` answers the same list. Every new run records its origin, its entry and the hash of the key that created it.
 - **Calls** in an API run: what the program did around it (creating the thread, adding messages, creating the run, polling it, sending tool results, reading the answer), with route, status and time, and the polls of the run grouped into one line. Recorded as `api_call` audit events, without bodies or message text; `GET /api-runs/{run_id}/calls` answers them. The playground's own calls stay out (its proxy sends `X-Agent-Client: playground`).
@@ -16,6 +17,8 @@ where the technical detail and the test plan are.
 
 ### Changed
 
+- **Breaking:** `tool_resources.file_search.vector_store_ids`, ignored until now, must have ids of this server: one that does not exist here, such as an id of OpenAI, answers 400.
+- **Breaking:** `search_knowledge` is a reserved tool name. In an assistant with knowledge bases, a client tool with that name no longer goes to the client.
 - **Breaking:** the playground key on the frontend is now `AGENT_PLAYGROUND_KEY`, and it must be one of the backend's `AGENT_API_KEYS`. `AGENT_API_KEY` is no longer read: the backend and the frontend image log a warning, without the value. Locally and with `docker compose` nothing changes, since the key is generated. Front and backend as separate services: put a key only for the playground in `AGENT_API_KEYS` and in `AGENT_PLAYGROUND_KEY` on both ([deployment](docs/deployment.md#two-services-the-api-alone-or-with-the-playground)).
 - The backend image and the single image no longer generate a playground key on disk (`AGENT_PLAYGROUND_KEY_GENERATE=false`): a backend alone in production accepts only `AGENT_API_KEYS`. The single image keeps its key in memory.
 - `.env.example` lists only the provider keys and what changes in production; every other variable is in the [configuration guide](docs/guide/configuration.md), which has a new **Keys** section. Client examples use `API_KEY` for the key the program sends.

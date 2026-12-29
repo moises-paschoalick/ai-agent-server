@@ -11,6 +11,7 @@ import ai.agent.llm.ProviderSettings;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
+import dev.langchain4j.model.embedding.EmbeddingModel;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -76,6 +77,11 @@ public class StubProviderFactory implements LlmProviderFactory {
             public StreamingChatModel streamingChatModel(String modelName) {
                 model.requestedModel(modelName);
                 return streaming;
+            }
+
+            @Override
+            public EmbeddingModel embeddingModel(String modelName) {
+                return new StubEmbeddingModel();
             }
 
             @Override

@@ -9,8 +9,10 @@ import ai.agent.llm.ProviderSettings;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
+import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
+import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import org.springframework.stereotype.Component;
 
@@ -74,6 +76,17 @@ public class OpenAiCompatibleProviderFactory implements LlmProviderFactory {
                         .timeout(settings.timeout())
                         // The reasoning text only tells that the call is alive, and gives the handle that closes it
                         .returnThinking(true)
+                        .build();
+            }
+
+            @Override
+            protected EmbeddingModel buildEmbeddingModel(String modelName) {
+                return OpenAiEmbeddingModel.builder()
+                        .baseUrl(settings.baseUrl())
+                        .apiKey(settings.apiKey())
+                        .modelName(modelName)
+                        .timeout(settings.timeout())
+                        .maxRetries(settings.maxRetries())
                         .build();
             }
 

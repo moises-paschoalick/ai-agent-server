@@ -3,6 +3,7 @@ package ai.agent.llm;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
+import dev.langchain4j.model.embedding.EmbeddingModel;
 
 import java.time.Duration;
 
@@ -29,6 +30,11 @@ public interface LlmProvider {
 
     /** How long a streamed call waits for the next piece; null waits for as long as it takes. */
     default Duration timeout() {
+        return null;
+    }
+
+    /** Turns texts into vectors; null when this provider has no embeddings. */
+    default EmbeddingModel embeddingModel(String modelName) {
         return null;
     }
 

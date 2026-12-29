@@ -127,4 +127,56 @@ public abstract class AuditLogContract {
         assertThat(audit.costs(new CostQuery(T0.plusSeconds(30), null, null)).total().calls()).isZero();
         assertThat(audit.costs(new CostQuery(T0.plusSeconds(30), null, null)).total().costUsd()).isEqualByComparingTo("0");
     }
+
+    @Test
+    void costsIncludeTheEmbeddingCallsThatWorked() {
+        audit.record(priced("thread_a", "asst_1", "m:a", 0, "0.001", 10, 10));
+        audit.record(AuditEvent.of(AuditEvent.EMBEDDING_CALL).withAt(T0).withCall("openai:text-embedding-3-small", 5L, 10_000, 0, 10_000)
+                .withOutcome("success", null).withCost(new BigDecimal("0.0002"), new BigDecimal("0.0002"), BigDecimal.ZERO));
+        audit.record(AuditEvent.of(AuditEvent.EMBEDDING_CALL).withAt(T0).withCall("openai:text-embedding-3-small", 5L, null, null, null)
+                .withOutcome("error", "timeout"));
+
+        CostReport report = audit.costs(new CostQuery(null, null, null));
+
+        assertThat(report.total().calls()).isEqualTo(2);
+        assertThat(report.total().costUsd()).isEqualByComparingTo("0.0012");
+        assertThat(report.byModel()).extracting(CostReport.Group::id).containsExactly("m:a", "openai:text-embedding-3-small");
+        assertThat(report.byModel().get(1).promptTokens()).isEqualTo(10_000);
+        assertThat(report.embeddings().byOperation()).extracting(CostReport.Group::id).containsExactly("other");
+    }
+
+    private static AuditEvent embedding(String thread, String operation, int tokens, String cost) {
+        AuditEvent event = AuditEvent.of(AuditEvent.EMBEDDING_CALL).withAt(T0).withScope(thread, null, null)
+                .withCall("openai:text-embedding-3-small", 5L, tokens, 0, tokens).withOutcome("success", null)
+                .withDetail(Map.of("operation", operation));
+        return cost == null ? event : event.withCost(new BigDecimal(cost), new BigDecimal(cost), BigDecimal.ZERO);
+    }
+
+    @Test
+    void costsOfTheEmbeddingsAloneByWhatTheyWereFor() {
+        audit.record(priced("thread_a", "asst_1", "m:a", 0, "0.001", 10, 10));
+        audit.record(embedding(null, "index", 10_000, "0.0002"));
+        audit.record(embedding(null, "index", 5_000, "0.0001"));
+        audit.record(embedding("thread_a", "search", 20, "0.0000004"));
+        audit.record(embedding(null, "search", 30, null));
+
+        CostReport.Embeddings embeddings = audit.costs(new CostQuery(null, null, null)).embeddings();
+
+        assertThat(embeddings.total().costUsd()).isEqualByComparingTo("0.0003004");
+        assertThat(embeddings.total().promptTokens()).isEqualTo(15_050);
+        assertThat(embeddings.byOperation()).extracting(CostReport.Group::id).containsExactly("index", "search");
+        assertThat(embeddings.byOperation()).extracting(CostReport.Group::calls).containsExactly(2L, 2L);
+        assertThat(embeddings.byOperation().get(1).unpricedCalls()).isEqualTo(1);
+        assertThat(audit.costs(new CostQuery(null, null, "thread_a")).embeddings().total().promptTokens()).isEqualTo(20);
+    }
+
+    @Test
+    void withoutEmbeddingsTheirCostIsZero() {
+        audit.record(priced("thread_a", "asst_1", "m:a", 0, "0.001", 10, 10));
+
+        CostReport.Embeddings embeddings = audit.costs(new CostQuery(null, null, null)).embeddings();
+
+        assertThat(embeddings.total().calls()).isZero();
+        assertThat(embeddings.byOperation()).isEmpty();
+    }
 }

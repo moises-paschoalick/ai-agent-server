@@ -38,14 +38,16 @@ Como quem publica um assistant, quero enviar os documentos da empresa uma vez e 
 - [ ] Funciona no playground, no `/v1`, no `/chat`, no Telegram e no WhatsApp
 - [ ] O resultado traz o documento, a página e a nota de cada trecho, e aparece no log da run
 - [ ] Um assistant só busca nas bases ligadas a ele
-- [ ] Busca no banco em até 500 ms (percentil 95), medida com 5 bases cheias, no máximo de 10 e com buscas simultâneas
-- [ ] Recall@5 medido com 20 a 30 perguntas, incluindo sinônimos e códigos de produto
+- [ ] Busca no banco em até 500 ms (percentil 95) com 40.000 trechos no assistant e 10 buscas simultâneas; acima disso, até 200.000, o tempo é medido e documentado
+- [ ] Até 40.000 trechos por assistant (cerca de 20 a 40 mil páginas), somando as bases: ligar uma base que passe disso é recusado
+- [x] Recall@5 medido com 20 a 30 perguntas, incluindo sinônimos e códigos de produto
 
 ### 3. Painel
 
 - [ ] Tela **Knowledge**: bases, documentos e envio de vários arquivos
 - [ ] Busca de teste, sem conversar com um assistant
 - [ ] Seção **Knowledge** no editor de assistant
+- [ ] Aviso na base e no assistant quando um documento novo leva o assistant a passar de 40.000 trechos
 - [ ] Sem PostgreSQL ou pgvector, a tela explica o motivo e o que fazer
 
 ### 4. Compatibilidade com a OpenAI
@@ -72,6 +74,7 @@ Como quem publica um assistant, quero enviar os documentos da empresa uma vez e 
 - **Bases compartilhadas** entre assistants, em vez de documentos dentro de cada um.
 - **API da OpenAI incluída** nesta mudança.
 - **O modelo de embedding é fixo por base**, e as bases de um assistant usam o mesmo, porque as notas de modelos diferentes não são comparáveis.
+- **O limite de trechos avisa, mas não bloqueia documentos.** Uma base compartilhada continua crescendo mesmo com um assistant cheio; a busca dele pode ficar lenta. O limite é configurável.
 - **PostgreSQL sem pgvector não impede o servidor de subir.**
 
 ## Fora do escopo

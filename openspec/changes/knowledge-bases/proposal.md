@@ -46,6 +46,6 @@ Um assistant só sabe o que está nas instructions e no que as tools devolvem. P
 - **Backend:** pacote novo `knowledge`, provedores (`embeddingModel`), `AgentRunner`, `RunConfig`, `AssistantToolPolicy`, `Assistant`, `AssistantService`, `PdfReader`, custos e auditoria.
 - **Banco:** extensão `vector` e tabelas novas, em migração separada da principal.
 - **Dependências:** nenhuma nova; os módulos do LangChain4j já usados trazem os modelos de embedding.
-- **Configuração:** `AGENT_EMBEDDING_MODEL` (opcional) e envio multipart de até 20 MB.
+- **Configuração:** `AGENT_EMBEDDING_MODEL` e `AGENT_KNOWLEDGE_MAX_CHUNKS` (opcionais) e envio multipart de até 20 MB.
 - **Frontend:** tela nova, editor de assistant e leitura de tools que não são `function`.
 - **Documentação:** guia novo (EN e PT), guia da Assistants API, configuração, segurança e coleção da API.

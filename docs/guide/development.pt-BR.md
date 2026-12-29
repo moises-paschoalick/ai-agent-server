@@ -47,6 +47,12 @@ API_KEY=<uma chave de AGENT_API_KEYS> e2e/smoke-providers.sh \
 
 O padrão de `BASE_URL` é `http://localhost:8947/v1`. O script precisa de `curl` e `jq` e termina com `1` se algum modelo falhar.
 
+O [`tools/knowledge-recall/recall.py`](../../tools/knowledge-recall/recall.py) mede a busca das [bases de conhecimento](knowledge-bases.pt-BR.md): com que frequência a passagem esperada está entre os 5 primeiros trechos, num conjunto fixo de documentos fictícios. Ele chama o provedor de embeddings real (menos de um centavo de dólar), então também é manual. Rode antes e depois de mudar a divisão dos textos ou a busca:
+
+```bash
+BASE_URL=http://localhost:8947 API_KEY=<uma chave de AGENT_API_KEYS> python3 tools/knowledge-recall/recall.py
+```
+
 ## Estrutura do projeto
 
 ```
@@ -92,4 +98,4 @@ Entregue em changes do OpenSpec, nesta ordem: correções da base → LLM com v�
 
 O playground (frontend) entrou no repositório na feature 011, que também o transformou em monorepo.
 
-Desde então: assistants no frontend, chat por assistant, tools de sistema, gerador de tools, armazenamento no PostgreSQL com auditoria (017), streaming das respostas do `/chat` (018), canais do Telegram (019), áudio e imagens nos canais (020), áudio e PDF no chat (021) e a escolha da thread de cada contato (022). Próximos: OpenTelemetry, streaming e run steps nas runs do `/v1`, `file_search` com pgvector e a suíte E2E no CI.
+Desde então: assistants no frontend, chat por assistant, tools de sistema, gerador de tools, armazenamento no PostgreSQL com auditoria (017), streaming das respostas do `/chat` (018), canais do Telegram (019), áudio e imagens nos canais (020), áudio e PDF no chat (021) e a escolha da thread de cada contato (022). As bases de conhecimento com pgvector e o `file_search` (030) vieram depois. Próximos: busca híbrida nelas, OpenTelemetry, streaming e run steps nas runs do `/v1` e a suíte E2E no CI.

@@ -1,5 +1,6 @@
 package ai.agent.tools.internal;
 
+import ai.agent.engine.KnowledgeTools;
 import ai.agent.tools.ToolDefinition;
 
 import java.util.Comparator;
@@ -15,8 +16,8 @@ import java.util.Set;
  */
 public class InternalToolExecutor {
 
-    /** Names of every internal tool this server knows, active or not. */
-    public static final Set<String> RESERVED = Set.of(GenerateImageTool.NAME);
+    /** Names of every internal tool this server knows, active or not; the search in knowledge bases runs elsewhere. */
+    public static final Set<String> RESERVED = Set.of(GenerateImageTool.NAME, KnowledgeTools.NAME);
 
     private final Map<String, InternalTool> tools = new LinkedHashMap<>();
 

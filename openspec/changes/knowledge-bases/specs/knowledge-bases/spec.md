@@ -18,7 +18,7 @@ As bases SHALL existir só com `AGENT_STORE=postgres` e a extensão `vector` no 
 - **THEN** `GET /knowledge-bases/status` traz `available` `true`, `reason` `null` e o modelo padrão
 
 ### Requirement: Cadastro de base
-`POST /knowledge-bases` SHALL criar uma base com `name` (obrigatório, até 100 caracteres), `description` (até 500) e `embedding_model` (`provedor:modelo`, opcional). A resposta traz `id` (`vs_` e 24 caracteres alfanuméricos), as contagens de documentos por estado e os assistants que usam a base. Nome repetido SHALL responder 409.
+`POST /knowledge-bases` SHALL criar uma base com `name` (obrigatório, até 100 caracteres), `description` (até 500) e `embedding_model` (`provedor:modelo`, opcional). A resposta traz `id` (`vs_` e 24 caracteres alfanuméricos), as contagens de documentos por estado, o total de trechos e os assistants que usam a base. Nome repetido SHALL responder 409.
 
 #### Scenario: Base criada
 - **WHEN** o cliente envia `{"name":"Catálogo"}`
@@ -109,12 +109,24 @@ Um documento SHALL ter até 500 páginas e 1.000.000 de caracteres, e uma base, 
 - **WHEN** o cliente envia um PDF com 620 páginas
 - **THEN** o documento fica `failed` e a mensagem cita as 620 páginas e o limite de 500
 
+### Requirement: Limite de trechos por assistant
+O limite SHALL ser de 40.000 trechos por assistant, somando os documentos `completed` das bases ligadas, e SHALL ser configurável em `AGENT_KNOWLEDGE_MAX_CHUNKS`. Um documento novo numa base já ligada SHALL ser aceito mesmo quando um assistant passa do limite, e a busca dele SHALL continuar em todos os trechos. `GET /knowledge-bases/status` SHALL trazer o limite em `max_chunks_per_assistant`, e as respostas de base SHALL trazer, para cada assistant que a usa, a soma em `chunks` e `over_limit`.
+
+#### Scenario: Base compartilhada cresce
+- **WHEN** "Interno" soma 39.900 trechos e o cliente envia para "Políticas", ligada a ele, um documento de 400 trechos
+- **THEN** o documento fica `completed`
+- **AND** `GET /knowledge-bases/{id}` de "Políticas" traz "Interno" com `chunks` 40300 e `over_limit` `true`
+
+#### Scenario: Busca acima do limite
+- **WHEN** "Interno" está acima do limite e a resposta está no último documento enviado
+- **THEN** a busca encontra o trecho desse documento
+
 ### Requirement: Páginas escaneadas
-Páginas sem texto SHALL ficar fora do índice, e o documento SHALL trazer `skipped_pages` com a quantidade. Um PDF sem nenhum texto SHALL ficar `failed`, com a explicação de que é escaneado.
+Páginas sem texto SHALL ficar fora do índice, e o documento SHALL trazer `skipped_pages` com a quantidade e `skipped_page_numbers` com os números, mostrados no painel. Um PDF sem nenhum texto SHALL ficar `failed`, com a explicação de que é escaneado.
 
 #### Scenario: PDF misto
 - **WHEN** um PDF tem 10 páginas, 2 delas escaneadas
-- **THEN** o documento fica `completed` com `skipped_pages` 2
+- **THEN** o documento fica `completed` com `skipped_pages` 2 e os números das duas em `skipped_page_numbers`
 
 #### Scenario: PDF escaneado
 - **WHEN** todas as páginas do PDF são imagens

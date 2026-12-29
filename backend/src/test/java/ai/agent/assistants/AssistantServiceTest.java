@@ -76,8 +76,8 @@ class AssistantServiceTest {
     void unsupportedToolTypesAreRejected() {
         assertRejected("{\"model\":\"stub:m\",\"tools\":[{\"type\":\"code_interpreter\"}]}", "tools[0].type",
                 "Tool type 'code_interpreter' is not supported.");
-        assertRejected("{\"model\":\"stub:m\",\"tools\":[{\"type\":\"file_search\"}]}", "tools[0].type",
-                "Tool type 'file_search' is not supported.");
+        assertRejected("{\"model\":\"stub:m\",\"tools\":[{\"type\":\"file_search\"},{\"type\":\"file_search\"}]}", "tools",
+                "only one file_search");
         assertRejected("{\"model\":\"stub:m\",\"tools\":[{\"type\":\"browser\"}]}", "tools[0].type", "not supported");
     }
 

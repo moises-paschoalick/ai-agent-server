@@ -162,4 +162,18 @@ COSStream stream = document.getDocument().createCOSStream();
         }
         assertThat(reader.read(Pdfs.of("Texto"), model)).contains("Texto");
     }
+
+    @Test
+    void pagesAreGivenWholeWithTheLimitsOfTheCaller() {
+        List<PdfReader.Page> pages = reader.readPages(Pdfs.of("Contrato de aluguel", SCAN, BLANK, LINES), 500, 1000);
+        assertThat(pages).extracting(PdfReader.Page::scanned).containsExactly(false, true, false, true);
+        assertThat(pages.getFirst().text().strip()).isEqualTo("Contrato de aluguel");
+
+        assertThat(reader.readPages(Pdfs.of(repeat("Texto da página", 101)), 101, 100_000)).hasSize(101);
+        assertThatThrownBy(() -> reader.readPages(Pdfs.of(repeat("Texto da página", 501)), 500, 100_000))
+                .hasMessageContaining("501 pages; the limit is 500");
+        assertThatThrownBy(() -> reader.readPages(Pdfs.of("a".repeat(60), "b".repeat(60)), 500, 100))
+                .hasMessageContaining("more than 100 characters");
+        assertThatThrownBy(() -> reader.readPages(Pdfs.protectedBy("segredo", "Texto"), 500, 100)).hasMessageContaining("password");
+    }
 }

@@ -1,0 +1,142 @@
+[
+  {
+    "group": "direct",
+    "question": "Em quantos dias posso desistir de uma compra feita pelo site?",
+    "passage": "Quem comprou pelo site ou pelo telefone pode desistir em até 7 dias corridos depois de receber o pedido"
+  },
+  {
+    "group": "direct",
+    "question": "Qual é o valor mínimo para ter frete grátis na região Sul?",
+    "passage": "O frete é grátis em compras a partir de R$ 399 para as regiões Sul e Sudeste."
+  },
+  {
+    "group": "direct",
+    "question": "Quanto custa a anuidade do cartão da loja?",
+    "passage": "a anuidade de R$ 96 é dispensada para quem gastar pelo menos R$ 1.200 em 12 meses"
+  },
+  {
+    "group": "direct",
+    "question": "Por quanto tempo valem os pontos do Clube Aurora?",
+    "passage": "Os pontos valem por 18 meses a partir da compra que os gerou."
+  },
+  {
+    "group": "direct",
+    "question": "A que horas as lojas de rua fecham aos sábados?",
+    "passage": "As lojas de rua abrem de segunda a sexta, das 9h às 19h, e aos sábados, das 9h às 14h."
+  },
+  {
+    "group": "direct",
+    "question": "Qual é a potência do Ventilador de mesa Horizonte 40?",
+    "passage": "Ficha técnica do VT-5204-A: tensão de 220 V, potência de 99 W, peso de 6,8 kg, cor areia e garantia do fabricante de 36 meses."
+  },
+  {
+    "group": "direct",
+    "question": "Qual é o peso da Estante Alvorada 100?",
+    "passage": "Ficha técnica do ET-4052-C: peso de 26,9 kg, cor areia e garantia do fabricante de 12 meses."
+  },
+  {
+    "group": "direct",
+    "question": "Quantos meses de garantia tem a Batedeira planetária Brisa 5?",
+    "passage": "Ficha técnica do BT-2504-A: tensão de 220 V, potência de 472 W, peso de 5,0 kg, cor areia e garantia do fabricante de 36 meses."
+  },
+  {
+    "group": "direct",
+    "question": "Qual é a tensão da Cafeteira elétrica Horizonte 20?",
+    "passage": "Ficha técnica do CF-2540-A: tensão de 127 V, potência de 1320 W, peso de 6,4 kg, cor preto e garantia do fabricante de 24 meses."
+  },
+  {
+    "group": "direct",
+    "question": "De que cor é o Colchão de molas Alvorada 138?",
+    "passage": "Ficha técnica do CL-2540-B: peso de 23,9 kg, cor azul-marinho e garantia do fabricante de 24 meses."
+  },
+  {
+    "group": "synonyms",
+    "question": "Ganhei de aniversário e não gostei, dá para pegar outra coisa sem o cupom da compra?",
+    "passage": "Quem ganhou um presente pode trocá-lo com o cartão de presente que acompanha a embalagem, sem a nota fiscal."
+  },
+  {
+    "group": "synonyms",
+    "question": "O sofá não coube no elevador, vocês puxam pela janela?",
+    "passage": "o içamento é contratado pelo cliente com uma empresa especializada"
+  },
+  {
+    "group": "synonyms",
+    "question": "Um relâmpago queimou minha TV, vocês consertam?",
+    "passage": "Quem tem a garantia estendida pode pedir o reparo desses danos uma vez por ano, com um laudo da assistência."
+  },
+  {
+    "group": "synonyms",
+    "question": "Posso levar meu cachorro quando for comprar?",
+    "passage": "Cães e gatos podem entrar nas lojas de rua com guia ou no colo."
+  },
+  {
+    "group": "synonyms",
+    "question": "Minha mãe pode usar o saldo que acumulei nas compras?",
+    "passage": "Os pontos não podem ser vendidos nem transferidos para outra pessoa, nem mesmo da mesma família."
+  },
+  {
+    "group": "synonyms",
+    "question": "Quantos quilos tem a mesa de estudos da linha Brisa com 120 de largura?",
+    "passage": "Ficha técnica do ES-2405-C: peso de 20,1 kg, cor preto e garantia do fabricante de 18 meses."
+  },
+  {
+    "group": "synonyms",
+    "question": "O aparelho de esquentar o quarto da linha Alvorada, de 9 aletas, é 110 ou 220?",
+    "passage": "Ficha técnica do AQ-2405-B: tensão de 220 V, potência de 1215 W, peso de 10,1 kg, cor areia e garantia do fabricante de 18 meses."
+  },
+  {
+    "group": "synonyms",
+    "question": "A máquina de furar parede Horizonte 13 tem cobertura contra defeito por quanto tempo?",
+    "passage": "Ficha técnica do FD-2504-B: tensão de 220 V, potência de 1066 W, peso de 6,5 kg, cor cinza e garantia do fabricante de 36 meses."
+  },
+  {
+    "group": "synonyms",
+    "question": "O filtro de beber gelado Alvorada, de 2 litros, gasta quanta energia?",
+    "passage": "Ficha técnica do PA-2450-A: tensão de 127 V, potência de 118 W, peso de 8,0 kg, cor vermelho e garantia do fabricante de 12 meses."
+  },
+  {
+    "group": "codes",
+    "question": "Qual é a garantia do VT-4205-B?",
+    "passage": "Ficha técnica do VT-4205-B: tensão de 220 V, potência de 81 W, peso de 5,0 kg, cor cinza e garantia do fabricante de 18 meses."
+  },
+  {
+    "group": "codes",
+    "question": "O LQ-5240-A é 127 V ou 220 V?",
+    "passage": "Ficha técnica do LQ-5240-A: tensão de 127 V, potência de 945 W, peso de 4,8 kg, cor azul-marinho e garantia do fabricante de 12 meses."
+  },
+  {
+    "group": "codes",
+    "question": "Quanto pesa o PE-4520-B?",
+    "passage": "Ficha técnica do PE-4520-B: tensão de 127 V, potência de 675 W, peso de 5,3 kg, cor cinza e garantia do fabricante de 12 meses."
+  },
+  {
+    "group": "codes",
+    "question": "Qual é a potência do AS-4025-C?",
+    "passage": "Ficha técnica do AS-4025-C: tensão de 220 V, potência de 1980 W, peso de 8,9 kg, cor vermelho e garantia do fabricante de 18 meses."
+  },
+  {
+    "group": "codes",
+    "question": "De que cor é o LM-5042-B?",
+    "passage": "Ficha técnica do LM-5042-B: tensão de 127 V, potência de 25 W, peso de 8,0 kg, cor azul-marinho e garantia do fabricante de 24 meses."
+  },
+  {
+    "group": "codes",
+    "question": "Quantos meses de garantia tem o CD-4052-C?",
+    "passage": "Ficha técnica do CD-4052-C: peso de 14,4 kg, cor cinza e garantia do fabricante de 24 meses."
+  },
+  {
+    "group": "codes",
+    "question": "Preciso da ficha técnica do CH-2450-C.",
+    "passage": "Ficha técnica do CH-2450-C: tensão de 127 V, potência de 2475 W, peso de 9,5 kg, cor azul-marinho e garantia do fabricante de 12 meses."
+  },
+  {
+    "group": "codes",
+    "question": "BL-2045-C",
+    "passage": "Ficha técnica do BL-2045-C: peso de 5,3 kg, cor areia e garantia do fabricante de 36 meses."
+  },
+  {
+    "group": "codes",
+    "question": "Qual é a tensão do UM-2504-C?",
+    "passage": "Ficha técnica do UM-2504-C: tensão de 220 V, potência de 32 W, peso de 4,2 kg, cor preto e garantia do fabricante de 18 meses."
+  }
+]

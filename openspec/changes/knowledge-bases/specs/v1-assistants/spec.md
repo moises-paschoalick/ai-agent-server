@@ -81,6 +81,17 @@ A tool `file_search` SHALL aceitar `file_search.max_num_results` (1 a 50) e `fil
 - **WHEN** o assistant tem `score_threshold` 0.6 e a busca encontra trechos com notas 0.8 e 0.4
 - **THEN** o modelo recebe só o trecho de nota 0.8
 
+### Requirement: Limite de trechos ao ligar bases
+Ligar uma base SHALL responder 400 com `param` `tool_resources.file_search.vector_store_ids` quando a soma de trechos das bases passa do limite por assistant. Manter ou tirar bases SHALL ser aceito mesmo acima do limite.
+
+#### Scenario: Base acima do limite de trechos
+- **WHEN** o assistant usa bases que somam 25.000 trechos e o cliente liga outra de 18.000, com o limite de 40.000
+- **THEN** a resposta é 400, a mensagem cita 43.000 e 40.000, e o assistant não muda
+
+#### Scenario: Edição de assistant acima do limite
+- **WHEN** as bases do assistant cresceram para 40.300 trechos e o cliente altera só `instructions`
+- **THEN** a resposta é 200 e as bases continuam ligadas
+
 ### Requirement: file_search na run
 Uma run que traz `tools` SHALL buscar nas bases do assistant só quando a lista inclui `file_search`. Sem `tools` na run, vale o do assistant.
 

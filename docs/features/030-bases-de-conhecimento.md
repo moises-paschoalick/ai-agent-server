@@ -1,12 +1,12 @@
 # 030 — Bases de conhecimento (RAG)
 
-**Depende de:** 007, 017, 021, 025 · **Change OpenSpec:** [`knowledge-bases`](../../openspec/changes/knowledge-bases/proposal.md) · **PRD:** [34](../prds/34-knowledge-bases.md) · **Status:** especificada; implementação não iniciada
+**Depende de:** 007, 017, 021, 025 · **Change OpenSpec:** [`knowledge-bases`](../../openspec/changes/knowledge-bases/proposal.md) · **PRD:** [34](../prds/34-knowledge-bases.md) · **Status:** implementada; falta medir a qualidade da busca e testar com um provedor real · **Guia:** [bases de conhecimento](../guide/knowledge-bases.pt-BR.md)
 
 ## Objetivo
 
 O assistant responde com base em documentos do usuário. Eles ficam em bases compartilhadas entre assistants, e o modelo busca nelas quando precisa, em qualquer canal.
 
-## Como vai ficar
+## Como funciona
 
 ```
 envio:     arquivo -> texto por página -> trechos -> embeddings -> PostgreSQL (pgvector)
@@ -30,15 +30,16 @@ Sites, DOCX, planilhas, páginas escaneadas, citações nas mensagens e vector s
 
 ## Requisitos
 
-- [ ] Banco e disponibilidade
-- [ ] Modelos de embedding por provedor, com custo
-- [ ] Tempo de busca medido com 1, 5 e 10 bases cheias
-- [ ] Indexação em segundo plano
-- [ ] Qualidade da busca medida (recall@5)
-- [ ] API própria (`/knowledge-bases`)
-- [ ] Busca pelo modelo em todos os canais
-- [ ] `/v1/files`, `/v1/vector_stores` e `file_search`
-- [ ] Painel
-- [ ] Guia, segurança e teste real
+- [x] Banco e disponibilidade
+- [x] Modelos de embedding por provedor, com custo
+- [x] Tempo de busca medido com 1, 5 e 10 bases cheias
+- [x] Indexação em segundo plano
+- [x] Qualidade da busca medida (recall@5): diretas 100%, sinônimos 89%, códigos de produto 0%
+- [x] API própria (`/knowledge-bases`)
+- [x] Busca pelo modelo em todos os canais
+- [x] `/v1/files`, `/v1/vector_stores` e `file_search`
+- [x] Painel
+- [x] Guia e segurança
+- [ ] Teste com um provedor real
 
 As tarefas detalhadas estão em [`tasks.md`](../../openspec/changes/knowledge-bases/tasks.md).

@@ -158,6 +158,16 @@ A [tool flow](guide/tool-flows.md) is a tool the server runs, with nodes that ca
   - Each read is a `db_query` event with the connection, the table, the number of rows and the duration, **without the SQL, the filter values or the data**.
 - **Audit:** each call is a `tool_call` with `outcome: "flow"`, and creating, changing and deleting flows and connections is recorded, without arguments or results.
 
+### Knowledge bases
+
+The [knowledge bases](guide/knowledge-bases.md) hold documents that the model searches.
+
+- **Whoever talks to an assistant can get what is in its bases**, in chunks, by asking. Do not link internal documents to a public channel. The model chooses only the question: the bases always come from the assistant.
+- **Who sends and reads them:** any API key (see [R7](#r7-every-key-is-an-admin)), including the original files on `GET /v1/files/{id}/content`.
+- **Instructions inside a document:** the chunks go to the model marked as reference content, which reduces the risk of [prompt injection](#r8-prompt-injection) but does not remove it. Send only documents you trust.
+- **Limits:** 20 MB, 500 pages and 1,000,000 characters per file, and 2 minutes to read a PDF, with the same limits on decompression as the chat.
+- **What leaves the server:** the text of the documents and each question go to the embedding provider; the chunks found, to the provider of the chat model.
+
 ### WhatsApp
 
 - **A public webhook**, the only part of the playground's address open without login besides the login page: `/public/whatsapp/{channel}/webhook`. Each body is checked with an HMAC of the channel's app secret, in constant time, before it is parsed or stored. Without a valid signature: 401, the same for a channel that does not exist.
@@ -199,6 +209,7 @@ A [tool flow](guide/tool-flows.md) is a tool the server runs, with nodes that ca
 | Flows and flow connections | `flows.json` and `flow-connections.json` | database | only the connection secrets |
 | Flow executions | last 500, in memory | database, for 30 days (`AGENT_FLOWS_EXECUTION_RETENTION`) | no; secrets replaced by `***` |
 | Conversations, runs and files | memory, until restart | database | no |
+| Knowledge bases and their original files | not available | database, until deleted | no |
 | Audit and costs | last 1,000 events, in memory | database, for 90 days (`AGENT_AUDIT_RETENTION`) | no |
 
 - **Model providers:** messages, instructions, tool results and files that need a model are sent to the chosen provider. Its retention rules apply. **A flow's result also goes to the provider:** return in the Tool output only the fields the answer needs.
@@ -382,7 +393,7 @@ Ordered by risk and effort. Nothing in this section is implemented. The origin o
 
 ### Add-on: non-default ports
 
-Done in the [`default-ports`](../openspec/changes/default-ports/proposal.md) change: playground on `3947` and API on `8947` on the local machine. Inside the containers, nothing changes.
+Done in the [`default-ports`](../openspec/changes/archive/2026-12-26-default-ports/proposal.md) change: playground on `3947` and API on `8947` on the local machine. Inside the containers, nothing changes.
 
 **Why:** `3000` and `8080` are the most contended ports on development machines, and the main gain is avoiding the port-in-use error. It also reduces noise a little: some bots and malware probe only a short list of common ports, which includes `3000` and `8080`.
 
@@ -429,7 +440,7 @@ Without a password, anyone on the same network who reaches the port can use the 
 ## Related changes
 
 - **[`zero-config-secrets`](../openspec/changes/archive/2026-12-10-zero-config-secrets/proposal.md)** (implemented and archived): generates the playground key and the secrets key when they are not set. Generated keys are random, written with `600` permissions, ignored by Git and never appear in logs. The frontend container gets only the playground key. **Limit:** the generated secrets key sits next to the data, so whoever copies the whole directory decrypts the bot tokens. In production, use `AGENT_SECRETS_KEY`.
-- **[`provider-keys-in-ui`](../openspec/changes/provider-keys-in-ui/proposal.md)** (proposal only): provider key set from the UI, stored encrypted and never returned in full. Depends on P1, because without a password anyone with access to the playground could change it.
+- **[`provider-keys-in-ui`](../openspec/changes/archive/2026-12-22-provider-keys-in-ui/proposal.md)** (proposal only): provider key set from the UI, stored encrypted and never returned in full. Depends on P1, because without a password anyone with access to the playground could change it.
 
 ## Where it is in the code
 
