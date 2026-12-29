@@ -137,6 +137,40 @@ export interface AssistantForm {
   knowledge: string[];
 }
 
+export type McpAuthType = 'none' | 'bearer' | 'header';
+
+export interface McpTool {
+  name: string;
+  description?: string;
+  parameters?: unknown;
+  /** The service says it only reads; it is the service's word. */
+  read_only: boolean;
+  available: boolean;
+  /** Why it is not available. */
+  reason?: string;
+}
+
+/** A server of /mcp-servers. `tools`: the list someone accepted, the one the models get. */
+export interface McpServer {
+  id: string;
+  name: string;
+  url: string;
+  auth: { type: McpAuthType; header_name?: string; secret_set: boolean };
+  tools: McpTool[];
+  tools_updated_at: number;
+  assistants: { id: string; name: string | null }[];
+  created_at: number;
+  updated_at: number;
+}
+
+/** What the service offers now against the stored list; `digest` accepts it. */
+export interface McpChanges {
+  digest: string;
+  added: McpTool[];
+  changed: { name: string; before: McpTool; after: McpTool }[];
+  removed: McpTool[];
+}
+
 /** GET /knowledge-bases/status: `reason` says what is missing when the bases are not available. */
 export interface KnowledgeStatus {
   available: boolean;
@@ -619,7 +653,7 @@ export interface DbQueryResult {
 
 // Run steps (GET /v1/threads/{thread_id}/runs/{run_id}/steps): OpenAI run steps with what the server adds
 
-export type RunToolKind = 'flow' | 'client' | 'system' | 'internal' | 'unknown';
+export type RunToolKind = 'flow' | 'client' | 'system' | 'internal' | 'mcp' | 'unknown';
 
 export interface RunStepToolCall {
   id: string;
@@ -629,6 +663,8 @@ export interface RunStepToolCall {
   duration_ms?: number;
   /** A flow tool: GET /flows/{flow_id}/executions/{id} has the node steps. */
   flow_execution?: { flow_id: string; id: string; status: 'success' | 'error' | 'limit'; duration_ms: number };
+  /** A tool of an MCP server; `error_code` when the call failed. */
+  mcp?: { server_id: string; server_label: string; error_code?: string };
 }
 
 export interface RunStep {

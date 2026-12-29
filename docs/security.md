@@ -169,6 +169,18 @@ The [knowledge bases](guide/knowledge-bases.md) hold documents that the model se
 - **What leaves the server:** the text of the documents and each question go to the embedding provider; the chunks found, to the provider of the chat model.
 - **YouTube videos:** Apify gets only the id of the video and the language, never the link you typed, and the server never opens that link. The token of `APIFY_TOKEN` goes in a header and is hidden in the logs. Each request has a ceiling of US$ 0.05, but nothing limits how many videos someone with an API key adds: set a monthly limit in the Apify account. The request is a `transcript_call` event of the audit, with the cost and without the title, the link or the text.
 
+### MCP servers
+
+The [MCP servers](guide/mcp.md) are services outside this one whose tools the assistants call.
+
+- **One account for everyone:** whoever talks to an assistant uses its MCP tools with the credential of who connected the server. Give it as little access as possible, and do not tick tools that change data or read private data in an assistant on an open channel.
+- **Who connects them:** any API key (see [R7](#r7-every-key-is-an-admin)). The credential is encrypted, never returned and masked in error messages. Changing the address to another protocol, host or port asks for it again, so nobody can send a stored credential to an address of theirs.
+- **Descriptions and results are written by others.** The model gets only the list of tools someone accepted, and each change has to be reviewed. Results go marked as external content. Both reduce the risk of [prompt injection](#r8-prompt-injection) but do not remove it.
+- **Permission:** the tool has to be ticked in the assistant, which is checked again at each call. A run can only reduce the list.
+- **Network:** `https` only, no redirects, and internal addresses are blocked by the IP of each connection. `AGENT_MCP_ALLOWED_HOSTS` opens exact hosts, apart from the list of the flows.
+- **What leaves the server:** the arguments the model writes, which may have parts of the conversation. The audit has the tool, the time and the status, without arguments, results or address.
+- **Turning it off:** `AGENT_MCP_ENABLED=false`.
+
 ### WhatsApp
 
 - **A public webhook**, the only part of the playground's address open without login besides the login page: `/public/whatsapp/{channel}/webhook`. Each body is checked with an HMAC of the channel's app secret, in constant time, before it is parsed or stored. Without a valid signature: 401, the same for a channel that does not exist.
@@ -211,6 +223,7 @@ The [knowledge bases](guide/knowledge-bases.md) hold documents that the model se
 | Flow executions | last 500, in memory | database, for 30 days (`AGENT_FLOWS_EXECUTION_RETENTION`) | no; secrets replaced by `***` |
 | Conversations, runs and files | memory, until restart | database | no |
 | Knowledge bases and their original files | not available | database, until deleted | no |
+| MCP servers and their tools | `mcp-servers.json` | database | only the credential |
 | Audit and costs | last 1,000 events, in memory | database, for 90 days (`AGENT_AUDIT_RETENTION`) | no |
 
 - **Model providers:** messages, instructions, tool results and files that need a model are sent to the chosen provider. Its retention rules apply. **A flow's result also goes to the provider:** return in the Tool output only the fields the answer needs.

@@ -2,6 +2,7 @@ package ai.agent.runs;
 
 import ai.agent.assistants.AssistantTool;
 import ai.agent.assistants.FileSearch;
+import ai.agent.assistants.McpItem;
 import ai.agent.memory.ToolCall;
 import lombok.With;
 import tools.jackson.databind.JsonNode;
@@ -12,7 +13,7 @@ import java.util.Map;
 /**
  * Immutable snapshot of a run; every transition stores a new copy (under the thread lock), so
  * readers never see an intermediate state. Model, instructions, tools and sampling are frozen
- * at creation (with the search in the knowledge bases), and so are its origin, entry, the hash of the caller's key and the user message it answers.
+ * at creation (with the search in the knowledge bases and the MCP servers), and so are its origin, entry, the hash of the caller's key and the user message it answers.
  */
 @With
 public record Run(
@@ -42,7 +43,8 @@ public record Run(
         String entry,
         String caller,
         String userMessageId,
-        FileSearch fileSearch) {
+        FileSearch fileSearch,
+        List<McpItem> mcp) {
 
     /** Where the run came from, decided by the server (never by the client's metadata); null on runs stored before. */
     public static final String ORIGIN_PLAYGROUND = "playground";
@@ -62,7 +64,7 @@ public record Run(
                JsonNode toolChoice, Boolean parallelToolCalls) {
         this(id, threadId, assistantId, createdAt, status, requiredToolCalls, lastError, expiresAt, startedAt, cancelledAt,
                 failedAt, completedAt, incompleteReason, model, instructions, tools, metadata, usage, temperature, topP,
-                toolChoice, parallelToolCalls, null, null, null, null, null);
+                toolChoice, parallelToolCalls, null, null, null, null, null, null);
     }
 
     public Run {
@@ -71,5 +73,6 @@ public record Run(
         metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
         usage = usage == null ? RunUsage.ZERO : usage;
         fileSearch = fileSearch == null ? FileSearch.none() : fileSearch;
+        mcp = mcp == null ? List.of() : List.copyOf(mcp);
     }
 }

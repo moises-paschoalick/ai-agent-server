@@ -38,7 +38,7 @@ Nada mais muda: são as mesmas chamadas, o mesmo polling e o mesmo `submit_tool_
 ## Diferenças conhecidas em relação à OpenAI
 
 - Sem streaming nas runs do `/v1` (`stream: true` → 400); o `/chat` síncrono tem streaming (veja [Streaming](sync-api.pt-BR.md#streaming)).
-- As tools são `function` e [`file_search`](#arquivos-vector-stores-e-file_search); `code_interpreter` → 400 (`retrieval` é ignorado). `tool_resources` só tem `file_search`.
+- As tools são `function`, [`file_search`](#arquivos-vector-stores-e-file_search) e `mcp`, que os assistants da OpenAI não têm: ela lista tools de um [servidor MCP](mcp.pt-BR.md#na-api) que este servidor executa; `code_interpreter` → 400 (`retrieval` é ignorado). `tool_resources` só tem `file_search`.
 - `tool_choice`, `max_prompt_tokens`, `max_completion_tokens`, `truncation_strategy` e `response_format` nas runs são aceitos, mas não têm efeito (voltam como `auto`/`null`).
 - As mensagens são só de texto; `attachments` e `annotations` são sempre vazios.
 - Uma única instância. Com `AGENT_STORE=memory` (padrão), threads e runs se perdem no restart, e assistants e tools são salvos em `data/`; com `postgres`, tudo sobrevive (veja [Armazenamento](configuration.pt-BR.md#armazenamento)).

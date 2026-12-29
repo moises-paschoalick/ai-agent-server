@@ -1,6 +1,6 @@
 # 29. Servidores MCP no assistant
 
-- **Mudança:** a definir (sugestão: `mcp-client`)
+- **Mudança:** [`mcp-client`](../../openspec/changes/archive/2026-12-29-mcp-client/proposal.md) (etapa 1). Onde este texto e a spec diferem, vale a spec
 - **Origem:** conversa de 23/12/2026 sobre ligar o assistant a Exa, Notion, Gmail, Drive, Grafana e Kubernetes; o MCP já aparecia como ideia no [item 08](08-revision-adjusts-version-01.md)
 - **Depende de:** nenhuma para começar. Antes de ligar o MCP a um canal aberto, os itens 1 e 2 do [33](33-usage-limits.md); antes de entregar uma chave da API a terceiros, o [32](32-admin-keys.md); antes de usar dados de cliente num canal, o [30](30-contact-identity.md)
 
@@ -29,10 +29,10 @@ run: tools do cliente + sistema + internas + fluxos + MCP ──► modelo
 ## Andamento
 
 - [x] Ideia registrada
-- [ ] Proposta, specs, design e tasks (`/opsx:propose mcp-client`)
-- [ ] Implementação
+- [x] Proposta, specs, design e tasks da etapa 1 (2026-12-28)
+- [x] Implementação da etapa 1 (2026-12-28), com o teste real no Exa
 - [ ] Conferência dos itens abaixo
-- [ ] Arquivamento
+- [x] Arquivamento da etapa 1 (2026-12-29)
 
 ## Itens do PRD
 

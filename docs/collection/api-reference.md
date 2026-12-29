@@ -22,16 +22,17 @@ Everything about the API collections of this project in one file: what each file
   - [13. Flow connections](#13-flow-connections)
   - [14. Table viewer](#14-table-viewer)
   - [15. Knowledge bases](#15-knowledge-bases)
-  - [16. Audit](#16-audit)
+  - [16. MCP servers](#16-mcp-servers)
+  - [17. Audit](#17-audit)
 - **[OpenAI Assistants API (/v1, legacy)](#openai-assistants-api-v1-legacy)**
-  - [17. Models (/v1)](#17-models-v1)
-  - [18. Assistants (/v1)](#18-assistants-v1)
-  - [19. Threads (/v1)](#19-threads-v1)
-  - [20. Messages (/v1)](#20-messages-v1)
-  - [21. Runs (/v1)](#21-runs-v1)
-  - [22. Files (/v1)](#22-files-v1)
-  - [23. Vector stores (/v1)](#23-vector-stores-v1)
-- [24. Node-RED E2E flows (local)](#24-node-red-e2e-flows-local)
+  - [18. Models (/v1)](#18-models-v1)
+  - [19. Assistants (/v1)](#19-assistants-v1)
+  - [20. Threads (/v1)](#20-threads-v1)
+  - [21. Messages (/v1)](#21-messages-v1)
+  - [22. Runs (/v1)](#22-runs-v1)
+  - [23. Files (/v1)](#23-files-v1)
+  - [24. Vector stores (/v1)](#24-vector-stores-v1)
+- [25. Node-RED E2E flows (local)](#25-node-red-e2e-flows-local)
 
 ## 1. Files
 
@@ -106,7 +107,8 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 16. **Files (/v1)**: Send file → List files → Get file → Download file
 17. **Vector stores (/v1)**: Create vector store → List vector stores → Get vector store → Update vector store → Attach file → List vector store files → Get vector store file → Create file batch → Get file batch → List file batch files → Search vector store → Detach file → Delete vector store → Delete file
 18. **Knowledge bases**: Knowledge bases status → Create knowledge base → List knowledge bases → Get knowledge base → Update knowledge base → Send document → List documents → Try document again → Remove document → Delete knowledge base
-19. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
+19. **MCP servers**: Connect MCP server → List MCP servers → Get MCP server → Update MCP server → Check for changes → Accept changes → Delete MCP server
+20. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
 
 ### 2.4 Typical flows by hand
 
@@ -177,7 +179,7 @@ parts of this reference:
 * **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
   message, where the answer is either a message or a **client tool call** that you execute and send back
   with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
-  Telegram channels, tool flows, knowledge bases and audit trail.
+  Telegram channels, tool flows, knowledge bases, MCP servers and audit trail.
 * **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
   format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
   `requires_action` until you call `submit_tool_outputs`.
@@ -310,6 +312,13 @@ models each active provider publishes, discovered from its own API and cached fo
 | Agent Server API | Knowledge bases | `POST` | `/knowledge-bases/{baseId}/documents/{documentId}/retry` | Try document again |
 | Agent Server API | Knowledge bases | `DELETE` | `/knowledge-bases/{baseId}/documents/{documentId}` | Remove document |
 | Agent Server API | Knowledge bases | `DELETE` | `/knowledge-bases/{baseId}` | Delete knowledge base |
+| Agent Server API | MCP servers | `POST` | `/mcp-servers` | Connect MCP server |
+| Agent Server API | MCP servers | `GET` | `/mcp-servers` | List MCP servers |
+| Agent Server API | MCP servers | `GET` | `/mcp-servers/{mcpServerId}` | Get MCP server |
+| Agent Server API | MCP servers | `PUT` | `/mcp-servers/{mcpServerId}` | Update MCP server |
+| Agent Server API | MCP servers | `POST` | `/mcp-servers/{mcpServerId}/check` | Check for changes |
+| Agent Server API | MCP servers | `POST` | `/mcp-servers/{mcpServerId}/refresh` | Accept changes |
+| Agent Server API | MCP servers | `DELETE` | `/mcp-servers/{mcpServerId}` | Delete MCP server |
 | Agent Server API | Audit | `GET` | `/audit/events` | List audit events |
 | Agent Server API | Audit | `GET` | `/usage/costs` | Usage costs |
 | OpenAI Assistants API (/v1, legacy) | Models (/v1) | `GET` | `/v1/models` | List models (v1) |
@@ -356,7 +365,7 @@ models each active provider publishes, discovered from its own API and cached fo
 
 ## Agent Server API
 
-Made for this server: the sync chat (one call, one answer), its settings and tools, the Telegram channels, the tool flows and their connections, the knowledge bases, and the audit trail. The playground uses these routes.
+Made for this server: the sync chat (one call, one answer), its settings and tools, the Telegram channels, the tool flows and their connections, the knowledge bases, the MCP servers, and the audit trail. The playground uses these routes.
 
 ## 7. Health and diagnostics
 
@@ -6017,11 +6026,660 @@ curl -X DELETE "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF" \
 }
 ```
 
-## 16. Audit
+## 16. MCP servers
+
+Services that publish tools by MCP (Streamable HTTP), such as a web search. Connect one here and choose its tools in each
+assistant, with an item of type `mcp` in the `tools` of `/v1/assistants`: this server makes the calls, in `/chat`, `/v1` and the
+channels. The models get the list of tools that was accepted, never a new one by itself. With `AGENT_MCP_ENABLED=false` these
+routes answer 404.
+
+### 16.1 Connect MCP server
+
+`POST /mcp-servers` · requires `Authorization: Bearer`
+
+Connects, reads the tools and only then saves.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Unique. |
+| `url` | string | yes | `https` address that speaks Streamable HTTP; `http` only for the hosts of `AGENT_MCP_ALLOWED_HOSTS`. A key in it is refused. |
+| `auth` | object |  |  |
+| `auth.type` | string |  | One of: `none`, `bearer`, `header`. Default `"none"`. |
+| `auth.header_name` | string |  | Only for `header`. |
+| `auth.secret` | string |  | Never returned. On PUT, absent keeps the stored one, unless the address goes to another host. |
+| `digest` | string |  | Only on PUT, after a 409 `mcp_tools_changed`: accepts those changes. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/mcp-servers" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Exa",
+  "url": "https://mcp.exa.ai/mcp",
+  "auth": {
+    "type": "none"
+  }
+}'
+```
+
+In Postman this request saves `{{mcp_server_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+  "object": "mcp_server",
+  "name": "Exa",
+  "url": "https://mcp.exa.ai/mcp",
+  "auth": {
+    "type": "none",
+    "secret_set": false
+  },
+  "tools": [
+    {
+      "name": "web_search_exa",
+      "description": "Search the web for any topic.",
+      "read_only": true,
+      "available": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  ],
+  "tools_updated_at": 1794524506,
+  "assistants": [],
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "The address did not answer as an MCP server over Streamable HTTP.",
+    "code": "mcp_connection_failed"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "An MCP server named 'Exa' already exists.",
+    "code": "conflict"
+  }
+}
+```
+
+### 16.2 List MCP servers
+
+`GET /mcp-servers` · requires `Authorization: Bearer`
+
+Every server, with its tools and the assistants that use it.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/mcp-servers" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+      "object": "mcp_server",
+      "name": "Exa",
+      "url": "https://mcp.exa.ai/mcp",
+      "auth": {
+        "type": "none",
+        "secret_set": false
+      },
+      "tools": [
+        {
+          "name": "web_search_exa",
+          "description": "Search the web for any topic.",
+          "read_only": true,
+          "available": true,
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ]
+          }
+        }
+      ],
+      "tools_updated_at": 1794524506,
+      "assistants": [],
+      "created_at": 1794524506,
+      "updated_at": 1794524506
+    }
+  ],
+  "first_id": null,
+  "last_id": null,
+  "has_more": false
+}
+```
+
+### 16.3 Get MCP server
+
+`GET /mcp-servers/{mcpServerId}` · requires `Authorization: Bearer`
+
+One server, without its credential.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `mcpServerId` | `{{mcp_server_id}}` | MCP server id (mcps_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/mcp-servers/mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+  "object": "mcp_server",
+  "name": "Exa",
+  "url": "https://mcp.exa.ai/mcp",
+  "auth": {
+    "type": "none",
+    "secret_set": false
+  },
+  "tools": [
+    {
+      "name": "web_search_exa",
+      "description": "Search the web for any topic.",
+      "read_only": true,
+      "available": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  ],
+  "tools_updated_at": 1794524506,
+  "assistants": [],
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No MCP server found with id 'MCP server_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 16.4 Update MCP server
+
+`PUT /mcp-servers/{mcpServerId}` · requires `Authorization: Bearer`
+
+Connects again when the address or the credential changes. Other tools at the new address answer 409 with the changes; send their `digest` to accept them.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `mcpServerId` | `{{mcp_server_id}}` | MCP server id (mcps_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | Unique. |
+| `url` | string | yes | `https` address that speaks Streamable HTTP; `http` only for the hosts of `AGENT_MCP_ALLOWED_HOSTS`. A key in it is refused. |
+| `auth` | object |  |  |
+| `auth.type` | string |  | One of: `none`, `bearer`, `header`. Default `"none"`. |
+| `auth.header_name` | string |  | Only for `header`. |
+| `auth.secret` | string |  | Never returned. On PUT, absent keeps the stored one, unless the address goes to another host. |
+| `digest` | string |  | Only on PUT, after a 409 `mcp_tools_changed`: accepts those changes. |
+
+**Example request**
+
+```bash
+curl -X PUT "$BASE_URL/mcp-servers/mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Exa search",
+  "url": "https://mcp.exa.ai/mcp",
+  "auth": {
+    "type": "none"
+  }
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+  "object": "mcp_server",
+  "name": "Exa search",
+  "url": "https://mcp.exa.ai/mcp",
+  "auth": {
+    "type": "none",
+    "secret_set": false
+  },
+  "tools": [
+    {
+      "name": "web_search_exa",
+      "description": "Search the web for any topic.",
+      "read_only": true,
+      "available": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  ],
+  "tools_updated_at": 1794524506,
+  "assistants": [],
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No MCP server found with id 'MCP server_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "The tools of this MCP server changed. Review the changes and send their digest to accept them.",
+    "code": "mcp_tools_changed",
+    "changes": {
+      "digest": "9f2c51d0",
+      "added": [],
+      "removed": [],
+      "changed": [
+        {
+          "name": "web_search_exa",
+          "before": {
+            "name": "web_search_exa",
+            "description": "Search the web for any topic.",
+            "read_only": true,
+            "available": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          },
+          "after": {
+            "name": "web_search_exa",
+            "description": "Search the web and the news.",
+            "read_only": true,
+            "available": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+### 16.5 Check for changes
+
+`POST /mcp-servers/{mcpServerId}/check` · requires `Authorization: Bearer`
+
+Compares the accepted tools with the ones of the service. Saves nothing.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `mcpServerId` | `{{mcp_server_id}}` | MCP server id (mcps_...). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/mcp-servers/mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s/check" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "digest": "9f2c51d0",
+  "added": [],
+  "removed": [],
+  "changed": [
+    {
+      "name": "web_search_exa",
+      "before": {
+        "name": "web_search_exa",
+        "description": "Search the web for any topic.",
+        "read_only": true,
+        "available": true,
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      },
+      "after": {
+        "name": "web_search_exa",
+        "description": "Search the web and the news.",
+        "read_only": true,
+        "available": true,
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      }
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No MCP server found with id 'MCP server_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 16.6 Accept changes
+
+`POST /mcp-servers/{mcpServerId}/refresh` · requires `Authorization: Bearer`
+
+Saves the list identified by the `digest` of **Check for changes**. 409 when the service changed again since.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `mcpServerId` | `{{mcp_server_id}}` | MCP server id (mcps_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `digest` | string | yes |  |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/mcp-servers/mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s/refresh" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "digest": "9f2c51d0"
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+  "object": "mcp_server",
+  "name": "Exa",
+  "url": "https://mcp.exa.ai/mcp",
+  "auth": {
+    "type": "none",
+    "secret_set": false
+  },
+  "tools": [
+    {
+      "name": "web_search_exa",
+      "description": "Search the web for any topic.",
+      "read_only": true,
+      "available": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  ],
+  "tools_updated_at": 1794524506,
+  "assistants": [],
+  "created_at": 1794524506,
+  "updated_at": 1794524506
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No MCP server found with id 'MCP server_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "The tools of this MCP server changed. Review the changes and send their digest to accept them.",
+    "code": "mcp_tools_changed",
+    "changes": {
+      "digest": "9f2c51d0",
+      "added": [],
+      "removed": [],
+      "changed": [
+        {
+          "name": "web_search_exa",
+          "before": {
+            "name": "web_search_exa",
+            "description": "Search the web for any topic.",
+            "read_only": true,
+            "available": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          },
+          "after": {
+            "name": "web_search_exa",
+            "description": "Search the web and the news.",
+            "read_only": true,
+            "available": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+### 16.7 Delete MCP server
+
+`DELETE /mcp-servers/{mcpServerId}` · requires `Authorization: Bearer`
+
+Deletes the server and its credential. 409 while an assistant uses it.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `mcpServerId` | `{{mcp_server_id}}` | MCP server id (mcps_...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/mcp-servers/mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s",
+  "object": "mcp_server",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No MCP server found with id 'MCP server_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "The MCP server is used by the assistant(s) Store (asst_...); remove it from them before deleting it.",
+    "code": "conflict"
+  }
+}
+```
+
+## 17. Audit
 
 Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
 
-### 16.1 List audit events
+### 17.1 List audit events
 
 `GET /audit/events` · requires `Authorization: Bearer`
 
@@ -6115,7 +6773,7 @@ curl -X GET "$BASE_URL/audit/events?limit=50" \
 }
 ```
 
-### 16.2 Usage costs
+### 17.2 Usage costs
 
 `GET /usage/costs` · requires `Authorization: Bearer`
 
@@ -6235,11 +6893,11 @@ curl -X GET "$BASE_URL/usage/costs" \
 
 A copy of the OpenAI Assistants API, so that code and flows written for it (the OpenAI SDKs, n8n, Node-RED) work by changing only the address and the key: assistants, threads, messages, runs with polling, files and vector stores. Kept for compatibility; for a new integration, the sync chat is simpler.
 
-## 17. Models (/v1)
+## 18. Models (/v1)
 
 Models a client can use in `model`, in the OpenAI format.
 
-### 17.1 List models (v1)
+### 18.1 List models (v1)
 
 `GET /v1/models` · requires `Authorization: Bearer`
 
@@ -6351,11 +7009,11 @@ curl -X GET "$BASE_URL/v1/models" \
 }
 ```
 
-## 18. Assistants (/v1)
+## 19. Assistants (/v1)
 
 Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.
 
-### 18.1 Create assistant
+### 19.1 Create assistant
 
 `POST /v1/assistants` · requires `Authorization: Bearer`
 
@@ -6496,7 +7154,7 @@ In Postman this request saves `{{assistant_id}}`.
 }
 ```
 
-### 18.2 List assistants
+### 19.2 List assistants
 
 `GET /v1/assistants` · requires `Authorization: Bearer`
 
@@ -6580,7 +7238,7 @@ curl -X GET "$BASE_URL/v1/assistants?limit=20&order=desc" \
 }
 ```
 
-### 18.3 Get assistant
+### 19.3 Get assistant
 
 `GET /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
 
@@ -6666,7 +7324,7 @@ curl -X GET "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
 }
 ```
 
-### 18.4 Update assistant
+### 19.4 Update assistant
 
 `POST /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
 
@@ -6774,7 +7432,7 @@ curl -X POST "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
 }
 ```
 
-### 18.5 Delete assistant
+### 19.5 Delete assistant
 
 `DELETE /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
 
@@ -6818,11 +7476,11 @@ curl -X DELETE "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
 }
 ```
 
-## 19. Threads (/v1)
+## 20. Threads (/v1)
 
 Conversations in the OpenAI format; the same conversations as the sync API's `/threads`.
 
-### 19.1 Create thread
+### 20.1 Create thread
 
 `POST /v1/threads` · requires `Authorization: Bearer`
 
@@ -6888,7 +7546,7 @@ In Postman this request saves `{{thread_id}}`.
 }
 ```
 
-### 19.2 Get thread
+### 20.2 Get thread
 
 `GET /v1/threads/{threadId}` · requires `Authorization: Bearer`
 
@@ -6936,7 +7594,7 @@ curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
 }
 ```
 
-### 19.3 Update thread
+### 20.3 Update thread
 
 `POST /v1/threads/{threadId}` · requires `Authorization: Bearer`
 
@@ -6998,7 +7656,7 @@ curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
 }
 ```
 
-### 19.4 Delete thread
+### 20.4 Delete thread
 
 `DELETE /v1/threads/{threadId}` · requires `Authorization: Bearer`
 
@@ -7042,11 +7700,11 @@ curl -X DELETE "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
 }
 ```
 
-## 20. Messages (/v1)
+## 21. Messages (/v1)
 
 Visible messages of a thread (user and assistant text). Adding a message while a run is active answers `400`.
 
-### 20.1 Add message
+### 21.1 Add message
 
 `POST /v1/threads/{threadId}/messages` · requires `Authorization: Bearer`
 
@@ -7137,7 +7795,7 @@ In Postman this request saves `{{message_id}}`.
 }
 ```
 
-### 20.2 List messages
+### 21.2 List messages
 
 `GET /v1/threads/{threadId}/messages` · requires `Authorization: Bearer`
 
@@ -7231,7 +7889,7 @@ In Postman this request saves `{{message_id}}`.
 }
 ```
 
-### 20.3 Get message
+### 21.3 Get message
 
 `GET /v1/threads/{threadId}/messages/{messageId}` · requires `Authorization: Bearer`
 
@@ -7295,7 +7953,7 @@ curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages/msg_5
 }
 ```
 
-## 21. Runs (/v1)
+## 22. Runs (/v1)
 
 A run makes the assistant answer the thread. It runs in the background: poll `GET .../runs/{run_id}`
 until a terminal status (`completed`, `failed`, `cancelled`, `incomplete`, `expired`).
@@ -7304,7 +7962,7 @@ When the model calls a function tool the run stops in `requires_action`; send on
 `submit_tool_outputs` before `expires_at` (10 minutes by default) and keep polling. Streaming is not
 supported in `/v1`.
 
-### 21.1 Create run
+### 22.1 Create run
 
 `POST /v1/threads/{threadId}/runs` · requires `Authorization: Bearer`
 
@@ -7443,7 +8101,7 @@ In Postman this request saves `{{run_id}}`.
 }
 ```
 
-### 21.2 Create thread and run
+### 22.2 Create thread and run
 
 `POST /v1/threads/runs` · requires `Authorization: Bearer`
 
@@ -7577,7 +8235,7 @@ In Postman this request saves `{{run_id}}`, `{{thread_id}}`.
 }
 ```
 
-### 21.3 List runs
+### 22.3 List runs
 
 `GET /v1/threads/{threadId}/runs` · requires `Authorization: Bearer`
 
@@ -7685,7 +8343,7 @@ curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs?limit=20&
 }
 ```
 
-### 21.4 Get run (poll)
+### 22.4 Get run (poll)
 
 `GET /v1/threads/{threadId}/runs/{runId}` · requires `Authorization: Bearer`
 
@@ -7874,7 +8532,7 @@ In Postman this request saves `{{tool_call_id}}`.
 }
 ```
 
-### 21.5 Submit tool outputs
+### 22.5 Submit tool outputs
 
 `POST /v1/threads/{threadId}/runs/{runId}/submit_tool_outputs` · requires `Authorization: Bearer`
 
@@ -7994,7 +8652,7 @@ In Postman, the test script polls the run every 2 s (up to ~40 s) until it leave
 }
 ```
 
-### 21.6 List run steps
+### 22.6 List run steps
 
 `GET /v1/threads/{threadId}/runs/{runId}/steps` · requires `Authorization: Bearer`
 
@@ -8091,7 +8749,7 @@ curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cK
 }
 ```
 
-### 21.7 Cancel run
+### 22.7 Cancel run
 
 `POST /v1/threads/{threadId}/runs/{runId}/cancel` · requires `Authorization: Bearer`
 
@@ -8196,11 +8854,11 @@ curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2c
 }
 ```
 
-## 22. Files (/v1)
+## 23. Files (/v1)
 
 OpenAI files, only with the purpose `assistants`. Also lists the files sent by `/knowledge-bases`.
 
-### 22.1 Send file
+### 23.1 Send file
 
 `POST /v1/files` · requires `Authorization: Bearer`
 
@@ -8266,7 +8924,7 @@ In Postman this request saves `{{file_id}}`.
 }
 ```
 
-### 22.2 List files
+### 23.2 List files
 
 `GET /v1/files` · requires `Authorization: Bearer`
 
@@ -8312,7 +8970,7 @@ curl -X GET "$BASE_URL/v1/files" \
 }
 ```
 
-### 22.3 Get file
+### 23.3 Get file
 
 `GET /v1/files/{fileId}` · requires `Authorization: Bearer`
 
@@ -8360,7 +9018,7 @@ curl -X GET "$BASE_URL/v1/files/file-6Yh2JkMn9PqRsTv4WxZb8CdG" \
 }
 ```
 
-### 22.4 Download file
+### 23.4 Download file
 
 `GET /v1/files/{fileId}/content` · requires `Authorization: Bearer`
 
@@ -8398,7 +9056,7 @@ The file's bytes, with `Content-Type` `application/octet-stream` (or the type of
 }
 ```
 
-### 22.5 Delete file
+### 23.5 Delete file
 
 `DELETE /v1/files/{fileId}` · requires `Authorization: Bearer`
 
@@ -8442,13 +9100,13 @@ curl -X DELETE "$BASE_URL/v1/files/file-6Yh2JkMn9PqRsTv4WxZb8CdG" \
 }
 ```
 
-## 23. Vector stores (/v1)
+## 24. Vector stores (/v1)
 
 The knowledge bases in the format of the OpenAI vector stores: a base made here shows in the panel, and the reverse. Differences: they
 never expire, batches cannot be cancelled, `filters` and `attributes` are not supported, and a vector store is linked to the assistant,
 not to a thread.
 
-### 23.1 Create vector store
+### 24.1 Create vector store
 
 `POST /v1/vector_stores` · requires `Authorization: Bearer`
 
@@ -8522,7 +9180,7 @@ In Postman this request saves `{{knowledge_base_id}}`.
 }
 ```
 
-### 23.2 List vector stores
+### 24.2 List vector stores
 
 `GET /v1/vector_stores` · requires `Authorization: Bearer`
 
@@ -8578,7 +9236,7 @@ curl -X GET "$BASE_URL/v1/vector_stores" \
 }
 ```
 
-### 23.3 Get vector store
+### 24.3 Get vector store
 
 `GET /v1/vector_stores/{baseId}` · requires `Authorization: Bearer`
 
@@ -8636,7 +9294,7 @@ curl -X GET "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF" \
 }
 ```
 
-### 23.4 Update vector store
+### 24.4 Update vector store
 
 `POST /v1/vector_stores/{baseId}` · requires `Authorization: Bearer`
 
@@ -8715,7 +9373,7 @@ curl -X POST "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF" \
 }
 ```
 
-### 23.5 Attach file
+### 24.5 Attach file
 
 `POST /v1/vector_stores/{baseId}/files` · requires `Authorization: Bearer`
 
@@ -8786,7 +9444,7 @@ curl -X POST "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/files" \
 }
 ```
 
-### 23.6 List vector store files
+### 24.6 List vector store files
 
 `GET /v1/vector_stores/{baseId}/files` · requires `Authorization: Bearer`
 
@@ -8847,7 +9505,7 @@ curl -X GET "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/files" \
 }
 ```
 
-### 23.7 Get vector store file
+### 24.7 Get vector store file
 
 `GET /v1/vector_stores/{baseId}/files/{fileId}` · requires `Authorization: Bearer`
 
@@ -8904,7 +9562,7 @@ curl -X GET "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/files/file-6
 }
 ```
 
-### 23.8 Create file batch
+### 24.8 Create file batch
 
 `POST /v1/vector_stores/{baseId}/file_batches` · requires `Authorization: Bearer`
 
@@ -8968,7 +9626,7 @@ In Postman this request saves `{{file_batch_id}}`.
 }
 ```
 
-### 23.9 Get file batch
+### 24.9 Get file batch
 
 `GET /v1/vector_stores/{baseId}/file_batches/{batchId}` · requires `Authorization: Bearer`
 
@@ -9022,7 +9680,7 @@ curl -X GET "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/file_batches
 }
 ```
 
-### 23.10 List file batch files
+### 24.10 List file batch files
 
 `GET /v1/vector_stores/{baseId}/file_batches/{batchId}/files` · requires `Authorization: Bearer`
 
@@ -9084,7 +9742,7 @@ curl -X GET "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/file_batches
 }
 ```
 
-### 23.11 Search vector store
+### 24.11 Search vector store
 
 `POST /v1/vector_stores/{baseId}/search` · requires `Authorization: Bearer`
 
@@ -9161,7 +9819,7 @@ curl -X POST "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/search" \
 }
 ```
 
-### 23.12 Detach file
+### 24.12 Detach file
 
 `DELETE /v1/vector_stores/{baseId}/files/{fileId}` · requires `Authorization: Bearer`
 
@@ -9206,7 +9864,7 @@ curl -X DELETE "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/files/fil
 }
 ```
 
-### 23.13 Delete vector store
+### 24.13 Delete vector store
 
 `DELETE /v1/vector_stores/{baseId}` · requires `Authorization: Bearer`
 
@@ -9250,13 +9908,13 @@ curl -X DELETE "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF" \
 }
 ```
 
-## 24. Node-RED E2E flows (local)
+## 25. Node-RED E2E flows (local)
 
 Flows of the end-to-end suite, reachable while the E2E stack runs
 (`docker compose -f docker-compose.e2e.yml up`, see `e2e/README.md`). Each flow drives the Agent Server
 with a mock model and answers PASS/FAIL details. They use `{{nodeRedUrl}}` and need no API key.
 
-### 24.1 E2E orders flow
+### 25.1 E2E orders flow
 
 `POST /e2e/orders` · no API key
 
@@ -9268,7 +9926,7 @@ Orders support: client tool cycle with `get_order_status`.
 curl -X POST "$NODE_RED_URL/e2e/orders"
 ```
 
-### 24.2 E2E weather flow
+### 25.2 E2E weather flow
 
 `POST /e2e/weather` · no API key
 
@@ -9280,7 +9938,7 @@ Weather assistant: `/v1` run with `requires_action` and `submit_tool_outputs`.
 curl -X POST "$NODE_RED_URL/e2e/weather"
 ```
 
-### 24.3 E2E retry flow
+### 25.3 E2E retry flow
 
 `POST /e2e/retry` · no API key
 

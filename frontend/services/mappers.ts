@@ -402,7 +402,7 @@ export function toAssistantDetail(a: any): AssistantDetail {
   const tools: AssistantToolView[] = (a.tools ?? []).map((t: any) =>
     t.type === 'function' && t.function
       ? { name: t.function.name, description: t.function.description ?? undefined, parameters: t.function.parameters ?? undefined }
-      : { name: t.type },
+      : { name: t.type === 'mcp' ? `mcp: ${t.server_label} (${(t.allowed_tools ?? []).length})` : t.type },
   );
   return {
     ...toAssistantSummary(a),

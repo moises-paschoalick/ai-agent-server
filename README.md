@@ -8,6 +8,7 @@ Run AI agents on your own infrastructure. Build and test assistants in the web p
 * Use the synchronous `/chat` API with streaming or the `/v1` endpoints for Assistants API clients. See the [compatibility guide](docs/guide/assistants-api.md).
 * Run tools in your application or build flows that run on the server that connect to HTTP APIs and PostgreSQL.
 * Answer from your own documents: assistants search [knowledge bases](docs/guide/knowledge-bases.md) of PDF, TXT, and Markdown files. This needs PostgreSQL with pgvector.
+* Connect [MCP servers](docs/guide/mcp.md), such as Exa for web search, and choose which of their tools each assistant can call.
 
 ![Demo showing a PDF in the playground, a tool call handled by the client, and the conversation continuing in a Telegram simulation](.github/assets/demo.gif)
 
@@ -50,6 +51,6 @@ Both ports bind to localhost by default. See the [running guide](docs/guide/runn
 
 * [Configuration and providers](docs/guide/configuration.md) · [Deployment](docs/deployment.md) · [Development](docs/guide/development.md)
 * [Synchronous API](docs/guide/sync-api.md) · [Assistants API compatibility](docs/guide/assistants-api.md) · [OpenAPI and Postman](docs/collection/)
-* [Telegram](docs/guide/telegram.md) · [WhatsApp](docs/guide/whatsapp.md) · [Tool flows](docs/guide/tool-flows.md) · [Knowledge bases](docs/guide/knowledge-bases.md) · [Client examples](examples/)
+* [Telegram](docs/guide/telegram.md) · [WhatsApp](docs/guide/whatsapp.md) · [Tool flows](docs/guide/tool-flows.md) · [Knowledge bases](docs/guide/knowledge-bases.md) · [MCP servers](docs/guide/mcp.md) · [Client examples](examples/)
 
 [Apache License 2.0](LICENSE)

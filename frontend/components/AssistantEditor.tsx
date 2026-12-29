@@ -5,6 +5,7 @@ import Modal from './Modal';
 import JsonEditor from './JsonEditor';
 import ToolGenerator from './ToolGenerator';
 import KnowledgeSection from './KnowledgeSection';
+import McpSection from './McpSection';
 import ModelSelect from './ModelSelect';
 import { AssistantForm, ModelInfo } from '../types';
 import { ApiError, apiService } from '../services/api';
@@ -254,6 +255,13 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
           />
           {fieldError('knowledge')}
         </div>
+
+        <McpSection
+          tools={form.tools}
+          assistantId={assistant?.id ?? null}
+          label={<Label>MCP servers</Label>}
+          onChange={set('tools')}
+        />
 
         {systemTools.length > 0 && (
           <div>

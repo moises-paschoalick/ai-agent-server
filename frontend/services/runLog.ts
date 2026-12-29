@@ -1,4 +1,4 @@
-import type { RunStep } from '../types';
+import type { RunStep, RunStepToolCall } from '../types';
 
 /** The totals shown on top of the log: model calls, their time and tokens, and the tools called. */
 export function runSummary(steps: RunStep[]) {
@@ -29,3 +29,21 @@ export const duration = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000)
 
 /** Statuses of a run that can still change: the log reads the steps again while the run is in one. */
 export const RUN_ACTIVE = ['queued', 'in_progress', 'requires_action', 'cancelling'];
+
+const MCP_FAILURES: Record<string, string> = {
+  mcp_timeout: 'did not answer in time',
+  mcp_unavailable: 'service unavailable',
+  mcp_unauthorized: 'credential refused',
+  mcp_blocked_address: 'address not allowed',
+  mcp_response_too_large: 'answer too large',
+  mcp_tool_error: 'the tool reported an error',
+  mcp_invalid_arguments: 'invalid arguments',
+  mcp_cancelled: 'cancelled',
+};
+
+/** Why a tool failed, as far as the log knows; null when it did not. */
+export function toolFailure(tool: RunStepToolCall): string | null {
+  if (tool.flow_execution) return tool.flow_execution.status === 'success' ? null : tool.flow_execution.status;
+  const code = tool.mcp?.error_code;
+  return code ? MCP_FAILURES[code] ?? code : null;
+}

@@ -177,6 +177,9 @@ public class RunItems {
         if (call.flowExecution() != null) {
             return "error".equals(call.flowExecution().status());
         }
+        if (call.mcp() != null) {
+            return call.mcp().errorCode() != null;
+        }
         if (output == null) {
             return false;
         }

@@ -38,7 +38,7 @@ Nothing else changes: the same calls, polling and `submit_tool_outputs`. The [E2
 ## Known differences from OpenAI
 
 - No streaming on `/v1` runs (`stream: true` → 400); the sync `/chat` streams (see [Streaming](sync-api.md#streaming)).
-- Tools are `function` and [`file_search`](#files-vector-stores-and-file_search); `code_interpreter` → 400 (`retrieval` is ignored). `tool_resources` has only `file_search`.
+- Tools are `function`, [`file_search`](#files-vector-stores-and-file_search) and `mcp`, which OpenAI's assistants do not have: it lists tools of an [MCP server](mcp.md#in-the-api) that this server runs; `code_interpreter` → 400 (`retrieval` is ignored). `tool_resources` has only `file_search`.
 - `tool_choice`, `max_prompt_tokens`, `max_completion_tokens`, `truncation_strategy` and `response_format` on runs are accepted but have no effect (returned as `auto`/`null`).
 - Messages are text only; `attachments` and `annotations` are always empty.
 - Single instance. With `AGENT_STORE=memory` (default), threads and runs are lost on restart and assistants and tools are saved to `data/`; with `postgres`, everything survives (see [Storage](configuration.md#storage)).

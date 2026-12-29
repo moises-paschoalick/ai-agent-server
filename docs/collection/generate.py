@@ -29,7 +29,7 @@ parts of this reference:
 * **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
   message, where the answer is either a message or a **client tool call** that you execute and send back
   with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
-  Telegram channels, tool flows, knowledge bases and audit trail.
+  Telegram channels, tool flows, knowledge bases, MCP servers and audit trail.
 * **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
   format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
   `requires_action` until you call `submit_tool_outputs`.
@@ -416,12 +416,17 @@ SCHEMAS = {
                                    "score_threshold": {**NUM, "description": "0 to 1; default 0. Chunks below it are left out."},
                                    "ranker": {**STR, "description": "Accepted, with no effect."}})})},
                           ["type"], "Searches the knowledge bases linked in `tool_resources`. At most one per assistant."),
+    "McpItem": obj({"type": {"type": "string", "enum": ["mcp"]},
+                    "server_label": {**STR, "description": "1 to 24 of a-z, 0-9 and '-', unique in the assistant: the model sees the tool as `label__tool`."},
+                    "server_id": {**STR, "description": "A server of `/mcp-servers`."},
+                    "allowed_tools": {"type": "array", "items": STR, "description": "The tools the model may call. Absent or empty: none."}},
+                   ["type", "server_label", "server_id"], "Tools of an MCP server, run by this server. Not in the OpenAI Assistants API."),
     "ToolResources": obj({"file_search": obj({"vector_store_ids": {
         "type": "array", "items": STR, "description": "Up to 10 knowledge bases (vector stores) of this server, with the same embedding model. "
                                                         "An empty list unlinks them."}})}),
     "AssistantRequest": obj({
         "model": {**STR, "description": "Required on create."}, "name": NSTR, "description": NSTR,
-        "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool")]}},
+        "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool"), S("McpItem")]}},
         "tool_resources": S("ToolResources"),
         "metadata": METADATA, "temperature": {**NUM, "nullable": True}, "top_p": {**NUM, "nullable": True},
         "response_format": {"description": "Kept as sent and ignored."},
@@ -429,7 +434,7 @@ SCHEMAS = {
     }),
     "Assistant": obj({
         "id": STR, "object": {"type": "string", "enum": ["assistant"]}, "created_at": INT, "name": NSTR,
-        "description": NSTR, "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool")]}},
+        "description": NSTR, "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool"), S("McpItem")]}},
         "tool_resources": S("ToolResources"), "metadata": METADATA, "temperature": {**NUM, "nullable": True},
         "top_p": {**NUM, "nullable": True}, "response_format": {"nullable": True},
         "parallel_tool_calls": {**BOOL, "description": "The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object."},
@@ -467,7 +472,7 @@ SCHEMAS = {
         "instructions": {**STR, "description": "Replaces the assistant's instructions."},
         "additional_instructions": {**STR, "description": "Appended to the instructions."},
         "additional_messages": {"type": "array", "items": S("MessageInput")},
-        "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool")]}, "description": "Replaces the assistant's tools; without `file_search`, the run does not search its knowledge bases."},
+        "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool"), S("McpItem")]}, "description": "Replaces the assistant's tools; without `file_search`, the run does not search its knowledge bases."},
         "tool_choice": {"description": "auto | none | required | {type:function,function:{name}}"},
         "parallel_tool_calls": {**BOOL, "description": "Default: the assistant's (on). Off asks for one tool per answer."}, "temperature": NUM, "top_p": NUM, "metadata": METADATA,
         "stream": {**BOOL, "description": "Not supported: true answers 400. Poll the run instead."},
@@ -486,7 +491,7 @@ SCHEMAS = {
         "expires_at": {**INT, "nullable": True}, "started_at": {**INT, "nullable": True},
         "cancelled_at": {**INT, "nullable": True}, "failed_at": {**INT, "nullable": True},
         "completed_at": {**INT, "nullable": True}, "incomplete_details": {"nullable": True, **obj({"reason": STR})},
-        "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool")]}},
+        "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool"), S("McpItem")]}},
         "metadata": METADATA,
         "usage": {"nullable": True, "description": "null until the run is terminal.",
                   **obj({"prompt_tokens": INT, "completion_tokens": INT, "total_tokens": INT})},
@@ -500,6 +505,25 @@ SCHEMAS = {
         {"tool_call_id": STR, "output": {**STR, "description": "The tool's result (objects are sent as JSON text)."}},
         ["tool_call_id", "output"])}}, ["tool_outputs"],
         "One output for every tool call listed in required_action."),
+    "McpServerRequest": obj({
+        "name": {**STR, "maxLength": 100, "description": "Unique."},
+        "url": {**STR, "description": "`https` address that speaks Streamable HTTP; `http` only for the hosts of `AGENT_MCP_ALLOWED_HOSTS`. A key in it is refused."},
+        "auth": obj({"type": {"type": "string", "enum": ["none", "bearer", "header"], "default": "none"},
+                     "header_name": {**STR, "description": "Only for `header`."},
+                     "secret": {**STR, "description": "Never returned. On PUT, absent keeps the stored one, unless the address goes to another host."}}),
+        "digest": {**STR, "description": "Only on PUT, after a 409 `mcp_tools_changed`: accepts those changes."}}, ["name", "url"]),
+    "McpTool": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA,
+                    "read_only": {**BOOL, "description": "What the service says; it is not a guarantee."},
+                    "available": {**BOOL, "description": "False when the models do not take its name or schema."}, "reason": STR}),
+    "McpServer": obj({"id": STR, "object": {"type": "string", "enum": ["mcp_server"]}, "name": STR, "url": STR,
+                      "auth": obj({"type": STR, "header_name": STR, "secret_set": BOOL}),
+                      "tools": {"type": "array", "items": S("McpTool"), "description": "The accepted list: the models get this one."},
+                      "tools_updated_at": INT, "assistants": {"type": "array", "items": obj({"id": STR, "name": NSTR})},
+                      "created_at": INT, "updated_at": INT}),
+    "McpChanges": obj({"digest": {**STR, "description": "Identifies the list of the service: send it to accept."},
+                       "added": {"type": "array", "items": S("McpTool")},
+                       "changed": {"type": "array", "items": obj({"name": STR, "before": S("McpTool"), "after": S("McpTool")})},
+                       "removed": {"type": "array", "items": S("McpTool")}}),
     "KnowledgeBaseRequest": obj({
         "name": {**STR, "description": "Required on create, up to 100 characters, unique."},
         "description": {**STR, "description": "Up to 500 characters. The model reads it to know when to search. Empty removes it."},
@@ -828,8 +852,11 @@ SCHEMAS.update({
                             "function": obj({"name": STR, "arguments": STR,
                                              "output": {**STR, "description": "Absent while a client tool has no result. Cut at 16 000 characters."},
                                              "output_truncated": BOOL}),
-                            "kind": {**STR, "enum": ["flow", "client", "system", "internal", "unknown"], "description": "Server field: who ran the tool."},
+                            "kind": {**STR, "enum": ["flow", "client", "system", "internal", "mcp", "unknown"], "description": "Server field: who ran the tool."},
                             "duration_ms": {**INT, "description": "Server field."},
+                            "mcp": obj({"server_id": STR, "server_label": STR,
+                                        "error_code": {**STR, "description": "Only when the call failed: mcp_timeout, mcp_unavailable, mcp_unauthorized, mcp_tool_error..."}},
+                                       desc="Server field, for a tool of an MCP server."),
                             "flow_execution": obj({"flow_id": STR, "id": STR, "status": STR, "duration_ms": INT},
                                                   desc="Server field, for a flow tool: GET /flows/{flow_id}/executions/{id} has the node steps.")}),
     "RunStep": obj({"id": STR, "object": {**STR, "enum": ["thread.run.step"]}, "created_at": INT, "run_id": STR, "thread_id": STR,
@@ -852,6 +879,14 @@ E404_FCONN = {"status": "404", "desc": "Not found", "schema": {"$ref": "#/compon
               "example": {"error": {"message": "No flow connection found with id 'fconn_nope'.", "code": "not_found"}}}
 
 # Path parameters use {name} and map to Postman variables {{var}}.
+MCP_ID = "mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s"
+MCP_TOOL = {"name": "web_search_exa", "description": "Search the web for any topic.", "read_only": True, "available": True,
+            "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}
+MCP_SERVER = {"id": MCP_ID, "object": "mcp_server", "name": "Exa", "url": "https://mcp.exa.ai/mcp", "auth": {"type": "none", "secret_set": False},
+              "tools": [MCP_TOOL], "tools_updated_at": T0, "assistants": [], "created_at": T0, "updated_at": T0}
+MCP_CHANGES = {"digest": "9f2c51d0", "added": [], "removed": [],
+               "changed": [{"name": "web_search_exa", "before": MCP_TOOL, "after": {**MCP_TOOL, "description": "Search the web and the news."}}]}
+MCP_CHANGED = {"error": {"message": "The tools of this MCP server changed. Review the changes and send their digest to accept them.", "code": "mcp_tools_changed", "changes": MCP_CHANGES}}
 KNOWLEDGE_BASE = {"id": BASE_ID, "name": "Catalog", "description": "Prices and products", "embedding_model": "openai:text-embedding-3-small",
                   "created_at": T0, "documents": {"total": 1, "completed": 1, "in_progress": 0, "failed": 0}, "chunks": 42,
                   "assistants": [{"id": ASST_ID, "name": "Store", "chunks": 42, "over_limit": False}]}
@@ -898,6 +933,7 @@ PATH_VARS = {
     "schema": ("db_schema", "Schema name, as the catalog has it (e.g. public)."),
     "table": ("db_table", "Table or view name, as the catalog has it (case matters)."),
     "baseId": ("knowledge_base_id", "Knowledge base or vector store id (vs_...)."),
+    "mcpServerId": ("mcp_server_id", "MCP server id (mcps_...)."),
     "documentId": ("file_id", "Document id, the same as the id of its file (file-...)."),
     "fileId": ("file_id", "File id (file-...)."),
     "batchId": ("file_batch_id", "File batch id (vsfb_...)."),
@@ -1604,6 +1640,36 @@ They are the same as the vector stores of `/v1`.""", [
              desc="Deletes the base and its index, and takes it out of the assistants. Files sent by `/v1/files` stay.",
              responses=[ok(S("Deleted"), {"id": BASE_ID, "object": "knowledge_base", "deleted": True}), e404("knowledge base")]),
     ]),
+    ("MCP servers", """\
+Services that publish tools by MCP (Streamable HTTP), such as a web search. Connect one here and choose its tools in each
+assistant, with an item of type `mcp` in the `tools` of `/v1/assistants`: this server makes the calls, in `/chat`, `/v1` and the
+channels. The models get the list of tools that was accepted, never a new one by itself. With `AGENT_MCP_ENABLED=false` these
+routes answer 404.""", [
+        dict(id="createMcpServer", name="Connect MCP server", method="POST", path="/mcp-servers",
+             desc="Connects, reads the tools and only then saves.",
+             body={"name": "Exa", "url": "https://mcp.exa.ai/mcp", "auth": {"type": "none"}}, body_schema=S("McpServerRequest"), save={"mcp_server_id": "id"},
+             responses=[ok(S("McpServer"), MCP_SERVER), e400(err("The address did not answer as an MCP server over Streamable HTTP.", "mcp_connection_failed")),
+                        e409(err("An MCP server named 'Exa' already exists.", "conflict"))]),
+        dict(id="listMcpServers", name="List MCP servers", method="GET", path="/mcp-servers", desc="Every server, with its tools and the assistants that use it.",
+             responses=[ok(list_of("McpServer"), plain_list([MCP_SERVER]))]),
+        dict(id="getMcpServer", name="Get MCP server", method="GET", path="/mcp-servers/{mcpServerId}", desc="One server, without its credential.",
+             responses=[ok(S("McpServer"), MCP_SERVER), e404("MCP server")]),
+        dict(id="updateMcpServer", name="Update MCP server", method="PUT", path="/mcp-servers/{mcpServerId}",
+             desc="Connects again when the address or the credential changes. Other tools at the new address answer 409 with the changes; send their `digest` to accept them.",
+             body={"name": "Exa search", "url": "https://mcp.exa.ai/mcp", "auth": {"type": "none"}}, body_schema=S("McpServerRequest"),
+             responses=[ok(S("McpServer"), {**MCP_SERVER, "name": "Exa search"}), e404("MCP server"), e409(MCP_CHANGED)]),
+        dict(id="checkMcpServer", name="Check for changes", method="POST", path="/mcp-servers/{mcpServerId}/check",
+             desc="Compares the accepted tools with the ones of the service. Saves nothing.",
+             responses=[ok(S("McpChanges"), MCP_CHANGES), e404("MCP server")]),
+        dict(id="refreshMcpServer", name="Accept changes", method="POST", path="/mcp-servers/{mcpServerId}/refresh",
+             desc="Saves the list identified by the `digest` of **Check for changes**. 409 when the service changed again since.",
+             body={"digest": "9f2c51d0"}, body_schema=obj({"digest": STR}, ["digest"]),
+             responses=[ok(S("McpServer"), MCP_SERVER), e404("MCP server"), e409(MCP_CHANGED)]),
+        dict(id="deleteMcpServer", name="Delete MCP server", method="DELETE", path="/mcp-servers/{mcpServerId}",
+             desc="Deletes the server and its credential. 409 while an assistant uses it.",
+             responses=[ok(S("Deleted"), {"id": MCP_ID, "object": "mcp_server", "deleted": True}), e404("MCP server"),
+                        e409(err("The MCP server is used by the assistant(s) Store (asst_...); remove it from them before deleting it.", "conflict"))]),
+    ]),
     ("Files (/v1)", "OpenAI files, only with the purpose `assistants`. Also lists the files sent by `/knowledge-bases`.", [
         dict(id="createFile", name="Send file", method="POST", path="/v1/files", desc="Sends a file to use in vector stores.",
              form={"file": "catalog.pdf", "purpose": "assistants"},
@@ -1772,9 +1838,9 @@ not to a thread.""", [
 TAG_GROUPS = [
     ("Agent Server API",
      "Made for this server: the sync chat (one call, one answer), its settings and tools, the Telegram channels, "
-     "the tool flows and their connections, the knowledge bases, and the audit trail. The playground uses these routes.",
+     "the tool flows and their connections, the knowledge bases, the MCP servers, and the audit trail. The playground uses these routes.",
      ["Health and diagnostics", "Chat (sync API)", "Settings", "Tools catalog", "Channels", "Tool flows",
-      "Flow connections", "Table viewer", "Knowledge bases", "Audit"]),
+      "Flow connections", "Table viewer", "Knowledge bases", "MCP servers", "Audit"]),
     ("OpenAI Assistants API (/v1, legacy)",
      "A copy of the OpenAI Assistants API, so that code and flows written for it (the OpenAI SDKs, n8n, Node-RED) "
      "work by changing only the address and the key: assistants, threads, messages, runs with polling, files and vector stores. "
@@ -1877,7 +1943,7 @@ def example_id(var, ep):
         "assistant_id": ASST_ID, "tool_name": "get_weather", "media_id": MEDIA_ID, "channel_id": CHANNEL["id"],
         "channel_message_id": CHANNEL_MSG["id"], "contact_id": CHANNEL_CONTACT["id"],
         "flow_id": FLOW_ID, "execution_id": FEXEC_ID, "flow_connection_id": FCONN_ID, "db_schema": "public",
-        "db_table": "orders", "knowledge_base_id": BASE_ID, "file_id": FILE_ID, "file_batch_id": BATCH_ID}[var]
+        "db_table": "orders", "mcp_server_id": MCP_ID, "knowledge_base_id": BASE_ID, "file_id": FILE_ID, "file_batch_id": BATCH_ID}[var]
 
 
 def openapi_value(v):
@@ -2031,6 +2097,8 @@ POSTMAN_ORDER = [
                              "deleteVectorStore", "deleteFile"]),
     ("Knowledge bases", ["knowledgeStatus", "createKnowledgeBase", "listKnowledgeBases", "getKnowledgeBase", "updateKnowledgeBase",
                          "uploadDocument", "listDocuments", "retryDocument", "deleteDocument", "deleteKnowledgeBase"]),
+    # Needs the service on the internet
+    ("MCP servers", ["createMcpServer", "listMcpServers", "getMcpServer", "updateMcpServer", "checkMcpServer", "refreshMcpServer", "deleteMcpServer"]),
 ]
 CLEANUP_DESC = "Deletes what the requests above created: the last `/v1` thread, the assistant and the dynamic tool."
 
@@ -2048,7 +2116,7 @@ def build_postman():
                  ("assistant_id", ""), ("run_id", ""), ("message_id", ""), ("tool_call_id", ""), ("tool_name", "get_weather"), ("run_status", ""),
                  ("media_id", ""), ("bot_token", ""), ("channel_id", ""), ("channel_message_id", ""), ("contact_id", ""),
                  ("flow_id", ""), ("execution_id", ""), ("flow_connection_id", ""), ("db_schema", "public"), ("db_table", "orders"),
-                 ("knowledge_base_id", ""), ("file_id", ""), ("file_batch_id", "")]
+                 ("knowledge_base_id", ""), ("mcp_server_id", ""), ("file_id", ""), ("file_batch_id", "")]
     quick = """
 
 ## Quick start in Postman

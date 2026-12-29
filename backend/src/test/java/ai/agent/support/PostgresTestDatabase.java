@@ -2,6 +2,7 @@ package ai.agent.support;
 
 import ai.agent.persistence.DatabaseUrl;
 import ai.agent.persistence.PostgresDatabase;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -50,7 +51,20 @@ public final class PostgresTestDatabase {
         return database;
     }
 
+    /**
+     * Empties every table. The background work of a cached Spring context may be reading them, which
+     * PostgreSQL can end as a deadlock: nothing was emptied then, so it is safe to try again.
+     */
     public static void truncate(PostgresDatabase db) {
-        db.jdbc().sql("TRUNCATE assistants, tools, threads, messages, media, runs, audit_events, channels, channel_contacts, channel_messages, flows, flow_connections, flow_executions, provider_keys, knowledge_bases, knowledge_files RESTART IDENTITY CASCADE").update();
+        for (int attempt = 1; ; attempt++) {
+            try {
+                db.jdbc().sql("TRUNCATE assistants, tools, threads, messages, media, runs, audit_events, channels, channel_contacts, channel_messages, flows, flow_connections, flow_executions, mcp_servers, provider_keys, knowledge_bases, knowledge_files RESTART IDENTITY CASCADE").update();
+                return;
+            } catch (PessimisticLockingFailureException e) {
+                if (attempt == 5) {
+                    throw e;
+                }
+            }
+        }
     }
 }
