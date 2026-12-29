@@ -75,6 +75,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 - **Página de login opcional** nas páginas e em `/api` (`FRONTEND_USER` e `FRONTEND_PASSWORD`). O nginx pergunta ao backend (`GET /playground/session`, via `auth_request`) antes de cada página e de cada chamada a `/api`; sem sessão válida, as páginas vão para `/login.html` e `/api` responde 401. O backend compara usuário e senha em tempo constante e responde com um cookie de sessão: `HttpOnly`, `SameSite=Strict`, `Secure` em HTTPS, válido por 7 dias, com a validade assinada em HMAC-SHA256 por uma chave sorteada a cada início (reiniciar encerra todas as sessões). Depois de 10 tentativas erradas em 15 minutos vindas de um endereço, esse endereço espera. O endereço é lido do `X-Forwarded-For` da direita para a esquerda, pulando só os proxies de `AGENT_TRUSTED_PROXIES` (padrão: loopback e `100.64.0.0/10`, de onde a borda da Railway repassa), então um cliente não escapa do limite escrevendo outros endereços no cabeçalho. Atrás de um proxy reverso da empresa, inclua o endereço dele (por exemplo `AGENT_TRUSTED_PROXIES=127.0.0.0/8,::1/128,100.64.0.0/10,10.0.0.2/32`), ou todo visitante conta como esse proxy. Front e backend precisam das mesmas duas variáveis; um front com login e um backend sem ele recusam todo mundo em vez de deixar entrar.
 - **Menu de configurações** (canto superior esquerdo do painel Configuration): as chaves dos provedores, guardadas cifradas e mostradas só pelas pontas, e a chave de API do playground, escondida até ser pedida. Com o login ligado, ele também encerra a sessão (`POST /playground/logout` expira o cookie).
 - **Conteúdo das mensagens:** é exibido pelo React, sem inserir HTML direto na página.
+- **Cabeçalhos das páginas** (imagens com nginx): uma Content Security Policy que só aceita scripts deste servidor, `frame-ancestors 'none'` e `X-Frame-Options`, para nenhum outro site exibir o playground numa moldura, além de `nosniff`, `Referrer-Policy`, `Permissions-Policy` e `Cross-Origin-Opener-Policy`. Ficam em `frontend/docker/security-headers.conf`. O `npm run dev` não os envia.
 - **`npm run dev`** escuta só em `localhost`. Outras máquinas não alcançam o servidor de desenvolvimento, que não tem página de login e, em versões antigas do Vite, deixava quem o alcançasse ler arquivos da máquina. Para testar de um celular, `npm run dev -- --host`, numa rede de confiança.
 
 ### Segredos guardados
@@ -195,6 +196,7 @@ Os [servidores MCP](guide/mcp.pt-BR.md) são serviços de fora cujas tools os as
 
 - **Dependabot** (`.github/dependabot.yml`) abre pull requests semanais para npm, Gradle, imagens base do Docker, imagens do Compose e GitHub Actions, e as correções de segurança assim que um alerta é publicado.
 - **Versões fixadas:** as GitHub Actions são fixadas pelo commit e as imagens Docker pelo digest, então uma tag trocada não chega ao CI nem às imagens. O Dependabot propõe as atualizações.
+- **Pacotes do sistema:** cada construção das imagens instala as correções publicadas depois da imagem base (`apt-get upgrade`, `apk upgrade`), então reconstrua as imagens de tempos em tempos. O `pebble`, que vem na imagem base do Java e não é usado, é removido.
 
 ### Verificações automáticas
 
@@ -324,7 +326,6 @@ Cada risco diz o que é, quando acontece e o que fazer enquanto não há correç
 
 ### R9. Pequenas lacunas de configuração
 
-- **Sem CSP nem proteção contra iframe nas páginas:** outro site pode exibir o playground dentro de uma moldura e induzir cliques.
 - **Backend sem limite próprio de tamanho do corpo:** os 30 MB valem só no nginx. Quem acessa o backend direto, com uma chave válida, pode enviar pedidos maiores.
 - **Senha padrão `agent` do PostgreSQL no Compose:** outros containers na mesma rede Docker podem acessar o banco.
 - **Erros inesperados de tools de sistema voltam ao modelo como texto**, e o modelo pode repeti-los ao usuário.
@@ -362,7 +363,6 @@ Ordem por risco e esforço. Nada desta seção está implementado. A origem de c
 - **Portas só nesta máquina (feito na `default-ports`):** o Compose publica as portas em `127.0.0.1` (o `npm run dev` já escuta em `localhost`). `AGENT_BIND=0.0.0.0` abre para a rede quando for preciso, por exemplo para testar de um celular.
 - **Conferir de onde vem o pedido (R2 e R3):** o proxy só aceita pedidos com um `Host` conhecido, como `localhost` ou o domínio configurado, e recusa pedidos que alteram dados com `Origin` de outro site. Isso também protege quem tem a senha salva no navegador.
 - **Senha mais forte (R4):** o arquivo de senha guarda só o hash, e o nginx limita as tentativas por IP. Falta conferir se o nginx das duas imagens (Alpine e Ubuntu) aceita bcrypt; se não aceitar, usar outro formato de hash que ele aceite.
-- **Cabeçalhos (R9):** CSP e `frame-ancestors`, para o playground não abrir dentro de outro site.
 
 **Efeito para quem usa:**
 

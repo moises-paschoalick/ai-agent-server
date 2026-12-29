@@ -86,6 +86,7 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 - **Optional login page** on the pages and on `/api` (`FRONTEND_USER` and `FRONTEND_PASSWORD`). nginx asks the backend (`GET /playground/session`, through `auth_request`) before each page and `/api` call; without a valid session, pages go to `/login.html` and `/api` answers 401. The backend compares user and password in constant time and answers with a session cookie: `HttpOnly`, `SameSite=Strict`, `Secure` over HTTPS, valid for 7 days, its expiry signed with HMAC-SHA256 under a key drawn at each start (a restart ends every session). After 10 wrong attempts in 15 minutes from one address, that address waits. The address is read from `X-Forwarded-For` from the right, skipping only the proxies in `AGENT_TRUSTED_PROXIES` (default: loopback and `100.64.0.0/10`, where Railway's edge forwards from), so a client cannot dodge the limit by writing other addresses in the header. Behind a company reverse proxy, add its address (e.g. `AGENT_TRUSTED_PROXIES=127.0.0.0/8,::1/128,100.64.0.0/10,10.0.0.2/32`), or every visitor counts as that proxy. Front and backend need the same two variables; a front with the login and a backend without it refuses everyone instead of letting them in.
 - **Settings menu** (top-left of the Configuration panel): the providers' keys, saved encrypted and shown only by their ends, and the playground's API key, hidden until asked. With the login on, it also signs out (`POST /playground/logout` expires the cookie).
 - **Message content** is rendered by React, without injecting raw HTML into the page.
+- **Headers of the pages** (images with nginx): a Content Security Policy that accepts scripts only from this server, `frame-ancestors 'none'` and `X-Frame-Options`, so no other site shows the playground in a frame, plus `nosniff`, `Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy`. They are in `frontend/docker/security-headers.conf`. `npm run dev` does not send them.
 - **`npm run dev`** listens on `localhost` only. Other machines cannot reach the dev server, which has no login page and, in older Vite versions, let anyone who reached it read files of the machine. To test from a phone, `npm run dev -- --host`, on a network you trust.
 
 ### Stored secrets
@@ -206,6 +207,7 @@ The [MCP servers](guide/mcp.md) are services outside this one whose tools the as
 
 - **Dependabot** (`.github/dependabot.yml`) opens weekly pull requests for npm, Gradle, the Docker base images, the Compose images and the GitHub Actions, and security fixes as soon as an advisory is published.
 - **Pinned versions:** the GitHub Actions are fixed by commit and the Docker images by digest, so a replaced tag does not reach the CI or the images. Dependabot proposes the updates.
+- **System packages:** each image build installs the fixes published after its base image (`apt-get upgrade`, `apk upgrade`), so rebuild the images now and then. `pebble`, which comes in the Java base image and is not used, is removed.
 
 ### Automated checks
 
@@ -333,7 +335,6 @@ Each risk says what it is, when it happens and what to do until it is fixed. The
 
 ### R9. Small configuration gaps
 
-- **No CSP or framing protection on the pages:** another site can show the playground inside a frame and trick clicks.
 - **No body size limit in the backend itself:** the 30 MB applies at nginx only. Someone who reaches the backend directly, with a valid key, can send larger requests.
 - **Default PostgreSQL password `agent` in Compose:** other containers on the same Docker network can reach the database.
 - **Unexpected errors from system tools go back to the model as text**, and the model may repeat them to the user.
@@ -371,7 +372,6 @@ Ordered by risk and effort. Nothing in this section is implemented. The origin o
 - **Ports on this machine only (done in `default-ports`):** Compose publishes the ports on `127.0.0.1` (`npm run dev` already listens on `localhost`). `AGENT_BIND=0.0.0.0` opens them to the network when needed, for example to test from a phone.
 - **Checking where the request comes from (R2 and R3):** the proxy accepts only requests with a known `Host`, like `localhost` or the configured domain, and refuses data-changing requests with another site's `Origin`. This also protects people who have the password saved in the browser.
 - **Stronger password (R4):** the password file keeps only the hash, and nginx limits attempts per IP. Still to check: whether nginx in both images (Alpine and Ubuntu) supports bcrypt; if not, use another hash format it accepts.
-- **Headers (R9):** CSP and `frame-ancestors`, so the playground does not open inside another site.
 
 **Effect for users:**
 
