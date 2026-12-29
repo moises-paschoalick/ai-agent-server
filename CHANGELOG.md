@@ -26,6 +26,7 @@ where the technical detail and the test plan are.
 ### Fixed
 
 - Assistants with tools failed on OpenAI's GPT-5.6, GPT-6 Luna, GPT-6 Sol and GPT-6.1 Terra: those models refuse tools in Chat Completions while they reason, so calls with tools now go with the reasoning off. The models that take tools only in the Responses API (GPT-6 Astra and GPT-6.1 Sol or later) are listed with `supports_tools: false`, and a run with tools ends with `tools_not_supported` instead of a general error.
+- With the login on, the frontend image refused every request above 1 MB, such as a chat message with larger images, with an HTTP 500: the check of the session kept nginx's default limit. It now has the 30 MB of `/api`.
 - The `ttft_ms` of a model call in the audit trail was equal to its duration in `/v1` runs and in `/chat` without `stream`: the first piece was only timed when someone received the stream. It is now timed on every call (the answer of `/chat` is unchanged).
 - The Playground list in Channels showed the `POST /chat` calls of programs as if they had been typed in the chat; it now lists only those made with the playground key.
 - A `/v1` run created with `metadata` `{"source":"playground"}` was treated as a playground run, which let it skip the rule of one active run per thread.
