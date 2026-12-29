@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Rotas públicas do canal Web
-Requisições para `/public/**` SHALL ser atendidas sem API key e com CORS aberto (qualquer origem, sem credenciais, métodos `GET` e `POST`, headers `Content-Type` e `X-Visitor-Token`). As demais rotas continuam exigindo a chave.
+Requisições para `/public/channels/**` e `GET /public/web-chat.js` SHALL ser atendidas sem API key, com CORS aberto em `/public/channels/**` (qualquer origem, sem credenciais, métodos `GET` e `POST`, headers `Content-Type` e `X-Visitor-Token`). As demais rotas continuam exigindo a chave.
 
 #### Scenario: Chat público sem chave
 - **WHEN** o navegador envia `GET /public/channels/{id}` sem `Authorization`

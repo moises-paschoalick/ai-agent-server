@@ -12,7 +12,7 @@ O canal Web aceita mensagens de qualquer pessoa, e cada mensagem é uma chamada 
 - **Só navegadores** (`block_bots`): recusa User-Agent vazio, de ferramentas (`curl`, `python-requests`...) e de crawlers.
 - **Validade do token do visitante, com renovação**: o token leva quando o visitante foi criado e quando foi usado pela última vez. Ele vence 24 horas depois do último uso (`AGENT_WEB_CHAT_TOKEN_TTL`) e, mesmo em uso, 7 dias depois da criação (`AGENT_WEB_CHAT_TOKEN_MAX_AGE`). Cada resposta do chat traz um token renovado no header `X-Visitor-Token`, com o mesmo visitante, e o widget troca o que guardou. Quem está conversando não percebe; um token esquecido ou roubado morre em um dia sem uso.
   - A primeira implementação desta change usou um prazo fixo de 30 dias desde a emissão. Foi revisto porque um token roubado do `localStorage` valeria 30 dias mesmo sem a pessoa voltar.
-- **IP do cliente** pelo `X-Forwarded-For`, lido só de proxy (endereço privado), pulando `AGENT_WEB_CHAT_PROXY_HOPS` proxies a partir do fim.
+- **IP do cliente** pelo `X-Forwarded-For`, lido só de proxy (endereço privado), escolhido por `AGENT_TRUSTED_PROXIES`, a lista da tela de login.
 - Widget: mensagens para 429 e 403, devolvendo o texto não enviado à caixa.
 - Painel: seção "Access and limits" no canal Web.
 

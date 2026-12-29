@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Canais Web no armazenamento
-O sistema SHALL guardar canais Web nos dois armazenamentos, com `bot_id` nulo no Postgres (migração `V7`), sem conflito entre vários canais Web. Canais gravados antes do campo `type` são lidos como `telegram`.
+O sistema SHALL guardar canais Web nos dois armazenamentos, com `bot_id` nulo no Postgres, sem conflito entre vários canais Web. Canais gravados antes do campo `type` são lidos como `telegram`.
 
 #### Scenario: Dois canais web
 - **WHEN** o cliente cria dois canais Web com `AGENT_STORE=postgres`

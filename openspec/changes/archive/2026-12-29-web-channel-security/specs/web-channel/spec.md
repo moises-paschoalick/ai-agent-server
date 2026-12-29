@@ -16,10 +16,14 @@ O sistema SHALL limitar, por canal Web, as mensagens por IP por minuto, por visi
 - **THEN** a resposta é 400 e cita o campo
 
 ### Requirement: Sites permitidos
-Com `allowed_origins` preenchido, o sistema SHALL atender o chat público só quando o `Origin` (ou o `Referer`, sem `Origin`) for um dos sites da lista, aceitando `https://*.site` para subdomínios, ou o próprio servidor. Os demais recebem 403.
+O sistema SHALL atender o chat público só quando o `Origin` (ou o `Referer`, sem `Origin`) for um dos sites da lista, aceitando `https://*.site` para subdomínios, ou o próprio servidor. Os demais recebem 403. Com a lista vazia, o padrão, só a página do próprio servidor é atendida.
 
 #### Scenario: Outro site
 - **WHEN** uma página de `https://outro.example` chama o chat de um canal que só permite `https://loja.example`
+- **THEN** a resposta é 403
+
+#### Scenario: Canal novo, sem sites
+- **WHEN** um site qualquer chama o chat de um canal com `allowed_origins` vazio
 - **THEN** a resposta é 403
 
 #### Scenario: Página do próprio servidor
@@ -29,6 +33,13 @@ Com `allowed_origins` preenchido, o sistema SHALL atender o chat público só qu
 #### Scenario: Origem inválida
 - **WHEN** o cliente salva `allowed_origins` com caminho ou sem esquema
 - **THEN** a resposta é 400 e cita `allowed_origins`
+
+### Requirement: IP do visitante atrás de proxies
+O sistema SHALL ler o IP do visitante de `X-Forwarded-For` só quando a conexão vem de um endereço privado, ignorando da direita para a esquerda os proxies de `AGENT_TRUSTED_PROXIES`. O que o próprio visitante escreveu no cabeçalho não vale.
+
+#### Scenario: IP inventado
+- **WHEN** chega `X-Forwarded-For: 6.6.6.6, 198.51.100.7` pelo nginx da imagem
+- **THEN** os limites contam para `198.51.100.7`
 
 ### Requirement: Só navegadores
 Com `block_bots` ligado, o sistema SHALL recusar com 403 requisições sem User-Agent de navegador, como `curl`, bibliotecas HTTP, automação headless e crawlers.

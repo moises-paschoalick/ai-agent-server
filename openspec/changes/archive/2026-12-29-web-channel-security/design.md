@@ -19,11 +19,11 @@ Uma tarefa a cada 5 minutos remove janelas vazias. Fica em memória: o Agent Ser
 
 ## D3. IP do cliente
 
-`X-Forwarded-For` só é lido quando a conexão vem de endereço privado, loopback, CGNAT (100.64/10) ou IPv6 local (fc00::/7). Cada proxy acrescenta quem o chamou no fim, então o cliente está a `proxy-hops` posições do fim; o que vem antes pode ser inventado pelo cliente. Padrão 1 (nginx da imagem); na Railway, 2.
+`X-Forwarded-For` só é lido quando a conexão vem de endereço privado, loopback, CGNAT (100.64/10) ou IPv6 local (fc00::/7). O IP é escolhido por `TrustedProxies`, a mesma classe e a mesma lista (`AGENT_TRUSTED_PROXIES`) da tela de login: da direita para a esquerda, o primeiro que não é um proxy confiável. Antes havia `AGENT_WEB_CHAT_PROXY_HOPS`, uma contagem de proxies, removida por ser uma segunda forma de dizer a mesma coisa.
 
 ## D4. Sites permitidos
 
-`allowed_origins` aceita `scheme://host[:porta]` e `scheme://*.host` (subdomínios, não o domínio puro), normalizados em minúsculas, sem barra e sem porta padrão, até 20. O site da requisição vem do `Origin` ou, quando o navegador não o envia (GET do mesmo site), do `Referer`. Se o host do site é o host usado para chegar ao servidor (`X-Forwarded-Host` do nginx, ou `Host`), a requisição passa: é a página `/public/channels/{id}/chat`. Sem `Origin` nem `Referer`, recusa. O CORS continua aberto em `/public/**`: a recusa é feita no servidor, com 403.
+`allowed_origins` aceita `scheme://host[:porta]` e `scheme://*.host` (subdomínios, não o domínio puro), normalizados em minúsculas, sem barra e sem porta padrão, até 20. O site da requisição vem do `Origin` ou, quando o navegador não o envia (GET do mesmo site), do `Referer`. Se o host do site é o host usado para chegar ao servidor (`X-Forwarded-Host` do nginx, ou `Host`), a requisição passa: é a página `/public/channels/{id}/chat`. Sem `Origin` nem `Referer`, recusa. Lista vazia recusa todos os outros sites: o chat gasta o modelo, então abrir para um site é uma escolha explícita. O CORS continua aberto em `/public/**`: a recusa é feita no servidor, com 403.
 
 ## D5. Só navegadores
 
