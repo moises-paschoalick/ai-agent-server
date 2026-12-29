@@ -33,4 +33,9 @@ public interface LlmProvider {
     }
 
     ChatRequestParameters parameters(CallOptions options);
+
+    /** The parameters of a call to {@code modelName}, for providers whose models need other ones when there are tools. */
+    default ChatRequestParameters parameters(CallOptions options, String modelName, boolean withTools) {
+        return parameters(options);
+    }
 }

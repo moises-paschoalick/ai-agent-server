@@ -87,6 +87,34 @@ class ProviderFactoriesTest {
         }
     }
 
+    @Test
+    void openAiModelsThatRefuseToolsWhileReasoningGetNoReasoningOnlyWithTools() {
+        for (String model : new String[]{"gpt-5.6-luna", "gpt-5.6-terra", "gpt-6-luna", "gpt-6-sol", "gpt-6.1-terra", "gpt-6-luna-2026-11-01"}) {
+            assertThat(effort(null, model, true)).as(model).isEqualTo("none");
+            assertThat(effort(null, model, false)).as(model).isNull();
+        }
+        // gpt-4.1 does not know the field, and the others do not take "none"
+        for (String model : new String[]{"gpt-4.1-mini", "gpt-5.4-mini", "gpt-5.5", "chat-latest", "gpt-6-astra", "gpt-6.2-sol"}) {
+            assertThat(effort(null, model, true)).as(model).isNull();
+        }
+        assertThat(effort("https://openrouter.ai/api/v1", "gpt-6-luna", true)).isNull();
+    }
+
+    @Test
+    void theOtherParametersStayWhenTheReasoningIsTurnedOff() {
+        OpenAiChatRequestParameters params = (OpenAiChatRequestParameters) new OpenAiCompatibleProviderFactory()
+                .create("openai", SETTINGS).parameters(ONE_TOOL, "gpt-6-luna", true);
+
+        assertThat(params.maxCompletionTokens()).isEqualTo(100);
+        assertThat(params.parallelToolCalls()).isFalse();
+    }
+
+    private static String effort(String url, String model, boolean withTools) {
+        return ((OpenAiChatRequestParameters) new OpenAiCompatibleProviderFactory()
+                .create("o", new ProviderSettings("k", url, Duration.ofSeconds(5), 0, null))
+                .parameters(ONE_TOOL, model, withTools)).reasoningEffort();
+    }
+
     private static OpenAiChatRequestParameters openAiParameters(String url) {
         return (OpenAiChatRequestParameters) new OpenAiCompatibleProviderFactory()
                 .create("o", new ProviderSettings("k", url, Duration.ofSeconds(5), 0, null)).parameters(ONE_TOOL);

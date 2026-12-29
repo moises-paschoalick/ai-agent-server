@@ -21,7 +21,9 @@ public class ToolSupport {
     /** Provider messages that refuse tools, e.g. "the model does not support function calling". */
     private static final Pattern REFUSAL = Pattern.compile(
             "(does not|doesn't|do not|not) support[^.]{0,40}(function[ _-]?call|tool)"
-                    + "|(function[ _-]?call|tool)[^.]{0,40}(not supported|unsupported)",
+                    + "|(function[ _-]?call|tool)[^.]{0,40}(not supported|unsupported)"
+                    // OpenAI, of a model that takes tools only in the Responses API or without reasoning
+                    + "|function tools conflict",
             Pattern.CASE_INSENSITIVE);
 
     private final Function<String, ResolvedModel> resolver;

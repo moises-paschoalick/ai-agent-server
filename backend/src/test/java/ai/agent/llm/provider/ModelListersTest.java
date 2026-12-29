@@ -151,6 +151,17 @@ class ModelListersTest {
     }
 
     @Test
+    void openAiModelsThatTakeToolsOnlyInTheResponsesApiAreMarked() {
+        List<DiscoveredModel> marked = OpenAiCompatibleModelLister.withoutTools(java.util.stream.Stream
+                .of("gpt-6-astra", "gpt-6.3-astra", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6-sol", "gpt-6-luna", "gpt-5.4-mini")
+                .map(name -> new DiscoveredModel(name, null, null, 0, true, null, null, null)).toList());
+
+        assertThat(marked).filteredOn(m -> Boolean.FALSE.equals(m.supportsTools())).extracting(DiscoveredModel::name)
+                .containsExactly("gpt-6-astra", "gpt-6.3-astra", "gpt-6.1-sol", "gpt-6.2-sol");
+        assertThat(marked).filteredOn(m -> m.supportsTools() == null).hasSize(3);
+    }
+
+    @Test
     void anthropicFollowsEveryPage() {
         answers.put("/api/v1/models?limit=1000", """
                 {"data":[{"id":"claude-a","display_name":"Claude A","created_at":"2026-01-02T00:00:00Z","max_input_tokens":200000}],

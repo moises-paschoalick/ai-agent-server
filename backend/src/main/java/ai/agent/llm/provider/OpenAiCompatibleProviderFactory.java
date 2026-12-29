@@ -37,10 +37,11 @@ public class OpenAiCompatibleProviderFactory implements LlmProviderFactory {
     }
 
     /**
-     * OpenAI and Azure want the limit in {@code max_completion_tokens} (their reasoning models refuse
-     * {@code max_tokens}); many compatible servers only know {@code max_tokens}.
+     * If it is OpenAI itself (or Azure), whose rules the compatible servers do not share. They want the limit
+     * in {@code max_completion_tokens} (their reasoning models refuse {@code max_tokens}); many compatible
+     * servers only know {@code max_tokens}.
      */
-    static boolean takesCompletionTokens(String baseUrl) {
+    static boolean isOpenAi(String baseUrl) {
         if (baseUrl == null) {
             return true;
         }
@@ -79,7 +80,7 @@ public class OpenAiCompatibleProviderFactory implements LlmProviderFactory {
             @Override
             public ChatRequestParameters parameters(CallOptions options) {
                 OpenAiChatRequestParameters.Builder parameters = OpenAiChatRequestParameters.builder();
-                if (takesCompletionTokens(settings.baseUrl())) {
+                if (isOpenAi(settings.baseUrl())) {
                     parameters.maxCompletionTokens(options.maxTokens());
                 } else {
                     parameters.maxOutputTokens(options.maxTokens());
@@ -89,6 +90,16 @@ public class OpenAiCompatibleProviderFactory implements LlmProviderFactory {
                         .topP(options.topP())
                         .parallelToolCalls(options.oneToolAtATime() ? Boolean.FALSE : null)
                         .build();
+            }
+
+            @Override
+            public ChatRequestParameters parameters(CallOptions options, String modelName, boolean withTools) {
+                ChatRequestParameters parameters = parameters(options);
+                if (!withTools || !isOpenAi(settings.baseUrl()) || !OpenAiToolCalls.onlyWithoutReasoning(modelName)) {
+                    return parameters;
+                }
+                return parameters.overrideWith(OpenAiChatRequestParameters.builder()
+                        .reasoningEffort(OpenAiToolCalls.NO_REASONING).build());
             }
         };
     }
