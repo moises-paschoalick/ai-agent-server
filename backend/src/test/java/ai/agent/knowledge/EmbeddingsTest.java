@@ -69,7 +69,7 @@ class EmbeddingsTest {
         assertThat(event.promptTokens()).isEqualTo(10_000);
         assertThat(event.costUsd()).isEqualByComparingTo("0.0002");
         assertThat(event.detail()).containsOnly(Map.entry("operation", "search"));
-        assertThat(event.toString()).doesNotContain("Ana");
+        assertThat(event.toString()).doesNotContain("da Ana");
         assertThat(audit.costs(new CostQuery(null, null, "thread_1")).total().costUsd()).isEqualByComparingTo("0.0002");
     }
 

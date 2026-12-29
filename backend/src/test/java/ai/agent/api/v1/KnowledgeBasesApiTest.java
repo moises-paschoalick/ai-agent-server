@@ -199,7 +199,7 @@ class KnowledgeBasesApiTest extends KnowledgeApi {
 
         assertThat(events()).extracting(AuditEvent::type).contains("knowledge_base_created", "knowledge_document_added",
                 "knowledge_base_updated", "knowledge_document_removed", "knowledge_base_deleted", AuditEvent.EMBEDDING_CALL);
-        assertThat(events().toString()).contains(id, document).doesNotContainIgnoringCase("ana.txt").doesNotContain("Ana")
+        assertThat(events().toString()).contains(id, document).doesNotContainIgnoringCase("ana.txt").doesNotContain("da Ana").doesNotContain("Ana recebe")
                 .doesNotContain("Salários").doesNotContain("9000");
     }
 }

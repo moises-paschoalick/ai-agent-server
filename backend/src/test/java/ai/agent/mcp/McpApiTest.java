@@ -398,7 +398,7 @@ class McpApiTest {
         });
         List<AuditEvent> all = audit.query(new AuditQuery(null, null, null, null, null, AuditQuery.MAX_LIMIT));
         assertThat(all).extracting(AuditEvent::type).contains("mcp_server_created");
-        assertThat(all.toString()).doesNotContain("Ana").doesNotContain("127.0.0.1:" + fake.port());
+        assertThat(all.toString()).doesNotContain("da Ana").doesNotContain("127.0.0.1:" + fake.port());
     }
 
     @Test

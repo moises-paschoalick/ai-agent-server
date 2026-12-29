@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- build: compile the Spring Boot jar ------------------------------------------------
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d AS build
 WORKDIR /workspace
 # Gradle wrapper and build scripts first, so dependencies are cached while only src changes
 COPY gradlew settings.gradle build.gradle ./
@@ -12,11 +12,14 @@ RUN ./gradlew --no-daemon bootJar -x test \
     && find build/libs -name '*.jar' ! -name '*-plain.jar' -exec cp {} /workspace/app.jar \;
 
 # --- runtime: JRE only, non-root, data in a volume -------------------------------------
-FROM eclipse-temurin:25-jre
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
 # curl is for the healthcheck: the Java 25 image does not bring it
+# Security fixes published after the base image. pebble (Canonical's service manager) comes with the image, is not
+# used here and brings its own Go libraries
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* /usr/bin/pebble
 # A new volume takes the owner of the folder it is mounted on: data and the playground key's folder belong to app
 RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
     && mkdir -p /app/data /app/playground-key && chown -R app:app /app

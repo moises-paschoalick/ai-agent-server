@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
@@ -50,6 +51,11 @@ class ApiErrorAdviceTest {
             throw new IllegalStateException("secret internal detail");
         }
 
+        @GetMapping({"/test/list", "/v1/test/list"})
+        String list(@RequestParam(defaultValue = "20") int limit, @RequestParam(defaultValue = "false") boolean all) {
+            return limit + " " + all;
+        }
+
         @PostMapping("/v1/test/echo")
         Map<String, Object> echo(@RequestBody Map<String, Object> body) {
             return body;
@@ -73,6 +79,29 @@ class ApiErrorAdviceTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("invalid_request"))
                 .andExpect(jsonPath("$.error.message").isNotEmpty());
+    }
+
+    @Test
+    void parameterOfAnotherTypeReturns400() throws Exception {
+        for (String limit : new String[]{"abc<b>", "99999999999999999999"}) {
+            mvc.perform(get("/v1/test/list").param("limit", limit))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.type").value("invalid_request_error"))
+                    .andExpect(jsonPath("$.error.param").value("limit"))
+                    .andExpect(jsonPath("$.error.message").value("limit must be a valid number."));
+        }
+        mvc.perform(get("/test/list").param("all", "maybe"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("invalid_request"))
+                .andExpect(jsonPath("$.error.message").value("all has an invalid value."));
+    }
+
+    /** The real list routes, which answered 500. */
+    @Test
+    void realListWithInvalidLimitReturns400() throws Exception {
+        mvc.perform(get("/v1/assistants").param("limit", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.param").value("limit"));
     }
 
     @Test

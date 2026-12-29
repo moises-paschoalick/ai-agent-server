@@ -16,9 +16,13 @@ where the technical detail and the test plan are.
 - **API** in the Channels screen: the runs that programs created (`POST /chat` with a key of `AGENT_API_KEYS`, and every `/v1` run), with the same row, run log and **Stop** as the Playground, which API was called and the end of the hash of the key, filtered by key and assistant. `GET /api-runs` answers the same list. Every new run records its origin, its entry and the hash of the key that created it.
 - **Calls** in an API run: what the program did around it (creating the thread, adding messages, creating the run, polling it, sending tool results, reading the answer), with route, status and time, and the polls of the run grouped into one line. Recorded as `api_call` audit events, without bodies or message text; `GET /api-runs/{run_id}/calls` answers them. The playground's own calls stay out (its proxy sends `X-Agent-Client: playground`).
 - **Calls** as a waterfall: the program's calls and what the server did in the run (model calls split into the time to the first token and the answer, server tools, and the time the program took to send a client tool's result) as bars on one time axis. `GET /api-runs/{run_id}/timeline` returns it.
+- Security checks in the CI: CodeQL, Trivy (dependencies, images, settings and secrets) and ZAP against the running app, and a [security policy](SECURITY.md) with the private channel for reports. See [Automated checks](docs/security.md#automated-checks).
 
 ### Changed
 
+- The pages of the playground and of the login send security headers: a Content Security Policy that accepts scripts only from the server, and no other site can show them in a frame. Both images hide the nginx version.
+- The images install the system fixes published after their base image, and the Java ones no longer carry `pebble`, which was not used.
+- The GitHub Actions are fixed by commit and the Docker images by digest; Dependabot keeps updating them.
 - **Breaking:** `tool_resources.file_search.vector_store_ids`, ignored until now, must have ids of this server: one that does not exist here, such as an id of OpenAI, answers 400.
 - **Breaking:** `search_knowledge` is a reserved tool name. In an assistant with knowledge bases, a client tool with that name no longer goes to the client.
 - **Breaking:** the playground key on the frontend is now `AGENT_PLAYGROUND_KEY`, and it must be one of the backend's `AGENT_API_KEYS`. `AGENT_API_KEY` is no longer read: the backend and the frontend image log a warning, without the value. Locally and with `docker compose` nothing changes, since the key is generated. Front and backend as separate services: put a key only for the playground in `AGENT_API_KEYS` and in `AGENT_PLAYGROUND_KEY` on both ([deployment](docs/deployment.md#two-services-the-api-alone-or-with-the-playground)).
@@ -30,6 +34,7 @@ where the technical detail and the test plan are.
 
 ### Fixed
 
+- A parameter of the wrong type in the address, such as `?limit=abc`, answered 500; it now answers 400 with the name of the parameter.
 - Assistants with tools failed on OpenAI's GPT-5.6, GPT-6 Luna, GPT-6 Sol and GPT-6.1 Terra: those models refuse tools in Chat Completions while they reason, so calls with tools now go with the reasoning off. The models that take tools only in the Responses API (GPT-6 Astra and GPT-6.1 Sol or later) are listed with `supports_tools: false`, and a run with tools ends with `tools_not_supported` instead of a general error.
 - With the login on, the frontend image refused every request above 1 MB, such as a chat message with larger images, with an HTTP 500: the check of the session kept nginx's default limit. It now has the 30 MB of `/api`.
 - The `ttft_ms` of a model call in the audit trail was equal to its duration in `/v1` runs and in `/chat` without `stream`: the first piece was only timed when someone received the stream. It is now timed on every call (the answer of `/chat` is unchanged).

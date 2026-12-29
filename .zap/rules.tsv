@@ -1,0 +1,2 @@
+# False positives of the ZAP scans: rule id, IGNORE, and the reason, separated by tabs.
+# Real findings stay out of this file and go to docs/features/check-list.md.

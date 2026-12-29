@@ -1,0 +1,23 @@
+# Accepted findings of the Trivy checks (.github/workflows/security.yml). Each entry needs:
+#   id          the CVE, setting or secret rule, as Trivy shows it
+#   statement   why it is accepted here
+#   expired_at  at most 90 days ahead (yyyy-mm-dd); after it the check fails again
+# paths or purls limit an entry to one file or package. Example:
+#
+# vulnerabilities:
+#   - id: CVE-2026-00000
+#     purls: ["pkg:maven/org.example/library"]
+#     statement: The vulnerable class is not used here
+#     expired_at: 2027-03-01
+vulnerabilities: []
+misconfigurations:
+  # Trivy takes any variable with KEY in the name for a secret. These hold a path, true/false or nothing
+  - id: DS-0031
+    paths: [Dockerfile, backend/Dockerfile, frontend/Dockerfile]
+    statement: AGENT_PLAYGROUND_KEY (empty), _FILE (a path) and _GENERATE (false) are settings, not secret values
+    expired_at: 2027-03-28
+  - id: DS-0002
+    paths: [frontend/Dockerfile]
+    statement: The master process of nginx starts as root to use port 80 and read the key volume; its workers do not
+    expired_at: 2027-03-28
+secrets: []
