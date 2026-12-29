@@ -1,0 +1,160 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:02.904
+This question is a voice note.
+
+2
+00:00:02.904 --> 00:00:04.656
+I didn't type a word.
+
+3
+00:00:08.444 --> 00:00:12.360
+The assistant heard it, checked
+the stock, and answered.
+
+4
+00:00:12.860 --> 00:00:17.914
+And the words of the audio are
+right here, in the conversation.
+
+5
+00:00:18.914 --> 00:00:24.414
+Audio and PDF files become text
+before the assistant is called.
+
+6
+00:00:24.914 --> 00:00:28.978
+So the assistant needs no
+special model, and the
+
+7
+00:00:28.978 --> 00:00:33.042
+text stays in the thread
+for the next questions.
+
+8
+00:00:35.442 --> 00:00:40.585
+Audio needs a transcription
+model, chosen here in the panel.
+
+9
+00:00:41.085 --> 00:00:43.070
+I pick the recommended one.
+
+10
+00:00:43.070 --> 00:00:44.835
+Each use is a paid call.
+
+11
+00:00:45.335 --> 00:00:49.569
+Scanned PDF pages need a
+model that reads images.
+
+12
+00:00:49.569 --> 00:00:51.816
+Pages with text need none.
+
+13
+00:00:52.816 --> 00:00:58.076
+Back in the same thread, I type a
+short question: And Refactoring?
+
+14
+00:00:59.285 --> 00:01:05.109
+It knows what the audio asked, because
+that text is part of the thread.
+
+15
+00:01:06.109 --> 00:01:09.925
+Now a PDF: a short order
+list from a customer.
+
+16
+00:01:13.493 --> 00:01:18.946
+The server reads the text of the
+page itself, with no model call.
+
+17
+00:01:19.446 --> 00:01:24.329
+And the assistant checks the
+stock of every book on the list.
+
+18
+00:01:25.329 --> 00:01:31.063
+The playground shows each message
+with the files that came along,
+
+19
+00:01:31.563 --> 00:01:36.576
+and the run log has one stock
+check for each book on the list.
+
+20
+00:01:37.576 --> 00:01:41.344
+Images are different:
+they go straight to the
+
+21
+00:01:41.344 --> 00:01:45.531
+assistant's model, so that
+model must read images.
+
+22
+00:01:49.986 --> 00:01:56.578
+GPT-5.4 mini reads the cover, finds
+the title, and checks the stock.
+
+23
+00:01:58.492 --> 00:02:05.066
+Up to four files in a message, and twenty
+megabytes in all, counting the images.
+
+24
+00:02:05.566 --> 00:02:08.163
+A PDF can have a hundred pages.
+
+25
+00:02:08.163 --> 00:02:11.934
+Scanned pages use the
+image model, up to ten.
+
+26
+00:02:12.434 --> 00:02:18.584
+If a file can't be read, you get its name
+and the reason, and nothing is stored.
+
+27
+00:02:20.784 --> 00:02:25.371
+In the API, the same files go in
+the chat request, as data URLs.
+
+28
+00:02:25.871 --> 00:02:32.442
+The answer comes back as usual, and the
+history keeps each file with its text.
+
+29
+00:02:34.842 --> 00:02:39.743
+On Telegram, each channel turns
+on audio, images, and PDF.
+
+30
+00:02:40.243 --> 00:02:43.754
+And it can even answer
+with a voice message.
+
+31
+00:02:45.954 --> 00:02:50.773
+Audio, images, and PDF, in the
+chat, the API, and Telegram.
+
+32
+00:02:51.273 --> 00:02:55.523
+Next video: your data, the
+costs, and the audit trail.
+
+33
+00:02:56.023 --> 00:03:00.331
+The project is on GitHub,
+link in the description.

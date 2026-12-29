@@ -1,0 +1,93 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:03.827
+Want to build AI assistants with the model
+
+2
+00:00:03.827 --> 00:00:07.662
+you choose, running on your own
+infrastructure?
+
+3
+00:00:07.662 --> 00:00:10.681
+That's what the AI Agent Server does.
+
+4
+00:00:10.681 --> 00:00:13.945
+Let me show you how to choose the model.
+
+5
+00:00:14.945 --> 00:00:16.973
+Here is the assistant.
+
+6
+00:00:17.223 --> 00:00:22.237
+Each one has a model and a prompt, the
+system instructions.
+
+7
+00:00:22.487 --> 00:00:28.071
+You set it up once and use it in as many
+conversations as you want.
+
+8
+00:00:29.071 --> 00:00:34.873
+To create an assistant, I click the plus
+button and open the model list.
+
+9
+00:00:35.123 --> 00:00:39.166
+I can go straight to OpenAI or Anthropic,
+or use
+
+10
+00:00:39.166 --> 00:00:43.545
+OpenRouter, which gives me access to many
+providers.
+
+11
+00:00:44.545 --> 00:00:48.647
+There are hundreds of models, so I can
+sort them.
+
+12
+00:00:48.897 --> 00:00:51.833
+By price, I see the cheapest first.
+
+13
+00:00:52.083 --> 00:00:54.574
+By quality, the most capable.
+
+14
+00:00:55.574 --> 00:01:01.298
+This IQ score comes from the Artificial
+Analysis Intelligence Index.
+
+15
+00:01:01.548 --> 00:01:07.118
+With the price right next to it, it's easy
+to compare cost and quality.
+
+16
+00:01:08.118 --> 00:01:11.592
+For this example, I'll use GPT-5.4 mini.
+
+17
+00:01:11.592 --> 00:01:13.589
+Done, the model is set.
+
+18
+00:01:14.589 --> 00:01:17.856
+In the next video, I'll name the
+assistant,
+
+19
+00:01:17.856 --> 00:01:21.275
+define its rules, and send the first
+message.
+
+20
+00:01:21.275 --> 00:01:25.074
+The project is on GitHub, link in the
+description.
