@@ -5,7 +5,7 @@ import { readSse } from './sse';
 import type {
   AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, ApiRunPage, ApiCallList, ApiRunTimeline, FlowConnection, FlowConnectionTest,
   DbFilter, DbQueryResult, DbRows, DbStructure, DbTable, RunStep,
-  FlowDraft, FlowExecution, FlowView, KnowledgeBase, KnowledgeDocument, KnowledgeMatch, KnowledgeStatus, MessageFile, ModelInfo,
+  FlowDraft, FlowExecution, FlowView, KnowledgeBase, KnowledgeDocument, KnowledgeMatch, KnowledgeStatus, McpChanges, McpServer, MessageFile, ModelInfo,
 } from '../types';
 
 /** env: set by an environment variable (read only here); stored: saved from the settings; none: no key. */
@@ -29,7 +29,9 @@ const dbTablePath = (connectionId: string, schema: string) =>
 /** Error answered by the backend, with its `error.message` when the body has one. */
 export class ApiError extends Error {
   /** `param`: the field refused, when the backend says it. */
-  constructor(public readonly status: number, message: string, public readonly param: string | null = null) {
+  constructor(public readonly status: number, message: string, public readonly param: string | null = null,
+              /** What to review before trying again (409 `mcp_tools_changed`). */
+              public readonly changes: McpChanges | null = null) {
     super(message);
     this.name = 'ApiError';
   }
@@ -83,7 +85,7 @@ async function readJson<T>(response: Response): Promise<T> {
   }
   if (!response.ok) {
     if (isLoginRequired(response.status, json)) window.location.assign('/login.html');
-    throw new ApiError(response.status, json?.error?.message ?? statusMessage(response.status), json?.error?.param ?? null);
+    throw new ApiError(response.status, json?.error?.message ?? statusMessage(response.status), json?.error?.param ?? null, json?.error?.changes ?? null);
   }
   return json as T;
 }
@@ -399,6 +401,21 @@ export const apiService = {
   /** Tests the form's settings before saving; {@code id}: the connection being edited, whose saved secret is used when the form leaves it empty. */
   testFlowConnectionDraft: (body: Record<string, unknown>, id?: string) =>
     request<FlowConnectionTest>(`/flow-connections/test${id ? `?id=${encodeURIComponent(id)}` : ''}`, { method: 'POST', body }),
+
+  // MCP servers: 404 with AGENT_MCP_ENABLED=false
+  listMcpServers: async () => (await request<{ data: McpServer[] }>('/mcp-servers')).data ?? [],
+
+  createMcpServer: (body: Record<string, unknown>) => request<McpServer>('/mcp-servers', { method: 'POST', body }),
+
+  updateMcpServer: (id: string, body: Record<string, unknown>) =>
+    request<McpServer>(`/mcp-servers/${encodeURIComponent(id)}`, { method: 'PUT', body }),
+
+  deleteMcpServer: (id: string) => request<{ deleted: boolean }>(`/mcp-servers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  checkMcpServer: (id: string) => request<McpChanges>(`/mcp-servers/${encodeURIComponent(id)}/check`, { method: 'POST' }),
+
+  refreshMcpServer: (id: string, digest: string) =>
+    request<McpServer>(`/mcp-servers/${encodeURIComponent(id)}/refresh`, { method: 'POST', body: { digest } }),
 
   // Knowledge bases: every route but the status answers 400 when they are not available
   getKnowledgeStatus: () => request<KnowledgeStatus>('/knowledge-bases/status'),

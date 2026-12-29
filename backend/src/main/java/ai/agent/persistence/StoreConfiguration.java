@@ -21,6 +21,8 @@ import ai.agent.audit.InMemoryAuditLog;
 import ai.agent.assistants.FileAssistantRepository;
 import ai.agent.channels.ChannelStore;
 import ai.agent.channels.InMemoryChannelStore;
+import ai.agent.mcp.InMemoryMcpServerStore;
+import ai.agent.mcp.McpServerStore;
 import ai.agent.media.InMemoryMediaStore;
 import ai.agent.media.MediaConversationStore;
 import ai.agent.media.MediaStore;
@@ -98,6 +100,11 @@ public class StoreConfiguration {
         @Bean
         FlowConnectionStore flowConnectionStore(@Value("${agent.data-dir:./data}") String dataDir, Clock clock) {
             return new InMemoryFlowConnectionStore(dataDir, clock);
+        }
+
+        @Bean
+        McpServerStore mcpServerStore(@Value("${agent.data-dir:./data}") String dataDir, Clock clock) {
+            return new InMemoryMcpServerStore(dataDir, clock);
         }
 
         @Bean
@@ -184,6 +191,11 @@ public class StoreConfiguration {
         @Bean
         FlowConnectionStore flowConnectionStore(PostgresDatabase database) {
             return new PostgresFlowConnectionStore(database);
+        }
+
+        @Bean
+        McpServerStore mcpServerStore(PostgresDatabase database) {
+            return new PostgresMcpServerStore(database);
         }
 
         @Bean

@@ -16,6 +16,7 @@ public record FlowSettings(boolean enabled, Set<String> allowedHosts, Set<String
                            Duration httpTimeout, Duration postgresStatementTimeout, int postgresMaxRows,
                            int memoryExecutions) {
 
+    static final String ALLOWED_HOSTS = "AGENT_FLOWS_ALLOWED_HOSTS";
     private static final Pattern HOST = Pattern.compile("[a-z0-9]([a-z0-9.-]*[a-z0-9])?|\\[?[0-9a-f:.]+]?");
     private static final Pattern ENV_NAME = Pattern.compile("[A-Z_][A-Z0-9_]*");
 
@@ -26,13 +27,7 @@ public record FlowSettings(boolean enabled, Set<String> allowedHosts, Set<String
     }
 
     public static FlowSettings of(FlowProperties p) {
-        Set<String> hosts = clean(p.allowedHosts()).stream().map(h -> h.toLowerCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
-        for (String host : hosts) {
-            if (host.contains("*") || host.contains("/") || !HOST.matcher(host).matches()) {
-                throw new IllegalStateException("AGENT_FLOWS_ALLOWED_HOSTS: '" + host
-                        + "' is not a host name or IP; use exact names, comma-separated, without wildcards or ranges");
-            }
-        }
+        Set<String> hosts = hosts(p.allowedHosts(), ALLOWED_HOSTS);
         Set<String> env = Set.copyOf(clean(p.env()));
         for (String name : env) {
             if (!ENV_NAME.matcher(name).matches()) {
@@ -50,6 +45,18 @@ public record FlowSettings(boolean enabled, Set<String> allowedHosts, Set<String
                 positive(p.postgresStatementTimeout(), "AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT"),
                 positive(p.postgresMaxRows(), "AGENT_FLOWS_POSTGRES_MAX_ROWS"),
                 positive(p.memoryExecutions(), "AGENT_FLOWS_MEMORY_EXECUTIONS"));
+    }
+
+    /** The hosts of {@code variable}, lower case; anything but a host name or IP stops the startup. */
+    public static Set<String> hosts(List<String> values, String variable) {
+        Set<String> hosts = clean(values).stream().map(h -> h.toLowerCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
+        for (String host : hosts) {
+            if (host.contains("*") || host.contains("/") || !HOST.matcher(host).matches()) {
+                throw new IllegalStateException(variable + ": '" + host
+                        + "' is not a host name or IP; use exact names, comma-separated, without wildcards or ranges");
+            }
+        }
+        return hosts;
     }
 
     public boolean allowsHost(String host) {

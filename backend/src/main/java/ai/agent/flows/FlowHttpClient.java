@@ -10,14 +10,12 @@ import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
-import org.apache.hc.core5.net.InetAddressUtils;
 import org.apache.hc.core5.util.Timeout;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.ConnectException;
-import java.net.InetAddress;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.UnknownHostException;
@@ -115,17 +113,10 @@ public class FlowHttpClient implements AutoCloseable {
         if (host == null || host.isBlank()) {
             throw new NodeFailure("The URL '" + uri + "' has no host");
         }
-        String bare = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
-        if (settings.allowsHost(bare) || !(InetAddressUtils.isIPv4(bare) || InetAddressUtils.isIPv6(bare))) {
-            return;
-        }
         try {
-            String reason = AddressGuard.blockedReason(InetAddress.getByName(bare));
-            if (reason != null) {
-                throw new NodeFailure(new BlockedDestinationException(bare, reason).getMessage());
-            }
+            GuardedDnsResolver.checkLiteral(host, settings::allowsHost, FlowSettings.ALLOWED_HOSTS);
         } catch (UnknownHostException e) {
-            throw new NodeFailure("Invalid IP address in the URL: " + bare);
+            throw new NodeFailure(e.getMessage());
         }
     }
 

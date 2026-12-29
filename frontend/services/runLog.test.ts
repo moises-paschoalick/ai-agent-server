@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RunStep } from '../types';
-import { duration, readable, runSummary } from './runLog';
+import { duration, readable, runSummary, toolFailure } from './runLog';
 import { apiService } from './api';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -29,6 +29,16 @@ describe('run log', () => {
   it('writes short and long durations', () => {
     expect(duration(820)).toBe('820 ms');
     expect(duration(1400)).toBe('1.4 s');
+  });
+
+  it('says why a tool of an MCP server or a flow failed', () => {
+    const tool = { id: 'c1', type: 'function' as const, function: { name: 'exa__search', arguments: '{}' } };
+    const mcp = { server_id: 'mcps_1', server_label: 'exa' };
+    expect(toolFailure({ ...tool, kind: 'mcp', mcp })).toBeNull();
+    expect(toolFailure({ ...tool, kind: 'mcp', mcp: { ...mcp, error_code: 'mcp_timeout' } })).toBe('did not answer in time');
+    expect(toolFailure({ ...tool, kind: 'mcp', mcp: { ...mcp, error_code: 'mcp_other' } })).toBe('mcp_other');
+    expect(toolFailure({ ...tool, flow_execution: { flow_id: 'f', id: 'x', status: 'limit', duration_ms: 1 } })).toBe('limit');
+    expect(toolFailure(tool)).toBeNull();
   });
 
   it('asks the steps oldest first', async () => {

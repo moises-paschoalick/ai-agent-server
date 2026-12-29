@@ -7,6 +7,8 @@ import ai.agent.flows.InMemoryFlowStore;
 import ai.agent.assistants.Assistant;
 import ai.agent.assistants.FileAssistantRepository;
 import ai.agent.llm.keys.InMemoryProviderKeyStore;
+import ai.agent.mcp.InMemoryMcpServerStore;
+import ai.agent.mcp.McpServer;
 import ai.agent.tools.FileToolRepository;
 import ai.agent.tools.ToolDefinition;
 import ai.agent.tools.ToolRepository;
@@ -19,7 +21,7 @@ import java.util.List;
 
 /**
  * First start on an empty database: brings over {@code assistants.json}, {@code tools.json}, the flows,
- * their connections and the provider keys saved in the playground ({@code provider-keys.json}) from
+ * their connections, the MCP servers and the provider keys saved in the playground ({@code provider-keys.json}) from
  * {@code agent.data-dir} with the same ids, so the assistant_id of existing flows keeps working.
  * Without tools.json the catalog starts with the seed. A table that already has rows is left alone.
  */
@@ -49,6 +51,9 @@ public class FileImporter {
             }
             if (isEmpty("flow_connections")) {
                 importFlowConnections();
+            }
+            if (isEmpty("mcp_servers")) {
+                importMcpServers();
             }
             if (isEmpty("provider_keys")) {
                 importProviderKeys();
@@ -99,6 +104,18 @@ public class FileImporter {
         PostgresFlowConnectionStore target = new PostgresFlowConnectionStore(database);
         connections.forEach(target::save);
         log.info("Imported {} flow connection(s) from {}", connections.size(), file);
+    }
+
+    /** Without connecting to them; the credentials go as they are, bound to the server id. */
+    private void importMcpServers() {
+        Path file = dataDir.resolve(InMemoryMcpServerStore.FILE_NAME);
+        if (!Files.exists(file)) {
+            return;
+        }
+        List<McpServer> servers = new InMemoryMcpServerStore(dataDir.toString(), clock).list();
+        PostgresMcpServerStore target = new PostgresMcpServerStore(database);
+        servers.forEach(target::save);
+        log.info("Imported {} MCP server(s) from {}", servers.size(), file);
     }
 
     /**

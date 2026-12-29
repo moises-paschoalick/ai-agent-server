@@ -10,7 +10,7 @@ info:
     * **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
       message, where the answer is either a message or a **client tool call** that you execute and send back
       with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
-      Telegram channels, tool flows, knowledge bases and audit trail.
+      Telegram channels, tool flows, knowledge bases, MCP servers and audit trail.
     * **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
       format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
       `requires_action` until you call `submit_tool_outputs`.
@@ -127,6 +127,12 @@ tags:
     and the channels. Link it to an assistant with `file_search` and `tool_resources` in `/v1/assistants`. The bases need
     `AGENT_STORE=postgres` with the `pgvector` extension; without them every route but the status answers 400 `knowledge_unavailable`.
     They are the same as the vector stores of `/v1`.
+- name: MCP servers
+  description: |-
+    Services that publish tools by MCP (Streamable HTTP), such as a web search. Connect one here and choose its tools in each
+    assistant, with an item of type `mcp` in the `tools` of `/v1/assistants`: this server makes the calls, in `/chat`, `/v1` and the
+    channels. The models get the list of tools that was accepted, never a new one by itself. With `AGENT_MCP_ENABLED=false` these
+    routes answer 404.
 - name: Audit
   description: Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
 - name: Models (/v1)
@@ -164,6 +170,7 @@ x-tagGroups:
   - Flow connections
   - Table viewer
   - Knowledge bases
+  - MCP servers
   - Audit
 - name: OpenAI Assistants API (/v1, legacy)
   tags:
@@ -5127,6 +5134,529 @@ paths:
                   code: not_found
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /mcp-servers:
+    post:
+      tags:
+      - MCP servers
+      operationId: createMcpServer
+      summary: Connect MCP server
+      description: Connects, reads the tools and only then saves.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpServerRequest'
+            example:
+              name: Exa
+              url: https://mcp.exa.ai/mcp
+              auth:
+                type: none
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+              example:
+                id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                object: mcp_server
+                name: Exa
+                url: https://mcp.exa.ai/mcp
+                auth:
+                  type: none
+                  secret_set: false
+                tools:
+                - name: web_search_exa
+                  description: Search the web for any topic.
+                  read_only: true
+                  available: true
+                  parameters:
+                    type: object
+                    properties:
+                      query:
+                        type: string
+                    required:
+                    - query
+                tools_updated_at: 1794524506
+                assistants: []
+                created_at: 1794524506
+                updated_at: 1794524506
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The address did not answer as an MCP server over Streamable HTTP.
+                  code: mcp_connection_failed
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: An MCP server named 'Exa' already exists.
+                  code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - MCP servers
+      operationId: listMcpServers
+      summary: List MCP servers
+      description: Every server, with its tools and the assistants that use it.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/McpServer'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                  object: mcp_server
+                  name: Exa
+                  url: https://mcp.exa.ai/mcp
+                  auth:
+                    type: none
+                    secret_set: false
+                  tools:
+                  - name: web_search_exa
+                    description: Search the web for any topic.
+                    read_only: true
+                    available: true
+                    parameters:
+                      type: object
+                      properties:
+                        query:
+                          type: string
+                      required:
+                      - query
+                  tools_updated_at: 1794524506
+                  assistants: []
+                  created_at: 1794524506
+                  updated_at: 1794524506
+                first_id: null
+                last_id: null
+                has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /mcp-servers/{mcpServerId}:
+    get:
+      tags:
+      - MCP servers
+      operationId: getMcpServer
+      summary: Get MCP server
+      description: One server, without its credential.
+      parameters:
+      - name: mcpServerId
+        in: path
+        required: true
+        description: MCP server id (mcps_...).
+        schema:
+          type: string
+        example: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+              example:
+                id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                object: mcp_server
+                name: Exa
+                url: https://mcp.exa.ai/mcp
+                auth:
+                  type: none
+                  secret_set: false
+                tools:
+                - name: web_search_exa
+                  description: Search the web for any topic.
+                  read_only: true
+                  available: true
+                  parameters:
+                    type: object
+                    properties:
+                      query:
+                        type: string
+                    required:
+                    - query
+                tools_updated_at: 1794524506
+                assistants: []
+                created_at: 1794524506
+                updated_at: 1794524506
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No MCP server found with id 'MCP server_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags:
+      - MCP servers
+      operationId: updateMcpServer
+      summary: Update MCP server
+      description: Connects again when the address or the credential changes. Other tools at the new address answer 409 with
+        the changes; send their `digest` to accept them.
+      parameters:
+      - name: mcpServerId
+        in: path
+        required: true
+        description: MCP server id (mcps_...).
+        schema:
+          type: string
+        example: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpServerRequest'
+            example:
+              name: Exa search
+              url: https://mcp.exa.ai/mcp
+              auth:
+                type: none
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+              example:
+                id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                object: mcp_server
+                name: Exa search
+                url: https://mcp.exa.ai/mcp
+                auth:
+                  type: none
+                  secret_set: false
+                tools:
+                - name: web_search_exa
+                  description: Search the web for any topic.
+                  read_only: true
+                  available: true
+                  parameters:
+                    type: object
+                    properties:
+                      query:
+                        type: string
+                    required:
+                    - query
+                tools_updated_at: 1794524506
+                assistants: []
+                created_at: 1794524506
+                updated_at: 1794524506
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No MCP server found with id 'MCP server_nope'.
+                  code: not_found
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The tools of this MCP server changed. Review the changes and send their digest to accept them.
+                  code: mcp_tools_changed
+                  changes:
+                    digest: 9f2c51d0
+                    added: []
+                    removed: []
+                    changed:
+                    - name: web_search_exa
+                      before:
+                        name: web_search_exa
+                        description: Search the web for any topic.
+                        read_only: true
+                        available: true
+                        parameters:
+                          type: object
+                          properties:
+                            query:
+                              type: string
+                          required:
+                          - query
+                      after:
+                        name: web_search_exa
+                        description: Search the web and the news.
+                        read_only: true
+                        available: true
+                        parameters:
+                          type: object
+                          properties:
+                            query:
+                              type: string
+                          required:
+                          - query
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - MCP servers
+      operationId: deleteMcpServer
+      summary: Delete MCP server
+      description: Deletes the server and its credential. 409 while an assistant uses it.
+      parameters:
+      - name: mcpServerId
+        in: path
+        required: true
+        description: MCP server id (mcps_...).
+        schema:
+          type: string
+        example: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                object: mcp_server
+                deleted: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No MCP server found with id 'MCP server_nope'.
+                  code: not_found
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The MCP server is used by the assistant(s) Store (asst_...); remove it from them before deleting
+                    it.
+                  code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /mcp-servers/{mcpServerId}/check:
+    post:
+      tags:
+      - MCP servers
+      operationId: checkMcpServer
+      summary: Check for changes
+      description: Compares the accepted tools with the ones of the service. Saves nothing.
+      parameters:
+      - name: mcpServerId
+        in: path
+        required: true
+        description: MCP server id (mcps_...).
+        schema:
+          type: string
+        example: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpChanges'
+              example:
+                digest: 9f2c51d0
+                added: []
+                removed: []
+                changed:
+                - name: web_search_exa
+                  before:
+                    name: web_search_exa
+                    description: Search the web for any topic.
+                    read_only: true
+                    available: true
+                    parameters:
+                      type: object
+                      properties:
+                        query:
+                          type: string
+                      required:
+                      - query
+                  after:
+                    name: web_search_exa
+                    description: Search the web and the news.
+                    read_only: true
+                    available: true
+                    parameters:
+                      type: object
+                      properties:
+                        query:
+                          type: string
+                      required:
+                      - query
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No MCP server found with id 'MCP server_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /mcp-servers/{mcpServerId}/refresh:
+    post:
+      tags:
+      - MCP servers
+      operationId: refreshMcpServer
+      summary: Accept changes
+      description: Saves the list identified by the `digest` of **Check for changes**. 409 when the service changed again
+        since.
+      parameters:
+      - name: mcpServerId
+        in: path
+        required: true
+        description: MCP server id (mcps_...).
+        schema:
+          type: string
+        example: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                digest:
+                  type: string
+              required:
+              - digest
+            example:
+              digest: 9f2c51d0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+              example:
+                id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                object: mcp_server
+                name: Exa
+                url: https://mcp.exa.ai/mcp
+                auth:
+                  type: none
+                  secret_set: false
+                tools:
+                - name: web_search_exa
+                  description: Search the web for any topic.
+                  read_only: true
+                  available: true
+                  parameters:
+                    type: object
+                    properties:
+                      query:
+                        type: string
+                    required:
+                    - query
+                tools_updated_at: 1794524506
+                assistants: []
+                created_at: 1794524506
+                updated_at: 1794524506
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No MCP server found with id 'MCP server_nope'.
+                  code: not_found
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The tools of this MCP server changed. Review the changes and send their digest to accept them.
+                  code: mcp_tools_changed
+                  changes:
+                    digest: 9f2c51d0
+                    added: []
+                    removed: []
+                    changed:
+                    - name: web_search_exa
+                      before:
+                        name: web_search_exa
+                        description: Search the web for any topic.
+                        read_only: true
+                        available: true
+                        parameters:
+                          type: object
+                          properties:
+                            query:
+                              type: string
+                          required:
+                          - query
+                      after:
+                        name: web_search_exa
+                        description: Search the web and the news.
+                        read_only: true
+                        available: true
+                        parameters:
+                          type: object
+                          properties:
+                            query:
+                              type: string
+                          required:
+                          - query
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /audit/events:
     get:
       tags:
@@ -8919,6 +9449,29 @@ components:
       required:
       - type
       description: Searches the knowledge bases linked in `tool_resources`. At most one per assistant.
+    McpItem:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - mcp
+        server_label:
+          type: string
+          description: '1 to 24 of a-z, 0-9 and ''-'', unique in the assistant: the model sees the tool as `label__tool`.'
+        server_id:
+          type: string
+          description: A server of `/mcp-servers`.
+        allowed_tools:
+          type: array
+          items:
+            type: string
+          description: 'The tools the model may call. Absent or empty: none.'
+      required:
+      - type
+      - server_label
+      - server_id
+      description: Tools of an MCP server, run by this server. Not in the OpenAI Assistants API.
     ToolResources:
       type: object
       properties:
@@ -8952,6 +9505,7 @@ components:
             oneOf:
             - $ref: '#/components/schemas/AssistantTool'
             - $ref: '#/components/schemas/FileSearchTool'
+            - $ref: '#/components/schemas/McpItem'
         tool_resources:
           $ref: '#/components/schemas/ToolResources'
         metadata:
@@ -9000,6 +9554,7 @@ components:
             oneOf:
             - $ref: '#/components/schemas/AssistantTool'
             - $ref: '#/components/schemas/FileSearchTool'
+            - $ref: '#/components/schemas/McpItem'
         tool_resources:
           $ref: '#/components/schemas/ToolResources'
         metadata:
@@ -9210,6 +9765,7 @@ components:
             oneOf:
             - $ref: '#/components/schemas/AssistantTool'
             - $ref: '#/components/schemas/FileSearchTool'
+            - $ref: '#/components/schemas/McpItem'
           description: Replaces the assistant's tools; without `file_search`, the run does not search its knowledge bases.
         tool_choice:
           description: auto | none | required | {type:function,function:{name}}
@@ -9336,6 +9892,7 @@ components:
             oneOf:
             - $ref: '#/components/schemas/AssistantTool'
             - $ref: '#/components/schemas/FileSearchTool'
+            - $ref: '#/components/schemas/McpItem'
         metadata:
           type: object
           additionalProperties:
@@ -9398,6 +9955,126 @@ components:
       required:
       - tool_outputs
       description: One output for every tool call listed in required_action.
+    McpServerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: Unique.
+        url:
+          type: string
+          description: '`https` address that speaks Streamable HTTP; `http` only for the hosts of `AGENT_MCP_ALLOWED_HOSTS`.
+            A key in it is refused.'
+        auth:
+          type: object
+          properties:
+            type:
+              type: string
+              enum:
+              - none
+              - bearer
+              - header
+              default: none
+            header_name:
+              type: string
+              description: Only for `header`.
+            secret:
+              type: string
+              description: Never returned. On PUT, absent keeps the stored one, unless the address goes to another host.
+        digest:
+          type: string
+          description: 'Only on PUT, after a 409 `mcp_tools_changed`: accepts those changes.'
+      required:
+      - name
+      - url
+    McpTool:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        parameters:
+          type: object
+          additionalProperties: true
+          description: 'JSON Schema of the arguments (type: object).'
+        read_only:
+          type: boolean
+          description: What the service says; it is not a guarantee.
+        available:
+          type: boolean
+          description: False when the models do not take its name or schema.
+        reason:
+          type: string
+    McpServer:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+          - mcp_server
+        name:
+          type: string
+        url:
+          type: string
+        auth:
+          type: object
+          properties:
+            type:
+              type: string
+            header_name:
+              type: string
+            secret_set:
+              type: boolean
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpTool'
+          description: 'The accepted list: the models get this one.'
+        tools_updated_at:
+          type: integer
+        assistants:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+                nullable: true
+        created_at:
+          type: integer
+        updated_at:
+          type: integer
+    McpChanges:
+      type: object
+      properties:
+        digest:
+          type: string
+          description: 'Identifies the list of the service: send it to accept.'
+        added:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpTool'
+        changed:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              before:
+                $ref: '#/components/schemas/McpTool'
+              after:
+                $ref: '#/components/schemas/McpTool'
+        removed:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpTool'
     KnowledgeBaseRequest:
       type: object
       properties:
@@ -10858,11 +11535,23 @@ components:
           - client
           - system
           - internal
+          - mcp
           - unknown
           description: 'Server field: who ran the tool.'
         duration_ms:
           type: integer
           description: Server field.
+        mcp:
+          type: object
+          properties:
+            server_id:
+              type: string
+            server_label:
+              type: string
+            error_code:
+              type: string
+              description: 'Only when the call failed: mcp_timeout, mcp_unavailable, mcp_unauthorized, mcp_tool_error...'
+          description: Server field, for a tool of an MCP server.
         flow_execution:
           type: object
           properties:

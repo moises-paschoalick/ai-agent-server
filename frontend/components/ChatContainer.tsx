@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { CostTotals, Message, MessageRole } from '../types';
 import { formatCost, formatTokens } from '../services/mappers';
 import MessageItem from './MessageItem';
-import { BookOpen, CircleDollarSign, Database, Send, Terminal, Loader2, PanelLeftOpen, Code, FileText, Mic, Paperclip, Square, Trash2, X } from 'lucide-react';
+import { BookOpen, Plug, CircleDollarSign, Database, Send, Terminal, Loader2, PanelLeftOpen, Code, FileText, Mic, Paperclip, Square, Trash2, X } from 'lucide-react';
 import { useRecorder } from '../hooks/useRecorder';
 import { ACCEPTED, Attachment, checkFile, formatDuration, formatSize, kindOf } from '../services/files';
 import AudioPlayer from './AudioPlayer';
@@ -36,6 +36,8 @@ interface ChatContainerProps {
   /** Absent when the flows are off: the connections and the table viewer belong to them. */
   onOpenDatabases?: () => void;
   onOpenKnowledge: () => void;
+  /** Absent when MCP is off. */
+  onOpenMcp?: () => void;
   onOpenCosts: () => void;
   /** Costs of the open thread (GET /usage/costs?thread_id=); null while unknown. */
   threadCost: CostTotals | null;
@@ -59,6 +61,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
   onOpenChannels,
   onOpenDatabases,
   onOpenKnowledge,
+  onOpenMcp,
   onOpenCosts,
   threadCost
 }) => {
@@ -212,6 +215,16 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
             <BookOpen className="w-3.5 h-3.5" />
             Knowledge
           </button>
+          {onOpenMcp && (
+            <button
+              onClick={onOpenMcp}
+              title="MCP: tools of other services, such as web search, for your assistants"
+              className="flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border border-teal-500/40 bg-teal-500/10 text-xs font-medium text-teal-300 hover:bg-teal-500/20 hover:border-teal-400 hover:text-white transition"
+            >
+              <Plug className="w-3.5 h-3.5" />
+              MCP
+            </button>
+          )}
           {onOpenDatabases && (
             <button
               onClick={onOpenDatabases}

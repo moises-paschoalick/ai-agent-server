@@ -31,11 +31,16 @@ public record RunStepView(String id, String object, long createdAt, String runId
     /** {@code output} is null while the tool has no result (a client tool waiting). */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record ToolCall(String id, String type, Function function, String kind, Long durationMs, FlowRun flowExecution) {}
+    public record ToolCall(String id, String type, Function function, String kind, Long durationMs, FlowRun flowExecution, McpCall mcp) {}
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Function(String name, String arguments, String output, Boolean outputTruncated) {}
+
+    /** The MCP server of the tool and, when the call failed, why ({@code mcp_timeout} and others). */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record McpCall(String serverId, String serverLabel, String errorCode) {}
 
     /** The execution of a flow tool: {@code GET /flows/{flow_id}/executions/{id}} has its node steps. */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
