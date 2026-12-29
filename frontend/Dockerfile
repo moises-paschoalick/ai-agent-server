@@ -1,5 +1,5 @@
 # --- build: static files of the playground ------------------------------------------------
-FROM node:26-alpine AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build
 
 # --- runtime: nginx serves the build and proxies /api to the backend with the API key -------
-FROM nginx:1.31-alpine
+FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 # nginx's entrypoint renders /etc/nginx/templates/*.template with these variables (envsubst);
 # NGINX_ENTRYPOINT_LOCAL_RESOLVERS makes it also give the container's DNS servers as NGINX_LOCAL_RESOLVERS
 # Without AGENT_PLAYGROUND_KEY (one of the backend's AGENT_API_KEYS), the key the backend generated is read from AGENT_PLAYGROUND_KEY_FILE (a read-only volume)
