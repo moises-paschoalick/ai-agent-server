@@ -1,0 +1,159 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:04.438
+Same assistant, same question,
+three different models.
+
+2
+00:00:04.938 --> 00:00:09.718
+OpenAI, Anthropic, and an open
+model through OpenRouter.
+
+3
+00:00:09.718 --> 00:00:11.511
+Not one tool changed.
+
+4
+00:00:12.511 --> 00:00:20.008
+This is the bookstore assistant from the
+last videos, running on GPT 5.4 mini.
+
+5
+00:00:22.467 --> 00:00:27.051
+In this video, I'll change
+its model, and nothing else.
+
+6
+00:00:28.051 --> 00:00:31.338
+A model name is provider:model.
+
+7
+00:00:31.838 --> 00:00:34.293
+Empty means the default model.
+
+8
+00:00:34.293 --> 00:00:37.320
+An alias points to a model you named.
+
+9
+00:00:37.820 --> 00:00:41.049
+A known provider sends the call there.
+
+10
+00:00:41.049 --> 00:00:44.702
+Anything else goes to
+the default provider.
+
+11
+00:00:46.902 --> 00:00:52.885
+I open the assistant and its model
+list, with every provider you set up.
+
+12
+00:00:53.385 --> 00:00:57.124
+I search for Claude
+Haiku, pick it, and save.
+
+13
+00:00:57.624 --> 00:01:01.641
+The tools and the instructions
+stay as they are.
+
+14
+00:01:02.641 --> 00:01:05.230
+Same question, in a new thread.
+
+15
+00:01:08.733 --> 00:01:13.975
+Claude calls the same stock tool,
+for both books, and answers.
+
+16
+00:01:15.206 --> 00:01:18.531
+Now an open model, through OpenRouter.
+
+17
+00:01:19.031 --> 00:01:24.348
+I type DeepSeek, and the price per
+million tokens is right there.
+
+18
+00:01:24.848 --> 00:01:26.672
+Pick it, and save.
+
+19
+00:01:29.109 --> 00:01:30.889
+Same question again.
+
+20
+00:01:36.438 --> 00:01:41.281
+A different model, the same
+tool calls, and a real answer.
+
+21
+00:01:42.281 --> 00:01:47.180
+The playground shows which
+model answered each message.
+
+22
+00:01:47.680 --> 00:01:52.215
+And the run log has the tokens
+and the time of every call.
+
+23
+00:01:53.215 --> 00:01:58.261
+In the API, a run can choose its
+own model, just for that run.
+
+24
+00:01:58.761 --> 00:02:01.210
+The assistant stays as it is.
+
+25
+00:02:03.410 --> 00:02:06.289
+The costs screen splits
+the spend by model,
+
+26
+00:02:06.789 --> 00:02:12.130
+so you can compare what each one
+really costs for the same work.
+
+27
+00:02:13.130 --> 00:02:14.971
+One more setting.
+
+28
+00:02:15.471 --> 00:02:19.607
+If a model gets the arguments
+wrong when it asks for
+
+29
+00:02:19.607 --> 00:02:23.743
+several tools at once, turn
+off parallel tool calls.
+
+30
+00:02:25.815 --> 00:02:29.925
+Need Azure, Bedrock, or a
+model on your own servers?
+
+31
+00:02:30.425 --> 00:02:35.313
+Any API in the OpenAI format is
+a few lines of configuration.
+
+32
+00:02:37.513 --> 00:02:40.989
+One assistant, any model, the same tools.
+
+33
+00:02:41.489 --> 00:02:45.933
+Next video: audio, images,
+and PDF files in the chat.
+
+34
+00:02:46.433 --> 00:02:50.667
+The project is on GitHub,
+link in the description.

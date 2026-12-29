@@ -1,0 +1,131 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:03.544
+This is a sales assistant on Telegram.
+
+2
+00:00:03.794 --> 00:00:07.391
+It checks my real stock before it answers.
+
+3
+00:00:07.641 --> 00:00:11.388
+Let me show you how to build it, step by
+step.
+
+4
+00:00:12.388 --> 00:00:15.432
+I start from an assistant with sales
+
+5
+00:00:15.432 --> 00:00:19.828
+instructions and the stock tool from the
+last video.
+
+6
+00:00:20.828 --> 00:00:22.692
+First, the channel.
+
+7
+00:00:22.942 --> 00:00:29.108
+I create a bot with BotFather, paste its
+token here, and pick the assistant.
+
+8
+00:00:29.358 --> 00:00:35.067
+No webhook and no public address: the
+server pulls the messages itself.
+
+9
+00:00:36.067 --> 00:00:37.716
+Now the tool.
+
+10
+00:00:37.966 --> 00:00:42.095
+In the last video, my own system had to
+answer it.
+
+11
+00:00:42.345 --> 00:00:45.441
+Here, the server runs it with a flow.
+
+12
+00:00:46.441 --> 00:00:49.698
+The first node is the tool itself: the
+
+13
+00:00:49.698 --> 00:00:53.811
+name, description, and arguments the model
+sees.
+
+14
+00:00:54.811 --> 00:00:57.276
+This is my stock, in Postgres.
+
+15
+00:00:57.526 --> 00:01:03.987
+The connection's password is encrypted on
+the server and never shows up again.
+
+16
+00:01:04.987 --> 00:01:07.131
+A Postgres node runs the query.
+
+17
+00:01:07.381 --> 00:01:13.713
+The values go in as parameters, never
+pasted into the SQL, and it's read only.
+
+18
+00:01:14.713 --> 00:01:20.969
+A switch checks if the book exists, and
+the output is what the model receives.
+
+19
+00:01:21.969 --> 00:01:24.582
+I test it with real arguments.
+
+20
+00:01:24.832 --> 00:01:29.548
+Every node turns green, and I can see what
+came in and out.
+
+21
+00:01:29.798 --> 00:01:31.602
+Then I publish it.
+
+22
+00:01:32.841 --> 00:01:34.702
+Back on Telegram.
+
+23
+00:01:41.165 --> 00:01:44.222
+Now the answer comes straight from my
+
+24
+00:01:44.222 --> 00:01:47.774
+database, and it knows what's out of
+stock.
+
+25
+00:01:48.774 --> 00:01:51.224
+Every message shows up here.
+
+26
+00:01:51.474 --> 00:01:54.721
+The run log shows the tool call, and each
+
+27
+00:01:54.721 --> 00:01:58.127
+node of the flow with what went in and
+out.
+
+28
+00:01:59.127 --> 00:02:05.261
+A sales assistant on Telegram, with real
+data, running on your own server.
+
+29
+00:02:05.511 --> 00:02:09.627
+The project is on GitHub, link in the
+description.

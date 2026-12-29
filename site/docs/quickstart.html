@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Server Quickstart</title>
+<link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/docs/quickstart.html">
+<meta name="description" content="Install Agent Server with Docker or a coding agent and send your first playground message.">
+<link rel="icon" href="../assets/agent-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap site-bar">
+    <a class="brand" href="../"><img src="../assets/agent-server.svg" width="187" height="32" alt="Agent Server"></a>
+    <nav aria-label="Documentation">
+      <a href="quickstart.html" aria-current="page">Quickstart</a>
+      <a href="./">API reference</a>
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/tree/main/docs/guide">Guides</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap guide">
+  <h1>Quickstart</h1>
+  <p>Start Agent Server locally and send your first message in the playground. You’ll need Git, Docker with Compose v2, and a key from a <a href="models.html">supported model provider</a>.</p>
+  <div class="actions">
+    <a class="button primary" href="#coding-agent">Install with a coding agent</a>
+    <a class="button" href="#docker">Install with Docker</a>
+  </div>
+
+  <section id="coding-agent">
+    <h2>Install with a coding agent</h2>
+    <p>Paste this into Codex, Claude Code, or another coding agent with terminal access on the machine that will run Agent Server.</p>
+    <div class="copy-row">
+      <button class="button" id="copy-prompt" type="button" hidden>Copy prompt</button>
+      <span id="copy-status" role="status"></span>
+    </div>
+    <pre><code id="install-prompt">Install and start Agent Server locally for me. Use the current checkout if it is
+already a clone of https://github.com/moises-paschoalick/ai-agent-server.
+Otherwise, clone that repository into a new directory.
+
+Check that Git, Docker, and Compose v2 are available and that Docker is running.
+If a prerequisite is missing, tell me what to install or start. Read
+docker-compose.yml and .env.example to identify the settings for this checkout.
+Preserve any existing .env, local changes, and Docker volumes. Configure the
+published ports to bind only to 127.0.0.1, using local settings or a separate
+Compose override. Check the effective Compose configuration before starting.
+
+Run docker compose up -d --build with the selected configuration. Check that
+the API&#x27;s GET /health responds successfully and the playground opens. Report
+both URLs and tell me how to sign in if login is enabled. Ask me to enter my
+model provider key under Configuration → Settings in the playground. Keep
+credentials out of the conversation and report any setup blockers.</code></pre>
+  </section>
+
+  <section id="docker">
+    <h2>Install with Docker</h2>
+    <p>Clone the repository and start the services.</p>
+    <pre><code>git clone https://github.com/moises-paschoalick/ai-agent-server.git
+cd ai-agent-server
+docker compose up -d --build</code></pre>
+    <p>Compose publishes the playground at <a href="http://localhost:3947">localhost:3947</a> and the API at <a href="http://localhost:8947/health">localhost:8947</a> on this machine. The API health check returns <code>{"status":"UP"}</code>.</p>
+    <p>If a port is already taken, set <code>FRONTEND_PORT</code> or <code>AGENT_PORT</code> in <code>.env</code> and use the corresponding URL.</p>
+  </section>
+
+  <section id="first-message">
+    <h2>Send your first message</h2>
+    <ol>
+      <li>Open the playground and sign in with <code>admin</code> / <code>admin</code>, or use the credentials you set in <code>.env</code>.</li>
+      <li>In the <strong>Configuration</strong> menu, open <strong>Settings</strong> and save your provider key.</li>
+      <li>Select a model from that provider and send a message in the chat.</li>
+    </ol>
+    <p>To call the API from your own app, configure an <code>AGENT_API_KEYS</code> entry and follow the <a href="./#authentication">authentication guide</a>.</p>
+  </section>
+
+  <section aria-labelledby="next-heading">
+    <h2 id="next-heading">Next steps</h2>
+    <ul>
+      <li><a href="./#health">Try the health endpoint in the API reference</a></li>
+      <li><a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/telegram.md">Connect a Telegram bot</a></li>
+      <li><a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/whatsapp.md">Connect a WhatsApp channel</a></li>
+      <li><a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/deployment.md">Deploy Agent Server</a></li>
+    </ul>
+  </section>
+</main>
+<script>
+const copyButton = document.querySelector("#copy-prompt");
+const copyStatus = document.querySelector("#copy-status");
+const prompt = document.querySelector("#install-prompt");
+if (navigator.clipboard) {
+  copyButton.hidden = false;
+  copyButton.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(prompt.textContent);
+      copyStatus.textContent = "Prompt copied.";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(prompt);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      copyStatus.textContent = "Prompt selected. Copy it with your keyboard or browser menu.";
+    }
+  });
+}
+</script>
+</body>
+</html>
