@@ -15,6 +15,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
@@ -54,6 +55,15 @@ public class ApiErrorAdvice {
         var field = ex.getBindingResult().getFieldErrors().stream().findFirst();
         String message = field.map(error -> error.getField() + ": " + error.getDefaultMessage()).orElse("Invalid request.");
         return body(request, HttpStatus.BAD_REQUEST, null, "invalid_request", field.map(f -> f.getField()).orElse(null), message);
+    }
+
+    /** A parameter of another type, such as ?limit=abc. The value is not repeated in the answer. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        Class<?> type = ex.getRequiredType();
+        boolean number = type != null && (Number.class.isAssignableFrom(type) || type == int.class || type == long.class);
+        return body(request, HttpStatus.BAD_REQUEST, null, "invalid_request", ex.getName(),
+                ex.getName() + (number ? " must be a valid number." : " has an invalid value."));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
