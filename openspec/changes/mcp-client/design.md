@@ -59,9 +59,10 @@ Os nomes seguem a Responses API, com `server_id` no lugar de `server_url`, porqu
 A run falha com `tools_not_supported`, como nas bases de conhecimento. Responder sem as tools faria o modelo inventar o que deveria consultar.
 
 ### D6. Cliente MCP
-- `McpClients` é a única classe que conhece a biblioteca. Um cliente por servidor, criado na primeira chamada, fechado depois de 10 minutos parado e ao editar ou apagar o servidor.
+- `McpClients` é a única classe que conhece a biblioteca. Cada chamada usa um cliente só para ela, tirado de uma reserva por servidor, URL e cabeçalhos: até 4 parados, fechados depois de 10 minutos. Editar o servidor muda a chave da reserva, então o cliente antigo não é mais usado.
+- Um cliente que falhou é descartado, porque a biblioteca reconecta sozinha depois de uma falha. Ele fecha 2 s depois, para o aviso de cancelamento sair.
 - Verificação periódica, canal extra de eventos, avisos de mudança de lista e pedidos de entrada do servidor MCP ficam desligados.
-- Duas chamadas de runs diferentes usam o mesmo cliente ao mesmo tempo.
+- Todos os clientes usam o mesmo cliente HTTP protegido (D7).
 - Limites fixos no código: 15 s para conectar e listar, 30 s por chamada, 64 KB de texto entregues ao modelo e 1 MB por resposta HTTP. *Alternativa descartada:* variáveis de ambiente, até alguém precisar.
 - A run espera o resultado e confere o cancelamento a cada 200 ms.
 - **Sem nova tentativa.** Depois de um tempo esgotado não dá para saber se o efeito aconteceu. A biblioteca refaz a sessão quando o servidor responde 404 por sessão expirada, e isso é aceito: a chamada foi recusada antes de executar.
@@ -75,7 +76,9 @@ O transporte recebe um cliente Apache próprio:
 
 `https` é obrigatório, exceto para os hosts de `AGENT_MCP_ALLOWED_HOSTS`, que também podem ser internos. A lista é separada da dos fluxos: liberar um host para um não libera para o outro.
 
-A conferência usa o cliente assíncrono do Apache, diferente do usado nos fluxos. A primeira tarefa prova isso antes do resto. Se não funcionar, o plano é implementar a interface `HttpClient` da biblioteca sobre o cliente dos fluxos.
+A conferência usa o cliente assíncrono do Apache, diferente do usado nos fluxos. A primeira tarefa provou isso, e o plano alternativo não foi preciso.
+
+Com o cliente Apache no classpath, a biblioteca passaria a usá-lo também nos modelos. `ModelHttpClientFactory` mantém neles o cliente do JDK, como antes.
 
 ### D8. Credencial
 Cifrada com `SecretCipher`, presa ao id, e fora de toda resposta. Entra no mascaramento de segredos das mensagens de erro. Mudar a origem da URL (protocolo, host ou porta) exige digitar a credencial de novo; sem isso, quem tem uma chave da API poderia apontar o servidor para um endereço próprio e receber o segredo.

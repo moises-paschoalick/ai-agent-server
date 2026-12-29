@@ -8,6 +8,7 @@ import ai.agent.assistants.Assistant;
 import ai.agent.assistants.AssistantService;
 import ai.agent.assistants.AssistantTool;
 import ai.agent.assistants.FileSearch;
+import ai.agent.assistants.McpItem;
 import ai.agent.common.Ids;
 import ai.agent.common.ListQuery;
 import ai.agent.common.Page;
@@ -92,6 +93,9 @@ public class RunService {
                 ? assistants.parseFileSearch(JsonNodeFactory.instance.objectNode().set("tools", request.tools()))
                         .withBases(assistant.fileSearch().baseIds())
                 : assistant.fileSearch();
+        List<McpItem> mcp = request.tools() != null && !request.tools().isNull()
+                ? reduced(assistants.parseMcp(JsonNodeFactory.instance.objectNode().set("tools", request.tools())), assistant)
+                : assistant.mcp();
         Double temperature = request.temperature() != null ? request.temperature() : assistant.temperature();
         Double topP = request.topP() != null ? request.topP() : assistant.topP();
         range("temperature", temperature, 2);
@@ -106,7 +110,21 @@ public class RunService {
                 // The run's value, else the assistant's (on by default)
                 request.parallelToolCalls() != null ? request.parallelToolCalls() : Boolean.valueOf(assistant.parallel()),
                 // Every /v1 run is an api run, whatever the key: the playground itself only uses POST /chat
-                Run.ORIGIN_API, Run.ENTRY_V1, caller, null, fileSearch);
+                Run.ORIGIN_API, Run.ENTRY_V1, caller, null, fileSearch, mcp);
+    }
+
+    /** A run may use less of what the assistant has, never another service or tool: any API key can create a run. */
+    private static List<McpItem> reduced(List<McpItem> items, Assistant assistant) {
+        for (McpItem item : items) {
+            McpItem own = assistant.mcp().stream().filter(m -> m.serverLabel().equals(item.serverLabel()) && m.serverId().equals(item.serverId()))
+                    .findFirst().orElseThrow(() -> new ValidationException("The assistant does not have the MCP server '"
+                            + item.serverLabel() + "' with this server_id.", "tools"));
+            item.allowed().stream().filter(t -> !own.allowed().contains(t)).findFirst().ifPresent(t -> {
+                throw new ValidationException("The assistant does not allow the tool '" + t + "' of the MCP server '"
+                        + item.serverLabel() + "'.", "tools");
+            });
+        }
+        return items;
     }
 
     /** A /v1 run: origin api, with the hash of the caller's key. */

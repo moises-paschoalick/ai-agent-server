@@ -507,7 +507,7 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 | [26](../prds/26-model-picker-thinking-and-retired.md) | Seletor de modelos: raciocínio e aviso de modelo fora da lista | `model-picker-status` | 💡 ideia registrada |
 | [27](../prds/27-chat-markdown-and-formulas.md) | Markdown e fórmulas LaTeX no chat | `chat-formatting` | 💡 ideia registrada |
 | [28](../prds/28-debug-panel.md) | Painel de debug no chat: linha do tempo, pedido ao modelo, cópia do JSON e cURL | `debug-panel` | 💡 ideia registrada |
-| [29](../prds/29-mcp-client.md) | Servidores MCP no assistant: conexão, escolha das tools e execução na run | `mcp-client` | 📝 spec da etapa 1 pronta (0/19 tarefas) |
+| [29](../prds/29-mcp-client.md) | Servidores MCP no assistant: conexão, escolha das tools e execução na run | `mcp-client` | 🚧 etapa 1 implementada, falta revisar e arquivar |
 | [30](../prds/30-contact-identity.md) | Identidade do contato nas tools e verificação do cliente | `contact-identity` | 💡 ideia registrada |
 | [31](../prds/31-mcp-flow-node.md) | Nó MCP no editor de fluxos | `mcp-flow-node` | 💡 ideia registrada |
 | [32](../prds/32-admin-keys.md) | Chaves de cliente e de administrador | `admin-keys` | 💡 ideia registrada |

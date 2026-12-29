@@ -131,6 +131,7 @@ public class ChatService {
         Assistant assistant = id == null ? null : assistants.find(id).orElse(null);
         Run run = playgroundRuns.start(conversationId, id, config.model(), config.instructions(),
                 assistant == null ? List.of() : assistant.tools(), assistant == null ? null : assistant.fileSearch(),
+                assistant == null ? null : assistant.mcp(),
                 config.options().temperature(), config.options().topP(), !config.options().oneToolAtATime(), user.id());
         return execute(conversationId, id, config, 0, stream, run);
     }
@@ -154,10 +155,10 @@ public class ChatService {
                     CallOptions.defaults(), SystemToolSelection.all(), InternalToolSelection.all());
         }
         Assistant assistant = assistants.find(assistantId).orElseThrow(() -> new NotFoundException(notFoundMessage));
-        AssistantToolPolicy.ExecutionTools executionTools = toolPolicy.resolve(assistant.tools(), assistant.fileSearch());
+        AssistantToolPolicy.ExecutionTools executionTools = toolPolicy.resolve(assistant.tools(), assistant.fileSearch(), assistant.mcp());
         return new RunConfig(assistant.instructions(), assistant.model(), executionTools.clientTools(),
                 new CallOptions(assistant.temperature(), assistant.topP(), null, !assistant.parallel()), executionTools.systemTools(),
-                executionTools.internalTools(), executionTools.flowTools(), executionTools.knowledge());
+                executionTools.internalTools(), executionTools.flowTools(), executionTools.knowledge(), executionTools.mcp());
     }
 
     private ChatReply toolResultLocked(ToolResultRequest request, Stream stream) {

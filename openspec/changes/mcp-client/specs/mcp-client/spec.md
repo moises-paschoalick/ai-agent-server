@@ -7,7 +7,7 @@ Servidores MCP cadastrados pelo dono do servidor, com as tools que os assistants
 ## ADDED Requirements
 
 ### Requirement: Cadastro de servidor MCP
-`POST /mcp-servers` SHALL receber `name` (único, até 100 caracteres), `url` e `auth` (`type` `none`, `bearer` ou `header`, `header_name` e `secret`), conectar, ler as tools e só então gravar. A resposta SHALL trazer `id`, `name`, `url`, `auth` sem o segredo e com `secret_set`, `tools` e `tools_updated_at`. `GET`, `PUT` e `DELETE /mcp-servers/{id}` e `GET /mcp-servers` SHALL completar o cadastro.
+`POST /mcp-servers` SHALL receber `name` (único, até 100 caracteres), `url` e `auth` (`type` `none`, `bearer` ou `header`, `header_name` e `secret`), conectar, ler as tools e só então gravar. A resposta SHALL trazer `id`, `name`, `url`, `auth` sem o segredo e com `secret_set`, `tools`, `tools_updated_at` e os `assistants` que usam o servidor. `GET`, `PUT` e `DELETE /mcp-servers/{id}` e `GET /mcp-servers` SHALL completar o cadastro.
 
 #### Scenario: Servidor sem chave
 - **WHEN** o cliente cadastra `https://mcp.exa.ai/mcp` com `auth.type` `none`

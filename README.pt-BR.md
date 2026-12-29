@@ -89,6 +89,8 @@ Mais em [Canais do Telegram](docs/guide/telegram.pt-BR.md).
 
 **Bases de conhecimento:** em **Knowledge**, envie arquivos PDF, TXT e Markdown e ligue-os a assistants: o modelo pesquisa neles antes de responder, no chat, na API (`file_search`) e nos canais. Precisam de PostgreSQL com pgvector. Veja [Bases de conhecimento](docs/guide/knowledge-bases.pt-BR.md).
 
+**Servidores MCP:** em **MCP**, conecte serviços que publicam tools, como a busca na web do Exa, e marque em cada assistant as que o modelo pode chamar. O servidor as executa no chat, na API e nos canais. Veja [Servidores MCP](docs/guide/mcp.pt-BR.md).
+
 **Log da run e bancos:** clicar numa mensagem de um canal mostra o que a run fez: cada chamada ao modelo, as tools com argumentos e resultados e os nós de um fluxo. A aba **Databases** do **2. Run** mostra as tabelas das conexões Postgres dos fluxos (Supabase incluído), só para leitura. As mensagens enviadas pelo playground aparecem em **Playground**, na tela **Channels**, com o mesmo log, e as chamadas de programas (`/chat` e `/v1`) em **API**, com a chave de cada uma.
 
 ## API
@@ -194,6 +196,7 @@ Railway, PostgreSQL e escala: [Deploy](docs/deployment.pt-BR.md).
 | [Canais do WhatsApp](docs/guide/whatsapp.pt-BR.md) | número do WhatsApp Business, webhook, simulador local, custos |
 | [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) | tools que o servidor executa: nós HTTP e Postgres, conexões, publicação, execuções, visualizador de tabelas, limites, vindo do Node-RED |
 | [Bases de conhecimento](docs/guide/knowledge-bases.pt-BR.md) | documentos que os assistants pesquisam antes de responder (RAG): requisitos, envio de arquivos, limites, custos, segurança |
+| [Servidores MCP](docs/guide/mcp.pt-BR.md) | tools de outros serviços nos assistants: conexão, escolha, revisão de mudanças, limites, segurança |
 | [API síncrona](docs/guide/sync-api.pt-BR.md) | `/chat`, streaming, arquivos, tools, erros |
 | [API `/v1`](docs/guide/assistants-api.pt-BR.md) | rotas, migração, runs, diferenças em relação à OpenAI |
 | [Referência da API](docs/collection/) | arquivo OpenAPI e coleção do Postman (em inglês) |

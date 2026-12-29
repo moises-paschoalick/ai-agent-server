@@ -158,6 +158,18 @@ As [bases de conhecimento](guide/knowledge-bases.pt-BR.md) guardam documentos em
 - **O que sai do servidor:** o texto dos documentos e cada pergunta vão para o provedor de embeddings; os trechos encontrados, para o provedor do modelo do chat.
 - **Vídeos do YouTube:** o Apify recebe só o id do vídeo e o idioma, nunca o link digitado, e o servidor nunca abre esse link. O token de `APIFY_TOKEN` vai num cabeçalho e fica oculto nos logs. Cada pedido tem um teto de US$ 0,05, mas nada limita quantos vídeos alguém com uma chave de API adiciona: defina um limite mensal na conta do Apify. O pedido é um evento `transcript_call` da auditoria, com o custo e sem o título, o link nem o texto.
 
+### Servidores MCP
+
+Os [servidores MCP](guide/mcp.pt-BR.md) são serviços de fora cujas tools os assistants chamam.
+
+- **Uma conta para todos:** quem conversa com um assistant usa as tools MCP dele com a credencial de quem conectou o servidor. Dê a ela o menor acesso possível e não marque tools que mudam dados ou leem dados privados num assistant ligado a um canal aberto.
+- **Quem conecta:** qualquer chave de API (veja [R7](#r7-qualquer-chave-é-administradora)). A credencial é cifrada, nunca é devolvida e fica oculta nas mensagens de erro. Mudar o endereço para outro protocolo, host ou porta pede a credencial de novo, então ninguém consegue mandar uma credencial guardada para um endereço próprio.
+- **Descrições e resultados são escritos por outros.** O modelo recebe só a lista de tools que alguém aceitou, e cada mudança precisa ser revista. Os resultados vão marcados como conteúdo externo. As duas coisas reduzem o risco de [prompt injection](#r8-prompt-injection), mas não o eliminam.
+- **Permissão:** a tool precisa estar marcada no assistant, o que é conferido de novo em cada chamada. Uma run só pode reduzir a lista.
+- **Rede:** só `https`, sem redirecionamentos, e os endereços internos são bloqueados pelo IP de cada conexão. `AGENT_MCP_ALLOWED_HOSTS` libera hosts exatos, à parte da lista dos fluxos.
+- **O que sai do servidor:** os argumentos que o modelo escreve, que podem ter partes da conversa. A auditoria tem a tool, o tempo e o status, sem argumentos, resultados nem endereço.
+- **Desligar:** `AGENT_MCP_ENABLED=false`.
+
 ### WhatsApp
 
 - **Um webhook público**, a única parte do endereço do playground aberta sem login além da página de login: `/public/whatsapp/{canal}/webhook`. Cada corpo é conferido com um HMAC do app secret do canal, em tempo constante, antes de ser lido ou gravado. Sem assinatura válida: 401, igual para um canal que não existe.
@@ -200,6 +212,7 @@ As [bases de conhecimento](guide/knowledge-bases.pt-BR.md) guardam documentos em
 | Execuções dos fluxos | últimas 500, na memória | banco, por 30 dias (`AGENT_FLOWS_EXECUTION_RETENTION`) | não; segredos trocados por `***` |
 | Conversas, runs e arquivos | memória, até reiniciar | banco | não |
 | Bases de conhecimento e seus arquivos originais | não disponível | banco, até serem apagados | não |
+| Servidores MCP e as tools deles | `mcp-servers.json` | banco | só a credencial |
 | Auditoria | últimos 1.000 eventos, na memória | banco, por 90 dias (`AGENT_AUDIT_RETENTION`) | não |
 
 - **Provedores de modelos:** mensagens, instruções, resultados de tools e arquivos que precisam de um modelo são enviados ao provedor escolhido. Valem as regras de retenção dele. **O resultado de um fluxo também vai ao provedor:** devolva no Tool output só os campos de que a resposta precisa.

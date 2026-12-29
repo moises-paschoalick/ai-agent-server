@@ -3,6 +3,7 @@ package ai.agent.api.v1.dto;
 import ai.agent.assistants.Assistant;
 import ai.agent.assistants.AssistantTool;
 import ai.agent.assistants.FileSearch;
+import ai.agent.assistants.McpItem;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
@@ -30,17 +31,18 @@ public record AssistantView(
         // Not in the OpenAI assistant object (only in its runs): the default of this assistant's runs, chat and channels
         boolean parallelToolCalls) {
 
-    /** The functions and, last, file_search. */
-    static List<Object> tools(List<AssistantTool> functions, FileSearch search) {
+    /** The functions, file_search and, last, the MCP servers. */
+    static List<Object> tools(List<AssistantTool> functions, FileSearch search, List<McpItem> mcp) {
         List<Object> all = new ArrayList<>(functions);
         if (search.enabled()) {
             all.add(search.tool());
         }
+        mcp.forEach(m -> all.add(m.tool()));
         return all;
     }
 
     public static AssistantView of(Assistant a) {
         return new AssistantView(a.id(), "assistant", a.createdAt(), a.name(), a.description(), a.model(),
-                a.instructions(), tools(a.tools(), a.fileSearch()), a.fileSearch().resources(), a.metadata(), a.temperature(), a.topP(), a.responseFormat(), a.parallel());
+                a.instructions(), tools(a.tools(), a.fileSearch(), a.mcp()), a.fileSearch().resources(), a.metadata(), a.temperature(), a.topP(), a.responseFormat(), a.parallel());
     }
 }

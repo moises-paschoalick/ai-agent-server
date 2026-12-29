@@ -30,7 +30,7 @@ run: tools do cliente + sistema + internas + fluxos + MCP ──► modelo
 
 - [x] Ideia registrada
 - [x] Proposta, specs, design e tasks da etapa 1 (2026-12-28)
-- [ ] Implementação
+- [x] Implementação da etapa 1 (2026-12-28), com o teste real no Exa
 - [ ] Conferência dos itens abaixo
 - [ ] Arquivamento
 

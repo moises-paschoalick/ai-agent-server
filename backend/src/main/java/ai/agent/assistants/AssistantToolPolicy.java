@@ -4,6 +4,7 @@ import ai.agent.engine.FlowToolSelection;
 import ai.agent.engine.FlowTools;
 import ai.agent.engine.InternalToolSelection;
 import ai.agent.engine.KnowledgeSelection;
+import ai.agent.engine.McpSelection;
 import ai.agent.engine.SystemToolSelection;
 import ai.agent.tools.SystemToolExecutor;
 import ai.agent.tools.internal.InternalToolExecutor;
@@ -22,7 +23,7 @@ import java.util.Locale;
  * declared ones. Internal tools (they cost money) are offered only when declared, whatever the mode;
  * a function named like an internal tool is a declaration even while that tool is off. A function named
  * like a published flow is a declaration of that flow: the flow runs on the server, with its own schema.
- * The search in knowledge bases comes from file_search and the linked bases, never from a function.
+ * The search in knowledge bases comes from file_search and the linked bases, never from a function, and the tools of MCP servers from the mcp items.
  */
 @Component
 public class AssistantToolPolicy {
@@ -32,7 +33,7 @@ public class AssistantToolPolicy {
     /** Client tools for the model, and the system and internal tools the execution may use. */
     public record ExecutionTools(List<ToolSpecification> clientTools, SystemToolSelection systemTools,
                                  InternalToolSelection internalTools, FlowToolSelection flowTools,
-                                 KnowledgeSelection knowledge) {}
+                                 KnowledgeSelection knowledge, McpSelection mcp) {}
 
     private final SystemToolExecutor systemTools;
     private final InternalToolExecutor internalTools;
@@ -71,12 +72,12 @@ public class AssistantToolPolicy {
         return mode;
     }
 
-    /** Without knowledge bases (tests). */
+    /** Without knowledge bases nor MCP servers (tests). */
     public ExecutionTools resolve(List<AssistantTool> tools) {
-        return resolve(tools, FileSearch.none());
+        return resolve(tools, FileSearch.none(), List.of());
     }
 
-    public ExecutionTools resolve(List<AssistantTool> tools, FileSearch search) {
+    public ExecutionTools resolve(List<AssistantTool> tools, FileSearch search, List<McpItem> mcp) {
         List<AssistantTool> client = tools.stream()
                 .filter(t -> !systemTools.isSystem(t.function().name()) && !internalTools.isReserved(t.function().name()))
                 .filter(t -> !flowTools.isFlow(t.function().name()))
@@ -91,7 +92,8 @@ public class AssistantToolPolicy {
                 .filter(internalTools::isInternal).toList();
         return new ExecutionTools(AssistantTool.specifications(client),
                 mode == Mode.ALL ? SystemToolSelection.all() : SystemToolSelection.only(declared),
-                InternalToolSelection.only(declaredInternal), FlowToolSelection.only(declaredFlows), knowledge(search));
+                InternalToolSelection.only(declaredInternal), FlowToolSelection.only(declaredFlows), knowledge(search),
+                new McpSelection(mcp.stream().map(m -> new McpSelection.Server(m.serverLabel(), m.serverId(), m.allowed())).toList()));
     }
 
     private static KnowledgeSelection knowledge(FileSearch search) {

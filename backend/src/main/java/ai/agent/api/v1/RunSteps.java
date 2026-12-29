@@ -99,7 +99,12 @@ public class RunSteps {
         String kind = flow != null ? "flow" : event != null && event.outcome() != null ? event.outcome() : "unknown";
         Long duration = flow != null ? Long.valueOf(flow.durationMs()) : event == null ? null : event.latencyMs();
         return new RunStepView.ToolCall(call.id(), "function",
-                new RunStepView.Function(call.name(), call.argumentsJson(), output, truncated), kind, duration, flow);
+                new RunStepView.Function(call.name(), call.argumentsJson(), output, truncated), kind, duration, flow, mcp(event));
+    }
+
+    private static RunStepView.McpCall mcp(AuditEvent event) {
+        return event == null || !AuditEvent.MCP.equals(event.outcome()) ? null : new RunStepView.McpCall(
+                String.valueOf(event.detail().get("server_id")), String.valueOf(event.detail().get("server_label")), event.errorCode());
     }
 
     private static String stepId(StoredMessage m) {

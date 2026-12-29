@@ -23,7 +23,8 @@ public record Assistant(
         Double topP,
         JsonNode responseFormat,
         Boolean parallelToolCalls,
-        FileSearch fileSearch) {
+        FileSearch fileSearch,
+        List<McpItem> mcp) {
 
     /** Without {@code parallel_tool_calls}: on, the default. */
     public Assistant(String id, long createdAt, String name, String description, String model, String instructions,
@@ -32,12 +33,12 @@ public record Assistant(
         this(id, createdAt, name, description, model, instructions, tools, metadata, temperature, topP, responseFormat, null);
     }
 
-    /** Without the search in knowledge bases. */
+    /** Without the search in knowledge bases nor MCP servers. */
     public Assistant(String id, long createdAt, String name, String description, String model, String instructions,
                      List<AssistantTool> tools, Map<String, String> metadata, Double temperature, Double topP,
                      JsonNode responseFormat, Boolean parallelToolCalls) {
         this(id, createdAt, name, description, model, instructions, tools, metadata, temperature, topP, responseFormat,
-                parallelToolCalls, null);
+                parallelToolCalls, null, null);
     }
 
     /** The model may ask for several tools in one answer; null (not set, or an assistant saved before) is on. */
@@ -52,5 +53,6 @@ public record Assistant(
             responseFormat = null;
         }
         fileSearch = fileSearch == null ? FileSearch.none() : fileSearch;
+        mcp = mcp == null ? List.of() : List.copyOf(mcp);
     }
 }

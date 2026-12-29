@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Tela MCP
-O painel SHALL ter uma tela **MCP** com os servidores, as tools de cada um e os assistants que o usam. O formulário SHALL oferecer os atalhos **Exa** e **Custom**, a autenticação **None**, **Bearer token** e **Header with a key**, e conectar ao salvar, mostrando quantas tools achou ou o motivo da falha. Com o MCP desligado, a entrada SHALL ficar oculta.
+O painel SHALL ter uma tela **MCP** com os servidores, as tools de cada um e os assistants que o usam. O formulário SHALL oferecer os atalhos **Exa** e **Context7** em destaque, outros serviços como exemplos e **Custom**, a autenticação **None**, **Bearer token** e **Header with a key**, e conectar ao salvar, mostrando quantas tools achou ou o motivo da falha. Com o MCP desligado, a entrada SHALL ficar oculta.
 
 #### Scenario: Conectar o Exa
 - **WHEN** a pessoa escolhe **Exa** e clica em **Connect**

@@ -43,6 +43,8 @@ public record AuditEvent(
     /** The captions of a video asked to Apify; its cost is not of a model, so it stays out of the costs. */
     public static final String TRANSCRIPT_CALL = "transcript_call";
     public static final String TOOL_CALL = "tool_call";
+    /** Outcome of a {@link #TOOL_CALL} made to an MCP server; {@code detail}: server_id and server_label. */
+    public static final String MCP = "mcp";
     /** A read of data by the table viewer: never the rows, the filter values or the SQL. */
     public static final String DB_QUERY = "db_query";
     public static final String RUN_STATUS = "run_status";

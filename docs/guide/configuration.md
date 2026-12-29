@@ -128,6 +128,8 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | `AGENT_EMBEDDING_MODEL` | (empty) | `provider:model` that new knowledge bases use when none is chosen. Empty: `openai:text-embedding-3-small` with an OpenAI key, else `gemini:gemini-embedding-001` with a Gemini key. See [embedding models](providers.md#embedding-models) |
 | `AGENT_KNOWLEDGE_MAX_CHUNKS` | `40000` | chunks an assistant can search, over all its knowledge bases. Linking a base past it answers 400; when a linked base grows past it, everything is still searched and the panel warns that the search may be slow |
 | `APIFY_TOKEN` | (empty) | token of an [Apify](https://apify.com) account, which gets the captions of the [YouTube videos](knowledge-bases.md#youtube-videos) added to the knowledge bases and charges for each one. Empty: only the videos are unavailable |
+| `AGENT_MCP_ENABLED` | `true` | [MCP servers](mcp.md); `false` = `/mcp-servers` answers 404 and no MCP tool is offered or run |
+| `AGENT_MCP_ALLOWED_HOSTS` | (empty) | hosts of MCP servers allowed even on private or loopback addresses, and with `http://`, comma-separated (exact names or IPs). `AGENT_FLOWS_ALLOWED_HOSTS` does not apply to MCP |
 | `AGENT_IMAGE_MODEL` | (empty) | image generation (`generate_image` tool), off when empty, e.g. `openai:gpt-image-2`: each image is a paid call to OpenAI with the openai key. On, `/chat` without an assistant can generate images, and a `/v1` assistant only when it declares a function named `generate_image` |
 | `AGENT_IMAGE_SIZE` | `1024x1024` | `1024x1024`, `1536x1024` or `1024x1536` |
 | `AGENT_IMAGE_MAX_PER_MESSAGE` | `2` | images per user message |

@@ -26,6 +26,7 @@ const ChannelsView = lazy(() => import('./components/ChannelsView'));
 const CostsView = lazy(() => import('./components/CostsView'));
 const DatabasesPage = lazy(() => import('./components/DatabasesPage'));
 const KnowledgeView = lazy(() => import('./components/KnowledgeView'));
+const McpView = lazy(() => import('./components/McpView'));
 
 const STREAM_KEY = 'agentServer.streamResponses';
 const THREAD_KEY = 'agentServer.currentThread';
@@ -63,7 +64,7 @@ const App: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   // The thread open before the page was reloaded is loaded first (see handleSelectThread)
   const [isLoading, setIsLoading] = useState(currentThreadId !== null);
-  const [view, setView] = useState<'chat' | 'channels' | 'costs' | 'databases' | 'knowledge'>('chat');
+  const [view, setView] = useState<'chat' | 'channels' | 'costs' | 'databases' | 'knowledge' | 'mcp'>('chat');
   const [threadCost, setThreadCost] = useState<CostTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The assistant whose instructions were just saved, while a conversation is open: suggests a new chat. */
@@ -204,6 +205,12 @@ const App: React.FC = () => {
     loadModels();
     fetchTools();
   }, [loadModels, fetchTools]);
+
+  // Hidden when the server answers 404 (AGENT_MCP_ENABLED=false)
+  const [mcpEnabled, setMcpEnabled] = useState(false);
+  useEffect(() => {
+    apiService.listMcpServers().then(() => setMcpEnabled(true), (err) => setMcpEnabled(!(err instanceof ApiError && err.status === 404)));
+  }, []);
 
   // The app menu: who signed in (login page on), and the settings, opened by itself while no provider has a key
   const [sessionUser, setSessionUser] = useState<string | null>(null);
@@ -748,6 +755,7 @@ const App: React.FC = () => {
           }}
           onOpenCosts={() => setView('costs')}
           onOpenKnowledge={() => setView('knowledge')}
+          onOpenMcp={mcpEnabled ? () => setView('mcp') : undefined}
           onOpenDatabases={assistantFlows.enabled ? () => setView('databases') : undefined}
           threadCost={threadCost}
         />
@@ -799,6 +807,11 @@ const App: React.FC = () => {
       {view === 'knowledge' && (
         <Suspense fallback={<p className="m-auto text-sm text-gray-500">Loading...</p>}>
           <KnowledgeView onBack={() => setView('chat')} onError={setError} />
+        </Suspense>
+      )}
+      {view === 'mcp' && (
+        <Suspense fallback={<p className="m-auto text-sm text-gray-500">Loading...</p>}>
+          <McpView onBack={() => setView('chat')} onError={setError} />
         </Suspense>
       )}
 

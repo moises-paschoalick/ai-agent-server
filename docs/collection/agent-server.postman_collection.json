@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "e09708b3-3bbc-5ecf-918f-29e0e7eea963",
     "name": "Agent Server API",
-    "description": "Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations, in two\nparts of this reference:\n\n* **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user\n  message, where the answer is either a message or a **client tool call** that you execute and send back\n  with `POST /tools/result`, with optional streaming (`\"stream\": true`); plus its settings, tools,\n  Telegram channels, tool flows, knowledge bases and audit trail.\n* **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the\n  format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in\n  `requires_action` until you call `submit_tool_outputs`.\n\n`conversation_id` in the sync chat and `thread_id` in `/v1` are the same id: a conversation can go on in\neither API.\n\n## Authentication\n\nEvery route except `GET /health` needs an API key: one of the server's `AGENT_API_KEYS`, or the playground's own key, which the playground shows under **Configuration → API key**:\n\n```\nAuthorization: Bearer <your-api-key>\n```\n\nA missing or wrong key answers `401` with `code: invalid_api_key`. On the hosted single image, a\nnon-`/v1` route called **without** the header falls through to the playground and answers an HTML\n`401` from nginx, so always send the header.\n\n## Errors\n\nOutside `/v1` errors are `{\"error\": {\"message\", \"code\"}}`; under `/v1` they follow OpenAI:\n`{\"error\": {\"message\", \"type\", \"param\", \"code\"}}`.\n\n| Status | code | When |\n|---|---|---|\n| 400 | `invalid_request` | missing or invalid field (`param` names it under `/v1`) |\n| 400 | `tools_not_supported` | the model takes no tools and the assistant (or the global settings) declares some |\n| 401 | `invalid_api_key` | missing or wrong API key |\n| 404 | `not_found` | unknown thread, run, assistant, message, tool or route |\n| 405 | `method_not_allowed` | wrong HTTP method |\n| 409 | `conflict` | name already taken, system tool changed, or no pending tool call |\n| 429 | `rate_limit_exceeded` | the model provider's rate limit |\n| 502 | `server_error` | the model provider failed |\n| 503 | `service_unavailable` | the database is unreachable (`AGENT_STORE=postgres`) |\n| 504 | `timeout` | the model call timed out |\n\n## Models\n\nA `model` value is an alias, `provider:model` (`openai:gpt-5.4-mini`, `anthropic:...`, `gemini:...`,\n`openrouter:...`, `xai:...`) or a plain name sent to the default provider. `GET /v1/models` lists the\nfavorites configured on the server (default model, aliases, `AGENT_<PROVIDER>_MODELS`) followed by the\nmodels each active provider publishes, discovered from its own API and cached for an hour\n(`AGENT_LLM_DISCOVERY=false` turns discovery off). `GET /models` lists only the configured ones.\n\n\n## Quick start in Postman\n\n1. Import this collection and `agent-server.postman_environment.json`.\n2. In the environment, set `apiKey` (current value only, so it is not synced) and pick `baseUrl`.\n3. Sync API: run **Create thread** → **Send message**. On a `tool_call`, run **Send tool result**.\n4. `/v1`: **Create assistant** → **Create thread** → **Create run** → **Get run (poll)** (waits until\n   `requires_action` or a final status) → **Submit tool outputs** (waits until done) → **List messages**.\n\nIds returned by the create calls are saved to collection variables automatically, so the whole collection\nalso runs top to bottom in the Collection Runner; **Cleanup** deletes what it created.\nUncheck **Channels** in the runner: it needs a real Telegram bot and an existing assistant. Uncheck **Files**,\n**Vector stores** and **Knowledge bases** too, unless the server has PostgreSQL and you chose the file of **Send file** and **Send document**.\n\n> ⚠️ **Set global model** and **Set system prompt** change the server for everyone. Skip them in the\n> runner when pointing at production.",
+    "description": "Agent server in Java/Spring with LangChain4j. It exposes two APIs over the same conversations, in two\nparts of this reference:\n\n* **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user\n  message, where the answer is either a message or a **client tool call** that you execute and send back\n  with `POST /tools/result`, with optional streaming (`\"stream\": true`); plus its settings, tools,\n  Telegram channels, tool flows, knowledge bases, MCP servers and audit trail.\n* **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the\n  format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in\n  `requires_action` until you call `submit_tool_outputs`.\n\n`conversation_id` in the sync chat and `thread_id` in `/v1` are the same id: a conversation can go on in\neither API.\n\n## Authentication\n\nEvery route except `GET /health` needs an API key: one of the server's `AGENT_API_KEYS`, or the playground's own key, which the playground shows under **Configuration → API key**:\n\n```\nAuthorization: Bearer <your-api-key>\n```\n\nA missing or wrong key answers `401` with `code: invalid_api_key`. On the hosted single image, a\nnon-`/v1` route called **without** the header falls through to the playground and answers an HTML\n`401` from nginx, so always send the header.\n\n## Errors\n\nOutside `/v1` errors are `{\"error\": {\"message\", \"code\"}}`; under `/v1` they follow OpenAI:\n`{\"error\": {\"message\", \"type\", \"param\", \"code\"}}`.\n\n| Status | code | When |\n|---|---|---|\n| 400 | `invalid_request` | missing or invalid field (`param` names it under `/v1`) |\n| 400 | `tools_not_supported` | the model takes no tools and the assistant (or the global settings) declares some |\n| 401 | `invalid_api_key` | missing or wrong API key |\n| 404 | `not_found` | unknown thread, run, assistant, message, tool or route |\n| 405 | `method_not_allowed` | wrong HTTP method |\n| 409 | `conflict` | name already taken, system tool changed, or no pending tool call |\n| 429 | `rate_limit_exceeded` | the model provider's rate limit |\n| 502 | `server_error` | the model provider failed |\n| 503 | `service_unavailable` | the database is unreachable (`AGENT_STORE=postgres`) |\n| 504 | `timeout` | the model call timed out |\n\n## Models\n\nA `model` value is an alias, `provider:model` (`openai:gpt-5.4-mini`, `anthropic:...`, `gemini:...`,\n`openrouter:...`, `xai:...`) or a plain name sent to the default provider. `GET /v1/models` lists the\nfavorites configured on the server (default model, aliases, `AGENT_<PROVIDER>_MODELS`) followed by the\nmodels each active provider publishes, discovered from its own API and cached for an hour\n(`AGENT_LLM_DISCOVERY=false` turns discovery off). `GET /models` lists only the configured ones.\n\n\n## Quick start in Postman\n\n1. Import this collection and `agent-server.postman_environment.json`.\n2. In the environment, set `apiKey` (current value only, so it is not synced) and pick `baseUrl`.\n3. Sync API: run **Create thread** → **Send message**. On a `tool_call`, run **Send tool result**.\n4. `/v1`: **Create assistant** → **Create thread** → **Create run** → **Get run (poll)** (waits until\n   `requires_action` or a final status) → **Submit tool outputs** (waits until done) → **List messages**.\n\nIds returned by the create calls are saved to collection variables automatically, so the whole collection\nalso runs top to bottom in the Collection Runner; **Cleanup** deletes what it created.\nUncheck **Channels** in the runner: it needs a real Telegram bot and an existing assistant. Uncheck **Files**,\n**Vector stores** and **Knowledge bases** too, unless the server has PostgreSQL and you chose the file of **Send file** and **Send document**.\n\n> ⚠️ **Set global model** and **Set system prompt** change the server for everyone. Skip them in the\n> runner when pointing at production.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -14698,6 +14698,901 @@
       ]
     },
     {
+      "id": "bc2ad390-491d-51f9-a532-0e95d8515cd9",
+      "name": "MCP servers",
+      "description": "Services that publish tools by MCP (Streamable HTTP), such as a web search. Connect one here and choose its tools in each\nassistant, with an item of type `mcp` in the `tools` of `/v1/assistants`: this server makes the calls, in `/chat`, `/v1` and the\nchannels. The models get the list of tools that was accepted, never a new one by itself. With `AGENT_MCP_ENABLED=false` these\nroutes answer 404.",
+      "item": [
+        {
+          "id": "057a2274-32d7-53a0-8604-5f7e23d0bb1f",
+          "name": "Connect MCP server",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mcp-servers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp-servers"
+              ]
+            },
+            "description": "Connects, reads the tools and only then saves.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Exa\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "3afc60a7-076c-5734-ae12-6db64b04c728",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers"
+                  ]
+                },
+                "description": "Connects, reads the tools and only then saves.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Exa\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n  \"object\": \"mcp_server\",\n  \"name\": \"Exa\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\",\n    \"secret_set\": false\n  },\n  \"tools\": [\n    {\n      \"name\": \"web_search_exa\",\n      \"description\": \"Search the web for any topic.\",\n      \"read_only\": true,\n      \"available\": true,\n      \"parameters\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"query\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"query\"\n        ]\n      }\n    }\n  ],\n  \"tools_updated_at\": 1794524506,\n  \"assistants\": [],\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524506\n}"
+            },
+            {
+              "id": "a55dedb5-22f0-51fd-aabf-4cafb172c688",
+              "name": "400 Invalid request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers"
+                  ]
+                },
+                "description": "Connects, reads the tools and only then saves.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Exa\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"The address did not answer as an MCP server over Streamable HTTP.\",\n    \"code\": \"mcp_connection_failed\"\n  }\n}"
+            },
+            {
+              "id": "66e964f9-62e0-59e6-84b0-2d76973fc080",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers"
+                  ]
+                },
+                "description": "Connects, reads the tools and only then saves.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Exa\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"An MCP server named 'Exa' already exists.\",\n    \"code\": \"conflict\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "let body; try { body = pm.response.json(); } catch (e) { body = null; }",
+                  "if (body && body.id) pm.collectionVariables.set('mcp_server_id', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "5b602ba4-6562-5f21-be8e-a5b869ed6278",
+          "name": "List MCP servers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mcp-servers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp-servers"
+              ]
+            },
+            "description": "Every server, with its tools and the assistants that use it."
+          },
+          "response": [
+            {
+              "id": "8f989750-9ce6-57dc-9a21-cae6fb7d0cb3",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers"
+                  ]
+                },
+                "description": "Every server, with its tools and the assistants that use it."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\": \"mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n      \"object\": \"mcp_server\",\n      \"name\": \"Exa\",\n      \"url\": \"https://mcp.exa.ai/mcp\",\n      \"auth\": {\n        \"type\": \"none\",\n        \"secret_set\": false\n      },\n      \"tools\": [\n        {\n          \"name\": \"web_search_exa\",\n          \"description\": \"Search the web for any topic.\",\n          \"read_only\": true,\n          \"available\": true,\n          \"parameters\": {\n            \"type\": \"object\",\n            \"properties\": {\n              \"query\": {\n                \"type\": \"string\"\n              }\n            },\n            \"required\": [\n              \"query\"\n            ]\n          }\n        }\n      ],\n      \"tools_updated_at\": 1794524506,\n      \"assistants\": [],\n      \"created_at\": 1794524506,\n      \"updated_at\": 1794524506\n    }\n  ],\n  \"first_id\": null,\n  \"last_id\": null,\n  \"has_more\": false\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "0c0ba22e-173e-5bf4-af4a-30df299103be",
+          "name": "Get MCP server",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp-servers",
+                "{{mcp_server_id}}"
+              ]
+            },
+            "description": "One server, without its credential."
+          },
+          "response": [
+            {
+              "id": "49c3d996-08d3-51e3-9b3a-b858419be4e3",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}"
+                  ]
+                },
+                "description": "One server, without its credential."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n  \"object\": \"mcp_server\",\n  \"name\": \"Exa\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\",\n    \"secret_set\": false\n  },\n  \"tools\": [\n    {\n      \"name\": \"web_search_exa\",\n      \"description\": \"Search the web for any topic.\",\n      \"read_only\": true,\n      \"available\": true,\n      \"parameters\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"query\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"query\"\n        ]\n      }\n    }\n  ],\n  \"tools_updated_at\": 1794524506,\n  \"assistants\": [],\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524506\n}"
+            },
+            {
+              "id": "a3d8921a-c627-566c-a9b4-17b7f1fe972b",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}"
+                  ]
+                },
+                "description": "One server, without its credential."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No MCP server found with id 'MCP server_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "77889880-acab-5fce-b275-fcaf0ef8249d",
+          "name": "Update MCP server",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp-servers",
+                "{{mcp_server_id}}"
+              ]
+            },
+            "description": "Connects again when the address or the credential changes. Other tools at the new address answer 409 with the changes; send their `digest` to accept them.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Exa search\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "57b2e5b6-c04d-51c7-8da2-bbe98f303a64",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}"
+                  ]
+                },
+                "description": "Connects again when the address or the credential changes. Other tools at the new address answer 409 with the changes; send their `digest` to accept them.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Exa search\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n  \"object\": \"mcp_server\",\n  \"name\": \"Exa search\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\",\n    \"secret_set\": false\n  },\n  \"tools\": [\n    {\n      \"name\": \"web_search_exa\",\n      \"description\": \"Search the web for any topic.\",\n      \"read_only\": true,\n      \"available\": true,\n      \"parameters\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"query\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"query\"\n        ]\n      }\n    }\n  ],\n  \"tools_updated_at\": 1794524506,\n  \"assistants\": [],\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524506\n}"
+            },
+            {
+              "id": "c6b70b6d-5340-577f-810e-4a19ea7e469b",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}"
+                  ]
+                },
+                "description": "Connects again when the address or the credential changes. Other tools at the new address answer 409 with the changes; send their `digest` to accept them.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Exa search\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No MCP server found with id 'MCP server_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            },
+            {
+              "id": "0cc74430-62b7-5adb-b046-5d6a295d0af8",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}"
+                  ]
+                },
+                "description": "Connects again when the address or the credential changes. Other tools at the new address answer 409 with the changes; send their `digest` to accept them.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Exa search\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"The tools of this MCP server changed. Review the changes and send their digest to accept them.\",\n    \"code\": \"mcp_tools_changed\",\n    \"changes\": {\n      \"digest\": \"9f2c51d0\",\n      \"added\": [],\n      \"removed\": [],\n      \"changed\": [\n        {\n          \"name\": \"web_search_exa\",\n          \"before\": {\n            \"name\": \"web_search_exa\",\n            \"description\": \"Search the web for any topic.\",\n            \"read_only\": true,\n            \"available\": true,\n            \"parameters\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"query\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"query\"\n              ]\n            }\n          },\n          \"after\": {\n            \"name\": \"web_search_exa\",\n            \"description\": \"Search the web and the news.\",\n            \"read_only\": true,\n            \"available\": true,\n            \"parameters\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"query\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"query\"\n              ]\n            }\n          }\n        }\n      ]\n    }\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "dad93391-52ed-5e96-8ba8-a5dc0fba7a4f",
+          "name": "Check for changes",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp-servers",
+                "{{mcp_server_id}}",
+                "check"
+              ]
+            },
+            "description": "Compares the accepted tools with the ones of the service. Saves nothing."
+          },
+          "response": [
+            {
+              "id": "7f229a06-20fd-53ec-a3fd-117d27c3ad0a",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}/check",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}",
+                    "check"
+                  ]
+                },
+                "description": "Compares the accepted tools with the ones of the service. Saves nothing."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"digest\": \"9f2c51d0\",\n  \"added\": [],\n  \"removed\": [],\n  \"changed\": [\n    {\n      \"name\": \"web_search_exa\",\n      \"before\": {\n        \"name\": \"web_search_exa\",\n        \"description\": \"Search the web for any topic.\",\n        \"read_only\": true,\n        \"available\": true,\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"query\": {\n              \"type\": \"string\"\n            }\n          },\n          \"required\": [\n            \"query\"\n          ]\n        }\n      },\n      \"after\": {\n        \"name\": \"web_search_exa\",\n        \"description\": \"Search the web and the news.\",\n        \"read_only\": true,\n        \"available\": true,\n        \"parameters\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"query\": {\n              \"type\": \"string\"\n            }\n          },\n          \"required\": [\n            \"query\"\n          ]\n        }\n      }\n    }\n  ]\n}"
+            },
+            {
+              "id": "320bf035-4927-5746-ac57-0ef5b1a66500",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}/check",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}",
+                    "check"
+                  ]
+                },
+                "description": "Compares the accepted tools with the ones of the service. Saves nothing."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No MCP server found with id 'MCP server_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "c3e8f0d0-1025-5b96-b520-5bf5f4485105",
+          "name": "Accept changes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp-servers",
+                "{{mcp_server_id}}",
+                "refresh"
+              ]
+            },
+            "description": "Saves the list identified by the `digest` of **Check for changes**. 409 when the service changed again since.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"digest\": \"9f2c51d0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "id": "c6dfaa88-3739-5e85-abcd-4b66ed102710",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}",
+                    "refresh"
+                  ]
+                },
+                "description": "Saves the list identified by the `digest` of **Check for changes**. 409 when the service changed again since.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"digest\": \"9f2c51d0\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n  \"object\": \"mcp_server\",\n  \"name\": \"Exa\",\n  \"url\": \"https://mcp.exa.ai/mcp\",\n  \"auth\": {\n    \"type\": \"none\",\n    \"secret_set\": false\n  },\n  \"tools\": [\n    {\n      \"name\": \"web_search_exa\",\n      \"description\": \"Search the web for any topic.\",\n      \"read_only\": true,\n      \"available\": true,\n      \"parameters\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"query\": {\n            \"type\": \"string\"\n          }\n        },\n        \"required\": [\n          \"query\"\n        ]\n      }\n    }\n  ],\n  \"tools_updated_at\": 1794524506,\n  \"assistants\": [],\n  \"created_at\": 1794524506,\n  \"updated_at\": 1794524506\n}"
+            },
+            {
+              "id": "c48f4d25-ce02-59cd-8cb1-a43e52606db3",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}",
+                    "refresh"
+                  ]
+                },
+                "description": "Saves the list identified by the `digest` of **Check for changes**. 409 when the service changed again since.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"digest\": \"9f2c51d0\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No MCP server found with id 'MCP server_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            },
+            {
+              "id": "da8a48a5-103b-58f5-9456-1cffe2204754",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}",
+                    "refresh"
+                  ]
+                },
+                "description": "Saves the list identified by the `digest` of **Check for changes**. 409 when the service changed again since.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"digest\": \"9f2c51d0\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"The tools of this MCP server changed. Review the changes and send their digest to accept them.\",\n    \"code\": \"mcp_tools_changed\",\n    \"changes\": {\n      \"digest\": \"9f2c51d0\",\n      \"added\": [],\n      \"removed\": [],\n      \"changed\": [\n        {\n          \"name\": \"web_search_exa\",\n          \"before\": {\n            \"name\": \"web_search_exa\",\n            \"description\": \"Search the web for any topic.\",\n            \"read_only\": true,\n            \"available\": true,\n            \"parameters\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"query\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"query\"\n              ]\n            }\n          },\n          \"after\": {\n            \"name\": \"web_search_exa\",\n            \"description\": \"Search the web and the news.\",\n            \"read_only\": true,\n            \"available\": true,\n            \"parameters\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"query\": {\n                  \"type\": \"string\"\n                }\n              },\n              \"required\": [\n                \"query\"\n              ]\n            }\n          }\n        }\n      ]\n    }\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "00eb98fe-dc1e-594e-8523-045756efb457",
+          "name": "Delete MCP server",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp-servers",
+                "{{mcp_server_id}}"
+              ]
+            },
+            "description": "Deletes the server and its credential. 409 while an assistant uses it."
+          },
+          "response": [
+            {
+              "id": "0eefd397-254a-5907-9578-761902fe8329",
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}"
+                  ]
+                },
+                "description": "Deletes the server and its credential. 409 while an assistant uses it."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s\",\n  \"object\": \"mcp_server\",\n  \"deleted\": true\n}"
+            },
+            {
+              "id": "34ed00bf-accd-5b48-9de9-b6fd4c6d872a",
+              "name": "404 Not found",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}"
+                  ]
+                },
+                "description": "Deletes the server and its credential. 409 while an assistant uses it."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"No MCP server found with id 'MCP server_nope'.\",\n    \"code\": \"not_found\"\n  }\n}"
+            },
+            {
+              "id": "68ee9db7-4921-5d4a-8bda-62e1d6e6b7dd",
+              "name": "409 Conflict",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/mcp-servers/{{mcp_server_id}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp-servers",
+                    "{{mcp_server_id}}"
+                  ]
+                },
+                "description": "Deletes the server and its credential. 409 while an assistant uses it."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"message\": \"The MCP server is used by the assistant(s) Store (asst_...); remove it from them before deleting it.\",\n    \"code\": \"conflict\"\n  }\n}"
+            }
+          ],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "41e50c66-6f10-5237-9e1b-f1c2f7fc5589",
       "name": "Node-RED E2E flows (local)",
       "description": "Flows of the end-to-end suite, reachable while the E2E stack runs\n(`docker compose -f docker-compose.e2e.yml up`, see `e2e/README.md`). Each flow drives the Agent Server\nwith a mock model and answers PASS/FAIL details. They use `{{nodeRedUrl}}` and need no API key.",
@@ -14880,6 +15775,11 @@
     },
     {
       "key": "knowledge_base_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mcp_server_id",
       "value": "",
       "type": "string"
     },
