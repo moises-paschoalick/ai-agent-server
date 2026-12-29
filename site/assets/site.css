@@ -22,7 +22,7 @@ p { margin: .75rem 0 }
 code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9em }
 
 .wrap { width: min(70rem, calc(100% - 2rem)); margin-inline: auto }
-.site-header { border-bottom: 1px solid var(--line) }
+.site-header { background: #000; border-bottom: 1px solid var(--line) }
 .site-footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem }
 .site-bar, .site-bar nav, .actions {
   display: flex;
@@ -34,7 +34,13 @@ code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size
 .site-bar a { color: inherit }
 .site-bar nav a { text-decoration: none }
 .site-bar nav a:hover, .site-bar nav [aria-current] { text-decoration: underline }
-.brand { display: inline-flex; align-items: center; gap: .6rem; font-weight: 700; text-decoration: none }
+.brand { display: block }
+.brand img {
+  display: block;
+  width: clamp(11rem, 22vw, 14rem);
+  height: clamp(2rem, 4vw, 2.5rem);
+  object-fit: cover;
+}
 
 .hero {
   padding: clamp(3rem, 7vw, 6rem) 0 2.4rem;
