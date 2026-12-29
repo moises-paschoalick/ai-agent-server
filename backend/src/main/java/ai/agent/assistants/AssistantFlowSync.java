@@ -38,7 +38,7 @@ public class AssistantFlowSync implements FlowToolListener {
                 }
             }
             if (replaced && !tools.equals(assistant.tools())) {
-                repository.save(withTools(assistant, tools));
+                repository.save(assistant.withTools(tools));
             }
         }
     }
@@ -48,13 +48,8 @@ public class AssistantFlowSync implements FlowToolListener {
         for (Assistant assistant : repository.findAll()) {
             List<AssistantTool> tools = assistant.tools().stream().filter(t -> !Objects.equals(t.function().name(), name)).toList();
             if (tools.size() != assistant.tools().size()) {
-                repository.save(withTools(assistant, tools));
+                repository.save(assistant.withTools(tools));
             }
         }
-    }
-
-    private static Assistant withTools(Assistant a, List<AssistantTool> tools) {
-        return new Assistant(a.id(), a.createdAt(), a.name(), a.description(), a.model(), a.instructions(), tools, a.metadata(),
-                a.temperature(), a.topP(), a.responseFormat(), a.parallelToolCalls());
     }
 }

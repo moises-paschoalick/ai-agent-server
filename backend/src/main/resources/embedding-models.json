@@ -1,0 +1,6 @@
+[
+  {"id": "openai:text-embedding-3-small", "recommended": true, "price": 0.02, "note": "Low cost: the default choice."},
+  {"id": "openai:text-embedding-3-large", "recommended": false, "price": 0.13, "note": "Better results, costs more and takes twice the space."},
+  {"id": "gemini:gemini-embedding-001", "recommended": true, "price": 0.15, "note": "The default choice with a Gemini key."},
+  {"id": "gemini:gemini-embedding-2", "recommended": false, "price": 0.20, "note": "Newer Gemini model."}
+]

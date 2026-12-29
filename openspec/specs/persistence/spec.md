@@ -144,3 +144,36 @@ Na subida com `postgres`, o sistema SHALL importar os arquivos de fluxos e de co
 #### Scenario: Troca de memory para postgres
 - **WHEN** o backend sobe com `postgres` pela primeira vez, havendo fluxos e conexões em `data/`
 - **THEN** os mesmos fluxos e conexões aparecem nas rotas, e as conexões continuam funcionando com a mesma `AGENT_SECRETS_KEY`
+
+### Requirement: Armazenamento das bases de conhecimento
+Bases, arquivos originais, documentos e trechos indexados SHALL ficar no PostgreSQL e sobreviver ao restart.
+
+#### Scenario: Restart
+- **WHEN** o backend reinicia com uma base de documentos `completed`
+- **THEN** a base e os documentos continuam iguais, e a busca funciona sem nova indexação
+
+### Requirement: Banco sem pgvector
+Com `AGENT_STORE=postgres` e a extensão `vector` ausente, ou sem permissão para criá-la, o servidor SHALL subir normalmente, com as bases indisponíveis e o motivo no log e em `GET /knowledge-bases/status`. Quando a extensão passar a existir, as bases SHALL ficar disponíveis no próximo início, sem outro passo.
+
+#### Scenario: PostgreSQL comum
+- **WHEN** o servidor sobe com um PostgreSQL que não tem pgvector
+- **THEN** conversas, assistants e canais funcionam, e o motivo cita a extensão `vector`
+
+#### Scenario: Sem permissão
+- **WHEN** a extensão está instalada no banco e o usuário não pode criá-la
+- **THEN** o servidor sobe e o motivo traz o comando que um administrador deve executar
+
+#### Scenario: Extensão criada depois
+- **WHEN** um administrador cria a extensão e o servidor reinicia
+- **THEN** as bases ficam disponíveis
+
+### Requirement: Armazenamento dos servidores MCP
+Com `AGENT_STORE=postgres`, os servidores MCP, com a lista de tools e a credencial cifrada, SHALL ficar no banco e continuar depois de um reinício. Com `AGENT_STORE=memory`, eles SHALL ficar em `mcp-servers.json`, no diretório de dados, e ser importados na primeira subida com PostgreSQL. Os itens `mcp` do assistant SHALL ser guardados com ele.
+
+#### Scenario: Reinício
+- **WHEN** o servidor com PostgreSQL reinicia
+- **THEN** o servidor MCP e as tools marcadas no assistant continuam, sem conectar ao serviço na subida
+
+#### Scenario: Reinício sem PostgreSQL
+- **WHEN** o servidor com `AGENT_STORE=memory` reinicia
+- **THEN** os servidores MCP são lidos de `mcp-servers.json`, com a credencial cifrada

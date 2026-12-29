@@ -1,5 +1,6 @@
 
 import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useConfirm } from './components/ConfirmDialog';
 import Sidebar from './components/Sidebar';
 import AppMenu from './components/AppMenu';
 import SettingsModal from './components/SettingsModal';
@@ -23,6 +24,9 @@ import { flowToolStates } from './services/flows';
 // Loaded only when opened: it brings the flow library
 const ChannelsView = lazy(() => import('./components/ChannelsView'));
 const CostsView = lazy(() => import('./components/CostsView'));
+const DatabasesPage = lazy(() => import('./components/DatabasesPage'));
+const KnowledgeView = lazy(() => import('./components/KnowledgeView'));
+const McpView = lazy(() => import('./components/McpView'));
 
 const STREAM_KEY = 'agentServer.streamResponses';
 const THREAD_KEY = 'agentServer.currentThread';
@@ -40,6 +44,7 @@ const errorMessage = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
 const App: React.FC = () => {
+  const confirm = useConfirm();
   // Assistant Settings
   const [config, setConfig] = useState<AssistantConfig>(() => {
     const saved = localStorage.getItem('assistant_config');
@@ -59,7 +64,7 @@ const App: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   // The thread open before the page was reloaded is loaded first (see handleSelectThread)
   const [isLoading, setIsLoading] = useState(currentThreadId !== null);
-  const [view, setView] = useState<'chat' | 'channels' | 'costs'>('chat');
+  const [view, setView] = useState<'chat' | 'channels' | 'costs' | 'databases' | 'knowledge' | 'mcp'>('chat');
   const [threadCost, setThreadCost] = useState<CostTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The assistant whose instructions were just saved, while a conversation is open: suggests a new chat. */
@@ -200,6 +205,12 @@ const App: React.FC = () => {
     loadModels();
     fetchTools();
   }, [loadModels, fetchTools]);
+
+  // Hidden when the server answers 404 (AGENT_MCP_ENABLED=false)
+  const [mcpEnabled, setMcpEnabled] = useState(false);
+  useEffect(() => {
+    apiService.listMcpServers().then(() => setMcpEnabled(true), (err) => setMcpEnabled(!(err instanceof ApiError && err.status === 404)));
+  }, []);
 
   // The app menu: who signed in (login page on), and the settings, opened by itself while no provider has a key
   const [sessionUser, setSessionUser] = useState<string | null>(null);
@@ -407,7 +418,12 @@ const App: React.FC = () => {
   useVisiblePolling(followOtherClients, 3000, `${view}:${currentThreadId}`);
 
   const handleDeleteThread = async (threadId: string) => {
-    if (!confirm('Are you sure you want to delete this thread?')) return;
+    const title = threads.find((t) => t.conversation_id === threadId)?.title;
+    if (!(await confirm.ask({
+      title: 'Delete the thread?',
+      message: <>{title ? <><strong className="text-gray-200">{title}</strong> and its</> : 'Its'} messages are deleted. This cannot be undone.</>,
+      confirmLabel: 'Delete thread',
+    }))) return;
     try {
       await apiService.deleteThread(threadId);
       setThreads(prev => prev.filter(t => t.conversation_id !== threadId));
@@ -452,7 +468,11 @@ const App: React.FC = () => {
   };
 
   const handleDeleteTool = async (name: string) => {
-    if (!confirm(`Are you sure you want to delete tool "${name}"?`)) return;
+    if (!(await confirm.ask({
+      title: 'Delete the tool?',
+      message: <>The tool <strong className="text-gray-200">{name}</strong> is deleted. This cannot be undone.</>,
+      confirmLabel: 'Delete tool',
+    }))) return;
     try {
       await apiService.deleteTool(name);
 
@@ -646,6 +666,7 @@ const App: React.FC = () => {
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#0b0b0b] relative">
+      {confirm.dialog}
       {/* The chat stays mounted behind the channels, so the conversation and a streaming answer go on */}
       <div className={view === 'chat' ? 'contents' : 'hidden'}>
       {/* Sidebar - Config: slides out to the left; inert while closed so it is not tabbable */}
@@ -697,7 +718,7 @@ const App: React.FC = () => {
       </div>
 
       {/* Main Content - Chat */}
-      <div className="flex-1 flex flex-col relative">
+      <div className="flex-1 min-w-0 flex flex-col relative">
         <ChatContainer
           messages={messages}
           onSendMessage={handleSendMessage}
@@ -733,6 +754,9 @@ const App: React.FC = () => {
             setView('channels');
           }}
           onOpenCosts={() => setView('costs')}
+          onOpenKnowledge={() => setView('knowledge')}
+          onOpenMcp={mcpEnabled ? () => setView('mcp') : undefined}
+          onOpenDatabases={assistantFlows.enabled ? () => setView('databases') : undefined}
           threadCost={threadCost}
         />
       </div>
@@ -771,6 +795,23 @@ const App: React.FC = () => {
             onOpenThread={handleOpenChannelThread}
             onError={setError}
           />
+        </Suspense>
+      )}
+
+      {view === 'databases' && (
+        <Suspense fallback={<p className="m-auto text-sm text-gray-500">Loading...</p>}>
+          <DatabasesPage onBack={() => setView('chat')} onError={setError} />
+        </Suspense>
+      )}
+
+      {view === 'knowledge' && (
+        <Suspense fallback={<p className="m-auto text-sm text-gray-500">Loading...</p>}>
+          <KnowledgeView onBack={() => setView('chat')} onError={setError} />
+        </Suspense>
+      )}
+      {view === 'mcp' && (
+        <Suspense fallback={<p className="m-auto text-sm text-gray-500">Loading...</p>}>
+          <McpView onBack={() => setView('chat')} onError={setError} />
         </Suspense>
       )}
 

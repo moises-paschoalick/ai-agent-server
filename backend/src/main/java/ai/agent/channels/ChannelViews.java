@@ -8,12 +8,13 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
-/** JSON of /channels. The bot token has no field here, only a hint to recognize it. {@code bot} is null in web channels. */
+/** JSON of /channels. The secrets have no field here, only a hint to recognize them. {@code bot} only in Telegram channels. */
 final class ChannelViews {
 
     private ChannelViews() {
     }
 
+    /** {@code bot} is null in WhatsApp channels, and {@code whatsapp} in the others. */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     record ChannelView(String id, String object, String type, long createdAt, String name, BotView bot, boolean botTokenSet, String botTokenHint,
                        String assistantId, String requiredGroupId, String refusalText, String failureText,
@@ -23,18 +24,32 @@ final class ChannelViews {
                        String welcomeText, List<String> starterPrompts, boolean quickReplies,
                        List<String> allowedOrigins, boolean blockBots,
                        Integer messagesPerMinutePerIp, Integer messagesPerHourPerVisitor, Integer messagesPerDay,
-                       boolean active, StepView connection) {
+                       boolean active, StepView connection, WhatsAppView whatsapp) {
 
-        static ChannelView of(Channel c, String tokenHint, ChannelConnections.State state) {
+        static ChannelView of(Channel c, String tokenHint, String appSecretHint, ChannelConnections.State state) {
+            boolean telegram = c.type() == ChannelType.TELEGRAM;
             return new ChannelView(c.id(), "channel", c.type().json(), c.createdAt(), c.name(),
-                    c.isWebChannel() ? null : new BotView(c.botId(), c.botUsername()), !c.isWebChannel(), tokenHint,
+                    telegram ? new BotView(c.botId(), c.botUsername()) : null, telegram, telegram ? tokenHint : null,
                     c.assistantId(), c.requiredGroupId(), c.refusalText(), c.failureText(), c.sendFailureText(), c.typing(),
                     c.media().transcriptionModel(), c.media().imageModel(), c.media().audioReply().json(), c.media().speechModel(),
                     c.media().speechVoice(), c.media().readPdf(), c.media().keepFiles(),
                     c.web().welcomeText(), c.web().starterPrompts(), c.web().quickReplies(),
                     c.web().allowedOrigins(), c.web().blockBots(),
                     c.web().messagesPerMinutePerIp(), c.web().messagesPerHourPerVisitor(), c.web().messagesPerDay(), c.active(),
-                    new StepView(state.status().json(), state.error()));
+                    new StepView(state.status().json(), state.error()),
+                    c.type() == ChannelType.WHATSAPP ? WhatsAppView.of(c, tokenHint, appSecretHint) : null);
+        }
+    }
+
+    /** {@code webhookPath} goes after the public address of the server. Times in epoch seconds, null until Meta calls. */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record WhatsAppView(String phoneNumberId, String displayPhone, String verifiedName, String accessTokenHint, String appSecretHint,
+                        List<String> allowedNumbers, String webhookPath, String verifyToken, Long verifiedAt, Long lastEventAt) {
+
+        static WhatsAppView of(Channel c, String tokenHint, String appSecretHint) {
+            WhatsAppSettings w = c.whatsapp();
+            return new WhatsAppView(w.phoneNumberId(), w.displayPhone(), w.verifiedName(), tokenHint, appSecretHint, w.allowedNumbers(),
+                    "/public/whatsapp/" + c.id() + "/webhook", w.verifyToken(), w.verifiedAt(), w.lastEventAt());
         }
     }
 

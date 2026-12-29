@@ -1,0 +1,185 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:06.047
+If you've used the OpenAI Assistants API,
+this will feel familiar.
+
+2
+00:00:06.297 --> 00:00:10.589
+An assistant has a model, instructions,
+and tools.
+
+3
+00:00:10.839 --> 00:00:14.736
+Threads, messages, and runs work the same
+way.
+
+4
+00:00:15.736 --> 00:00:17.406
+First, a name.
+
+5
+00:00:17.656 --> 00:00:21.646
+Then I describe what it will do, in plain
+words.
+
+6
+00:00:22.646 --> 00:00:26.365
+I could start blank and write everything
+myself.
+
+7
+00:00:26.615 --> 00:00:29.685
+Instead, I click Generate: the model
+
+8
+00:00:29.685 --> 00:00:33.694
+writes the instructions and suggests the
+tools.
+
+9
+00:00:33.944 --> 00:00:35.916
+Nothing is saved yet.
+
+10
+00:00:36.916 --> 00:00:39.301
+Here are the rules it wrote.
+
+11
+00:00:39.551 --> 00:00:44.636
+And here are the tools it suggests:
+check_book_stock, to check
+
+12
+00:00:44.636 --> 00:00:50.214
+the stock, and handoff_to_team, to pass
+everything else to the team.
+
+13
+00:00:51.214 --> 00:00:52.958
+I click Create.
+
+14
+00:00:53.208 --> 00:00:57.641
+A tool is defined just like an OpenAI
+function tool: a
+
+15
+00:00:57.641 --> 00:01:02.320
+name, a description, and a JSON Schema for
+its arguments.
+
+16
+00:01:03.903 --> 00:01:07.447
+The server never runs this tool by itself.
+
+17
+00:01:07.447 --> 00:01:10.991
+It asks for it, and my own system answers.
+
+18
+00:01:10.991 --> 00:01:14.366
+My credentials and my data stay with me.
+
+19
+00:01:15.366 --> 00:01:17.195
+Now the first message.
+
+20
+00:01:17.195 --> 00:01:20.104
+It answers following its new rules.
+
+21
+00:01:21.138 --> 00:01:24.145
+Now a question that needs the tool.
+
+22
+00:01:24.395 --> 00:01:29.936
+The model asks for check_book_stock, with
+the arguments it chose.
+
+23
+00:01:30.186 --> 00:01:34.287
+Here I answer it myself, the way my system
+would.
+
+24
+00:01:34.537 --> 00:01:37.130
+And it uses my answer to reply.
+
+25
+00:01:41.302 --> 00:01:44.371
+In Channels, every message is a run.
+
+26
+00:01:44.621 --> 00:01:48.523
+I can see each model call, the tool it
+asked for
+
+27
+00:01:48.523 --> 00:01:52.994
+with its arguments and result, and the
+tokens and time.
+
+28
+00:01:53.244 --> 00:01:57.110
+Telegram channels show up here the same
+way.
+
+29
+00:01:58.110 --> 00:02:02.314
+Already have code for the OpenAI
+Assistants API?
+
+30
+00:02:02.564 --> 00:02:08.672
+Point it to your server: change the base
+URL, the key, and the assistant ID.
+
+31
+00:02:08.922 --> 00:02:13.685
+The same calls, polling, and tool outputs
+keep working.
+
+32
+00:02:14.685 --> 00:02:18.021
+And it runs on your own infrastructure.
+
+33
+00:02:18.271 --> 00:02:21.551
+Clone the project, add your provider key
+
+34
+00:02:21.551 --> 00:02:25.077
+to the env file, and run docker compose
+up.
+
+35
+00:02:25.327 --> 00:02:31.465
+The API is on port 8080, and the
+playground on port 3000.
+
+36
+00:02:31.715 --> 00:02:36.302
+Add Postgres to keep everything in your
+own database.
+
+37
+00:02:37.302 --> 00:02:40.255
+Your models, your servers, your data.
+
+38
+00:02:40.255 --> 00:02:44.005
+In the next video, I'll connect this tool
+to my
+
+39
+00:02:44.005 --> 00:02:48.155
+system with a flow, so it checks the stock
+for real.
+
+40
+00:02:48.155 --> 00:02:52.145
+The project is on GitHub, link in the
+description.

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose your model | Agent Server</title>
+<link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/docs/models.html">
+<meta name="description" content="Connect a model provider to Agent Server and choose a model for your assistant.">
+<link rel="icon" href="../assets/agent-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap site-bar">
+    <a class="brand" href="../"><img src="../assets/agent-server.svg" width="187" height="32" alt="Agent Server"></a>
+    <nav aria-label="Documentation">
+      <a href="quickstart.html">Quickstart</a>
+      <a href="models.html" aria-current="page">Models</a>
+      <a href="tools.html">Tools</a>
+      <a href="./">API reference</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap guide">
+  <h1>Choose your model</h1>
+  <p>Start with one provider. You can connect more providers and choose a different model for each assistant.</p>
+
+  <section aria-labelledby="provider">
+    <h2 id="provider">Connect a provider</h2>
+    <ul>
+      <li><strong>OpenAI, Anthropic, or OpenRouter.</strong> Open <strong>Configuration → Settings → LLM providers</strong> in the playground and save your provider key.</li>
+      <li><strong>Google Gemini.</strong> Set <code>GEMINI_API_KEY</code> in the repository’s <code>.env</code>, then run <code>docker compose up -d backend</code> to apply the change.</li>
+      <li><strong>xAI (Grok).</strong> Coming soon.</li>
+      <li><strong>Another provider or your own model server.</strong> If its endpoint supports the OpenAI API, follow the <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/configuration.md#providers">custom provider configuration</a>.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="select-model">
+    <h2 id="select-model">Select a model</h2>
+    <p>Use the model picker to search by name or ID, filter by provider or capability, and sort by price or quality. The models you see depend on the providers you connect.</p>
+    <figure class="guide-figure">
+      <img src="../assets/model-picker.png" width="925" height="876" alt="Model picker showing search, model types, provider filters, quality scores, and prices for OpenAI, Anthropic, and OpenRouter.">
+      <figcaption>This example shows 564 model options across the connected providers.</figcaption>
+    </figure>
+    <h3>What IQ means</h3>
+    <p>IQ is the Artificial Analysis Intelligence Index, a score from 0 to 100 based on the model’s average across reasoning, knowledge, math, and coding benchmarks. Higher is better.</p>
+    <p>Scores from <a href="https://artificialanalysis.ai/">Artificial Analysis</a> are provided via <a href="https://openrouter.ai/models">OpenRouter</a>. See the <a href="https://artificialanalysis.ai/leaderboards/models">Artificial Analysis leaderboard</a> and <a href="https://openrouter.ai/rankings">OpenRouter rankings</a>.</p>
+    <p>From your application, <a href="./#listModelsV1">list the available models</a> with <code>GET /v1/models</code> and pass a model ID in the <code>model</code> field.</p>
+  </section>
+
+  <div class="actions">
+    <a class="button" href="quickstart.html">Open Quickstart</a>
+    <a class="button" href="../series/watch/choose-an-ai-model.html">Watch the model tutorial</a>
+  </div>
+</main>
+</body>
+</html>

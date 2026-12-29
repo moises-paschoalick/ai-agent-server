@@ -125,6 +125,11 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | `AGENT_LLM_DISCOVERY_TTL` | `1h` | por quanto tempo a lista de modelos de um provedor é guardada |
 | `AGENT_LLM_DISCOVERY_FAILURE_TTL` | `1m` | quanto tempo uma listagem que falhou espera para ser tentada de novo |
 | `AGENT_LLM_DISCOVERY_TIMEOUT` | `5s` | espera máxima pela listagem de um provedor |
+| `AGENT_EMBEDDING_MODEL` | (vazio) | `provedor:modelo` que as novas bases de conhecimento usam quando nenhum é escolhido. Vazia: `openai:text-embedding-3-small` com chave da OpenAI, senão `gemini:gemini-embedding-001` com chave do Gemini. Veja [modelos de embedding](providers.pt-BR.md#modelos-de-embedding) |
+| `AGENT_KNOWLEDGE_MAX_CHUNKS` | `40000` | trechos que um assistant pode pesquisar, somando as bases de conhecimento dele. Ligar uma base que passa disso devolve 400; quando uma base já ligada cresce além do limite, tudo continua sendo pesquisado e o painel avisa que a busca pode ficar lenta |
+| `APIFY_TOKEN` | (vazio) | token de uma conta no [Apify](https://apify.com), que busca as legendas dos [vídeos do YouTube](knowledge-bases.pt-BR.md#vídeos-do-youtube) adicionados às bases de conhecimento e cobra por cada um. Vazio: só os vídeos ficam indisponíveis |
+| `AGENT_MCP_ENABLED` | `true` | [servidores MCP](mcp.pt-BR.md); `false` = `/mcp-servers` responde 404 e nenhuma tool MCP é oferecida ou executada |
+| `AGENT_MCP_ALLOWED_HOSTS` | (vazio) | hosts de servidores MCP liberados mesmo em endereços privados ou de loopback, e com `http://`, separados por vírgula (nomes ou IPs exatos). `AGENT_FLOWS_ALLOWED_HOSTS` não vale para o MCP |
 | `AGENT_IMAGE_MODEL` | (vazio) | geração de imagens (tool `generate_image`), desligada quando vazia, por exemplo `openai:gpt-image-2`: cada imagem é uma chamada paga à OpenAI, com a chave da openai. Ligada, o `/chat` sem assistant pode gerar imagens, e um assistant do `/v1` só quando declara uma function chamada `generate_image` |
 | `AGENT_IMAGE_SIZE` | `1024x1024` | `1024x1024`, `1536x1024` ou `1024x1536` |
 | `AGENT_IMAGE_MAX_PER_MESSAGE` | `2` | imagens por mensagem do usuário |
@@ -138,11 +143,13 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | `AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT` | `5s` | um comando do nó Postgres |
 | `AGENT_FLOWS_POSTGRES_MAX_ROWS` | `1000` | linhas que o nó Postgres devolve |
 | `AGENT_TELEGRAM_API_URL` | `https://api.telegram.org` | endereço da Bot API, só para um servidor local da Bot API ou um falso em testes |
+| `AGENT_WHATSAPP_API_URL` | `https://graph.facebook.com` | endereço da Graph API, só para o [simulador local](whatsapp.pt-BR.md#testar-sem-conta-na-meta) |
+| `AGENT_WHATSAPP_GRAPH_VERSION` | `v27.0` | versão da Graph API usada pelos canais do WhatsApp |
 | `AGENT_WEB_CHAT_MESSAGES_PER_MINUTE_PER_IP`, `AGENT_WEB_CHAT_MESSAGES_PER_HOUR_PER_VISITOR`, `AGENT_WEB_CHAT_MESSAGES_PER_DAY_PER_CHANNEL` | `10`, `30`, `1000` | limites padrão de mensagens do [chat web](web-channel.pt-BR.md#segurança-e-limites); cada canal pode ter os seus |
 | `AGENT_WEB_CHAT_VISITORS_PER_HOUR_PER_IP` | `20` | visitantes novos do chat web por IP por hora |
-| `AGENT_WEB_CHAT_TOKEN_TTL` | `30d` | por quanto tempo o token do visitante vale; depois, o widget começa uma conversa nova |
-| `AGENT_WEB_CHAT_PROXY_HOPS` | `1` | proxies que acrescentam ao `X-Forwarded-For` antes do backend: 1 com o nginx da imagem, 2 com outro proxy na frente (Railway) |
-| `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies cujo `X-Forwarded-For` vale quando a tela de login limita as senhas erradas (CIDR, separados por vírgula); acrescente o proxy reverso da empresa, senão todo visitante conta como esse proxy |
+| `AGENT_WEB_CHAT_TOKEN_TTL` | `24h` | por quanto tempo o token do visitante vale sem uso; cada resposta o renova. Depois, o widget começa uma conversa nova |
+| `AGENT_WEB_CHAT_TOKEN_MAX_AGE` | `7d` | por quanto tempo o mesmo visitante vale, mesmo em uso |
+| `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies cujo `X-Forwarded-For` vale quando a tela de login limita as senhas erradas e o chat web limita as mensagens por IP (CIDR, separados por vírgula); acrescente o proxy reverso da empresa, senão todo visitante conta como esse proxy |
 | `AGENT_PLAYGROUND_KEY_FILE` | `playground.key` em `AGENT_DATA_DIR` | arquivo da [chave do playground](#chaves) gerada |
 | `BACKEND_URL` | `http://localhost:8947` (`http://backend:8080` na imagem) | endereço do backend para o servidor de desenvolvimento do front (`npm run dev`) e a imagem dele; o `docker compose` define o seu |
 | `FRONTEND_PORT`, `AGENT_PORT` | `3947`, `8947` | portas do playground e da API nesta máquina, publicadas pelo `docker compose` |
@@ -159,7 +166,7 @@ Com o padrão `AGENT_STORE=memory`, conversas e runs ficam na memória (um resta
 - **Primeira subida em um banco vazio:** `assistants.json`, `tools.json`, os fluxos, as conexões deles e as chaves de provedor salvas no playground (`provider-keys.json`) de `AGENT_DATA_DIR` são importados com os mesmos ids, então o `assistant_id` dos flows existentes continua valendo. Sem `tools.json`, o catálogo começa com as tools de exemplo. Uma tabela que já tem linhas nunca recebe importação.
 - **Depois de um restart:** runs que estavam em `queued` ou `in_progress` viram `failed` com `server_error` ("The server restarted while the run was in progress."); `cancelling` vira `cancelled`; `requires_action` continua, e `submit_tool_outputs` a retoma.
 - **Banco fora do ar:** o servidor não sobe (a mensagem mostra a `DATABASE_URL` sem a senha); se ele já estiver rodando, as rotas que precisam do banco respondem 503 `service_unavailable`, e `GET /health` continua no ar.
-- **pgvector:** a imagem do compose (`pgvector/pgvector:pg17`) tem a extensão `vector` para RAG no futuro; o log de subida diz se ela está disponível. Nada a usa ainda.
+- **pgvector:** a imagem do compose (`pgvector/pgvector:pg17`) tem a extensão `vector`, de que as [bases de conhecimento](knowledge-bases.pt-BR.md) precisam. Sem ela, só elas ficam indisponíveis; o log de subida diz se ela existe.
 
 ```bash
 # .env: AGENT_STORE=postgres e DATABASE_URL=postgresql://agent:agent@postgres:5432/agent

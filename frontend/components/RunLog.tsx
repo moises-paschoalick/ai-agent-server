@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Brain, ChevronDown, ChevronRight, Loader2, MessageSquareText, Wrench, Workflow } from 'lucide-react';
+import { AlertTriangle, Brain, ChevronDown, ChevronRight, Loader2, MessageSquareText, Plug, Wrench, Workflow } from 'lucide-react';
 import { apiService } from '../services/api';
-import { RUN_ACTIVE, duration, readable, runSummary } from '../services/runLog';
+import { RUN_ACTIVE, duration, readable, runSummary, toolFailure } from '../services/runLog';
 import type { FlowExecution, RunStep, RunStepToolCall } from '../types';
 
 const KIND_STYLES: Record<string, string> = {
@@ -9,6 +9,7 @@ const KIND_STYLES: Record<string, string> = {
   client: 'text-sky-300 bg-sky-500/10 border-sky-500/30',
   system: 'text-gray-300 bg-[#262626] border-[#3d3d3d]',
   internal: 'text-violet-300 bg-violet-500/10 border-violet-500/30',
+  mcp: 'text-teal-300 bg-teal-500/10 border-teal-500/30',
   unknown: 'text-gray-400 bg-[#262626] border-[#3d3d3d]',
 };
 
@@ -17,6 +18,7 @@ const KIND_HINTS: Record<string, string> = {
   client: 'Sent to the client to run (requires_action)',
   system: 'A tool of the server, such as the date',
   internal: 'An internal tool of the server',
+  mcp: 'A tool of an MCP server, called by the server',
   unknown: 'Not in the audit log',
 };
 
@@ -80,18 +82,19 @@ const ToolRow: React.FC<{ tool: RunStepToolCall }> = ({ tool }) => {
   const [open, setOpen] = useState(false);
   const kind = tool.flow_execution ? 'flow' : tool.kind ?? 'unknown';
   const waiting = tool.function.output === undefined;
-  const failed = tool.flow_execution && tool.flow_execution.status !== 'success';
+  const failed = toolFailure(tool);
   return (
     <li className="rounded-md border border-[#2d2d2d] bg-[#151515]">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left text-xs">
         {open ? <ChevronDown className="w-3.5 h-3.5 text-gray-500" /> : <ChevronRight className="w-3.5 h-3.5 text-gray-500" />}
-        {kind === 'flow' ? <Workflow className="w-3.5 h-3.5 text-emerald-400" /> : <Wrench className="w-3.5 h-3.5 text-gray-400" />}
+        {kind === 'flow' ? <Workflow className="w-3.5 h-3.5 text-emerald-400" /> : kind === 'mcp' ? <Plug className="w-3.5 h-3.5 text-teal-300" /> : <Wrench className="w-3.5 h-3.5 text-gray-400" />}
         <span className="font-mono text-sm text-gray-100">{tool.function.name}</span>
-        <span className={`px-1.5 py-px rounded border text-[10px] ${KIND_STYLES[kind] ?? KIND_STYLES.unknown}`} title={KIND_HINTS[kind]}>{kind}</span>
+        <span className={`px-1.5 py-px rounded border text-[10px] ${KIND_STYLES[kind] ?? KIND_STYLES.unknown}`} title={KIND_HINTS[kind]}>{kind === 'mcp' ? 'MCP' : kind}</span>
+        {tool.mcp && <span className="text-gray-500">{tool.mcp.server_label}</span>}
         {waiting ? (
           <span className="inline-flex items-center gap-1 text-sky-300"><Loader2 className="w-3 h-3 animate-spin" />waiting for the result</span>
         ) : failed ? (
-          <span className="text-red-400">{tool.flow_execution!.status}</span>
+          <span className="text-red-400">{failed}</span>
         ) : (
           <span className="text-emerald-400/80">done</span>
         )}
@@ -177,7 +180,7 @@ const RunLog: React.FC<{ threadId: string; runId: string; runStatus: string | nu
                   <ul className="mt-1.5 space-y-1">{tools.map((tool) => <ToolRow key={tool.id} tool={tool} />)}</ul>
                 ) : (
                   <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-gray-500">
-                    <MessageSquareText className="w-3.5 h-3.5" />The answer was sent to the contact (step 3).
+                    <MessageSquareText className="w-3.5 h-3.5" />This answer goes to the contact in step 3.
                   </p>
                 )}
               </li>

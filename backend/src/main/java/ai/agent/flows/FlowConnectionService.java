@@ -103,6 +103,29 @@ public class FlowConnectionService {
         }
     }
 
+    /**
+     * Tests settings before they are saved: a new connection, or the edit of {@code id}, whose saved secret is used when
+     * the request leaves it empty. Nothing is stored; the name is not required here.
+     */
+    public FlowConnectionViews.TestResult testDraft(String id, FlowConnectionViews.Request request, String path) {
+        if (request == null) {
+            throw new ValidationException("The body is required.");
+        }
+        FlowConnection current = id == null || id.isBlank() ? null : get(id);
+        if (current == null && request.type() == null) {
+            throw new ValidationException("type is required: http or postgres.");
+        }
+        FlowConnection.Type type = current != null ? current.type() : type(request.type());
+        if (current != null && request.type() != null && type(request.type()) != type) {
+            throw new ValidationException("The type of a connection cannot change; create another connection.");
+        }
+        String name = request.name() != null && !request.name().isBlank() ? request.name() : current != null ? current.name() : "draft";
+        FlowConnectionViews.Request named = new FlowConnectionViews.Request(name, request.type(), request.http(), request.postgres());
+        long now = clock.instant().getEpochSecond();
+        FlowConnection draft = buildUnchecked(current != null ? current.id() : Ids.newId("fconn_"), named, type, current, now);
+        return type == FlowConnection.Type.HTTP ? testHttp(draft, path == null ? "" : path) : testPostgres(draft);
+    }
+
     /** {@code select 1} with a connection of its own: ok and duration, or the error without the password. */
     public FlowConnectionViews.TestResult testPostgres(FlowConnection connection) {
         ExecutionSecrets secrets = new ExecutionSecrets();
@@ -232,6 +255,16 @@ public class FlowConnectionService {
         if (taken) {
             throw new ConflictException("A flow connection named '" + name + "' already exists.");
         }
+        return fields(id, name, r, type, current, createdAt, updatedAt);
+    }
+
+    /** For a test: the same checks and encryption as {@link #build}, without the name's (nothing is stored). */
+    private FlowConnection buildUnchecked(String id, FlowConnectionViews.Request r, FlowConnection.Type type, FlowConnection current, long now) {
+        return fields(id, r.name().strip(), r, type, current, now, now);
+    }
+
+    private FlowConnection fields(String id, String name, FlowConnectionViews.Request r, FlowConnection.Type type, FlowConnection current,
+                                  long createdAt, long updatedAt) {
         String encrypted = current == null ? null : current.encryptedSecret();
         if (type == FlowConnection.Type.HTTP) {
             FlowConnectionViews.HttpRequest h = r.http();

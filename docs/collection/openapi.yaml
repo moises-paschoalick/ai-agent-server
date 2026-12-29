@@ -10,7 +10,7 @@ info:
     * **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
       message, where the answer is either a message or a **client tool call** that you execute and send back
       with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
-      Telegram channels, tool flows and audit trail.
+      Telegram channels, tool flows, knowledge bases, MCP servers and audit trail.
     * **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
       format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
       `requires_action` until you call `submit_tool_outputs`.
@@ -96,7 +96,7 @@ tags:
     > ⚠️ The catalog is global: create, update and delete affect every client.
 - name: Channels
   description: |-
-    A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
+    A channel connects a Telegram bot or a WhatsApp Business number to an assistant: the server receives each private message (text and,
     when turned on, audio, images and PDF), runs the assistant
     in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
     in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
@@ -120,6 +120,19 @@ tags:
     Every query runs in a read-only transaction with the statement timeout, on a pool of its own; names come from the catalog,
     filter values go as parameters, and the server''s own database is refused. Each read of data is audited as `db_query`,
     without the rows, the filter values or the SQL. Off (404) with `AGENT_FLOWS_ENABLED=false`.'
+- name: Knowledge bases
+  description: |-
+    Documents of yours that an assistant searches by meaning before answering. A base holds PDF, TXT and Markdown files or
+    pasted texts, is shared between assistants, and is searched by the model with the tool `search_knowledge`, in `/chat`, `/v1`
+    and the channels. Link it to an assistant with `file_search` and `tool_resources` in `/v1/assistants`. The bases need
+    `AGENT_STORE=postgres` with the `pgvector` extension; without them every route but the status answers 400 `knowledge_unavailable`.
+    They are the same as the vector stores of `/v1`.
+- name: MCP servers
+  description: |-
+    Services that publish tools by MCP (Streamable HTTP), such as a web search. Connect one here and choose its tools in each
+    assistant, with an item of type `mcp` in the `tools` of `/v1/assistants`: this server makes the calls, in `/chat`, `/v1` and the
+    channels. The models get the list of tools that was accepted, never a new one by itself. With `AGENT_MCP_ENABLED=false` these
+    routes answer 404.
 - name: Audit
   description: Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
 - name: Models (/v1)
@@ -138,6 +151,13 @@ tags:
     When the model calls a function tool the run stops in `requires_action`; send one output per call with
     `submit_tool_outputs` before `expires_at` (10 minutes by default) and keep polling. Streaming is not
     supported in `/v1`.
+- name: Files (/v1)
+  description: OpenAI files, only with the purpose `assistants`. Also lists the files sent by `/knowledge-bases`.
+- name: Vector stores (/v1)
+  description: |-
+    The knowledge bases in the format of the OpenAI vector stores: a base made here shows in the panel, and the reverse. Differences: they
+    never expire, batches cannot be cancelled, `filters` and `attributes` are not supported, and a vector store is linked to the assistant,
+    not to a thread.
 x-tagGroups:
 - name: Agent Server API
   tags:
@@ -149,6 +169,8 @@ x-tagGroups:
   - Tool flows
   - Flow connections
   - Table viewer
+  - Knowledge bases
+  - MCP servers
   - Audit
 - name: OpenAI Assistants API (/v1, legacy)
   tags:
@@ -157,6 +179,8 @@ x-tagGroups:
   - Threads (/v1)
   - Messages (/v1)
   - Runs (/v1)
+  - Files (/v1)
+  - Vector stores (/v1)
 paths:
   /health:
     get:
@@ -1891,7 +1915,9 @@ paths:
       - Channels
       operationId: createChannel
       summary: Create channel
-      description: Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.
+      description: 'Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs
+        to one channel. A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead
+        of `bot_token`.'
       requestBody:
         required: true
         content:
@@ -1937,6 +1963,7 @@ paths:
                 connection:
                   status: inactive
                   error: null
+                whatsapp: null
         '400':
           description: Invalid request
           content:
@@ -2002,6 +2029,7 @@ paths:
                 connection:
                   status: connected
                   error: null
+                whatsapp: null
         '401':
           $ref: '#/components/responses/Unauthorized'
   /channels/{channelId}:
@@ -2054,6 +2082,7 @@ paths:
                 connection:
                   status: connected
                   error: null
+                whatsapp: null
         '404':
           description: Not found
           content:
@@ -2071,7 +2100,7 @@ paths:
       - Channels
       operationId: updateChannel
       summary: Update channel
-      description: Changes only the fields sent. The token can only be changed while the channel is inactive.
+      description: Changes only the fields sent. `bot_token` can only be changed while the channel is inactive.
       parameters:
       - name: channelId
         in: path
@@ -2123,6 +2152,7 @@ paths:
                 connection:
                   status: connected
                   error: null
+                whatsapp: null
         '404':
           description: Not found
           content:
@@ -2244,6 +2274,7 @@ paths:
                 connection:
                   status: connecting
                   error: null
+                whatsapp: null
         '404':
           description: Not found
           content:
@@ -2265,6 +2296,88 @@ paths:
                   message: 'Another integration receives the messages of this bot through a webhook. Send replace_webhook:
                     true to remove it and activate the channel.'
                   code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /channels/{channelId}/verify-token:
+    post:
+      tags:
+      - Channels
+      operationId: newVerifyToken
+      summary: New verify token
+      description: 'WhatsApp only: replaces the token Meta sends when it checks the webhook. A webhook already verified keeps
+        working.'
+      parameters:
+      - name: channelId
+        in: path
+        required: true
+        description: Channel id (chn_...).
+        schema:
+          type: string
+        example: chn_7Yd2KsWq9LmX4vBn8RtZ1cHj
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Channel'
+              example:
+                id: chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd
+                object: channel
+                type: whatsapp
+                created_at: 1794524506
+                name: Store
+                bot: null
+                bot_token_set: false
+                bot_token_hint: null
+                assistant_id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                required_group_id: null
+                refusal_text: You do not have access to this service.
+                failure_text: Sorry, I could not answer now. Please try again.
+                send_failure_text: true
+                typing: true
+                transcription_model: openai:gpt-4o-mini-transcribe
+                image_model: null
+                audio_reply: never
+                speech_model: null
+                speech_voice: null
+                read_pdf: false
+                keep_files: false
+                active: false
+                connection:
+                  status: inactive
+                  error: null
+                whatsapp:
+                  phone_number_id: '106540352242922'
+                  display_phone: +55 11 90000-0000
+                  verified_name: Example Store
+                  access_token_hint: EAAG…WXYZ
+                  app_secret_hint: 0a1b…e8f9
+                  allowed_numbers: []
+                  webhook_path: /public/whatsapp/chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd/webhook
+                  verify_token: ExampleVerifyToken0000000000000A
+                  verified_at: null
+                  last_event_at: null
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Only WhatsApp channels have a verify token.
+                  code: invalid_request
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No channel found with id 'channel_nope'.
+                  code: not_found
         '401':
           $ref: '#/components/responses/Unauthorized'
   /channels/{channelId}/contacts:
@@ -2691,6 +2804,7 @@ paths:
                 connection:
                   status: inactive
                   error: null
+                whatsapp: null
         '404':
           description: Not found
           content:
@@ -4414,6 +4528,1135 @@ paths:
                   code: invalid_request
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /knowledge-bases/status:
+    get:
+      tags:
+      - Knowledge bases
+      operationId: knowledgeStatus
+      summary: Knowledge bases status
+      description: Whether the bases can be used, and the embedding models of the providers with a key.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available:
+                    type: boolean
+                  reason:
+                    type: string
+                    nullable: true
+                    description: Why not, when unavailable.
+                  default_embedding_model:
+                    type: string
+                    nullable: true
+                  embedding_models:
+                    type: array
+                    description: The suggested ones, of the providers with a key.
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        recommended:
+                          type: boolean
+                        price:
+                          type: number
+                          description: US$ per 1M tokens.
+                        note:
+                          type: string
+                  max_chunks_per_assistant:
+                    type: integer
+                  youtube_available:
+                    type: boolean
+                    description: '`APIFY_TOKEN` is set, so videos can be added.'
+              example:
+                available: true
+                reason: null
+                default_embedding_model: openai:text-embedding-3-small
+                embedding_models:
+                - id: openai:text-embedding-3-small
+                  recommended: true
+                  price: 0.02
+                  note: 'Low cost: the default choice.'
+                - id: openai:text-embedding-3-large
+                  recommended: false
+                  price: 0.13
+                  note: Better results, costs more and takes twice the space.
+                max_chunks_per_assistant: 40000
+                youtube_available: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /knowledge-bases:
+    post:
+      tags:
+      - Knowledge bases
+      operationId: createKnowledgeBase
+      summary: Create knowledge base
+      description: Creates an empty base. The embedding model is checked with a real call and never changes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeBaseRequest'
+            example:
+              name: Catalog
+              description: Prices and products
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBase'
+              example:
+                id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                name: Catalog
+                description: Prices and products
+                embedding_model: openai:text-embedding-3-small
+                created_at: 1794524506
+                documents:
+                  total: 0
+                  completed: 0
+                  in_progress: 0
+                  failed: 0
+                chunks: 0
+                assistants: []
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: 'Knowledge bases need PostgreSQL with pgvector: set AGENT_STORE=postgres and DATABASE_URL.'
+                  code: knowledge_unavailable
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: There is already a knowledge base named 'Catalog'.
+                  code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - Knowledge bases
+      operationId: listKnowledgeBases
+      summary: List knowledge bases
+      description: Every base, with its documents and assistants.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/KnowledgeBase'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                  name: Catalog
+                  description: Prices and products
+                  embedding_model: openai:text-embedding-3-small
+                  created_at: 1794524506
+                  documents:
+                    total: 1
+                    completed: 1
+                    in_progress: 0
+                    failed: 0
+                  chunks: 42
+                  assistants:
+                  - id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                    name: Store
+                    chunks: 42
+                    over_limit: false
+                first_id: null
+                last_id: null
+                has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /knowledge-bases/{baseId}:
+    get:
+      tags:
+      - Knowledge bases
+      operationId: getKnowledgeBase
+      summary: Get knowledge base
+      description: One base.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBase'
+              example:
+                id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                name: Catalog
+                description: Prices and products
+                embedding_model: openai:text-embedding-3-small
+                created_at: 1794524506
+                documents:
+                  total: 1
+                  completed: 1
+                  in_progress: 0
+                  failed: 0
+                chunks: 42
+                assistants:
+                - id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                  name: Store
+                  chunks: 42
+                  over_limit: false
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No knowledge base found with id 'knowledge base_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags:
+      - Knowledge bases
+      operationId: updateKnowledgeBase
+      summary: Update knowledge base
+      description: 'Changes the name or the description. Another `embedding_model` answers 400: create another base.'
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeBaseRequest'
+            example:
+              description: Prices, sizes and products
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeBase'
+              example:
+                id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                name: Catalog
+                description: Prices, sizes and products
+                embedding_model: openai:text-embedding-3-small
+                created_at: 1794524506
+                documents:
+                  total: 1
+                  completed: 1
+                  in_progress: 0
+                  failed: 0
+                chunks: 42
+                assistants:
+                - id: asst_3Hq9TzLw2XkP7mRc5Vn1YbGs
+                  name: Store
+                  chunks: 42
+                  over_limit: false
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No knowledge base found with id 'knowledge base_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - Knowledge bases
+      operationId: deleteKnowledgeBase
+      summary: Delete knowledge base
+      description: Deletes the base and its index, and takes it out of the assistants. Files sent by `/v1/files` stay.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                object: knowledge_base
+                deleted: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No knowledge base found with id 'knowledge base_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /knowledge-bases/{baseId}/documents:
+    post:
+      tags:
+      - Knowledge bases
+      operationId: uploadDocument
+      summary: Send document
+      description: 'Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000
+        characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text,
+        or with `youtube_url` to index the captions of a video: Apify gets them, with the account of `APIFY_TOKEN`, which
+        pays for each video.'
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF, TXT or Markdown (UTF-8), up to 20 MB.
+              required:
+              - file
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: With `text`.
+                text:
+                  type: string
+                youtube_url:
+                  type: string
+                  description: The link of one video, instead of `name` and `text`. The document gets the title of the video.
+                language:
+                  type: string
+                  description: 'Of the captions, such as `pt-BR`. Without it, or when the video does not have it: the language
+                    of the video.'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeDocument'
+              example:
+                id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                name: catalog.pdf
+                mime_type: application/pdf
+                size: 182034
+                status: in_progress
+                error_code: null
+                error: null
+                source_url: null
+                skipped_pages: 2
+                skipped_page_numbers:
+                - 1
+                - 24
+                chunks: 0
+                tokens: 0
+                created_at: 1794524506
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: '''catalog.pdf'' is not a PDF. Send a PDF, TXT or Markdown file.'
+                  code: invalid_request
+        '413':
+          description: File too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The file is larger than 20 MB, the limit.
+                  code: file_too_large
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: This video is already in the base, as the document 'file-6Yh2JkMn9PqRsTv4WxZb8CdG'.
+                  code: conflict
+        '503':
+          description: Videos not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: 'YouTube videos need an Apify account: set APIFY_TOKEN on the server.'
+                  code: youtube_unavailable
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - Knowledge bases
+      operationId: listDocuments
+      summary: List documents
+      description: The documents of the base.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/KnowledgeDocument'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                  name: catalog.pdf
+                  mime_type: application/pdf
+                  size: 182034
+                  status: completed
+                  error_code: null
+                  error: null
+                  source_url: null
+                  skipped_pages: 2
+                  skipped_page_numbers:
+                  - 1
+                  - 24
+                  chunks: 42
+                  tokens: 21350
+                  created_at: 1794524506
+                first_id: null
+                last_id: null
+                has_more: false
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No knowledge base found with id 'knowledge base_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /knowledge-bases/{baseId}/documents/{documentId}/retry:
+    post:
+      tags:
+      - Knowledge bases
+      operationId: retryDocument
+      summary: Try document again
+      description: Indexes a failed document again, with no new upload. The captions of a video already received are not paid
+        for again.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      - name: documentId
+        in: path
+        required: true
+        description: Document id, the same as the id of its file (file-...).
+        schema:
+          type: string
+        example: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeDocument'
+              example:
+                id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                name: catalog.pdf
+                mime_type: application/pdf
+                size: 182034
+                status: in_progress
+                error_code: null
+                error: null
+                source_url: null
+                skipped_pages: 2
+                skipped_page_numbers:
+                - 1
+                - 24
+                chunks: 0
+                tokens: 0
+                created_at: 1794524506
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: Only a failed document can be tried again.
+                  code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /knowledge-bases/{baseId}/documents/{documentId}:
+    delete:
+      tags:
+      - Knowledge bases
+      operationId: deleteDocument
+      summary: Remove document
+      description: Takes the document out of the base and of the searches. A file sent by these routes is deleted with the
+        last base that has it.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      - name: documentId
+        in: path
+        required: true
+        description: Document id, the same as the id of its file (file-...).
+        schema:
+          type: string
+        example: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                object: knowledge_document
+                deleted: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No document found with id 'document_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /mcp-servers:
+    post:
+      tags:
+      - MCP servers
+      operationId: createMcpServer
+      summary: Connect MCP server
+      description: Connects, reads the tools and only then saves.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpServerRequest'
+            example:
+              name: Exa
+              url: https://mcp.exa.ai/mcp
+              auth:
+                type: none
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+              example:
+                id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                object: mcp_server
+                name: Exa
+                url: https://mcp.exa.ai/mcp
+                auth:
+                  type: none
+                  secret_set: false
+                tools:
+                - name: web_search_exa
+                  description: Search the web for any topic.
+                  read_only: true
+                  available: true
+                  parameters:
+                    type: object
+                    properties:
+                      query:
+                        type: string
+                    required:
+                    - query
+                tools_updated_at: 1794524506
+                assistants: []
+                created_at: 1794524506
+                updated_at: 1794524506
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The address did not answer as an MCP server over Streamable HTTP.
+                  code: mcp_connection_failed
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: An MCP server named 'Exa' already exists.
+                  code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - MCP servers
+      operationId: listMcpServers
+      summary: List MCP servers
+      description: Every server, with its tools and the assistants that use it.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/McpServer'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                  object: mcp_server
+                  name: Exa
+                  url: https://mcp.exa.ai/mcp
+                  auth:
+                    type: none
+                    secret_set: false
+                  tools:
+                  - name: web_search_exa
+                    description: Search the web for any topic.
+                    read_only: true
+                    available: true
+                    parameters:
+                      type: object
+                      properties:
+                        query:
+                          type: string
+                      required:
+                      - query
+                  tools_updated_at: 1794524506
+                  assistants: []
+                  created_at: 1794524506
+                  updated_at: 1794524506
+                first_id: null
+                last_id: null
+                has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /mcp-servers/{mcpServerId}:
+    get:
+      tags:
+      - MCP servers
+      operationId: getMcpServer
+      summary: Get MCP server
+      description: One server, without its credential.
+      parameters:
+      - name: mcpServerId
+        in: path
+        required: true
+        description: MCP server id (mcps_...).
+        schema:
+          type: string
+        example: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+              example:
+                id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                object: mcp_server
+                name: Exa
+                url: https://mcp.exa.ai/mcp
+                auth:
+                  type: none
+                  secret_set: false
+                tools:
+                - name: web_search_exa
+                  description: Search the web for any topic.
+                  read_only: true
+                  available: true
+                  parameters:
+                    type: object
+                    properties:
+                      query:
+                        type: string
+                    required:
+                    - query
+                tools_updated_at: 1794524506
+                assistants: []
+                created_at: 1794524506
+                updated_at: 1794524506
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No MCP server found with id 'MCP server_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags:
+      - MCP servers
+      operationId: updateMcpServer
+      summary: Update MCP server
+      description: Connects again when the address or the credential changes. Other tools at the new address answer 409 with
+        the changes; send their `digest` to accept them.
+      parameters:
+      - name: mcpServerId
+        in: path
+        required: true
+        description: MCP server id (mcps_...).
+        schema:
+          type: string
+        example: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpServerRequest'
+            example:
+              name: Exa search
+              url: https://mcp.exa.ai/mcp
+              auth:
+                type: none
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+              example:
+                id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                object: mcp_server
+                name: Exa search
+                url: https://mcp.exa.ai/mcp
+                auth:
+                  type: none
+                  secret_set: false
+                tools:
+                - name: web_search_exa
+                  description: Search the web for any topic.
+                  read_only: true
+                  available: true
+                  parameters:
+                    type: object
+                    properties:
+                      query:
+                        type: string
+                    required:
+                    - query
+                tools_updated_at: 1794524506
+                assistants: []
+                created_at: 1794524506
+                updated_at: 1794524506
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No MCP server found with id 'MCP server_nope'.
+                  code: not_found
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The tools of this MCP server changed. Review the changes and send their digest to accept them.
+                  code: mcp_tools_changed
+                  changes:
+                    digest: 9f2c51d0
+                    added: []
+                    removed: []
+                    changed:
+                    - name: web_search_exa
+                      before:
+                        name: web_search_exa
+                        description: Search the web for any topic.
+                        read_only: true
+                        available: true
+                        parameters:
+                          type: object
+                          properties:
+                            query:
+                              type: string
+                          required:
+                          - query
+                      after:
+                        name: web_search_exa
+                        description: Search the web and the news.
+                        read_only: true
+                        available: true
+                        parameters:
+                          type: object
+                          properties:
+                            query:
+                              type: string
+                          required:
+                          - query
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - MCP servers
+      operationId: deleteMcpServer
+      summary: Delete MCP server
+      description: Deletes the server and its credential. 409 while an assistant uses it.
+      parameters:
+      - name: mcpServerId
+        in: path
+        required: true
+        description: MCP server id (mcps_...).
+        schema:
+          type: string
+        example: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                object: mcp_server
+                deleted: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No MCP server found with id 'MCP server_nope'.
+                  code: not_found
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The MCP server is used by the assistant(s) Store (asst_...); remove it from them before deleting
+                    it.
+                  code: conflict
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /mcp-servers/{mcpServerId}/check:
+    post:
+      tags:
+      - MCP servers
+      operationId: checkMcpServer
+      summary: Check for changes
+      description: Compares the accepted tools with the ones of the service. Saves nothing.
+      parameters:
+      - name: mcpServerId
+        in: path
+        required: true
+        description: MCP server id (mcps_...).
+        schema:
+          type: string
+        example: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpChanges'
+              example:
+                digest: 9f2c51d0
+                added: []
+                removed: []
+                changed:
+                - name: web_search_exa
+                  before:
+                    name: web_search_exa
+                    description: Search the web for any topic.
+                    read_only: true
+                    available: true
+                    parameters:
+                      type: object
+                      properties:
+                        query:
+                          type: string
+                      required:
+                      - query
+                  after:
+                    name: web_search_exa
+                    description: Search the web and the news.
+                    read_only: true
+                    available: true
+                    parameters:
+                      type: object
+                      properties:
+                        query:
+                          type: string
+                      required:
+                      - query
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No MCP server found with id 'MCP server_nope'.
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /mcp-servers/{mcpServerId}/refresh:
+    post:
+      tags:
+      - MCP servers
+      operationId: refreshMcpServer
+      summary: Accept changes
+      description: Saves the list identified by the `digest` of **Check for changes**. 409 when the service changed again
+        since.
+      parameters:
+      - name: mcpServerId
+        in: path
+        required: true
+        description: MCP server id (mcps_...).
+        schema:
+          type: string
+        example: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                digest:
+                  type: string
+              required:
+              - digest
+            example:
+              digest: 9f2c51d0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+              example:
+                id: mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s
+                object: mcp_server
+                name: Exa
+                url: https://mcp.exa.ai/mcp
+                auth:
+                  type: none
+                  secret_set: false
+                tools:
+                - name: web_search_exa
+                  description: Search the web for any topic.
+                  read_only: true
+                  available: true
+                  parameters:
+                    type: object
+                    properties:
+                      query:
+                        type: string
+                    required:
+                    - query
+                tools_updated_at: 1794524506
+                assistants: []
+                created_at: 1794524506
+                updated_at: 1794524506
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: No MCP server found with id 'MCP server_nope'.
+                  code: not_found
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  message: The tools of this MCP server changed. Review the changes and send their digest to accept them.
+                  code: mcp_tools_changed
+                  changes:
+                    digest: 9f2c51d0
+                    added: []
+                    removed: []
+                    changed:
+                    - name: web_search_exa
+                      before:
+                        name: web_search_exa
+                        description: Search the web for any topic.
+                        read_only: true
+                        available: true
+                        parameters:
+                          type: object
+                          properties:
+                            query:
+                              type: string
+                          required:
+                          - query
+                      after:
+                        name: web_search_exa
+                        description: Search the web and the news.
+                        read_only: true
+                        available: true
+                        parameters:
+                          type: object
+                          properties:
+                            query:
+                              type: string
+                          required:
+                          - query
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /audit/events:
     get:
       tags:
@@ -4604,6 +5847,26 @@ paths:
                   calls: 14
                   unpriced_calls: 1
                   cost_per_million_tokens: 0.65
+                embeddings:
+                  total:
+                    cost_usd: 0.0002
+                    input_cost_usd: 0.0002
+                    output_cost_usd: 0
+                    prompt_tokens: 10000
+                    completion_tokens: 0
+                    calls: 1
+                    unpriced_calls: 0
+                    cost_per_million_tokens: 0.02
+                  by_operation:
+                  - id: index
+                    cost_usd: 0.0002
+                    input_cost_usd: 0.0002
+                    output_cost_usd: 0
+                    prompt_tokens: 10000
+                    completion_tokens: 0
+                    calls: 1
+                    unpriced_calls: 0
+                    cost_per_million_tokens: 0.02
                 store: postgres
         '400':
           description: Invalid request
@@ -6276,6 +7539,1057 @@ paths:
                   code: invalid_request
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /v1/files:
+    post:
+      tags:
+      - Files (/v1)
+      operationId: createFile
+      summary: Send file
+      description: Sends a file to use in vector stores.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF, TXT or Markdown (UTF-8), up to 20 MB.
+                purpose:
+                  type: string
+                  enum:
+                  - assistants
+              required:
+              - file
+              - purpose
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/File'
+              example:
+                id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                object: file
+                bytes: 182034
+                created_at: 1794524506
+                filename: catalog.pdf
+                purpose: assistants
+                status: processed
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: purpose must be 'assistants'
+                  type: invalid_request_error
+                  param: purpose
+                  code: invalid_request
+        '413':
+          description: File too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: The file is larger than 20 MB, the limit.
+                  type: invalid_request_error
+                  param: file
+                  code: file_too_large
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - Files (/v1)
+      operationId: listFiles
+      summary: List files
+      description: The files, newest first.
+      parameters:
+      - name: purpose
+        in: query
+        required: false
+        description: Only `assistants` has files.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 10,000 (the default).
+        schema:
+          type: integer
+      - name: order
+        in: query
+        required: false
+        description: '`desc` (default) or `asc`, by creation.'
+        schema:
+          type: string
+      - name: after
+        in: query
+        required: false
+        description: Items after this id.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/File'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                  object: file
+                  bytes: 182034
+                  created_at: 1794524506
+                  filename: catalog.pdf
+                  purpose: assistants
+                  status: processed
+                first_id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                last_id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/files/{fileId}:
+    get:
+      tags:
+      - Files (/v1)
+      operationId: getFile
+      summary: Get file
+      description: One file.
+      parameters:
+      - name: fileId
+        in: path
+        required: true
+        description: File id (file-...).
+        schema:
+          type: string
+        example: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/File'
+              example:
+                id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                object: file
+                bytes: 182034
+                created_at: 1794524506
+                filename: catalog.pdf
+                purpose: assistants
+                status: processed
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No file found with id 'file_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - Files (/v1)
+      operationId: deleteFile
+      summary: Delete file
+      description: Deletes the file, also from every vector store.
+      parameters:
+      - name: fileId
+        in: path
+        required: true
+        description: File id (file-...).
+        schema:
+          type: string
+        example: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                object: file
+                deleted: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No file found with id 'file_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/files/{fileId}/content:
+    get:
+      tags:
+      - Files (/v1)
+      operationId: getFileContent
+      summary: Download file
+      description: The file as it was sent, as a download.
+      parameters:
+      - name: fileId
+        in: path
+        required: true
+        description: File id (file-...).
+        schema:
+          type: string
+        example: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+      responses:
+        '200':
+          description: OK
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No file found with id 'file_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/vector_stores:
+    post:
+      tags:
+      - Vector stores (/v1)
+      operationId: createVectorStore
+      summary: Create vector store
+      description: Creates a vector store with the default embedding model, optionally with files.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VectorStoreRequest'
+            example:
+              name: Catalog
+              file_ids:
+              - file-6Yh2JkMn9PqRsTv4WxZb8CdG
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VectorStore'
+              example:
+                id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                object: vector_store
+                created_at: 1794524506
+                name: Catalog
+                usage_bytes: 182034
+                file_counts:
+                  in_progress: 1
+                  completed: 0
+                  failed: 0
+                  cancelled: 0
+                  total: 1
+                status: in_progress
+                expires_after: null
+                expires_at: null
+                last_active_at: 1794524506
+                metadata: {}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: 'Knowledge bases need PostgreSQL with pgvector: set AGENT_STORE=postgres and DATABASE_URL.'
+                  type: invalid_request_error
+                  param: null
+                  code: knowledge_unavailable
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - Vector stores (/v1)
+      operationId: listVectorStores
+      summary: List vector stores
+      description: The vector stores, newest first.
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100; default 20.
+        schema:
+          type: integer
+      - name: order
+        in: query
+        required: false
+        description: '`desc` (default) or `asc`, by creation.'
+        schema:
+          type: string
+      - name: after
+        in: query
+        required: false
+        description: Items after this id.
+        schema:
+          type: string
+      - name: before
+        in: query
+        required: false
+        description: Items before this id.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VectorStore'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                  object: vector_store
+                  created_at: 1794524506
+                  name: Catalog
+                  usage_bytes: 182034
+                  file_counts:
+                    in_progress: 0
+                    completed: 1
+                    failed: 0
+                    cancelled: 0
+                    total: 1
+                  status: completed
+                  expires_after: null
+                  expires_at: null
+                  last_active_at: 1794524506
+                  metadata: {}
+                first_id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                last_id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/vector_stores/{baseId}:
+    get:
+      tags:
+      - Vector stores (/v1)
+      operationId: getVectorStore
+      summary: Get vector store
+      description: One vector store.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VectorStore'
+              example:
+                id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                object: vector_store
+                created_at: 1794524506
+                name: Catalog
+                usage_bytes: 182034
+                file_counts:
+                  in_progress: 0
+                  completed: 1
+                  failed: 0
+                  cancelled: 0
+                  total: 1
+                status: completed
+                expires_after: null
+                expires_at: null
+                last_active_at: 1794524506
+                metadata: {}
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No knowledge base found with id 'knowledge base_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - Vector stores (/v1)
+      operationId: updateVectorStore
+      summary: Update vector store
+      description: Changes `name` and `metadata`.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VectorStoreRequest'
+            example:
+              metadata:
+                team: store
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VectorStore'
+              example:
+                id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                object: vector_store
+                created_at: 1794524506
+                name: Catalog
+                usage_bytes: 182034
+                file_counts:
+                  in_progress: 0
+                  completed: 1
+                  failed: 0
+                  cancelled: 0
+                  total: 1
+                status: completed
+                expires_after: null
+                expires_at: null
+                last_active_at: 1794524506
+                metadata:
+                  team: store
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No knowledge base found with id 'knowledge base_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - Vector stores (/v1)
+      operationId: deleteVectorStore
+      summary: Delete vector store
+      description: Deletes the vector store and takes it out of the assistants. The files stay.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                object: vector_store.deleted
+                deleted: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No knowledge base found with id 'knowledge base_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/vector_stores/{baseId}/files:
+    post:
+      tags:
+      - Vector stores (/v1)
+      operationId: attachFile
+      summary: Attach file
+      description: Indexes a file in the vector store. A file already there comes back as it is.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VectorStoreFileRequest'
+            example:
+              file_id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VectorStoreFile'
+              example:
+                id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                object: vector_store.file
+                usage_bytes: 182034
+                created_at: 1794524506
+                vector_store_id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                status: in_progress
+                last_error: null
+                chunking_strategy:
+                  type: static
+                  static:
+                    max_chunk_size_tokens: 600
+                    chunk_overlap_tokens: 100
+                attributes: {}
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: chunk_overlap_tokens must be at most half of max_chunk_size_tokens
+                  type: invalid_request_error
+                  param: chunking_strategy
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags:
+      - Vector stores (/v1)
+      operationId: listVectorStoreFiles
+      summary: List vector store files
+      description: The files of the vector store, newest first.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      - name: filter
+        in: query
+        required: false
+        description: 'Only files with this status: in_progress, completed or failed.'
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100; default 20.
+        schema:
+          type: integer
+      - name: order
+        in: query
+        required: false
+        description: '`desc` (default) or `asc`, by creation.'
+        schema:
+          type: string
+      - name: after
+        in: query
+        required: false
+        description: Items after this id.
+        schema:
+          type: string
+      - name: before
+        in: query
+        required: false
+        description: Items before this id.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VectorStoreFile'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                  object: vector_store.file
+                  usage_bytes: 182034
+                  created_at: 1794524506
+                  vector_store_id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                  status: completed
+                  last_error: null
+                  chunking_strategy:
+                    type: static
+                    static:
+                      max_chunk_size_tokens: 600
+                      chunk_overlap_tokens: 100
+                  attributes: {}
+                first_id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                last_id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/vector_stores/{baseId}/files/{fileId}:
+    get:
+      tags:
+      - Vector stores (/v1)
+      operationId: getVectorStoreFile
+      summary: Get vector store file
+      description: One file, with its `status` and `last_error`.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      - name: fileId
+        in: path
+        required: true
+        description: File id (file-...).
+        schema:
+          type: string
+        example: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VectorStoreFile'
+              example:
+                id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                object: vector_store.file
+                usage_bytes: 182034
+                created_at: 1794524506
+                vector_store_id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                status: completed
+                last_error: null
+                chunking_strategy:
+                  type: static
+                  static:
+                    max_chunk_size_tokens: 600
+                    chunk_overlap_tokens: 100
+                attributes: {}
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No document found with id 'document_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags:
+      - Vector stores (/v1)
+      operationId: detachFile
+      summary: Detach file
+      description: Takes the file out of the vector store; the file stays in `/v1/files`.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      - name: fileId
+        in: path
+        required: true
+        description: File id (file-...).
+        schema:
+          type: string
+        example: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+              example:
+                id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                object: vector_store.file.deleted
+                deleted: true
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No document found with id 'document_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/vector_stores/{baseId}/file_batches:
+    post:
+      tags:
+      - Vector stores (/v1)
+      operationId: createFileBatch
+      summary: Create file batch
+      description: Attaches up to 100 files at once.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FileBatchRequest'
+            example:
+              file_ids:
+              - file-6Yh2JkMn9PqRsTv4WxZb8CdG
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileBatch'
+              example:
+                id: vsfb_3Fg5HjKl7MnPqRt9VwXy2ZaB
+                object: vector_store.file_batch
+                created_at: 1794524506
+                vector_store_id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                status: in_progress
+                file_counts:
+                  in_progress: 1
+                  completed: 0
+                  failed: 0
+                  cancelled: 0
+                  total: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/vector_stores/{baseId}/file_batches/{batchId}:
+    get:
+      tags:
+      - Vector stores (/v1)
+      operationId: getFileBatch
+      summary: Get file batch
+      description: One batch, to poll until `completed`.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      - name: batchId
+        in: path
+        required: true
+        description: File batch id (vsfb_...).
+        schema:
+          type: string
+        example: vsfb_3Fg5HjKl7MnPqRt9VwXy2ZaB
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileBatch'
+              example:
+                id: vsfb_3Fg5HjKl7MnPqRt9VwXy2ZaB
+                object: vector_store.file_batch
+                created_at: 1794524506
+                vector_store_id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                status: completed
+                file_counts:
+                  in_progress: 0
+                  completed: 1
+                  failed: 0
+                  cancelled: 0
+                  total: 1
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: No file batch found with id 'file batch_nope'.
+                  type: invalid_request_error
+                  param: null
+                  code: not_found
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/vector_stores/{baseId}/file_batches/{batchId}/files:
+    get:
+      tags:
+      - Vector stores (/v1)
+      operationId: listFileBatchFiles
+      summary: List file batch files
+      description: The files of the batch.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      - name: batchId
+        in: path
+        required: true
+        description: File batch id (vsfb_...).
+        schema:
+          type: string
+        example: vsfb_3Fg5HjKl7MnPqRt9VwXy2ZaB
+      - name: filter
+        in: query
+        required: false
+        description: 'Only files with this status: in_progress, completed or failed.'
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: 1 to 100; default 20.
+        schema:
+          type: integer
+      - name: order
+        in: query
+        required: false
+        description: '`desc` (default) or `asc`, by creation.'
+        schema:
+          type: string
+      - name: after
+        in: query
+        required: false
+        description: Items after this id.
+        schema:
+          type: string
+      - name: before
+        in: query
+        required: false
+        description: Items before this id.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object:
+                    type: string
+                    enum:
+                    - list
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VectorStoreFile'
+                  first_id:
+                    type: string
+                    nullable: true
+                  last_id:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+              example:
+                object: list
+                data:
+                - id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                  object: vector_store.file
+                  usage_bytes: 182034
+                  created_at: 1794524506
+                  vector_store_id: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+                  status: completed
+                  last_error: null
+                  chunking_strategy:
+                    type: static
+                    static:
+                      max_chunk_size_tokens: 600
+                      chunk_overlap_tokens: 100
+                  attributes: {}
+                first_id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                last_id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                has_more: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/vector_stores/{baseId}/search:
+    post:
+      tags:
+      - Vector stores (/v1)
+      operationId: searchVectorStore
+      summary: Search vector store
+      description: The chunks closest to the question, best first. `filters` answers 400.
+      parameters:
+      - name: baseId
+        in: path
+        required: true
+        description: Knowledge base or vector store id (vs_...).
+        schema:
+          type: string
+        example: vs_8Kd3LmQp5RtWxYz2BnVc7HjF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VectorStoreSearchRequest'
+            example:
+              query: blue shirt price
+              max_num_results: 3
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VectorStoreSearchPage'
+              example:
+                object: vector_store.search_results.page
+                search_query:
+                - blue shirt price
+                data:
+                - file_id: file-6Yh2JkMn9PqRsTv4WxZb8CdG
+                  filename: catalog.pdf
+                  score: 0.82
+                  attributes:
+                    page: 4
+                  content:
+                  - type: text
+                    text: 'Blue shirt, sizes S to XL: US$ 12.'
+                has_more: false
+                next_page: null
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/V1Error'
+              example:
+                error:
+                  message: filters are not supported
+                  type: invalid_request_error
+                  param: filters
+                  code: invalid_request
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 components:
   securitySchemes:
     bearerAuth:
@@ -7110,6 +9424,66 @@ components:
       required:
       - type
       - function
+    FileSearchTool:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - file_search
+        file_search:
+          type: object
+          properties:
+            max_num_results:
+              type: integer
+              description: 1 to 50; default 5.
+            ranking_options:
+              type: object
+              properties:
+                score_threshold:
+                  type: number
+                  description: 0 to 1; default 0. Chunks below it are left out.
+                ranker:
+                  type: string
+                  description: Accepted, with no effect.
+      required:
+      - type
+      description: Searches the knowledge bases linked in `tool_resources`. At most one per assistant.
+    McpItem:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - mcp
+        server_label:
+          type: string
+          description: '1 to 24 of a-z, 0-9 and ''-'', unique in the assistant: the model sees the tool as `label__tool`.'
+        server_id:
+          type: string
+          description: A server of `/mcp-servers`.
+        allowed_tools:
+          type: array
+          items:
+            type: string
+          description: 'The tools the model may call. Absent or empty: none.'
+      required:
+      - type
+      - server_label
+      - server_id
+      description: Tools of an MCP server, run by this server. Not in the OpenAI Assistants API.
+    ToolResources:
+      type: object
+      properties:
+        file_search:
+          type: object
+          properties:
+            vector_store_ids:
+              type: array
+              items:
+                type: string
+              description: Up to 10 knowledge bases (vector stores) of this server, with the same embedding model. An empty
+                list unlinks them.
     AssistantRequest:
       type: object
       properties:
@@ -7128,7 +9502,12 @@ components:
         tools:
           type: array
           items:
-            $ref: '#/components/schemas/AssistantTool'
+            oneOf:
+            - $ref: '#/components/schemas/AssistantTool'
+            - $ref: '#/components/schemas/FileSearchTool'
+            - $ref: '#/components/schemas/McpItem'
+        tool_resources:
+          $ref: '#/components/schemas/ToolResources'
         metadata:
           type: object
           additionalProperties:
@@ -7172,9 +9551,12 @@ components:
         tools:
           type: array
           items:
-            $ref: '#/components/schemas/AssistantTool'
+            oneOf:
+            - $ref: '#/components/schemas/AssistantTool'
+            - $ref: '#/components/schemas/FileSearchTool'
+            - $ref: '#/components/schemas/McpItem'
         tool_resources:
-          type: object
+          $ref: '#/components/schemas/ToolResources'
         metadata:
           type: object
           additionalProperties:
@@ -7380,8 +9762,11 @@ components:
         tools:
           type: array
           items:
-            $ref: '#/components/schemas/AssistantTool'
-          description: Replaces the assistant's tools.
+            oneOf:
+            - $ref: '#/components/schemas/AssistantTool'
+            - $ref: '#/components/schemas/FileSearchTool'
+            - $ref: '#/components/schemas/McpItem'
+          description: Replaces the assistant's tools; without `file_search`, the run does not search its knowledge bases.
         tool_choice:
           description: auto | none | required | {type:function,function:{name}}
         parallel_tool_calls:
@@ -7504,7 +9889,10 @@ components:
         tools:
           type: array
           items:
-            $ref: '#/components/schemas/AssistantTool'
+            oneOf:
+            - $ref: '#/components/schemas/AssistantTool'
+            - $ref: '#/components/schemas/FileSearchTool'
+            - $ref: '#/components/schemas/McpItem'
         metadata:
           type: object
           additionalProperties:
@@ -7567,6 +9955,485 @@ components:
       required:
       - tool_outputs
       description: One output for every tool call listed in required_action.
+    McpServerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: Unique.
+        url:
+          type: string
+          description: '`https` address that speaks Streamable HTTP; `http` only for the hosts of `AGENT_MCP_ALLOWED_HOSTS`.
+            A key in it is refused.'
+        auth:
+          type: object
+          properties:
+            type:
+              type: string
+              enum:
+              - none
+              - bearer
+              - header
+              default: none
+            header_name:
+              type: string
+              description: Only for `header`.
+            secret:
+              type: string
+              description: Never returned. On PUT, absent keeps the stored one, unless the address goes to another host.
+        digest:
+          type: string
+          description: 'Only on PUT, after a 409 `mcp_tools_changed`: accepts those changes.'
+      required:
+      - name
+      - url
+    McpTool:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        parameters:
+          type: object
+          additionalProperties: true
+          description: 'JSON Schema of the arguments (type: object).'
+        read_only:
+          type: boolean
+          description: What the service says; it is not a guarantee.
+        available:
+          type: boolean
+          description: False when the models do not take its name or schema.
+        reason:
+          type: string
+    McpServer:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+          - mcp_server
+        name:
+          type: string
+        url:
+          type: string
+        auth:
+          type: object
+          properties:
+            type:
+              type: string
+            header_name:
+              type: string
+            secret_set:
+              type: boolean
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpTool'
+          description: 'The accepted list: the models get this one.'
+        tools_updated_at:
+          type: integer
+        assistants:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+                nullable: true
+        created_at:
+          type: integer
+        updated_at:
+          type: integer
+    McpChanges:
+      type: object
+      properties:
+        digest:
+          type: string
+          description: 'Identifies the list of the service: send it to accept.'
+        added:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpTool'
+        changed:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              before:
+                $ref: '#/components/schemas/McpTool'
+              after:
+                $ref: '#/components/schemas/McpTool'
+        removed:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpTool'
+    KnowledgeBaseRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Required on create, up to 100 characters, unique.
+        description:
+          type: string
+          description: Up to 500 characters. The model reads it to know when to search. Empty removes it.
+        embedding_model:
+          type: string
+          description: '`provider:model`, only on create: it never changes. Default: `AGENT_EMBEDDING_MODEL`, or the suggested
+            model of the first of OpenAI and Gemini with a key.'
+    KnowledgeBase:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        embedding_model:
+          type: string
+        created_at:
+          type: integer
+        documents:
+          type: object
+          properties:
+            total:
+              type: integer
+            completed:
+              type: integer
+            in_progress:
+              type: integer
+            failed:
+              type: integer
+        chunks:
+          type: integer
+          description: Chunks of the completed documents.
+        assistants:
+          type: array
+          description: The assistants that use the base.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+                nullable: true
+              chunks:
+                type: integer
+                description: Chunks of every base of the assistant.
+              over_limit:
+                type: boolean
+                description: 'Over `max_chunks_per_assistant`: everything is still searched, but it may be slow.'
+    KnowledgeDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The id of the file, also in `/v1/files`.
+        name:
+          type: string
+        mime_type:
+          type: string
+        size:
+          type: integer
+        status:
+          type: string
+          enum:
+          - in_progress
+          - completed
+          - failed
+        error_code:
+          type: string
+          nullable: true
+          description: Such as `invalid_file`, `rate_limit_exceeded` or, in a video without captions, `transcript_unavailable`.
+        error:
+          type: string
+          nullable: true
+          description: Why it failed.
+        source_url:
+          type: string
+          nullable: true
+          description: The YouTube video it comes from. Its `size` is 0 until the captions come.
+        skipped_pages:
+          type: integer
+          description: Pages of a PDF that are only images, left out of the index.
+        skipped_page_numbers:
+          type: array
+          items:
+            type: integer
+          description: Which ones, from 1. Empty in a document indexed before the server kept them.
+        chunks:
+          type: integer
+        tokens:
+          type: integer
+        created_at:
+          type: integer
+    File:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+          - file
+        bytes:
+          type: integer
+        created_at:
+          type: integer
+        filename:
+          type: string
+        purpose:
+          type: string
+          enum:
+          - assistants
+        status:
+          type: string
+          enum:
+          - uploaded
+          - processed
+          description: '`uploaded` while the captions of a video did not come.'
+    ChunkingStrategy:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - auto
+          - static
+        static:
+          type: object
+          properties:
+            max_chunk_size_tokens:
+              type: integer
+              description: 100 to 4096.
+            chunk_overlap_tokens:
+              type: integer
+              description: Up to half of the size.
+      required:
+      - type
+      description: 'Default `auto`: 600 tokens, 100 of them repeated from the chunk before.'
+    FileCounts:
+      type: object
+      properties:
+        in_progress:
+          type: integer
+        completed:
+          type: integer
+        failed:
+          type: integer
+        cancelled:
+          type: integer
+        total:
+          type: integer
+    VectorStoreRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: 'Default: the id. May be repeated.'
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+          description: Up to 16 keys; keys up to 64 characters, values up to 512.
+        file_ids:
+          type: array
+          items:
+            type: string
+          description: Only on create, up to 100.
+        chunking_strategy:
+          $ref: '#/components/schemas/ChunkingStrategy'
+    VectorStore:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+          - vector_store
+        created_at:
+          type: integer
+        name:
+          type: string
+        usage_bytes:
+          type: integer
+        file_counts:
+          $ref: '#/components/schemas/FileCounts'
+        status:
+          type: string
+          enum:
+          - in_progress
+          - completed
+        expires_after:
+          type: string
+          nullable: true
+          description: 'Always null: vector stores do not expire.'
+        expires_at:
+          type: integer
+          nullable: true
+        last_active_at:
+          type: integer
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+          description: Up to 16 keys; keys up to 64 characters, values up to 512.
+    VectorStoreFileRequest:
+      type: object
+      properties:
+        file_id:
+          type: string
+        chunking_strategy:
+          $ref: '#/components/schemas/ChunkingStrategy'
+      required:
+      - file_id
+    VectorStoreFile:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+          - vector_store.file
+        usage_bytes:
+          type: integer
+        created_at:
+          type: integer
+        vector_store_id:
+          type: string
+        status:
+          type: string
+          enum:
+          - in_progress
+          - completed
+          - failed
+        last_error:
+          type: object
+          nullable: true
+          properties:
+            code:
+              type: string
+              enum:
+              - unsupported_file
+              - invalid_file
+              - server_error
+              - rate_limit_exceeded
+            message:
+              type: string
+        chunking_strategy:
+          $ref: '#/components/schemas/ChunkingStrategy'
+        attributes:
+          type: object
+    FileBatchRequest:
+      type: object
+      properties:
+        file_ids:
+          type: array
+          items:
+            type: string
+          description: Up to 100.
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/VectorStoreFileRequest'
+          description: Instead of `file_ids`, with a split for each file.
+        chunking_strategy:
+          $ref: '#/components/schemas/ChunkingStrategy'
+    FileBatch:
+      type: object
+      properties:
+        id:
+          type: string
+        object:
+          type: string
+          enum:
+          - vector_store.file_batch
+        created_at:
+          type: integer
+        vector_store_id:
+          type: string
+        status:
+          type: string
+          enum:
+          - in_progress
+          - completed
+        file_counts:
+          $ref: '#/components/schemas/FileCounts'
+    VectorStoreSearchRequest:
+      type: object
+      properties:
+        query:
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              type: string
+          description: A text or a list of texts.
+        max_num_results:
+          type: integer
+          description: 1 to 50; default 10.
+        ranking_options:
+          type: object
+          properties:
+            score_threshold:
+              type: number
+              description: 0 to 1; default 0.
+      required:
+      - query
+    VectorStoreSearchPage:
+      type: object
+      properties:
+        object:
+          type: string
+          enum:
+          - vector_store.search_results.page
+        search_query:
+          type: array
+          items:
+            type: string
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              file_id:
+                type: string
+              filename:
+                type: string
+              score:
+                type: number
+                description: 0 to 1, best first.
+              attributes:
+                type: object
+                description: '`page` in PDFs.'
+              content:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                      - text
+                    text:
+                      type: string
+        has_more:
+          type: boolean
+        next_page:
+          type: string
+          nullable: true
     Deleted:
       type: object
       properties:
@@ -7587,7 +10454,7 @@ components:
           format: date-time
         type:
           type: string
-          description: e.g. llm_call, tool_call, media_call, run_status, api_call, thread_created, assistant_created...
+          description: e.g. llm_call, tool_call, media_call, embedding_call, run_status, api_call, thread_created, assistant_created...
         thread_id:
           type: string
           nullable: true
@@ -7701,6 +10568,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CostGroup'
+        embeddings:
+          type: object
+          properties:
+            total:
+              $ref: '#/components/schemas/CostTotals'
+            by_operation:
+              type: array
+              items:
+                $ref: '#/components/schemas/CostGroup'
+          required:
+          - total
+          - by_operation
+          description: Only the embedding calls of the knowledge bases, also in the sums above. The id of each group is index
+            (documents), search or check (the test of the model of a new base).
         store:
           type: string
           enum:
@@ -7712,11 +10593,35 @@ components:
       - by_model
       - by_thread
       - by_assistant
+      - embeddings
       - store
       description: Groups come most expensive first. Estimated at public prices; transcription, speech and images not counted.
     ChannelRequest:
       type: object
       properties:
+        type:
+          type: string
+          enum:
+          - telegram
+          - whatsapp
+          description: Default telegram. Cannot be changed later.
+        phone_number_id:
+          type: string
+          description: 'WhatsApp only, required: id of the number in Meta''s panel (not the phone number). One number belongs
+            to one channel.'
+        access_token:
+          type: string
+          description: 'WhatsApp only, required: Meta''s access token. Write only; in an update, missing or empty keeps the
+            current one.'
+        app_secret:
+          type: string
+          description: 'WhatsApp only, required: secret of the Meta app, which signs the notifications. Write only; in an
+            update, missing or empty keeps the current one.'
+        allowed_numbers:
+          type: array
+          items:
+            type: string
+          description: 'WhatsApp only: who is answered, as international numbers with only digits. Empty answers anyone.'
         name:
           type: string
           description: Up to 100 characters.
@@ -7784,17 +10689,21 @@ components:
           type: string
           enum:
           - telegram
+          - whatsapp
         created_at:
           type: integer
         name:
           type: string
         bot:
-          type: object
-          properties:
-            id:
-              type: integer
-            username:
-              type: string
+          anyOf:
+          - type: object
+            properties:
+              id:
+                type: integer
+              username:
+                type: string
+          - type: 'null'
+          description: null in WhatsApp channels.
         bot_token_set:
           type: boolean
         bot_token_hint:
@@ -7859,12 +10768,47 @@ components:
             error:
               type: string
               nullable: true
+        whatsapp:
+          anyOf:
+          - type: object
+            properties:
+              phone_number_id:
+                type: string
+              display_phone:
+                type: string
+              verified_name:
+                type: string
+              access_token_hint:
+                type: string
+                nullable: true
+              app_secret_hint:
+                type: string
+                nullable: true
+              allowed_numbers:
+                type: array
+                items:
+                  type: string
+              webhook_path:
+                type: string
+                description: Goes after the public address of the server, in Meta's panel.
+              verify_token:
+                type: string
+              verified_at:
+                type:
+                - integer
+                - 'null'
+              last_event_at:
+                type:
+                - integer
+                - 'null'
+          - type: 'null'
+          description: null in Telegram channels. The times are null until Meta calls the webhook.
     ChannelContact:
       type: object
       properties:
         id:
           type: string
-          description: Telegram user id.
+          description: Telegram user id, WhatsApp number, or Meta's id of who hides the number.
         name:
           type: string
         thread_id:
@@ -8591,11 +11535,23 @@ components:
           - client
           - system
           - internal
+          - mcp
           - unknown
           description: 'Server field: who ran the tool.'
         duration_ms:
           type: integer
           description: Server field.
+        mcp:
+          type: object
+          properties:
+            server_id:
+              type: string
+            server_label:
+              type: string
+            error_code:
+              type: string
+              description: 'Only when the call failed: mcp_timeout, mcp_unavailable, mcp_unauthorized, mcp_tool_error...'
+          description: Server field, for a tool of an MCP server.
         flow_execution:
           type: object
           properties:

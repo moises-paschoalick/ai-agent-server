@@ -3,8 +3,7 @@ package ai.agent.channels;
 import ai.agent.channels.ChannelMessage.Audio;
 import ai.agent.channels.ChannelMessage.Inbound;
 import ai.agent.channels.ChannelMessage.Output;
-import ai.agent.channels.telegram.TelegramClient;
-import ai.agent.channels.telegram.TelegramException;
+import ai.agent.channels.ChannelTransport.Busy;
 import ai.agent.common.Ids;
 import ai.agent.errors.ActiveRunException;
 import ai.agent.errors.ApiException;
@@ -56,9 +55,7 @@ public class ChannelProcessor implements DisposableBean {
 
     static final String AUDIO_INTERRUPTED = "The server stopped before the audio was confirmed. It may have arrived.";
 
-    private static final Duration TYPING_EVERY = Duration.ofSeconds(4);
     private static final Duration STORAGE_RETRY = Duration.ofSeconds(5);
-    private static final int MAX_SEND_RETRIES = 3;
 
     private record Contact(String channelId, String contactId) {}
 
@@ -73,8 +70,7 @@ public class ChannelProcessor implements DisposableBean {
     private final ConversationStore conversations;
     private final RunService runs;
     private final RunStore runStore;
-    private final TelegramClient telegram;
-    private final GroupAccess access;
+    private final ChannelTransports transports;
     private final ChannelMedia media;
     private final MediaStore files;
     private final SecretCipher cipher;
@@ -85,17 +81,16 @@ public class ChannelProcessor implements DisposableBean {
     /** Contacts with a worker; true when a message arrived since the worker last looked. */
     private final Map<Contact, Boolean> workers = new HashMap<>();
 
-    public ChannelProcessor(ChannelStore store, ConversationStore conversations, RunService runs, RunStore runStore,
-                            TelegramClient telegram, GroupAccess access, ChannelMedia media, MediaStore files,
-                            SecretCipher cipher, Clock clock,
-                            @Value("${agent.channels.run-poll:1s}") Duration runPoll,
-                            @Value("${agent.channels.busy-limit:10m}") Duration busyLimit) {
+    ChannelProcessor(ChannelStore store, ConversationStore conversations, RunService runs, RunStore runStore,
+                     ChannelTransports transports, ChannelMedia media, MediaStore files,
+                     SecretCipher cipher, Clock clock,
+                     @Value("${agent.channels.run-poll:1s}") Duration runPoll,
+                     @Value("${agent.channels.busy-limit:10m}") Duration busyLimit) {
         this.store = store;
         this.conversations = conversations;
         this.runs = runs;
         this.runStore = runStore;
-        this.telegram = telegram;
-        this.access = access;
+        this.transports = transports;
         this.media = media;
         this.files = files;
         this.cipher = cipher;
@@ -173,7 +168,8 @@ public class ChannelProcessor implements DisposableBean {
     }
 
     private void process(ChannelMessage message) throws InterruptedException {
-        if (message.output() == Output.SENT) {
+        // Failed with an audio: Meta told that the text did not arrive while the audio was on its way
+        if (message.output() == Output.SENT || (message.output() == Output.FAILED && message.audio() != null)) {
             // The text was delivered and the worker stopped during the audio
             store.update(message.id(), m -> m.withAudio(Audio.FAILED).withAudioError(AUDIO_INTERRUPTED).withFinishedAt(now()));
             return;
@@ -185,6 +181,10 @@ public class ChannelProcessor implements DisposableBean {
             ChannelMessage current = message;
             if (current.inbound().waiting()) {
                 current = admit(channel, token, current);
+                if (current.inbound() == Inbound.ACCEPTED) {
+                    ChannelMessage accepted = current;
+                    executor.execute(() -> quietly(() -> transports.of(channel).accepted(channel, token, accepted)));
+                }
             }
             if (current.inbound() == Inbound.ACCEPTED && !runEnded(current)) {
                 current = run(channel, token, current);
@@ -228,11 +228,10 @@ public class ChannelProcessor implements DisposableBean {
     private ChannelMessage admit(Channel channel, String token, ChannelMessage message) throws InterruptedException {
         boolean allowed;
         try {
-            allowed = access.allowed(channel, token, message.contactId());
-        } catch (TelegramException e) {
+            allowed = transports.of(channel).allowed(channel, token, message.contactId());
+        } catch (TransportException e) {
             stopIfInterrupted();
-            return inbound(message, m -> m.withInbound(Inbound.FAILED)
-                    .withInboundError("Could not check the required group: " + e.getMessage()));
+            return inbound(message, m -> m.withInbound(Inbound.FAILED).withInboundError(e.getMessage()));
         }
         if (!allowed) {
             return inbound(message, m -> m.withInbound(Inbound.REJECTED));
@@ -296,7 +295,7 @@ public class ChannelProcessor implements DisposableBean {
 
     private ChannelMedia.Read read(Channel channel, String token, ChannelMessage message) {
         if (channel.typing()) {
-            executor.execute(() -> show(token, message.contactId(), TelegramClient.TYPING));
+            executor.execute(() -> show(channel, token, message, Busy.TYPING));
         }
         return media.read(channel, token, message, contactThread(message));
     }
@@ -343,8 +342,8 @@ public class ChannelProcessor implements DisposableBean {
                 return update(current, m -> m.withRunStatus(run.status()).withRunError(describe(run)));
             }
             if (channel.typing() && run.status() != RunStatus.REQUIRES_ACTION && System.nanoTime() >= nextTyping) {
-                nextTyping = System.nanoTime() + TYPING_EVERY.toNanos();
-                executor.execute(() -> show(token, message.contactId(), TelegramClient.TYPING));
+                nextTyping = System.nanoTime() + transports.of(channel).busyEvery().toNanos();
+                executor.execute(() -> show(channel, token, message, Busy.TYPING));
             }
             sleep(runPoll);
         }
@@ -373,11 +372,16 @@ public class ChannelProcessor implements DisposableBean {
         }
     }
 
-    private void show(String token, String contactId, String action) {
+    private void show(Channel channel, String token, ChannelMessage message, Busy busy) {
+        quietly(() -> transports.of(channel).busy(channel, token, message, busy));
+    }
+
+    /** What only shows the contact that the message is being handled never stops the answer. */
+    private static void quietly(Runnable call) {
         try {
-            telegram.sendAction(token, contactId, action);
-        } catch (TelegramException e) {
-            log.debug("Could not show the bot as busy ({}): {}", action, e.getMessage());
+            call.run();
+        } catch (TransportException e) {
+            log.debug("Could not show the message as being handled: {}", e.getMessage());
         }
     }
 
@@ -385,41 +389,41 @@ public class ChannelProcessor implements DisposableBean {
     private void deliver(Channel channel, String token, ChannelMessage message) throws InterruptedException {
         String answer = answer(message);
         boolean notice = answer.isBlank();
-        if (channel.isWebChannel()) {
-            // Nothing to send: the visitor polls /public/channels and reads the answer (or the failure text) there
-            update(message, m -> m.withOutput(notice ? Output.NOTICE_SENT : Output.SENT).withOutputError(null)
-                    .withPartsSent(notice ? 0 : 1).withFinishedAt(now()));
-            return;
-        }
         if (notice && message.inbound() != Inbound.REJECTED && !channel.sendFailureText()) {
             update(message, m -> m.withOutput(Output.NOTICE_SKIPPED).withOutputError(null).withFinishedAt(now()));
             return;
         }
         String text = !notice ? answer : message.inbound() == Inbound.REJECTED ? channel.refusalText() : channel.failureText();
-        FormattedText formatted = notice ? FormattedText.plain(text) : FormattedText.ofMarkdown(text);
-        List<FormattedText> parts = formatted.split(TelegramClient.MAX_TEXT);
+        ChannelTransport transport = transports.of(channel);
+        List<FormattedText> parts = transport.parts(text, !notice);
         ChannelMessage current = update(message, m -> m.withOutput(Output.SENDING).withOutputError(null));
         try {
             for (int i = notice ? 0 : current.partsSent(); i < parts.size(); i++) {
-                send(token, message.contactId(), parts.get(i));
-                if (!notice) {
-                    int sent = i + 1;
-                    update(current, m -> m.withPartsSent(sent));
+                transport.send(channel, token, message, parts.get(i), i);
+                int sent = i + 1;
+                if (update(current, m -> notice || m.outputError() != null ? m : m.withPartsSent(sent)).outputError() != null) {
+                    break;
                 }
             }
-        } catch (TelegramException e) {
+        } catch (TransportException e) {
             stopIfInterrupted();
             update(current, m -> failedOutput(m, e.getMessage()));
             return;
         }
-        if (notice || !wantsAudio(channel, message)) {
-            update(current, m -> m.withOutput(notice ? Output.NOTICE_SENT : Output.SENT).withFinishedAt(now()));
-        } else if (formatted.text().length() > AudioGateway.MAX_SPEECH_TEXT) {
-            update(current, m -> m.withOutput(Output.SENT).withAudio(Audio.SKIPPED)
+        boolean audio = !notice && wantsAudio(channel, message);
+        // The error is of a part that was accepted and then not delivered
+        current = update(current, m -> m.outputError() != null ? failedOutput(m, m.outputError())
+                : m.withOutput(notice ? Output.NOTICE_SENT : Output.SENT).withFinishedAt(audio ? null : now()));
+        if (current.finished()) {
+            return;
+        }
+        String spoken = FormattedText.ofMarkdown(text).text();
+        if (spoken.length() > AudioGateway.MAX_SPEECH_TEXT) {
+            update(current, m -> m.withAudio(Audio.SKIPPED)
                     .withAudioError("The answer has more than " + AudioGateway.MAX_SPEECH_TEXT + " characters, the limit for audio.")
                     .withFinishedAt(now()));
         } else {
-            sendAudio(channel, token, update(current, m -> m.withOutput(Output.SENT).withAudio(Audio.PENDING)), formatted.text());
+            sendAudio(channel, token, update(current, m -> m.withAudio(Audio.PENDING).withAudioError(null)), spoken);
         }
     }
 
@@ -434,52 +438,17 @@ public class ChannelProcessor implements DisposableBean {
     /** The contact already has the text, so a failure here is only shown to the operator. */
     private void sendAudio(Channel channel, String token, ChannelMessage message, String text) throws InterruptedException {
         if (channel.typing()) {
-            executor.execute(() -> show(token, message.contactId(), TelegramClient.RECORDING));
+            executor.execute(() -> show(channel, token, message, Busy.RECORDING));
         }
         try {
             byte[] mp3 = media.speak(channel, text, message.threadId());
-            try {
-                patiently(() -> telegram.sendVoice(token, message.contactId(), mp3));
-            } catch (TelegramException e) {
-                if (e.code() != 400) {
-                    throw e;
-                }
-                // Not accepted as a voice message (by Telegram, or by the privacy settings of the contact)
-                patiently(() -> telegram.sendAudio(token, message.contactId(), mp3));
-            }
-        } catch (MediaException | TelegramException e) {
+            transports.of(channel).sendAudio(channel, token, message, mp3);
+        } catch (MediaException | TransportException e) {
             stopIfInterrupted();
             update(message, m -> m.withAudio(Audio.FAILED).withAudioError(e.getMessage()).withFinishedAt(now()));
             return;
         }
-        update(message, m -> m.withAudio(Audio.SENT).withFinishedAt(now()));
-    }
-
-    private void send(String token, String contactId, FormattedText part) throws InterruptedException {
-        try {
-            patiently(() -> telegram.sendMessage(token, contactId, part.text(), part.entities()));
-        } catch (TelegramException e) {
-            if (e.code() != 400 || part.entities().isEmpty()) {
-                throw e;
-            }
-            log.warn("Telegram refused a formatted answer, sending it as plain text: {}", e.getMessage());
-            patiently(() -> telegram.sendMessage(token, contactId, part.text()));
-        }
-    }
-
-    /** Repeats only what Telegram refused for being too soon (429, with when to come back). Any other failure may have been delivered. */
-    private static void patiently(Runnable call) throws InterruptedException {
-        for (int retries = 0; ; retries++) {
-            try {
-                call.run();
-                return;
-            } catch (TelegramException e) {
-                if (e.code() != 429 || e.retryAfter() == null || retries == MAX_SEND_RETRIES) {
-                    throw e;
-                }
-                sleep(Duration.ofSeconds(e.retryAfter()));
-            }
-        }
+        update(message, m -> m.withAudio(m.audioError() == null ? Audio.SENT : Audio.FAILED).withFinishedAt(now()));
     }
 
     /** What the assistant answered, even when cut by the token limit; "" when there is no answer, also when it was stopped. */

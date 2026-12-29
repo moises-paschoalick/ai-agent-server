@@ -20,10 +20,10 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 ## Resumo
 
-- Toda rota do backend exige uma chave, exceto `GET /health` e `OPTIONS`.
+- Toda rota do backend exige uma chave, exceto `GET /health`, `OPTIONS` e o webhook dos canais do WhatsApp (`/public/whatsapp/`), protegido pela assinatura da Meta.
 - **Quem abre o playground tem acesso total**, porque o proxy dele acrescenta a chave. O `docker compose` liga a página de login com **admin / admin** por padrão, uma senha que qualquer um adivinha; a imagem única e a Railway não têm padrão. Sem `FRONTEND_USER` e `FRONTEND_PASSWORD`, basta alcançar a porta.
 - Não há usuários nem níveis de acesso: qualquer chave pode fazer tudo.
-- Os bots do Telegram respondem qualquer pessoa, a menos que o canal exija um grupo.
+- Os bots do Telegram respondem qualquer pessoa, a menos que o canal exija um grupo; os números do WhatsApp, a menos que o canal tenha uma lista de números permitidos.
 - Os tokens dos bots, os segredos das conexões dos fluxos e as chaves de provedor salvas no playground são cifrados. Conversas, prompts e arquivos não são.
 - **Fluxos de tools chamam APIs e bancos a partir do servidor**, e qualquer chave cria fluxos. Endereços internos são bloqueados no nó HTTP; desligue com `AGENT_FLOWS_ENABLED=false` se não usar.
 - O servidor não tem HTTPS nem limite de requisições próprios, exceto para senhas erradas na página de login do playground. Os dois ficam por conta do proxy ou da plataforma.
@@ -147,6 +147,37 @@ Um [fluxo de tool](guide/tool-flows.pt-BR.md) é uma tool que o servidor executa
   - Cada leitura é um evento `db_query` com a conexão, a tabela, o número de linhas e a duração, **sem o SQL, os valores dos filtros ou os dados**.
 - **Auditoria:** cada chamada é um `tool_call` com `outcome: "flow"`, e criar, alterar e apagar fluxos e conexões fica registrado, sem argumentos nem resultados.
 
+### Bases de conhecimento
+
+As [bases de conhecimento](guide/knowledge-bases.pt-BR.md) guardam documentos em que o modelo pesquisa.
+
+- **Quem conversa com um assistant pode obter o que está nas bases dele**, em trechos, perguntando. Não ligue documentos internos a um canal público. O modelo escolhe só a pergunta: as bases vêm sempre do assistant.
+- **Quem envia e lê:** qualquer chave de API (veja [R7](#r7-qualquer-chave-é-administradora)), inclusive os arquivos originais em `GET /v1/files/{id}/content`.
+- **Instruções dentro de um documento:** os trechos vão ao modelo marcados como conteúdo de referência, o que reduz o risco de [prompt injection](#r8-prompt-injection), mas não o elimina. Envie só documentos em que você confia.
+- **Limites:** 20 MB, 500 páginas e 1.000.000 de caracteres por arquivo, e 2 minutos para ler um PDF, com os mesmos limites de descompressão do chat.
+- **O que sai do servidor:** o texto dos documentos e cada pergunta vão para o provedor de embeddings; os trechos encontrados, para o provedor do modelo do chat.
+- **Vídeos do YouTube:** o Apify recebe só o id do vídeo e o idioma, nunca o link digitado, e o servidor nunca abre esse link. O token de `APIFY_TOKEN` vai num cabeçalho e fica oculto nos logs. Cada pedido tem um teto de US$ 0,05, mas nada limita quantos vídeos alguém com uma chave de API adiciona: defina um limite mensal na conta do Apify. O pedido é um evento `transcript_call` da auditoria, com o custo e sem o título, o link nem o texto.
+
+### Servidores MCP
+
+Os [servidores MCP](guide/mcp.pt-BR.md) são serviços de fora cujas tools os assistants chamam.
+
+- **Uma conta para todos:** quem conversa com um assistant usa as tools MCP dele com a credencial de quem conectou o servidor. Dê a ela o menor acesso possível e não marque tools que mudam dados ou leem dados privados num assistant ligado a um canal aberto.
+- **Quem conecta:** qualquer chave de API (veja [R7](#r7-qualquer-chave-é-administradora)). A credencial é cifrada, nunca é devolvida e fica oculta nas mensagens de erro. Mudar o endereço para outro protocolo, host ou porta pede a credencial de novo, então ninguém consegue mandar uma credencial guardada para um endereço próprio.
+- **Descrições e resultados são escritos por outros.** O modelo recebe só a lista de tools que alguém aceitou, e cada mudança precisa ser revista. Os resultados vão marcados como conteúdo externo. As duas coisas reduzem o risco de [prompt injection](#r8-prompt-injection), mas não o eliminam.
+- **Permissão:** a tool precisa estar marcada no assistant, o que é conferido de novo em cada chamada. Uma run só pode reduzir a lista.
+- **Rede:** só `https`, sem redirecionamentos, e os endereços internos são bloqueados pelo IP de cada conexão. `AGENT_MCP_ALLOWED_HOSTS` libera hosts exatos, à parte da lista dos fluxos.
+- **O que sai do servidor:** os argumentos que o modelo escreve, que podem ter partes da conversa. A auditoria tem a tool, o tempo e o status, sem argumentos, resultados nem endereço.
+- **Desligar:** `AGENT_MCP_ENABLED=false`.
+
+### WhatsApp
+
+- **Um webhook público**, a única parte do endereço do playground aberta sem login além da página de login: `/public/whatsapp/{canal}/webhook`. Cada corpo é conferido com um HMAC do app secret do canal, em tempo constante, antes de ser lido ou gravado. Sem assinatura válida: 401, igual para um canal que não existe.
+- **Limites:** 1 MB por notificação e 600 notificações assinadas por minuto em cada canal. Não há limite para as recusadas: use o do proxy.
+- **Segredos:** o access token e o app secret são cifrados como os tokens dos bots, e só o começo e o fim aparecem. O verify token não é um segredo do mesmo tipo: só prova à Meta que o endereço é seu.
+- **Dados pessoais:** o número de telefone de cada contato fica guardado com as mensagens, pelo mesmo prazo delas, e não vai para os logs.
+- **Na sua máquina:** abra um túnel só para esse caminho, como no [guia](guide/whatsapp.pt-BR.md#o-endereço-público).
+
 ### Telegram
 
 - **Só chamadas de saída:** não precisa de endereço público nem webhook.
@@ -180,6 +211,8 @@ Um [fluxo de tool](guide/tool-flows.pt-BR.md) é uma tool que o servidor executa
 | Fluxos e conexões dos fluxos | `flows.json` e `flow-connections.json` | banco | só os segredos das conexões |
 | Execuções dos fluxos | últimas 500, na memória | banco, por 30 dias (`AGENT_FLOWS_EXECUTION_RETENTION`) | não; segredos trocados por `***` |
 | Conversas, runs e arquivos | memória, até reiniciar | banco | não |
+| Bases de conhecimento e seus arquivos originais | não disponível | banco, até serem apagados | não |
+| Servidores MCP e as tools deles | `mcp-servers.json` | banco | só a credencial |
 | Auditoria | últimos 1.000 eventos, na memória | banco, por 90 dias (`AGENT_AUDIT_RETENTION`) | não |
 
 - **Provedores de modelos:** mensagens, instruções, resultados de tools e arquivos que precisam de um modelo são enviados ao provedor escolhido. Valem as regras de retenção dele. **O resultado de um fluxo também vai ao provedor:** devolva no Tool output só os campos de que a resposta precisa.
@@ -365,7 +398,7 @@ Ordem por risco e esforço. Nada desta seção está implementado. A origem de c
 
 ### Complemento: portas diferentes das padrão
 
-Feito na mudança [`default-ports`](../openspec/changes/default-ports/proposal.md): playground em `3947` e API em `8947` na máquina local. Dentro dos containers, nada muda.
+Feito na mudança [`default-ports`](../openspec/changes/archive/2026-12-26-default-ports/proposal.md): playground em `3947` e API em `8947` na máquina local. Dentro dos containers, nada muda.
 
 **Por quê:** `3000` e `8080` são as portas mais disputadas em máquinas de desenvolvimento, e o principal ganho é evitar o erro de porta em uso. Também reduz um pouco o ruído: alguns robôs e malwares testam só uma lista curta de portas comuns, onde estão a `3000` e a `8080`.
 
@@ -418,7 +451,7 @@ Só a última versão e o `main` recebem correções de segurança.
 ## Mudanças relacionadas
 
 - **[`zero-config-secrets`](../openspec/changes/archive/2026-12-10-zero-config-secrets/proposal.md)** (implementada e arquivada): gera a chave do playground e a dos segredos quando não são definidas. As chaves geradas são aleatórias, gravadas com permissão `600`, ignoradas pelo Git e nunca aparecem em logs. O container do front recebe só a chave do playground. **Limite:** a chave dos segredos gerada fica junto dos dados, então quem copia o diretório inteiro decifra os tokens dos bots. Em produção, use `AGENT_SECRETS_KEY`.
-- **[`provider-keys-in-ui`](../openspec/changes/provider-keys-in-ui/proposal.md)** (só a proposta): chave do provedor definida pela tela, gravada cifrada e nunca devolvida inteira. Depende do P1, porque sem senha qualquer pessoa com acesso ao playground poderia trocá-la.
+- **[`provider-keys-in-ui`](../openspec/changes/archive/2026-12-22-provider-keys-in-ui/proposal.md)** (só a proposta): chave do provedor definida pela tela, gravada cifrada e nunca devolvida inteira. Depende do P1, porque sem senha qualquer pessoa com acesso ao playground poderia trocá-la.
 
 ## Onde está no código
 

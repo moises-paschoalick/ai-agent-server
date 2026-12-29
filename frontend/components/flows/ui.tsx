@@ -36,9 +36,15 @@ export const KeyValueEditor: React.FC<{
   keyPlaceholder: string;
   valuePlaceholder: string;
   addLabel: string;
-}> = ({ value, onChange, keyPlaceholder, valuePlaceholder, addLabel }) => {
+  /** The value a new name gets while its value is empty or still the one given for the old name. */
+  valueFor?: (key: string) => string;
+  /** Values to pick from a list next to each value. */
+  options?: string[];
+}> = ({ value, onChange, keyPlaceholder, valuePlaceholder, addLabel, valueFor, options }) => {
   const entries = Object.entries(value ?? {}) as [string, string][];
   const set = (list: [string, string][]) => onChange(Object.fromEntries(list));
+  const rename = (p: [string, string], key: string): [string, string] =>
+    [key, valueFor && (p[1] === '' || p[1] === valueFor(p[0])) ? valueFor(key) : p[1]];
   return (
     <div className="space-y-1.5">
       {entries.map(([k, v], i) => (
@@ -48,7 +54,7 @@ export const KeyValueEditor: React.FC<{
             value={k}
             placeholder={keyPlaceholder}
             aria-label={keyPlaceholder}
-            onChange={(e) => set(entries.map((p, j) => (j === i ? [e.target.value, p[1]] : p)))}
+            onChange={(e) => set(entries.map((p, j) => (j === i ? rename(p, e.target.value) : p)))}
           />
           <input
             className={`${monoBase} flex-1 min-w-0`}
@@ -57,6 +63,13 @@ export const KeyValueEditor: React.FC<{
             aria-label={valuePlaceholder}
             onChange={(e) => set(entries.map((p, j) => (j === i ? [p[0], e.target.value] : p)))}
           />
+          {options && options.length > 0 && (
+            <select className={`${monoBase} w-8 shrink-0 px-1 cursor-pointer`} value="" aria-label={`Pick a value for ${k || keyPlaceholder}`}
+                    title="Pick a value of msg" onChange={(e) => e.target.value && set(entries.map((p, j) => (j === i ? [p[0], e.target.value] : p)))}>
+              <option value="">▾</option>
+              {options.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+          )}
           <button type="button" className={iconButton} aria-label={`Remove ${k || keyPlaceholder}`} onClick={() => set(entries.filter((_, j) => j !== i))}>
             <Trash2 className="w-3.5 h-3.5" />
           </button>

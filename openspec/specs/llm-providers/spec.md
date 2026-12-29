@@ -176,6 +176,21 @@ Quando o provedor informa os parâmetros aceitos por um modelo, a descoberta SHA
 - **WHEN** o provedor não informa os parâmetros aceitos
 - **THEN** o suporte a tools do modelo fica desconhecido
 
+### Requirement: Tools nos modelos da OpenAI que raciocinam
+Nos modelos da OpenAI que só aceitam tools em Chat Completions sem raciocínio, uma chamada com tools SHALL ir com o raciocínio desligado; sem tools, a chamada não muda. Os modelos que só aceitam tools na Responses API SHALL aparecer na descoberta como sem suporte a tools. A regra vale só para a própria OpenAI e o Azure, e não para os servidores compatíveis.
+
+#### Scenario: Modelo que aceita tools sem raciocínio
+- **WHEN** um assistant com tools conversa com `openai:gpt-6-luna`
+- **THEN** a requisição leva `reasoning_effort` `none` e a chamada é aceita
+
+#### Scenario: Mesmo modelo sem tools
+- **WHEN** uma conversa sem tools usa `openai:gpt-6-luna`
+- **THEN** a requisição não leva `reasoning_effort`
+
+#### Scenario: Modelo que exige a Responses API
+- **WHEN** um assistant com tools próprias usa `openai:gpt-6.2-sol`
+- **THEN** a run termina com `tools_not_supported`
+
 ### Requirement: Limite de tokens por resposta
 Toda chamada ao modelo feita por uma conversa, seja pelo `/chat`, pelo `/v1` ou por um canal, SHALL levar o limite de tokens de saída de `AGENT_LLM_MAX_TOKENS`, com padrão 4096, em todos os tipos de provedor. O valor `0` desliga esse limite, e então vale o do provedor. Um valor negativo impede a inicialização, com uma mensagem que cita a variável.
 

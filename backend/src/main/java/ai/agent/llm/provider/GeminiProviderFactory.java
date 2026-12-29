@@ -9,6 +9,8 @@ import ai.agent.llm.ProviderSettings;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
+import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.langchain4j.model.googleai.GoogleAiEmbeddingModel;
 import dev.langchain4j.model.googleai.GoogleAiGeminiChatModel;
 import dev.langchain4j.model.googleai.GoogleAiGeminiStreamingChatModel;
 import org.springframework.stereotype.Component;
@@ -56,6 +58,19 @@ public class GeminiProviderFactory implements LlmProviderFactory {
                         .modelName(modelName)
                         .timeout(settings.timeout())
                         .maxOutputTokens(settings.maxTokens());
+                if (settings.baseUrl() != null) {
+                    builder.baseUrl(settings.baseUrl());
+                }
+                return builder.build();
+            }
+
+            @Override
+            protected EmbeddingModel buildEmbeddingModel(String modelName) {
+                GoogleAiEmbeddingModel.GoogleAiEmbeddingModelBuilder builder = GoogleAiEmbeddingModel.builder()
+                        .apiKey(settings.apiKey())
+                        .modelName(modelName)
+                        .timeout(settings.timeout())
+                        .maxRetries(settings.maxRetries());
                 if (settings.baseUrl() != null) {
                     builder.baseUrl(settings.baseUrl());
                 }

@@ -65,12 +65,28 @@ server {
         internal;
         set $backend ${BACKEND_URL};
         proxy_pass $backend/playground/session;
+        # The size of the original request is checked here too, even without passing its body: with the default of
+        # 1 MB, a larger file or image would fail with the login on. Same limit as /api/
+        client_max_body_size 30m;
         proxy_pass_request_body off;
         proxy_set_header Content-Length "";
         proxy_set_header Authorization "Bearer ${AGENT_PLAYGROUND_KEY}";
         proxy_set_header Origin "";
         proxy_set_header X-Login-Required "1";
         proxy_set_header Host $proxy_host;
+    }
+
+    # The webhook of the WhatsApp channels, called by Meta: no login and no key, the backend checks the signature of
+    # each body. Only this path of the backend is open
+    location /public/whatsapp/ {
+        auth_request off;
+        set $backend ${BACKEND_URL};
+        proxy_pass $backend;
+        client_max_body_size 1m;
+        proxy_set_header Authorization "";
+        proxy_set_header Origin "";
+        proxy_set_header Host $proxy_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 
     location @login {

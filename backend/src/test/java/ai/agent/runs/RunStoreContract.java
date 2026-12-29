@@ -1,6 +1,8 @@
 package ai.agent.runs;
 
 import ai.agent.assistants.AssistantTool;
+import ai.agent.assistants.FileSearch;
+import ai.agent.assistants.McpItem;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.ToolCall;
 import org.junit.jupiter.api.BeforeEach;
@@ -109,7 +111,8 @@ public abstract class RunStoreContract {
                         Map.of("type", "object", "properties", Map.of("order_id", Map.of("type", "string"))), true)),
                 Map.of("user", "u-1"), new RunUsage(3, 4, 7), 0.2, 0.9,
                 JsonMapper.builder().build().readTree("{\"type\":\"function\",\"function\":{\"name\":\"get_order_status\"}}"),
-                false, Run.ORIGIN_API, Run.ENTRY_V1, "0123456789ab", "msg_1");
+                false, Run.ORIGIN_API, Run.ENTRY_V1, "0123456789ab", "msg_1",
+                new FileSearch(true, 8, 0.4, "auto", List.of("vs_a", "vs_b")), List.of(new McpItem("exa", "mcps_1", List.of("search"))));
         store.save(full);
 
         assertThat(reopen().find("run_full")).contains(full);

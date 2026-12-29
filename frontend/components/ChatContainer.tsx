@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { CostTotals, Message, MessageRole } from '../types';
 import { formatCost, formatTokens } from '../services/mappers';
 import MessageItem from './MessageItem';
-import { CircleDollarSign, Send, Terminal, Loader2, PanelLeftOpen, Code, FileText, Mic, Paperclip, Square, Trash2, X } from 'lucide-react';
+import { BookOpen, Plug, CircleDollarSign, Database, Send, Terminal, Loader2, PanelLeftOpen, Code, FileText, Mic, Paperclip, Square, Trash2, X } from 'lucide-react';
 import { useRecorder } from '../hooks/useRecorder';
 import { ACCEPTED, Attachment, checkFile, formatDuration, formatSize, kindOf } from '../services/files';
 import AudioPlayer from './AudioPlayer';
@@ -33,6 +33,11 @@ interface ChatContainerProps {
   /** Set while the left panel is closed: shows the button that opens it. */
   onOpenSidebar?: () => void;
   onOpenChannels: () => void;
+  /** Absent when the flows are off: the connections and the table viewer belong to them. */
+  onOpenDatabases?: () => void;
+  onOpenKnowledge: () => void;
+  /** Absent when MCP is off. */
+  onOpenMcp?: () => void;
   onOpenCosts: () => void;
   /** Costs of the open thread (GET /usage/costs?thread_id=); null while unknown. */
   threadCost: CostTotals | null;
@@ -54,6 +59,9 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
   threadMenu,
   onOpenSidebar,
   onOpenChannels,
+  onOpenDatabases,
+  onOpenKnowledge,
+  onOpenMcp,
   onOpenCosts,
   threadCost
 }) => {
@@ -154,7 +162,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
     <div className="flex-1 flex flex-col h-full bg-[#0b0b0b]">
       {/* Header */}
       <div className="h-14 border-b border-[#2d2d2d] flex items-center px-6 justify-between bg-[#111]">
-        <div className="flex items-center space-x-3 min-w-0">
+        <div className="flex items-center space-x-3 min-w-0 mr-3">
           {onOpenSidebar && (
             <button onClick={onOpenSidebar} title="Open panel" className="p-1.5 -ml-2 rounded transition text-gray-400 hover:bg-[#2d2d2d] hover:text-white">
               <PanelLeftOpen className="w-4 h-4" />
@@ -193,12 +201,40 @@ const ChatContainer: React.FC<ChatContainerProps> = ({
           </button>
           <button
             onClick={onOpenChannels}
-            title="Channels: answer on Telegram"
+            title="Channels: answer on Telegram and WhatsApp"
             className="flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border border-sky-500/40 bg-sky-500/10 text-xs font-medium text-sky-300 hover:bg-sky-500/20 hover:border-sky-400 hover:text-white transition"
           >
             <Send className="w-3.5 h-3.5" />
             Channels
           </button>
+          <button
+            onClick={onOpenKnowledge}
+            title="Knowledge: documents your assistants search before answering"
+            className="flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 hover:border-emerald-400 hover:text-white transition"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            Knowledge
+          </button>
+          {onOpenMcp && (
+            <button
+              onClick={onOpenMcp}
+              title="MCP: tools of other services, such as web search, for your assistants"
+              className="flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border border-teal-500/40 bg-teal-500/10 text-xs font-medium text-teal-300 hover:bg-teal-500/20 hover:border-teal-400 hover:text-white transition"
+            >
+              <Plug className="w-3.5 h-3.5" />
+              MCP
+            </button>
+          )}
+          {onOpenDatabases && (
+            <button
+              onClick={onOpenDatabases}
+              title="Databases: the Postgres connections of the flows and their tables, read only"
+              className="flex items-center gap-2 pl-2.5 pr-3 py-1.5 rounded-full border border-violet-500/40 bg-violet-500/10 text-xs font-medium text-violet-300 hover:bg-violet-500/20 hover:border-violet-400 hover:text-white transition"
+            >
+              <Database className="w-3.5 h-3.5" />
+              Databases
+            </button>
+          )}
           <button
             onClick={onToggleDebug}
             title="Toggle Debug Mode"

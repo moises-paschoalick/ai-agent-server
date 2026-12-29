@@ -25,6 +25,7 @@ import {
   providerSite,
   sortModels,
   formatPrice,
+  embeddingUse,
   formatCost,
   formatTokens,
   startOfToday,
@@ -543,5 +544,15 @@ describe('paramOptions', () => {
 
   it('has the temperature values of the editor', () => {
     expect(paramOptions(TEMPERATURE_VALUES, '').map((o) => o.label)).toEqual(['Default', '0', '0.2', '0.5', '0.7', '1', '1.5', '2']);
+  });
+});
+
+describe('embeddingUse', () => {
+  it('names what the embedding calls were for, and keeps an unknown one', () => {
+    expect(embeddingUse('index')).toBe('Indexing documents');
+    expect(embeddingUse('search')).toBe('Searches');
+    expect(embeddingUse('check')).toContain('Model check');
+    expect(embeddingUse('rerank')).toBe('rerank');
+    expect(embeddingUse(null)).toBe('Other');
   });
 });

@@ -9,10 +9,15 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.TransactionException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -70,6 +75,25 @@ public class ApiErrorAdvice {
         return body(request, HttpStatus.NOT_FOUND, null, "not_found", null, "Route not found.");
     }
 
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleTooLarge(MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        return body(request, HttpStatus.CONTENT_TOO_LARGE, null, "file_too_large", "file", "The file is larger than 20 MB, the limit.");
+    }
+
+    @ExceptionHandler({MissingServletRequestPartException.class, MissingServletRequestParameterException.class, MultipartException.class})
+    public ResponseEntity<Map<String, Object>> handleMultipart(Exception ex, HttpServletRequest request) {
+        String part = ex instanceof MissingServletRequestPartException p ? p.getRequestPartName()
+                : ex instanceof MissingServletRequestParameterException p ? p.getParameterName() : null;
+        return body(request, HttpStatus.BAD_REQUEST, null, "invalid_request", part,
+                part == null ? "The body is not a valid multipart form." : part + " is required");
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleMediaType(HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        return body(request, HttpStatus.UNSUPPORTED_MEDIA_TYPE, null, "unsupported_media_type", null,
+                "Content-Type " + ex.getContentType() + " is not supported for this route.");
+    }
+
     /** Database down or unreachable (AGENT_STORE=postgres): generic message, details only in the log. */
     @ExceptionHandler({DataAccessException.class, TransactionException.class})
     public ResponseEntity<Map<String, Object>> handleStorage(RuntimeException ex, HttpServletRequest request) {
@@ -91,6 +115,8 @@ public class ApiErrorAdvice {
         if (isV1(request)) {
             error.put("type", type != null ? type : typeFor(status));
             error.put("param", param);
+        } else if (param != null && path(request).startsWith("/knowledge-bases")) {
+            error.put("param", param);
         }
         error.put("code", code);
         return ResponseEntity.status(status)
@@ -99,8 +125,12 @@ public class ApiErrorAdvice {
     }
 
     static boolean isV1(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
+        String path = path(request);
         return path.startsWith("/v1/") || path.equals("/v1");
+    }
+
+    private static String path(HttpServletRequest request) {
+        return request.getRequestURI().substring(request.getContextPath().length());
     }
 
     private static String typeFor(HttpStatusCode status) {

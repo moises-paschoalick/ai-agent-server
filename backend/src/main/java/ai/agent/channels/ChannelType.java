@@ -5,7 +5,7 @@ import java.util.Optional;
 
 /** Where the contacts write from. Channels saved before the type existed are Telegram. */
 public enum ChannelType {
-    TELEGRAM, WEB;
+    TELEGRAM, WHATSAPP, WEB;
 
     public String json() {
         return name().toLowerCase();

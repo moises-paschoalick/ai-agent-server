@@ -44,6 +44,8 @@ class ToolSupportTest {
                 "Unable to submit request because the model does not support function calling."))).isTrue();
         assertThat(ToolSupport.isRefusal(new RuntimeException("wrap",
                 new InvalidRequestException("Tool use is not supported for this model")))).isTrue();
+        assertThat(ToolSupport.isRefusal(new InvalidRequestException("On this model, function tools conflict with the default "
+                + "'reasoning_effort' in Chat Completions."))).isTrue();
         assertThat(ToolSupport.isRefusal(new InvalidRequestException("nope/x is not a valid model ID"))).isFalse();
         assertThat(ToolSupport.isRefusal(new InvalidRequestException((String) null))).isFalse();
     }

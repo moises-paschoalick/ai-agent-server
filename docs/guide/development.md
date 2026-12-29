@@ -47,6 +47,12 @@ API_KEY=<a key from AGENT_API_KEYS> e2e/smoke-providers.sh \
 
 `BASE_URL` defaults to `http://localhost:8947/v1`. The script needs `curl` and `jq` and exits with `1` if any model fails.
 
+[`tools/knowledge-recall/recall.py`](../../tools/knowledge-recall/recall.py) measures the search of the [knowledge bases](knowledge-bases.md): how often the expected passage is among the first 5 chunks, over a fixed set of made-up documents. It calls the real embedding provider (less than one cent), so it is manual too. Run it before and after changing the splitting or the search:
+
+```bash
+BASE_URL=http://localhost:8947 API_KEY=<a key from AGENT_API_KEYS> python3 tools/knowledge-recall/recall.py
+```
+
 ## Project Structure
 
 ```
@@ -92,4 +98,4 @@ Delivered in OpenSpec changes, in order: foundation fixes → multi-provider LLM
 
 The playground (frontend) joined the repository in feature 011, which also made it a monorepo.
 
-Since then: assistants in the frontend, chat per assistant, system tools, the tool generator, PostgreSQL storage with an audit trail (017), streaming of `/chat` answers (018), Telegram channels (019), audio and images in the channels (020), audio and PDF in the chat (021) and the choice of the thread of each contact (022). Next: OpenTelemetry, streaming and run steps on `/v1` runs, `file_search` with pgvector, and running the E2E suite in CI.
+Since then: assistants in the frontend, chat per assistant, system tools, the tool generator, PostgreSQL storage with an audit trail (017), streaming of `/chat` answers (018), Telegram channels (019), audio and images in the channels (020), audio and PDF in the chat (021) and the choice of the thread of each contact (022). Knowledge bases with pgvector and `file_search` (030) came later. Next: hybrid search in them, OpenTelemetry, streaming and run steps on `/v1` runs, and running the E2E suite in CI.

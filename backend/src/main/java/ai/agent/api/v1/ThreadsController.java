@@ -31,6 +31,7 @@ public class ThreadsController {
 
     @PostMapping
     public ThreadView create(@RequestBody(required = false) JsonNode body) {
+        refuseVectorStores(body);
         Map<String, String> metadata = metadata(body);
         List<MessageInput> messages = new ArrayList<>();
         JsonNode initial = body == null ? null : body.get("messages");
@@ -55,6 +56,7 @@ public class ThreadsController {
     @PostMapping("/{threadId}")
     public ThreadView update(@PathVariable String threadId, @RequestBody(required = false) JsonNode body) {
         conversations.thread(threadId);
+        refuseVectorStores(body);
         if (body != null && body.has("metadata")) {
             return ThreadView.of(conversations.setMetadata(threadId, metadata(body)));
         }
@@ -65,6 +67,15 @@ public class ThreadsController {
     public DeletedResponse delete(@PathVariable String threadId) {
         conversations.delete(threadId);
         return DeletedResponse.of(threadId, "thread");
+    }
+
+    /** 400 when the thread brings its own bases: ignoring them would answer without the documents. */
+    static void refuseVectorStores(JsonNode thread) {
+        JsonNode search = thread == null ? null : thread.path("tool_resources").path("file_search");
+        if (search != null && (!search.path("vector_store_ids").isEmpty() || !search.path("vector_stores").isEmpty())) {
+            throw new ValidationException("Vector stores of a thread are not supported: link the vector store to the assistant, in its "
+                    + "tool_resources.", "tool_resources");
+        }
     }
 
     private static Map<String, String> metadata(JsonNode body) {

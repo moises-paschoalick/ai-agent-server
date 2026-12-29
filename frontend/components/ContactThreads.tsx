@@ -26,7 +26,7 @@ const ContactThreads: React.FC<ContactThreadsProps> = ({ channelId, state, assis
     <section aria-label="Conversations">
       <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Conversations</h3>
       <p className="text-xs text-gray-500 mb-2">
-        The thread of each contact, from the next message on. The assistant knows only what is in it, not everything shown on Telegram.
+        The thread of each contact, from the next message on. The assistant knows only what is in it, not everything the contact sees in the app.
       </p>
       {disabled ? (
         <p className="text-xs text-amber-400">Each contact starts a new conversation with the new assistant. Save it before choosing threads.</p>
@@ -34,7 +34,7 @@ const ContactThreads: React.FC<ContactThreadsProps> = ({ channelId, state, assis
         <>
           {state.error && <p role="alert" className="text-xs text-red-400 mb-2">{state.error}</p>}
           {!contacts && !state.error && <p className="text-xs text-gray-500">Loading...</p>}
-          {contacts?.length === 0 && <p className="text-xs text-gray-500">Nobody wrote to the bot yet. A contact shows up here after the first message.</p>}
+          {contacts?.length === 0 && <p className="text-xs text-gray-500">Nobody wrote to the channel yet. A contact shows up here after the first message.</p>}
           <ul className="space-y-2">
             {contacts?.map((contact) => {
               const chosen = chosenThread(choices, contact);
@@ -42,7 +42,7 @@ const ContactThreads: React.FC<ContactThreadsProps> = ({ channelId, state, assis
               return (
                 <li key={contact.id} className="rounded-md border border-[#2d2d2d] bg-[#191919] p-2">
                   <div className="flex items-center gap-3">
-                    <span className="w-32 shrink-0 min-w-0" title={`Telegram id ${contact.id}`}>
+                    <span className="w-32 shrink-0 min-w-0" title={`Contact id ${contact.id}`}>
                       <span className="block text-sm text-gray-200 truncate">{contact.name}</span>
                       <span className="block text-[10px] text-gray-500 truncate">{contact.id}</span>
                     </span>

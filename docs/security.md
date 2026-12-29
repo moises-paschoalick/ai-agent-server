@@ -31,10 +31,10 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 
 ## Summary
 
-- Every backend route requires a key, except `GET /health` and `OPTIONS`.
+- Every backend route requires a key, except `GET /health`, `OPTIONS` and the webhook of the WhatsApp channels (`/public/whatsapp/`), protected by the signature of Meta.
 - **Whoever opens the playground has full access**, because its proxy adds the key. `docker compose` turns the login page on with **admin / admin** by default, a password anyone can guess; the single image and Railway have no default. Without `FRONTEND_USER` and `FRONTEND_PASSWORD`, reaching the port is enough.
 - There are no users or access levels: any key can do everything.
-- Telegram bots answer anyone, unless the channel requires a group.
+- Telegram bots answer anyone, unless the channel requires a group; WhatsApp numbers, unless the channel has a list of allowed numbers.
 - Bot tokens, the secrets of flow connections and provider keys saved in the playground are encrypted. Conversations, prompts and files are not.
 - **Tool flows call APIs and databases from the server**, and any key can create flows. The HTTP node blocks internal addresses; set `AGENT_FLOWS_ENABLED=false` if you do not use flows.
 - The server has no HTTPS and no rate limiting of its own, except for wrong passwords on the playground's login page. Both are left to the proxy or the platform.
@@ -158,6 +158,37 @@ A [tool flow](guide/tool-flows.md) is a tool the server runs, with nodes that ca
   - Each read is a `db_query` event with the connection, the table, the number of rows and the duration, **without the SQL, the filter values or the data**.
 - **Audit:** each call is a `tool_call` with `outcome: "flow"`, and creating, changing and deleting flows and connections is recorded, without arguments or results.
 
+### Knowledge bases
+
+The [knowledge bases](guide/knowledge-bases.md) hold documents that the model searches.
+
+- **Whoever talks to an assistant can get what is in its bases**, in chunks, by asking. Do not link internal documents to a public channel. The model chooses only the question: the bases always come from the assistant.
+- **Who sends and reads them:** any API key (see [R7](#r7-every-key-is-an-admin)), including the original files on `GET /v1/files/{id}/content`.
+- **Instructions inside a document:** the chunks go to the model marked as reference content, which reduces the risk of [prompt injection](#r8-prompt-injection) but does not remove it. Send only documents you trust.
+- **Limits:** 20 MB, 500 pages and 1,000,000 characters per file, and 2 minutes to read a PDF, with the same limits on decompression as the chat.
+- **What leaves the server:** the text of the documents and each question go to the embedding provider; the chunks found, to the provider of the chat model.
+- **YouTube videos:** Apify gets only the id of the video and the language, never the link you typed, and the server never opens that link. The token of `APIFY_TOKEN` goes in a header and is hidden in the logs. Each request has a ceiling of US$ 0.05, but nothing limits how many videos someone with an API key adds: set a monthly limit in the Apify account. The request is a `transcript_call` event of the audit, with the cost and without the title, the link or the text.
+
+### MCP servers
+
+The [MCP servers](guide/mcp.md) are services outside this one whose tools the assistants call.
+
+- **One account for everyone:** whoever talks to an assistant uses its MCP tools with the credential of who connected the server. Give it as little access as possible, and do not tick tools that change data or read private data in an assistant on an open channel.
+- **Who connects them:** any API key (see [R7](#r7-every-key-is-an-admin)). The credential is encrypted, never returned and masked in error messages. Changing the address to another protocol, host or port asks for it again, so nobody can send a stored credential to an address of theirs.
+- **Descriptions and results are written by others.** The model gets only the list of tools someone accepted, and each change has to be reviewed. Results go marked as external content. Both reduce the risk of [prompt injection](#r8-prompt-injection) but do not remove it.
+- **Permission:** the tool has to be ticked in the assistant, which is checked again at each call. A run can only reduce the list.
+- **Network:** `https` only, no redirects, and internal addresses are blocked by the IP of each connection. `AGENT_MCP_ALLOWED_HOSTS` opens exact hosts, apart from the list of the flows.
+- **What leaves the server:** the arguments the model writes, which may have parts of the conversation. The audit has the tool, the time and the status, without arguments, results or address.
+- **Turning it off:** `AGENT_MCP_ENABLED=false`.
+
+### WhatsApp
+
+- **A public webhook**, the only part of the playground's address open without login besides the login page: `/public/whatsapp/{channel}/webhook`. Each body is checked with an HMAC of the channel's app secret, in constant time, before it is parsed or stored. Without a valid signature: 401, the same for a channel that does not exist.
+- **Limits:** 1 MB per notification and 600 signed notifications a minute per channel. There is no limit for refused ones: use the proxy's.
+- **Secrets:** the access token and the app secret are encrypted like the bot tokens, and only their start and end are shown. The verify token is not a secret of the same kind: it only proves to Meta that the address is yours.
+- **Personal data:** the phone number of each contact is stored with the messages, for as long as they are kept, and is not written to the logs.
+- **On your machine:** open a tunnel only to that path, as in the [guide](guide/whatsapp.md#the-public-address).
+
 ### Telegram
 
 - **Outbound calls only:** no public address or webhook needed.
@@ -191,6 +222,8 @@ A [tool flow](guide/tool-flows.md) is a tool the server runs, with nodes that ca
 | Flows and flow connections | `flows.json` and `flow-connections.json` | database | only the connection secrets |
 | Flow executions | last 500, in memory | database, for 30 days (`AGENT_FLOWS_EXECUTION_RETENTION`) | no; secrets replaced by `***` |
 | Conversations, runs and files | memory, until restart | database | no |
+| Knowledge bases and their original files | not available | database, until deleted | no |
+| MCP servers and their tools | `mcp-servers.json` | database | only the credential |
 | Audit and costs | last 1,000 events, in memory | database, for 90 days (`AGENT_AUDIT_RETENTION`) | no |
 
 - **Model providers:** messages, instructions, tool results and files that need a model are sent to the chosen provider. Its retention rules apply. **A flow's result also goes to the provider:** return in the Tool output only the fields the answer needs.
@@ -374,7 +407,7 @@ Ordered by risk and effort. Nothing in this section is implemented. The origin o
 
 ### Add-on: non-default ports
 
-Done in the [`default-ports`](../openspec/changes/default-ports/proposal.md) change: playground on `3947` and API on `8947` on the local machine. Inside the containers, nothing changes.
+Done in the [`default-ports`](../openspec/changes/archive/2026-12-26-default-ports/proposal.md) change: playground on `3947` and API on `8947` on the local machine. Inside the containers, nothing changes.
 
 **Why:** `3000` and `8080` are the most contended ports on development machines, and the main gain is avoiding the port-in-use error. It also reduces noise a little: some bots and malware probe only a short list of common ports, which includes `3000` and `8080`.
 
@@ -421,7 +454,7 @@ Without a password, anyone on the same network who reaches the port can use the 
 ## Related changes
 
 - **[`zero-config-secrets`](../openspec/changes/archive/2026-12-10-zero-config-secrets/proposal.md)** (implemented and archived): generates the playground key and the secrets key when they are not set. Generated keys are random, written with `600` permissions, ignored by Git and never appear in logs. The frontend container gets only the playground key. **Limit:** the generated secrets key sits next to the data, so whoever copies the whole directory decrypts the bot tokens. In production, use `AGENT_SECRETS_KEY`.
-- **[`provider-keys-in-ui`](../openspec/changes/provider-keys-in-ui/proposal.md)** (proposal only): provider key set from the UI, stored encrypted and never returned in full. Depends on P1, because without a password anyone with access to the playground could change it.
+- **[`provider-keys-in-ui`](../openspec/changes/archive/2026-12-22-provider-keys-in-ui/proposal.md)** (proposal only): provider key set from the UI, stored encrypted and never returned in full. Depends on P1, because without a password anyone with access to the playground could change it.
 
 ## Where it is in the code
 

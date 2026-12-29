@@ -107,7 +107,7 @@ public class LlmGateway {
 
         ChatRequest.Builder request = ChatRequest.builder()
                 .messages(messages)
-                .parameters(provider.parameters(effective));
+                .parameters(provider.parameters(effective, resolved.modelName(), !tools.isEmpty()));
         if (!tools.isEmpty()) {
             request.toolSpecifications(tools);
         }

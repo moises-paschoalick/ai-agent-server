@@ -57,7 +57,7 @@ export interface Thread {
   messageCount: number;
   createdAt: number;
   lastActivityAt: number;
-  contact: ThreadContact | null; // the Telegram contact talking in it now
+  contact: ThreadContact | null; // the contact of a channel talking in it now
 }
 
 export interface ThreadContact {
@@ -133,6 +133,94 @@ export interface AssistantForm {
   parallelToolCalls: boolean;
   tools: string; // JSON: list in the OpenAI format
   metadata: string; // JSON object
+  /** Ids of the linked knowledge bases. */
+  knowledge: string[];
+}
+
+export type McpAuthType = 'none' | 'bearer' | 'header';
+
+export interface McpTool {
+  name: string;
+  description?: string;
+  parameters?: unknown;
+  /** The service says it only reads; it is the service's word. */
+  read_only: boolean;
+  available: boolean;
+  /** Why it is not available. */
+  reason?: string;
+}
+
+/** A server of /mcp-servers. `tools`: the list someone accepted, the one the models get. */
+export interface McpServer {
+  id: string;
+  name: string;
+  url: string;
+  auth: { type: McpAuthType; header_name?: string; secret_set: boolean };
+  tools: McpTool[];
+  tools_updated_at: number;
+  assistants: { id: string; name: string | null }[];
+  created_at: number;
+  updated_at: number;
+}
+
+/** What the service offers now against the stored list; `digest` accepts it. */
+export interface McpChanges {
+  digest: string;
+  added: McpTool[];
+  changed: { name: string; before: McpTool; after: McpTool }[];
+  removed: McpTool[];
+}
+
+/** GET /knowledge-bases/status: `reason` says what is missing when the bases are not available. */
+export interface KnowledgeStatus {
+  available: boolean;
+  reason: string | null;
+  default_embedding_model: string | null;
+  /** The suggested ones, of the providers that have a key; `price`: US$ per 1M tokens. */
+  embedding_models: { id: string; recommended: boolean; price: number | null; note: string | null }[];
+  max_chunks_per_assistant: number;
+  /** The server has APIFY_TOKEN. */
+  youtube_available: boolean;
+}
+
+export interface KnowledgeBase {
+  id: string;
+  name: string;
+  description: string | null;
+  embedding_model: string;
+  created_at: number;
+  documents: { total: number; completed: number; in_progress: number; failed: number };
+  chunks: number;
+  /** `chunks`: of every base of the assistant. */
+  assistants: { id: string; name: string | null; chunks: number; over_limit: boolean }[];
+}
+
+export interface KnowledgeDocument {
+  id: string;
+  name: string;
+  mime_type: string;
+  size: number;
+  status: 'in_progress' | 'completed' | 'failed';
+  error_code: string | null;
+  error: string | null;
+  /** The video it comes from; its size is 0 until the captions come. */
+  source_url: string | null;
+  /** Pages of a PDF that are images, left out. */
+  skipped_pages: number;
+  /** Which ones; empty in a document indexed before the server kept them. */
+  skipped_page_numbers?: number[];
+  chunks: number;
+  tokens: number;
+  created_at: number;
+}
+
+/** A result of POST /v1/vector_stores/{id}/search. */
+export interface KnowledgeMatch {
+  file_id: string;
+  filename: string;
+  score: number;
+  attributes: { page?: number };
+  content: { type: string; text: string }[];
 }
 
 /** Item of GET /v1/models: `id` is the value for `model`; favorites come first. */
@@ -166,16 +254,34 @@ export interface StepState {
 
 export type AudioReply = 'never' | 'on_audio' | 'always';
 
-export type ChannelType = 'telegram' | 'web';
+export type ChannelType = 'telegram' | 'whatsapp' | 'web';
 
-/** A Telegram bot or a web chat answered by an assistant: GET /channels. The token is write-only. */
+/** The number of a WhatsApp channel. The access token and the app secret are write-only; the hints are null when unreadable. */
+export interface WhatsAppChannel {
+  phone_number_id: string;
+  display_phone: string;
+  verified_name: string;
+  access_token_hint: string | null;
+  app_secret_hint: string | null;
+  /** Empty: anyone is answered. */
+  allowed_numbers: string[];
+  /** Goes after the public address of the server. */
+  webhook_path: string;
+  verify_token: string;
+  /** Seconds; null until Meta calls. */
+  verified_at: number | null;
+  last_event_at: number | null;
+}
+
+/** A Telegram bot, a WhatsApp number or a web chat answered by an assistant: GET /channels. The token is write-only. */
 export interface Channel {
   id: string;
-  /** `web`: no bot, token, group, typing or media; visitors write through /public/channels/{id}. */
   type: ChannelType;
   name: string;
-  /** null in web channels. */
+  /** Only in Telegram channels. */
   bot: { id: number; username: string } | null;
+  /** Only in WhatsApp channels. */
+  whatsapp: WhatsAppChannel | null;
   /** Start and end of the token, such as 123456…WXYZ; null when the server cannot read it. */
   bot_token_hint: string | null;
   assistant_id: string;
@@ -203,7 +309,7 @@ export interface Channel {
   starter_prompts: string[];
   /** Web chat: the assistant may end an answer with a menu of options. */
   quick_replies: boolean;
-  /** Web chat: sites that may use the chat, such as https://site.com or https://*.site.com; empty = any. */
+  /** Web chat: sites that may use the chat, such as https://site.com or https://*.site.com; empty = only its chat page. */
   allowed_origins: string[];
   /** Web chat: refuses requests that do not come from a browser (curl, scripts, crawlers). */
   block_bots: boolean;
@@ -371,6 +477,8 @@ export interface UsageCosts {
   by_model: CostGroup[];
   by_thread: CostGroup[];
   by_assistant: CostGroup[];
+  /** Only the embedding calls, also in the sums above; the ids are index, search and check. */
+  embeddings: { total: CostTotals; by_operation: CostGroup[] };
   /** "memory": the totals cover only the last events the server keeps. */
   store: 'memory' | 'postgres';
 }
@@ -559,7 +667,7 @@ export interface DbQueryResult {
 
 // Run steps (GET /v1/threads/{thread_id}/runs/{run_id}/steps): OpenAI run steps with what the server adds
 
-export type RunToolKind = 'flow' | 'client' | 'system' | 'internal' | 'unknown';
+export type RunToolKind = 'flow' | 'client' | 'system' | 'internal' | 'mcp' | 'unknown';
 
 export interface RunStepToolCall {
   id: string;
@@ -569,6 +677,8 @@ export interface RunStepToolCall {
   duration_ms?: number;
   /** A flow tool: GET /flows/{flow_id}/executions/{id} has the node steps. */
   flow_execution?: { flow_id: string; id: string; status: 'success' | 'error' | 'limit'; duration_ms: number };
+  /** A tool of an MCP server; `error_code` when the call failed. */
+  mcp?: { server_id: string; server_label: string; error_code?: string };
 }
 
 export interface RunStep {

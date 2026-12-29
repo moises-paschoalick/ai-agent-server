@@ -135,3 +135,35 @@ A auditoria SHALL ter o tipo `api_call`, com as chamadas de programas às rotas 
 #### Scenario: Chamadas de uma thread
 - **WHEN** o cliente envia `GET /audit/events?thread_id=thread_abc&type=api_call`
 - **THEN** a resposta tem as chamadas do programa nessa thread, mais nova primeiro, sem o corpo dos pedidos
+
+### Requirement: Eventos de leitura no visualizador de tabelas
+Cada leitura de dados pelo visualizador de tabelas (linhas, contagem e editor SQL) SHALL gerar um evento `db_query` com a data, o hash da chave, a duração em `latency_ms`, o resultado (`success` ou `error`) e, no `detail`, a conexão, o tipo da leitura (`rows`, `count` ou `query`), o schema e a tabela (quando houver) e o número de linhas devolvidas. A navegação pelo catálogo não gera evento.
+
+#### Scenario: Linhas lidas
+- **WHEN** o cliente pede uma página de 50 linhas de `public.pedidos`
+- **THEN** existe um evento `db_query` com a conexão, o tipo `rows`, o schema `public`, a tabela `pedidos` e 50 linhas
+
+#### Scenario: Consulta com erro
+- **WHEN** um SELECT do editor falha por tempo esgotado
+- **THEN** existe um evento `db_query` do tipo `query` com o resultado `error`
+
+### Requirement: Dados que o evento db_query não guarda
+O evento `db_query` SHALL NOT conter o conteúdo das linhas, os valores dos filtros nem o texto do SQL, que podem trazer dados pessoais.
+
+#### Scenario: Filtro por CPF
+- **WHEN** o cliente filtra `cpf` `eq` `123.456.789-00` ou envia um SELECT com esse CPF no WHERE
+- **THEN** nenhum evento de auditoria contém `123.456.789-00`
+
+### Requirement: Eventos das bases de conhecimento
+Cada chamada de embedding SHALL gerar um evento `embedding_call` com modelo, duração, tokens, custo, resultado e a operação (`index`, `search` ou `check`). Criar, alterar e apagar bases e documentos SHALL gerar eventos de alteração. Nenhum deles SHALL conter a pergunta, trechos ou nomes de arquivos.
+
+#### Scenario: Busca auditada
+- **WHEN** o modelo busca "salário da Ana"
+- **THEN** existem um `tool_call` de `search_knowledge` do tipo `internal` e um `embedding_call` com a operação `search`, e nenhum evento contém "Ana"
+
+### Requirement: Eventos de MCP
+Cada chamada SHALL gerar um `tool_call` do tipo `mcp` com o nome da tool, o id do servidor, a duração e, na falha, o `error_code`. Cadastrar, alterar, atualizar a lista e apagar um servidor MCP SHALL gerar eventos de alteração com o id dele. Nenhum SHALL conter argumentos, resultado, URL ou credencial.
+
+#### Scenario: Chamada auditada
+- **WHEN** o modelo pesquisa "salário da Ana" por uma tool MCP
+- **THEN** existe um `tool_call` do tipo `mcp`, e nenhum evento contém "Ana"

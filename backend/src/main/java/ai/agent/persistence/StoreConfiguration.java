@@ -4,6 +4,8 @@ import ai.agent.flows.FlowConnectionStore;
 import ai.agent.flows.FlowExecutionStore;
 import ai.agent.flows.FlowStore;
 import ai.agent.flows.InMemoryFlowConnectionStore;
+import ai.agent.knowledge.KnowledgeAvailability;
+import ai.agent.knowledge.KnowledgeStore;
 import ai.agent.llm.keys.InMemoryProviderKeyStore;
 import ai.agent.llm.keys.ProviderKeyStore;
 import ai.agent.flows.InMemoryFlowExecutionStore;
@@ -19,6 +21,8 @@ import ai.agent.audit.InMemoryAuditLog;
 import ai.agent.assistants.FileAssistantRepository;
 import ai.agent.channels.ChannelStore;
 import ai.agent.channels.InMemoryChannelStore;
+import ai.agent.mcp.InMemoryMcpServerStore;
+import ai.agent.mcp.McpServerStore;
 import ai.agent.media.InMemoryMediaStore;
 import ai.agent.media.MediaConversationStore;
 import ai.agent.media.MediaStore;
@@ -68,6 +72,11 @@ public class StoreConfiguration {
         }
 
         @Bean
+        KnowledgeAvailability knowledgeAvailability() {
+            return KnowledgeAvailability.memoryStore();
+        }
+
+        @Bean
         MediaStore mediaStore(Clock clock) {
             return new InMemoryMediaStore(clock);
         }
@@ -91,6 +100,11 @@ public class StoreConfiguration {
         @Bean
         FlowConnectionStore flowConnectionStore(@Value("${agent.data-dir:./data}") String dataDir, Clock clock) {
             return new InMemoryFlowConnectionStore(dataDir, clock);
+        }
+
+        @Bean
+        McpServerStore mcpServerStore(@Value("${agent.data-dir:./data}") String dataDir, Clock clock) {
+            return new InMemoryMcpServerStore(dataDir, clock);
         }
 
         @Bean
@@ -132,6 +146,17 @@ public class StoreConfiguration {
             return new PostgresDatabase(DatabaseUrl.parse(databaseUrl));
         }
 
+        @Bean
+        KnowledgeAvailability knowledgeAvailability(PostgresDatabase database) {
+            return database.knowledge();
+        }
+
+        /** Used only while {@link KnowledgeAvailability} says so: without the extension its tables do not exist. */
+        @Bean
+        KnowledgeStore knowledgeStore(PostgresDatabase database) {
+            return new PostgresKnowledgeStore(database);
+        }
+
         @Bean(destroyMethod = "close")
         PostgresAuditLog auditLog(PostgresDatabase database) {
             return new PostgresAuditLog(database);
@@ -166,6 +191,11 @@ public class StoreConfiguration {
         @Bean
         FlowConnectionStore flowConnectionStore(PostgresDatabase database) {
             return new PostgresFlowConnectionStore(database);
+        }
+
+        @Bean
+        McpServerStore mcpServerStore(PostgresDatabase database) {
+            return new PostgresMcpServerStore(database);
         }
 
         @Bean

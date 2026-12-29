@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Info, Loader2, RefreshCw } from 'lucide-react';
 import { AssistantSummary, CostGroup, CostTotals, Thread, UsageCosts } from '../types';
 import { apiService } from '../services/api';
-import { formatCost, formatTokens, startOfToday } from '../services/mappers';
+import { embeddingUse, formatCost, formatTokens, startOfToday } from '../services/mappers';
 
 interface CostsViewProps {
   assistants: AssistantSummary[];
@@ -43,9 +43,15 @@ const Table: React.FC<{
   groups: CostGroup[];
   label: (id: string | null) => string;
   onOpen?: (id: string) => void;
-}> = ({ title, groups, label, onOpen }) => (
+  note?: string;
+  /** False for embeddings, which have only input. */
+  split?: boolean;
+}> = ({ title, groups, label, onOpen, note, split = true }) => (
   <section className="rounded-lg border border-[#2d2d2d] bg-[#171717]">
-    <h2 className="px-4 py-3 text-sm font-semibold text-white border-b border-[#2d2d2d]">{title}</h2>
+    <h2 className="px-4 py-3 text-sm font-semibold text-white border-b border-[#2d2d2d]">
+      {title}
+      {note && <span className="mt-0.5 block text-xs font-normal text-gray-500">{note}</span>}
+    </h2>
     {groups.length === 0 ? (
       <p className="px-4 py-6 text-center text-xs text-gray-500">Nothing in this period.</p>
     ) : (
@@ -54,8 +60,8 @@ const Table: React.FC<{
           <tr className="text-left">
             <th className="px-4 py-2 font-medium">Name</th>
             <th className="px-2 py-2 font-medium text-right">Cost</th>
-            <th className="px-2 py-2 font-medium text-right">Input</th>
-            <th className="px-2 py-2 font-medium text-right">Output</th>
+            {split && <th className="px-2 py-2 font-medium text-right">Input</th>}
+            {split && <th className="px-2 py-2 font-medium text-right">Output</th>}
             <th className="px-2 py-2 font-medium text-right">Tokens</th>
             <th className="px-2 py-2 font-medium text-right" title="Average cost per 1M tokens">Per 1M</th>
             <th className="px-4 py-2 font-medium text-right">Calls</th>
@@ -76,8 +82,8 @@ const Table: React.FC<{
               <td className="px-2 py-2 text-right text-white" title={g.unpriced_calls > 0 ? `${g.unpriced_calls} calls without a known price` : undefined}>
                 {costLabel(g)}
               </td>
-              <td className="px-2 py-2 text-right">{formatCost(g.input_cost_usd)}</td>
-              <td className="px-2 py-2 text-right">{formatCost(g.output_cost_usd)}</td>
+              {split && <td className="px-2 py-2 text-right">{formatCost(g.input_cost_usd)}</td>}
+              {split && <td className="px-2 py-2 text-right">{formatCost(g.output_cost_usd)}</td>}
               <td className="px-2 py-2 text-right">{formatTokens(g.prompt_tokens + g.completion_tokens)}</td>
               <td className="px-2 py-2 text-right">{g.cost_per_million_tokens === null ? '–' : formatCost(g.cost_per_million_tokens)}</td>
               <td className="px-4 py-2 text-right">{g.calls}</td>
@@ -110,6 +116,8 @@ const CostsView: React.FC<CostsViewProps> = ({ assistants, threads, onBack, onOp
   }, [period, reloads]);
 
   const total = costs?.total;
+  // Missing in the answer of an older backend
+  const embeddings = costs?.embeddings;
   const assistantName = (id: string | null) =>
     id === null ? 'No assistant' : assistants.find((a) => a.id === id)?.name || id;
   const threadName = (id: string | null) => (id === null ? 'No thread' : threads.find((t) => t.conversation_id === id)?.name || id);
@@ -180,6 +188,15 @@ const CostsView: React.FC<CostsViewProps> = ({ assistants, threads, onBack, onOp
                 {total.unpriced_calls > 0 && `, ${total.unpriced_calls} without a known price (their tokens count, their cost does not)`}
               </p>
               <Table title="By model" groups={costs!.by_model} label={(id) => id ?? 'Unknown'} />
+              {embeddings && embeddings.total.calls > 0 && (
+                <Table
+                  title="Embeddings"
+                  note={`Documents and searches of the knowledge bases: ${costLabel(embeddings.total)}, ${formatTokens(embeddings.total.prompt_tokens)} tokens. Already in the total above.`}
+                  groups={embeddings.by_operation}
+                  label={embeddingUse}
+                  split={false}
+                />
+              )}
               <Table title="By thread" groups={costs!.by_thread} label={threadName} onOpen={onOpenThread} />
               <Table title="By assistant" groups={costs!.by_assistant} label={assistantName} />
             </>

@@ -10,7 +10,18 @@ class PlaygroundFailedToolTest {
 
     private static RunStepView.ToolCall call(String kind, String output, String flowStatus) {
         return new RunStepView.ToolCall("call_1", "function", new RunStepView.Function("t", "{}", output, null), kind, 5L,
-                flowStatus == null ? null : new RunStepView.FlowRun("flow_1", "fexec_1", flowStatus, 5));
+                flowStatus == null ? null : new RunStepView.FlowRun("flow_1", "fexec_1", flowStatus, 5), null);
+    }
+
+    private static RunStepView.ToolCall mcp(String output, String errorCode) {
+        return new RunStepView.ToolCall("call_1", "function", new RunStepView.Function("t", "{}", output, null), "mcp", 5L, null,
+                new RunStepView.McpCall("mcps_1", "exa", errorCode));
+    }
+
+    @Test
+    void anMcpToolFailsByItsCodeAndNotByItsText() {
+        assertThat(RunItems.failed(mcp("Error: the service is unavailable.", "mcp_unavailable"))).isTrue();
+        assertThat(RunItems.failed(mcp("Error: is the title of a page", null))).isFalse();
     }
 
     @Test

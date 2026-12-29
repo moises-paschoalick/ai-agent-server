@@ -107,6 +107,18 @@ http {
             proxy_set_header Connection "";
         }
 
+        # The webhook of the WhatsApp channels, called by Meta: no login and no key, the backend checks the signature
+        # of each body
+        location /public/whatsapp/ {
+            auth_request off;
+            proxy_pass http://backend;
+            client_max_body_size 1m;
+            proxy_set_header Authorization "";
+            proxy_set_header Origin "";
+            proxy_set_header Connection "";
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+
         location @login {
             return 302 /login.html;
         }

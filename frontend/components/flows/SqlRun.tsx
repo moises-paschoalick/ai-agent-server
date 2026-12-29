@@ -78,31 +78,44 @@ const SqlRun: React.FC<{
         </div>
       )}
 
-      <Modal
-        isOpen={asking !== null}
-        onClose={() => setAsking(null)}
-        title="Run with these values"
-        footer={
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setAsking(null)} className="px-4 py-2 text-sm text-gray-400 hover:text-white">Cancel</button>
-            <button type="submit" form="sql-run-params" className={primary}><Play className="w-4 h-4" />Run</button>
-          </div>
-        }
-      >
-        <form id="sql-run-params" className="space-y-3" onSubmit={(e) => { e.preventDefault(); execute(values); }}>
-          <p className="text-xs text-gray-400">
-            A value for each parameter of the SQL. In the flow they come from the node's parameters; here they go to the database the same way, as parameters.
-          </p>
-          {asking?.map((name, index) => (
-            <Field key={name} label={`:${name}`} hint={typeof params?.[name] === 'string' && (params[name] as string).includes('{{') ? `In the flow: ${params[name]}` : undefined}>
-              <input className={mono} value={values[name] ?? ''} autoFocus={index === 0} spellCheck={false}
-                     onChange={(e) => setValues((prev) => ({ ...prev, [name]: e.target.value }))} />
-            </Field>
-          ))}
-        </form>
-      </Modal>
+      <SqlParamsDialog names={asking} values={values} onValues={setValues} onCancel={() => setAsking(null)} onRun={() => execute(values)}
+                       hintOf={(name) => (typeof params?.[name] === 'string' && (params[name] as string).includes('{{') ? `In the flow: ${params[name]}` : undefined)}
+                       intro="A value for each parameter of the SQL. In the flow they come from the node's parameters; here they go to the database the same way, as parameters." />
     </div>
   );
 };
+
+/** Asks a value for each :parameter of a SQL before it runs; the values go to the database as parameters. */
+export const SqlParamsDialog: React.FC<{
+  names: string[] | null;
+  values: Record<string, string>;
+  onValues: (update: (prev: Record<string, string>) => Record<string, string>) => void;
+  onCancel: () => void;
+  onRun: () => void;
+  intro: string;
+  hintOf?: (name: string) => string | undefined;
+}> = ({ names, values, onValues, onCancel, onRun, intro, hintOf }) => (
+  <Modal
+    isOpen={names !== null}
+    onClose={onCancel}
+    title="Run with these values"
+    footer={
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onCancel} className="px-4 py-2 text-sm text-gray-400 hover:text-white">Cancel</button>
+        <button type="submit" form="sql-run-params" className={primary}><Play className="w-4 h-4" />Run</button>
+      </div>
+    }
+  >
+    <form id="sql-run-params" className="space-y-3" onSubmit={(e) => { e.preventDefault(); onRun(); }}>
+      <p className="text-xs text-gray-400">{intro}</p>
+      {names?.map((name, index) => (
+        <Field key={name} label={`:${name}`} hint={hintOf?.(name)}>
+          <input className={mono} value={values[name] ?? ''} autoFocus={index === 0} spellCheck={false}
+                 onChange={(e) => onValues((prev) => ({ ...prev, [name]: e.target.value }))} />
+        </Field>
+      ))}
+    </form>
+  </Modal>
+);
 
 export default SqlRun;

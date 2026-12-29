@@ -17,12 +17,20 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # examples/java shows the Assistants API, which openai-java 5 removed (com.openai.models.beta.assistants)
+      - dependency-name: com.openai:openai-java
+        update-types: [version-update:semver-major]
 
   # Base images: eclipse-temurin, node and nginx
   - package-ecosystem: docker
     directories: [/, /backend, /frontend]
     schedule:
       interval: weekly
+    ignore:
+      # The jar is built with the Java 21 toolchain, which a newer JDK image lacks; moving Java is a change of its own
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
 
   # Images in the Compose files (postgres)
   - package-ecosystem: docker-compose

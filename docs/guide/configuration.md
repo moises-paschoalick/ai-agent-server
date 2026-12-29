@@ -125,6 +125,11 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | `AGENT_LLM_DISCOVERY_TTL` | `1h` | how long a provider's model list is kept |
 | `AGENT_LLM_DISCOVERY_FAILURE_TTL` | `1m` | how long a failed listing waits before it is tried again |
 | `AGENT_LLM_DISCOVERY_TIMEOUT` | `5s` | longest wait for one provider's listing |
+| `AGENT_EMBEDDING_MODEL` | (empty) | `provider:model` that new knowledge bases use when none is chosen. Empty: `openai:text-embedding-3-small` with an OpenAI key, else `gemini:gemini-embedding-001` with a Gemini key. See [embedding models](providers.md#embedding-models) |
+| `AGENT_KNOWLEDGE_MAX_CHUNKS` | `40000` | chunks an assistant can search, over all its knowledge bases. Linking a base past it answers 400; when a linked base grows past it, everything is still searched and the panel warns that the search may be slow |
+| `APIFY_TOKEN` | (empty) | token of an [Apify](https://apify.com) account, which gets the captions of the [YouTube videos](knowledge-bases.md#youtube-videos) added to the knowledge bases and charges for each one. Empty: only the videos are unavailable |
+| `AGENT_MCP_ENABLED` | `true` | [MCP servers](mcp.md); `false` = `/mcp-servers` answers 404 and no MCP tool is offered or run |
+| `AGENT_MCP_ALLOWED_HOSTS` | (empty) | hosts of MCP servers allowed even on private or loopback addresses, and with `http://`, comma-separated (exact names or IPs). `AGENT_FLOWS_ALLOWED_HOSTS` does not apply to MCP |
 | `AGENT_IMAGE_MODEL` | (empty) | image generation (`generate_image` tool), off when empty, e.g. `openai:gpt-image-2`: each image is a paid call to OpenAI with the openai key. On, `/chat` without an assistant can generate images, and a `/v1` assistant only when it declares a function named `generate_image` |
 | `AGENT_IMAGE_SIZE` | `1024x1024` | `1024x1024`, `1536x1024` or `1024x1536` |
 | `AGENT_IMAGE_MAX_PER_MESSAGE` | `2` | images per user message |
@@ -138,11 +143,13 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | `AGENT_FLOWS_POSTGRES_STATEMENT_TIMEOUT` | `5s` | one statement of the Postgres node |
 | `AGENT_FLOWS_POSTGRES_MAX_ROWS` | `1000` | rows the Postgres node returns |
 | `AGENT_TELEGRAM_API_URL` | `https://api.telegram.org` | Bot API address, only for a local Bot API server or a fake one in tests |
+| `AGENT_WHATSAPP_API_URL` | `https://graph.facebook.com` | Graph API address, only for the [local simulator](whatsapp.md#try-it-without-an-account-at-meta) |
+| `AGENT_WHATSAPP_GRAPH_VERSION` | `v27.0` | version of the Graph API used by the WhatsApp channels |
 | `AGENT_WEB_CHAT_MESSAGES_PER_MINUTE_PER_IP`, `AGENT_WEB_CHAT_MESSAGES_PER_HOUR_PER_VISITOR`, `AGENT_WEB_CHAT_MESSAGES_PER_DAY_PER_CHANNEL` | `10`, `30`, `1000` | default message limits of the [web chat](web-channel.md#security-and-limits); each channel may set its own |
 | `AGENT_WEB_CHAT_VISITORS_PER_HOUR_PER_IP` | `20` | new web chat visitors per IP per hour |
-| `AGENT_WEB_CHAT_TOKEN_TTL` | `30d` | how long a visitor token is accepted; after it the widget starts a new conversation |
-| `AGENT_WEB_CHAT_PROXY_HOPS` | `1` | proxies that append to `X-Forwarded-For` before the backend: 1 with the image's nginx, 2 with another proxy in front (Railway) |
-| `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies whose `X-Forwarded-For` is believed when the login page limits wrong passwords (CIDR, comma-separated); add your company's reverse proxy, or every visitor counts as that proxy |
+| `AGENT_WEB_CHAT_TOKEN_TTL` | `24h` | how long a visitor token lasts without use; each answer renews it. After it, the widget starts a new conversation |
+| `AGENT_WEB_CHAT_TOKEN_MAX_AGE` | `7d` | how long the same visitor lasts, even in use |
+| `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies whose `X-Forwarded-For` is believed when the login page limits wrong passwords and the web chat limits messages per IP (CIDR, comma-separated); add your company's reverse proxy, or every visitor counts as that proxy |
 | `AGENT_PLAYGROUND_KEY_FILE` | `playground.key` in `AGENT_DATA_DIR` | file of the generated [playground key](#keys) |
 | `BACKEND_URL` | `http://localhost:8947` (`http://backend:8080` in the image) | backend address for the frontend's dev server (`npm run dev`) and its image; `docker compose` sets its own |
 | `FRONTEND_PORT`, `AGENT_PORT` | `3947`, `8947` | ports of the playground and the API on this machine, published by `docker compose` |
@@ -159,7 +166,7 @@ With the default `AGENT_STORE=memory`, conversations and runs live in memory (a 
 - **First start on an empty database:** `assistants.json`, `tools.json`, the flows, their connections and the provider keys saved in the playground (`provider-keys.json`) from `AGENT_DATA_DIR` are imported with the same ids, so the `assistant_id` of existing flows keeps working. Without `tools.json`, the catalog starts with the seed. A table that already has rows is never imported into.
 - **After a restart:** runs that were `queued` or `in_progress` become `failed` with `server_error` ("The server restarted while the run was in progress."); `cancelling` becomes `cancelled`; `requires_action` stays, and `submit_tool_outputs` resumes it.
 - **Database down:** the server does not start (the message shows `DATABASE_URL` without the password); while running, routes that need it answer 503 `service_unavailable`, and `GET /health` stays up.
-- **pgvector:** the compose image (`pgvector/pgvector:pg17`) has the `vector` extension for RAG later; the startup log says whether it is available. Nothing uses it yet.
+- **pgvector:** the compose image (`pgvector/pgvector:pg17`) has the `vector` extension, which the [knowledge bases](knowledge-bases.md) need. Without it, only they are unavailable; the startup log says whether it is there.
 
 ```bash
 # .env: AGENT_STORE=postgres and DATABASE_URL=postgresql://agent:agent@postgres:5432/agent

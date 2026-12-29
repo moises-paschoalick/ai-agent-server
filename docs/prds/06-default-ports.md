@@ -11,7 +11,7 @@
 - [x] Specs, design e tasks (`/opsx:propose default-ports`)
 - [x] Implementação (`/opsx:apply default-ports`)
 - [x] Conferência dos itens abaixo
-- [ ] Arquivamento (`/opsx:archive default-ports`)
+- [x] Arquivamento (`/opsx:archive default-ports`), em 2026-12-26
 
 ## Itens do PRD
 

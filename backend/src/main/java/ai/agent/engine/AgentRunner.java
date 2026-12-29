@@ -17,6 +17,7 @@ import ai.agent.memory.StoredMessage;
 import ai.agent.memory.ToolCall;
 import ai.agent.llm.ToolSupport;
 import ai.agent.tools.SchemaConverter;
+import ai.agent.tools.ToolDefinition;
 import ai.agent.media.MediaItem;
 import ai.agent.media.MediaResolver;
 import ai.agent.media.MediaStore;
@@ -39,13 +40,16 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
- * The agent loop: sends the history and tools to the model, runs system, internal and flow tools on
+ * The agent loop: sends the history and tools to the model, runs system, internal, flow and MCP tools on
  * the server and repeats, and stops on text, on client (dynamic) tool calls, on the round limit or on a
  * typed failure. Everything that happens is recorded in the conversation. Model calls always stream, so a
  * cancelled execution stops the generation at once; what the model had written is recorded as interrupted.
@@ -71,12 +75,14 @@ public class AgentRunner {
     private final ToolSupport toolSupport;
     private final ModelPrices prices;
     private final FlowTools flowTools;
+    private final KnowledgeTools knowledge;
+    private final McpTools mcp;
 
     @Autowired
     public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
                        @Value("${agent.engine.max-tool-rounds:10}") int maxToolRounds, AuditLog audit,
                        MediaResolver media, InternalToolExecutor internalTools, MediaStore mediaStore,
-                       ToolSupport toolSupport, ModelPrices prices, FlowTools flowTools) {
+                       ToolSupport toolSupport, ModelPrices prices, FlowTools flowTools, KnowledgeTools knowledge, McpTools mcp) {
         this.conversations = conversations;
         this.gateway = gateway;
         this.systemTools = systemTools;
@@ -88,6 +94,16 @@ public class AgentRunner {
         this.toolSupport = toolSupport;
         this.prices = prices;
         this.flowTools = flowTools;
+        this.knowledge = knowledge;
+        this.mcp = mcp;
+    }
+
+    /** Without knowledge bases nor MCP servers (tests). */
+    public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
+                       int maxToolRounds, AuditLog audit, MediaResolver media, InternalToolExecutor internalTools,
+                       MediaStore mediaStore, ToolSupport toolSupport, ModelPrices prices, FlowTools flowTools) {
+        this(conversations, gateway, systemTools, maxToolRounds, audit, media, internalTools, mediaStore, toolSupport, prices,
+                flowTools, KnowledgeTools.none(), McpTools.none());
     }
 
     /** Without flows (tests). */
@@ -121,7 +137,12 @@ public class AgentRunner {
     public RunOutcome run(String threadId, RunConfig config, RunContext ctx) {
         conversations.messages(threadId);
 
-        boolean declared = !config.tools().isEmpty();
+        // Without its bases or services the assistant would answer from nothing: the model has to take tools, as with declared ones
+        Optional<ToolDefinition> search = knowledge.definition(config.knowledge());
+        // Only these can be called, whatever name the model writes
+        Map<String, McpTools.Tool> mcpTools = mcp.tools(config.mcp()).stream()
+                .collect(Collectors.toMap(McpTools.Tool::name, t -> t, (a, b) -> a, LinkedHashMap::new));
+        boolean declared = !config.tools().isEmpty() || search.isPresent() || !mcpTools.isEmpty();
         boolean refuses = toolSupport.refusesTools(config.model());
         if (declared && refuses) {
             return LlmFailures.toolsNotSupported(null);
@@ -135,6 +156,11 @@ public class AgentRunner {
                     .filter(t -> config.internalTools().allows(t.name()))
                     .forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
             flowTools.definitions(config.flowTools()).forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
+            search.ifPresent(t -> tools.add(SchemaConverter.toSpecification(t)));
+            // A flow renamed after the assistant was saved may have taken the name
+            Set<String> taken = tools.stream().map(ToolSpecification::name).collect(Collectors.toSet());
+            mcpTools.keySet().removeAll(taken);
+            mcpTools.values().forEach(t -> tools.add(t.specification()));
         }
         boolean retriedWithoutTools = false;
         Set<String> dynamicNames = config.tools().stream().map(ToolSpecification::name).collect(Collectors.toSet());
@@ -238,6 +264,20 @@ public class AgentRunner {
                     String result = executeFlowTool(threadId, call, ctx);
                     auditTool(threadId, ctx, call.name(), "flow", millisSince(toolStart));
                     record(threadId, call, result, turnId, ctx);
+                } else if (search.isPresent() && KnowledgeTools.NAME.equals(call.name())) {
+                    long toolStart = System.nanoTime();
+                    String result = knowledge.search(config.knowledge(), call.argumentsJson(),
+                            new KnowledgeTools.Call(threadId, ctx.runId(), ctx.assistantId()));
+                    auditTool(threadId, ctx, call.name(), "internal", millisSince(toolStart));
+                    record(threadId, call, result, turnId, ctx);
+                } else if (mcpTools.containsKey(call.name())) {
+                    McpTools.Tool tool = mcpTools.get(call.name());
+                    long toolStart = System.nanoTime();
+                    McpTools.Result result = mcp.call(tool, call.argumentsJson(), ctx::cancelled);
+                    audit.record(AuditEvent.of(AuditEvent.TOOL_CALL).withScope(threadId, ctx.runId(), ctx.assistantId())
+                            .withTool(call.name(), millisSince(toolStart)).withOutcome(AuditEvent.MCP, result.errorCode())
+                            .withDetail(Map.of("server_id", tool.serverId(), "server_label", tool.serverLabel())));
+                    record(threadId, call, result.text(), turnId, ctx);
                 } else if (dynamicNames.contains(call.name())) {
                     auditTool(threadId, ctx, call.name(), "client", null);
                     pending.add(call);

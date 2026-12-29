@@ -406,11 +406,11 @@ A tela SHALL permitir criar, editar, ativar, desativar e apagar canais. Na ediç
 - **THEN** o front avisa que a outra integração deixará de receber mensagens e só substitui o webhook depois da confirmação
 
 ### Requirement: Fluxo visual do canal
-A tela do canal SHALL mostrar um fluxo com os nós **1. Message**, **2. Run** e **3. Output**, ligados nessa ordem. A estrutura é fixa: o usuário pode navegar e dar zoom, mas não criar, ligar ou apagar nós. Acionar um nó, com o mouse ou o teclado, abre a configuração da etapa.
+A tela do canal SHALL mostrar um fluxo com os nós **1. Message**, **2. Run** e **3. Output**, ligados nessa ordem. A estrutura é fixa: o usuário pode navegar e dar zoom, mas não criar, ligar ou apagar nós. Acionar **1. Message** ou **3. Output**, com o mouse ou o teclado, abre a configuração da etapa; acionar **2. Run** abre o espaço de trabalho da run.
 
 #### Scenario: Configurar a etapa da run
-- **WHEN** o usuário aciona o nó **2. Run**, escolhe outro assistant e salva
-- **THEN** o nó mostra o novo assistant, que responde a próxima mensagem recebida
+- **WHEN** o usuário aciona o nó **2. Run**, escolhe outro assistant em **Assistant & threads** e salva
+- **THEN** ao voltar ao canal, o nó mostra o novo assistant, que responde a próxima mensagem recebida
 
 #### Scenario: Configurar o acesso
 - **WHEN** o usuário aciona o nó **1. Message** e informa um grupo exigido
@@ -759,18 +759,18 @@ A página **Costs** SHALL dizer que os valores são estimados pelo preço públi
 - **THEN** a página mostra o aviso de que os totais cobrem só os últimos eventos
 
 ### Requirement: Fluxos no nó da run
-Com fluxos ligados, o nó **2. Run** do diagrama do canal SHALL mostrar quantos fluxos publicados o assistant do canal declara. A configuração da etapa SHALL listar os fluxos do assistant, com o nome da tool e o estado (`published`, `draft changes` ou `not published`), e oferecer **Add flow**.
+O nó **2. Run** SHALL se destacar dos outros dois como a etapa que executa a lógica: maior, com o selo "Runs the logic" e a chamada **Open editor**. Com fluxos ligados, ele SHALL mostrar quantos fluxos publicados o assistant declara e o nome de até três fluxos do assistant, marcando os não publicados. A aba **Assistant & threads** SHALL listar os fluxos do assistant, com o nome da tool e o estado (`published`, `draft changes` ou `not published`).
 
 #### Scenario: Assistant com fluxos
 - **WHEN** o assistant do canal declara dois fluxos publicados
-- **THEN** o nó **2. Run** mostra "2 flows" e a configuração da etapa lista os dois
+- **THEN** o nó **2. Run** mostra "2 flows" e o nome dos dois, e a aba **Assistant & threads** lista os dois
 
 #### Scenario: Fluxos desligados
 - **WHEN** o backend responde 404 em `/flows`
-- **THEN** o nó e a configuração da etapa não mostram nada de fluxos
+- **THEN** o nó e o espaço de trabalho não mostram nada de fluxos nem a aba **Databases**
 
 ### Requirement: Editor de fluxo
-Acionar **Add flow** ou um fluxo da lista SHALL abrir o editor do fluxo, com um canvas em que o usuário arrasta nós da paleta (HTTP request, Postgres, Switch, Set, Tool output), liga uma saída a uma entrada, apaga nós e fios com Delete, e edita o nó selecionado num painel lateral. O gatilho Tool sempre existe e não pode ser apagado. **Save** grava o rascunho.
+Cada aba de fluxo do espaço de trabalho da run SHALL ser o editor do fluxo, com um canvas em que o usuário arrasta nós da paleta (HTTP request, Postgres, Switch, Set, Tool output), liga uma saída a uma entrada, apaga nós e fios com Delete, e edita o nó selecionado num painel lateral. O gatilho Tool sempre existe e não pode ser apagado. **Save** grava o rascunho.
 
 #### Scenario: Montar um fluxo
 - **WHEN** o usuário arrasta um HTTP request e um Tool output, liga Tool → HTTP → Tool output e salva
@@ -785,8 +785,8 @@ Acionar **Add flow** ou um fluxo da lista SHALL abrir o editor do fluxo, com um 
 - **THEN** o editor mostra a mensagem e destaca esse nó
 
 #### Scenario: Sair sem salvar
-- **WHEN** o usuário fecha o editor com alterações não salvas
-- **THEN** o editor pede confirmação antes de descartar
+- **WHEN** o usuário fecha a aba de um fluxo com alterações não salvas
+- **THEN** o espaço de trabalho pede confirmação antes de descartar
 
 ### Requirement: Argumentos da tool no editor
 O painel do gatilho Tool SHALL editar o nome, a descrição e os argumentos da tool por uma lista (nome, tipo, descrição, obrigatório), e também pelo JSON Schema completo, com as duas formas sincronizadas.
@@ -814,11 +814,15 @@ O painel dos nós HTTP request e Postgres SHALL permitir escolher uma conexão d
 - **THEN** HTTP, Switch e Set ficam `ok`, o caminho até o Set fica destacado, e o painel do HTTP mostra `statusCode` 404
 
 ### Requirement: Publicação pelo editor
-**Publish** SHALL salvar o rascunho, publicá-lo e declarar a function da tool no assistant do canal, quando ainda não declarada. **Remove from assistant** SHALL tirar a declaração do assistant, sem apagar o fluxo. O editor avisa que a publicação vale para todo uso do assistant, não só para o canal.
+O editor não tem **Save**: **Test** e **Publish** salvam o rascunho, e o primeiro salvamento de um fluxo criado no espaço de trabalho da run SHALL declarar a tool no assistant do canal. **Publish** SHALL salvar e publicar; o servidor atualiza a function nos assistants. O editor não tem ação de tirar a tool do assistant: todo fluxo publicado e declarado funciona. O editor avisa que a publicação vale para todo uso do assistant, não só para o canal.
+
+#### Scenario: Primeiro Save declara
+- **WHEN** o usuário cria o fluxo `consultar_pedido` pela aba **+ New flow** e clica em **Test**
+- **THEN** o assistant do canal passa a declarar `consultar_pedido`, a aba **Assistant & threads** mostra o fluxo como `not published`, e as mensagens do canal seguem sem essa tool até a publicação
 
 #### Scenario: Publicar pela primeira vez
-- **WHEN** o usuário publica um fluxo novo aberto pela etapa da run de um canal
-- **THEN** o fluxo fica publicado, o assistant do canal passa a declarar a tool, e a próxima mensagem do canal pode usá-la
+- **WHEN** o usuário publica esse fluxo
+- **THEN** o fluxo fica publicado, a function no assistant tem a descrição e os argumentos do gatilho, e a próxima mensagem do canal pode usá-la
 
 #### Scenario: Nome já usado
 - **WHEN** a publicação responde 409 porque o nome da tool já existe
@@ -843,22 +847,26 @@ Cada nó do fluxo SHALL ter um botão de debug que liga ou desliga o nó na aba 
 - **THEN** o nó continua com o debug ligado
 
 ### Requirement: Exportar fluxo
-**Export** SHALL baixar `<nome da tool>.flow.json` com o formato `agent-server.flow`, a versão do formato e o fluxo como está no editor (gatilho, nós com posições e fios). As conexões usadas SHALL ir só como referência (id, nome e tipo), sem host, usuário nem segredo.
+**Export**, no menu do canto superior direito do espaço de trabalho da run, SHALL baixar o fluxo da aba aberta, como está no editor, em `<nome da tool>.flow.json` (formato `agent-server.flow`). Cada conexão usada SHALL ir com id, nome, tipo e o que a recria (Postgres: host, porta, banco, usuário, SSL, provedor, pooler; HTTP: URL base, auth sem segredo, headers), nunca senha, token ou valor do header de auth.
 
 #### Scenario: Exportar sem segredos
 - **WHEN** o usuário exporta um fluxo com um nó Postgres numa conexão com senha
-- **THEN** o arquivo traz a conexão só com id, nome e tipo, e nenhum host, usuário ou senha
+- **THEN** o arquivo traz host, porta, banco, usuário e SSL da conexão, e nenhuma senha
+
+#### Scenario: Auth por header
+- **WHEN** o fluxo usa uma conexão HTTP com auth `header` `X-Api-Key`
+- **THEN** o arquivo traz o tipo `header` e o nome `X-Api-Key`, sem o valor
 
 ### Requirement: Importar fluxo
-**Import**, na etapa da run do canal, SHALL criar um novo rascunho a partir de um arquivo exportado ou de um corpo do `POST /flows`, ligar cada nó à conexão local de mesmo nome e tipo (ou de mesmo id) e abrir o editor. Conexões que não existem no servidor e arquivos que não são um fluxo SHALL ser recusados, sem criar nada.
+**Import**, no mesmo menu do espaço de trabalho da run, SHALL criar um novo rascunho a partir de um arquivo exportado ou de um corpo do `POST /flows`, ligar cada nó à conexão local de mesmo nome e tipo (ou de mesmo id) e abrir o fluxo numa aba. Quando uma conexão do arquivo não existe, o import SHALL mostrar um passo antes de criar o fluxo, descrito em "Conexões que faltam no import". Arquivos que não são um fluxo SHALL ser recusados, sem criar nada.
 
 #### Scenario: Importar em outro servidor
 - **WHEN** o arquivo cita a conexão "Banco da loja", que no servidor de destino existe com outro id
-- **THEN** o rascunho criado liga o nó à conexão local "Banco da loja" e o editor abre
+- **THEN** o rascunho criado liga o nó à conexão local "Banco da loja" e o fluxo abre numa aba, sem passo de conexões
 
 #### Scenario: Conexão que falta
 - **WHEN** o arquivo cita uma conexão Postgres que não existe no servidor
-- **THEN** nenhum fluxo é criado, e a tela pede para criar essa conexão, com o mesmo nome, antes de importar de novo
+- **THEN** o import mostra o passo de conexões em vez de recusar o arquivo, e nenhum fluxo é criado até a conexão ser resolvida
 
 #### Scenario: Arquivo inválido
 - **WHEN** o usuário importa um JSON sem `trigger.name`
@@ -1083,3 +1091,297 @@ A seção **Calls** SHALL mostrar, na mesma sequência das chamadas do programa 
 #### Scenario: Modelo lento para começar
 - **WHEN** uma chamada ao modelo levou 2 s até o primeiro token e 0,5 s para o resto
 - **THEN** a barra dessa chamada mostra a parte até o primeiro token maior que a da resposta, e ao passar o mouse mostra os dois tempos
+
+### Requirement: Aba Databases
+O espaço de trabalho da run SHALL ter a aba **Databases**, depois das abas dos fluxos, com o visualizador de tabelas. À esquerda ficam as conexões `postgres`, cada uma abrindo a árvore de schemas e, dentro deles, as tabelas e views com o ícone do tipo. Com os fluxos desligados, a aba não aparece.
+
+#### Scenario: Abrir uma tabela
+- **WHEN** o usuário abre a conexão `loja`, o schema `public` e clica em `pedidos`
+- **THEN** a área da direita mostra `pedidos` na aba **Data**
+
+#### Scenario: Sem conexões Postgres
+- **WHEN** não há nenhuma conexão `postgres`
+- **THEN** a aba explica que as conexões são criadas num nó Postgres ou pelo botão **New connection** da própria aba
+
+### Requirement: Abas Structure e Data
+A tabela aberta SHALL ter a aba **Structure**, com colunas, chaves e índices, e a aba **Data**, com as linhas em grade paginada (50 por página). A aba **Data** tem ordenação ao clicar no cabeçalho da coluna, filtros por coluna e operador, a contagem estimada e o botão **Exact count**. Células cortadas pelo servidor aparecem marcadas, e clicar numa célula mostra o valor inteiro que chegou.
+
+#### Scenario: Ordenar e filtrar
+- **WHEN** o usuário filtra `status` igual a `pago` e clica no cabeçalho `criado_em`
+- **THEN** a grade mostra só os pedidos pagos, ordenados por `criado_em`, a partir da primeira página
+
+#### Scenario: Valor JSON
+- **WHEN** o usuário clica numa célula `jsonb`
+- **THEN** o valor aparece formatado como JSON
+
+### Requirement: Aba SQL
+A tela SHALL ter a aba **SQL**, com um editor de texto, o botão **Run** (também por Ctrl/Cmd+Enter), o resultado em grade, a duração e o aviso quando o resultado foi cortado pelo limite de linhas. Um erro do servidor aparece no lugar do resultado, e o texto do editor é mantido.
+
+#### Scenario: Comando recusado
+- **WHEN** o usuário roda `DELETE FROM pedidos`
+- **THEN** a tela mostra a mensagem do servidor de que só comandos de leitura são aceitos, e o texto continua no editor
+
+### Requirement: Copiar como consulta
+A aba **Data** SHALL ter o botão **Copy as query**, que copia para a área de transferência um SELECT da tabela com as colunas, os filtros atuais como parâmetros nomeados (`:status`), a ordenação e o limite, no formato aceito pelo nó Postgres.
+
+#### Scenario: Consulta copiada
+- **WHEN** o usuário filtra `status` igual a `pago` e aciona **Copy as query**
+- **THEN** o texto copiado é `SELECT ... FROM "public"."pedidos" WHERE "status" = :status ORDER BY ... LIMIT 50`, e colado num nó Postgres com `status` mapeado traz as mesmas linhas
+
+### Requirement: Ver tabelas a partir do nó Postgres
+O painel do nó Postgres no editor de fluxos SHALL ter o link **View tables**, ativo quando há uma conexão escolhida, que mostra a aba **Databases** com essa conexão aberta. O fluxo continua aberto na sua aba, com as alterações não salvas.
+
+#### Scenario: Abrir pela conexão do nó
+- **WHEN** o usuário aciona **View tables** num nó Postgres com a conexão `loja`, com alterações não salvas no fluxo
+- **THEN** a aba **Databases** aparece com a conexão `loja` expandida, sem pedir confirmação, e voltar à aba do fluxo mostra as alterações
+
+### Requirement: Conexão Supabase no formulário
+O formulário de conexão Postgres SHALL ter o botão **Supabase**, que marca o provedor e preenche porta 5432, `sslmode` `require` e o modelo do host e do usuário do session pooler, a completar com a região e a referência do projeto, e a opção **Transaction pooler**, marcada sozinha quando a porta é 6543. O formulário mostra as dicas de IPv6 da conexão direta e de usar um usuário só de leitura.
+
+#### Scenario: Preencher pelo botão
+- **WHEN** o usuário aciona **Supabase** num formulário vazio
+- **THEN** a porta fica 5432, o `sslmode` fica `require`, o provedor fica `supabase` e os campos de host e usuário mostram o modelo do session pooler
+
+#### Scenario: Porta do transaction pooler
+- **WHEN** o usuário troca a porta para 6543
+- **THEN** **Transaction pooler** fica marcada
+
+### Requirement: Colar a connection string
+O formulário de conexão Postgres SHALL ter o campo **Paste connection string**, que divide uma URI `postgresql://` em host, porta, banco e usuário, põe a senha no campo de segredo e não guarda a URI depois de dividida. Um host do Supabase marca o provedor `supabase`.
+
+#### Scenario: Colar a URI do Supabase
+- **WHEN** o usuário cola `postgresql://postgres.abcd:segredo@aws-0-sa-east-1.pooler.supabase.com:6543/postgres`
+- **THEN** os campos ficam com o host, a porta 6543, o usuário `postgres.abcd` e o banco `postgres`, a senha vai para o campo de segredo, o provedor fica `supabase` e **Transaction pooler** fica marcada
+
+#### Scenario: URI inválida
+- **WHEN** o usuário cola um texto que não é uma URI `postgresql://`
+- **THEN** o formulário mostra o motivo e não altera os campos
+
+### Requirement: Espaço de trabalho da run
+Acionar o nó **2. Run** SHALL abrir, no lugar da tela do canal e sem passo intermediário, o espaço de trabalho da run. O cabeçalho mostra o canal, com o botão de voltar, e o assistant (nome e modelo). As abas são: **Assistant & threads** (o assistant do canal, os fluxos dele e a thread de cada contato), uma aba por fluxo que o assistant declara, **New flow**, importar e abrir outro fluxo, e **Databases**. Abre na aba do primeiro fluxo, ou em **Assistant & threads** quando não há fluxo.
+
+#### Scenario: Abrir direto no editor
+- **WHEN** o usuário aciona o nó **2. Run** de um canal cujo assistant declara `buscar_pedido` e `status_entrega`
+- **THEN** o espaço de trabalho abre com as abas `buscar_pedido` e `status_entrega`, mostrando o editor de `buscar_pedido`
+
+#### Scenario: Trocar de aba sem perder alterações
+- **WHEN** o usuário altera `buscar_pedido` sem salvar e vai para a aba `status_entrega`
+- **THEN** a aba `buscar_pedido` fica marcada como não salva e, ao voltar a ela, as alterações estão lá
+
+#### Scenario: Sair com alterações não salvas
+- **WHEN** o usuário volta ao canal com uma aba não salva
+- **THEN** o espaço de trabalho pede confirmação citando os fluxos não salvos
+
+#### Scenario: Trocar o assistant
+- **WHEN** o usuário escolhe outro assistant em **Assistant & threads** e salva
+- **THEN** o cabeçalho mostra o novo assistant e as abas passam a ser os fluxos dele
+
+### Requirement: Executar o SQL do nó Postgres
+O painel do nó Postgres SHALL ter o botão **Run** abaixo do SQL, ativo com uma conexão escolhida e um SQL. Ele executa o SQL na conexão do nó, sempre só de leitura, e mostra abaixo o número de linhas, a duração e a grade, ou o erro. Quando o SQL tem `:parâmetros`, **Run** abre uma caixa com um campo por parâmetro, preenchido com o valor do nó quando ele é fixo (uma expressão `{{ }}` fica vazia, com a expressão como dica) ou com o último valor usado; os valores vão como parâmetros.
+
+#### Scenario: SQL sem parâmetros
+- **WHEN** o usuário aciona **Run** com `select count(*) from pedidos`
+- **THEN** o resultado aparece abaixo do SQL, sem caixa de parâmetros
+
+#### Scenario: SQL com parâmetros
+- **WHEN** o SQL tem `:status`, o parâmetro do nó é `{{msg.payload.status}}`, e o usuário aciona **Run**, digita `pago` e confirma
+- **THEN** a grade mostra os pedidos pagos
+
+#### Scenario: Nó que grava
+- **WHEN** o nó tem **Read only** desligado e o SQL é um `UPDATE`
+- **THEN** **Run** mostra o erro de comando recusado, e o painel avisa que a escrita só roda no fluxo
+
+### Requirement: Conexões que faltam no import
+O passo de conexões SHALL listar cada conexão do arquivo que não existe no servidor e, para cada uma, oferecer escolher uma conexão existente do mesmo tipo ou criar uma nova com o formulário de conexão preenchido pelo arquivo, pedindo só o segredo. O fluxo SHALL ser criado só depois de todas resolvidas; cancelar não cria fluxo, e conexões já criadas no passo continuam existindo.
+
+#### Scenario: Criar a conexão no import
+- **WHEN** o arquivo cita a conexão Postgres "Loja" com host `db.exemplo.com`, que não existe no servidor, e o usuário digita a senha e confirma
+- **THEN** a conexão "Loja" é criada com os dados do arquivo e a senha digitada, o rascunho é criado ligado a ela e o fluxo abre numa aba
+
+#### Scenario: Usar uma conexão existente
+- **WHEN** o usuário escolhe a conexão Postgres "Produção" para a conexão "Loja" do arquivo
+- **THEN** nenhuma conexão é criada e os nós do arquivo que usavam "Loja" ficam ligados a "Produção"
+
+#### Scenario: Arquivo antigo
+- **WHEN** o arquivo foi exportado antes desta mudança e só traz id, nome e tipo da conexão
+- **THEN** o formulário abre com o nome e o tipo preenchidos e os outros campos vazios
+
+### Requirement: Tool de fluxo no assistant só leitura
+Na lista de tools da sidebar e no editor de assistant, uma function que declara um fluxo SHALL aparecer com a etiqueta `flow` e o estado do fluxo (`published` ou `not published`), sem a ação de editar, com o aviso de que se edita no editor de fluxo e a ação de abri-lo: o espaço de trabalho da run de um canal desse assistant, na aba do fluxo. Tirar a tool do assistant continua possível. Ao voltar dos canais, a sidebar SHALL ler de novo o assistant e os fluxos, sem recarregar a página.
+
+#### Scenario: Tool de fluxo na sidebar
+- **WHEN** "Loja" está selecionado e declara o fluxo publicado `consultar_pedido`
+- **THEN** `consultar_pedido` aparece com `flow` e `published`, sem editar, e com as ações de abrir no editor e de tirar do assistant
+
+#### Scenario: Abrir no editor
+- **WHEN** o usuário aciona a edição de `consultar_pedido` na sidebar e o canal "Loja Telegram" usa "Loja"
+- **THEN** a tela abre o espaço de trabalho da run desse canal, na aba de `consultar_pedido`; sem canal com esse assistant, a tela diz que é preciso um
+
+#### Scenario: Voltar dos canais
+- **WHEN** o usuário cria e salva um fluxo no editor do canal e volta ao playground
+- **THEN** a tool nova aparece na sidebar sem recarregar a página
+
+### Requirement: Entrada e saída do fluxo
+O editor SHALL distinguir as pontas do fluxo pelo nome e pela cor: o gatilho se chama **Tool (input)** e o nó final **Tool (output)**, com cores e ícones próprios, no canvas, na paleta, no painel do nó e no Debug.
+
+#### Scenario: Fluxo novo
+- **WHEN** o usuário cria um fluxo
+- **THEN** o canvas mostra **Tool (input)** ligado a **Tool (output)**, cada um com a sua cor e a etiqueta `in` ou `out`
+
+### Requirement: Publish em destaque
+Com alterações que as runs ainda não usam (não salvas, rascunho diferente do publicado, ou nunca publicado), **Publish** SHALL ficar em destaque, em vermelho; sem elas, volta ao estilo normal.
+
+#### Scenario: Alteração a publicar
+- **WHEN** o usuário muda um nó de um fluxo publicado
+- **THEN** **Publish** fica vermelho até a nova versão ser publicada
+
+### Requirement: Nome de tool em uso no editor
+Quando o nome do **Tool (input)** é usado por outro fluxo, o editor SHALL marcar o campo, dizer que o nome está em uso e desabilitar **Test** e **Publish** até o nome mudar. Um arquivo importado com o nome de um fluxo do servidor SHALL entrar como `<nome>_2` (ou o primeiro sufixo livre), com um aviso.
+
+#### Scenario: Nome repetido
+- **WHEN** o usuário dá a um fluxo novo o nome `consultar_pedido`, de outro fluxo
+- **THEN** o campo fica vermelho, a tela diz que outro fluxo usa o nome, e **Test** e **Publish** ficam desabilitados
+
+#### Scenario: Importar com nome repetido
+- **WHEN** o usuário importa `consultar_pedido.flow.json` e já existe um fluxo `consultar_pedido`
+- **THEN** o fluxo importado se chama `consultar_pedido_2` e a tela avisa a troca
+
+### Requirement: Apagar fluxo pelo espaço de trabalho
+O menu do espaço de trabalho da run SHALL ter **Delete** para o fluxo da aba ativa: depois de uma confirmação, apaga o fluxo no servidor, publicado ou não, fecha a aba e recarrega a lista; a tool sai dos assistants. Uma aba nunca salva só fecha.
+
+#### Scenario: Apagar um rascunho
+- **WHEN** o usuário abre a aba de um rascunho que não quer mais e escolhe **Delete** no menu, confirmando
+- **THEN** o fluxo é apagado, a aba some e a tool deixa de constar no assistant
+
+### Requirement: Tela Knowledge
+O painel SHALL ter a tela Knowledge, com a lista das bases (nome, documentos, assistants que usam) e as ações de criar, editar e apagar. A confirmação de apagar SHALL citar os assistants que perdem a base.
+
+#### Scenario: Apagar base em uso
+- **WHEN** o usuário apaga "Catálogo", usada por "Loja"
+- **THEN** a confirmação cita "Loja" antes de apagar
+
+### Requirement: Bases indisponíveis no painel
+Sem disponibilidade, a tela Knowledge SHALL mostrar o motivo e o que fazer, sem ações de criar ou enviar.
+
+#### Scenario: Armazenamento em memória
+- **WHEN** o servidor usa `AGENT_STORE=memory` e o usuário abre Knowledge
+- **THEN** a tela explica que documentos precisam de PostgreSQL e como ligá-lo
+
+### Requirement: Criação de base no painel
+O formulário de base SHALL oferecer os modelos de embedding sugeridos dos provedores ativos e aceitar outro digitado, com o aviso de que o modelo não muda depois.
+
+#### Scenario: Modelo recusado
+- **WHEN** o usuário digita um modelo que o provedor não tem
+- **THEN** o erro aparece no campo do modelo e o formulário continua preenchido
+
+### Requirement: Documentos no painel
+Dentro de uma base, o usuário SHALL poder enviar vários arquivos (escolhendo ou arrastando), colar um texto, remover um documento e repetir um que falhou. O estado de cada documento SHALL se atualizar sozinho enquanto há indexação e a aba está visível, com o motivo da falha e as páginas escaneadas puladas.
+
+#### Scenario: Vários arquivos
+- **WHEN** o usuário arrasta três arquivos e um deles é DOCX
+- **THEN** dois são enviados e o terceiro aparece recusado, com os tipos aceitos
+
+#### Scenario: Documento com falha
+- **WHEN** a indexação de um documento falha
+- **THEN** a linha mostra o motivo e a ação Retry
+
+### Requirement: Busca de teste
+Dentro de uma base, o usuário SHALL poder buscar uma pergunta e ver os trechos encontrados com documento, página e nota, sem conversar com um assistant.
+
+#### Scenario: Conferir a base
+- **WHEN** o usuário busca "prazo de troca"
+- **THEN** a tela lista os trechos do mais ao menos relevante
+
+### Requirement: Bases no editor de assistant
+O editor de assistant SHALL ter a seção Knowledge para ligar e desligar bases. Bases de um modelo de embedding diferente das já escolhidas SHALL ficar desabilitadas, com o motivo. Salvar outros campos, ou mudar tools em qualquer tela, SHALL manter as bases ligadas.
+
+#### Scenario: Ligar uma base
+- **WHEN** o usuário marca "Catálogo" no assistant "Loja" e salva
+- **THEN** a próxima mensagem para "Loja" já pode buscar em "Catálogo"
+
+#### Scenario: Remover uma tool
+- **WHEN** o usuário tira uma tool de "Loja" pela sidebar
+- **THEN** "Catálogo" continua ligada
+
+### Requirement: Aviso de limite de trechos
+A base e o editor de assistant SHALL avisar quando um assistant passa do limite de trechos, com a soma, o limite e o aviso de que a busca pode ficar lenta. O editor SHALL mostrar a soma das bases marcadas e, quando ligar mais uma passa do limite, o motivo da recusa na seção Knowledge.
+
+#### Scenario: Base que cresceu
+- **WHEN** um documento novo em "Políticas" leva "Interno" a 40.300 trechos
+- **THEN** a tela de "Políticas" e o editor de "Interno" mostram 40.300 de 40.000 e o aviso de lentidão
+
+#### Scenario: Base grande demais
+- **WHEN** o usuário marca no editor uma base que leva a soma a 43.000 trechos e salva
+- **THEN** a seção Knowledge mostra a soma e o limite, e o formulário continua preenchido
+
+### Requirement: Busca no log da run
+O log da run SHALL mostrar `search_knowledge` como as outras tools, com a pergunta, os trechos devolvidos e a duração.
+
+#### Scenario: Ver o que foi encontrado
+- **WHEN** o usuário abre no log a chamada de `search_knowledge` de uma mensagem do WhatsApp
+- **THEN** a pergunta feita pelo modelo e os trechos com documento e página aparecem
+
+### Requirement: Embeddings na página de custos
+A página **Costs** SHALL ter a seção Embeddings, com o custo e os tokens das bases de conhecimento no período, separados em indexação, buscas e verificação do modelo, e dizer que já estão no total. Sem chamadas de embedding no período, a seção SHALL não aparecer.
+
+#### Scenario: Livro indexado
+- **WHEN** um documento foi indexado e um assistant fez buscas no período
+- **THEN** a seção mostra uma linha para a indexação e outra para as buscas, cada uma com custo, tokens e chamadas
+
+### Requirement: Vídeo do YouTube no painel
+A tela Knowledge SHALL ter **Add YouTube video**, com o link e o idioma opcional, e avisar antes do envio que a transcrição é cobrada pelo Apify. O vídeo aparece na lista com o estado, o título e um link para ele, que abre em outra aba.
+
+#### Scenario: Vídeo enviado
+- **WHEN** a pessoa envia um link válido
+- **THEN** o documento aparece na lista em andamento e muda para o título do vídeo quando a transcrição chega
+
+#### Scenario: Servidor sem token
+- **WHEN** `APIFY_TOKEN` não foi definida
+- **THEN** o botão aparece desligado e explica qual variável falta
+
+#### Scenario: Vídeo sem legenda
+- **WHEN** o documento falha com `transcript_unavailable`
+- **THEN** a lista mostra o motivo e oferece **Paste text**
+
+### Requirement: Tela MCP
+O painel SHALL ter uma tela **MCP** com os servidores, as tools de cada um e os assistants que o usam. O formulário SHALL oferecer os atalhos **Exa** e **Context7** em destaque, outros serviços como exemplos e **Custom**, a autenticação **None**, **Bearer token** e **Header with a key**, e conectar ao salvar, mostrando quantas tools achou ou o motivo da falha. Com o MCP desligado, a entrada SHALL ficar oculta.
+
+#### Scenario: Conectar o Exa
+- **WHEN** a pessoa escolhe **Exa** e clica em **Connect**
+- **THEN** o servidor aparece na lista com as tools encontradas
+
+#### Scenario: Remover em uso
+- **WHEN** a pessoa tenta remover um servidor usado por um assistant
+- **THEN** a tela mostra qual assistant o usa, e nada é removido
+
+### Requirement: Revisão das mudanças de tools
+**Check for changes** SHALL mostrar as tools novas, alteradas (com a descrição antes e depois) e removidas, e só gravar depois de **Accept changes**.
+
+#### Scenario: Descrição alterada
+- **WHEN** o serviço mudou a descrição de uma tool
+- **THEN** a tela mostra os dois textos antes de a pessoa aceitar
+
+### Requirement: MCP no editor do assistant
+O editor SHALL ter a seção **MCP servers**, com o servidor, o rótulo e as tools, todas desmarcadas ao adicionar. Uma tool que não se declara só de leitura SHALL ter a etiqueta **May change data**. Uma tool indisponível SHALL aparecer com o motivo.
+
+#### Scenario: Adicionar um servidor
+- **WHEN** a pessoa adiciona um servidor com duas tools
+- **THEN** nenhuma começa marcada
+
+#### Scenario: Tool que altera dados num canal
+- **WHEN** o assistant está ligado a um canal e a pessoa marca uma tool com **May change data**
+- **THEN** o editor avisa que qualquer pessoa do canal pode acioná-la com a conta de quem conectou
+
+### Requirement: Aviso de muitas tools MCP
+O editor SHALL mostrar quantas tools MCP estão marcadas e avisar acima de 20 que a lista aumenta o custo de cada chamada e atrapalha a escolha do modelo.
+
+#### Scenario: Acima do recomendado
+- **WHEN** a pessoa marca a 21ª tool
+- **THEN** o aviso aparece, e salvar continua possível
+
+### Requirement: Tool MCP no log da run
+O log da run SHALL mostrar a tool MCP com a etiqueta **MCP**, o rótulo do servidor, os argumentos, o resultado, a duração e o erro.
+
+#### Scenario: Chamada com falha
+- **WHEN** o serviço não respondeu
+- **THEN** o log mostra a tool com o erro e a duração

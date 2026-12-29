@@ -1,6 +1,6 @@
 plugins {
 	id 'java'
-	id 'org.springframework.boot' version '4.2.0'
+	id 'org.springframework.boot' version '4.2.1'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
 
@@ -49,6 +49,12 @@ dependencies {
 	implementation 'dev.langchain4j:langchain4j-open-ai'
 	implementation 'dev.langchain4j:langchain4j-anthropic'
 	implementation 'dev.langchain4j:langchain4j-google-ai-gemini'
+
+	// MCP servers. The Apache client is only for them (its connections are checked against internal addresses): the
+	// models keep the JDK one, see ModelHttpClientFactory
+	implementation 'dev.langchain4j:langchain4j-mcp'
+	implementation 'dev.langchain4j:langchain4j-http-client-apache'
+	implementation 'dev.langchain4j:langchain4j-http-client-jdk'
 
 	// Markdown of the answers, converted to Telegram formatting
 	implementation 'org.commonmark:commonmark:0.33.0'

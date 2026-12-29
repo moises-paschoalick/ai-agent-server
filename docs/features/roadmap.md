@@ -222,7 +222,8 @@ Para uma revisão de arquitetura de banco ou fintech, a alta disponibilidade vem
 
 ### 9. Outras ideias já citadas no repositório
 
-- **RAG com pgvector:** responder com base em documentos do usuário (citado na master-spec, Q-7, e no deployment).
+- **RAG com pgvector:** responder com base em documentos do usuário (citado na master-spec, Q-7, e no deployment). Implementado na change `knowledge-bases`, faltando só o teste real num canal: [feature 030](030-bases-de-conhecimento.md) e [PRD 34](../prds/34-knowledge-bases.md).
+- **Busca híbrida nas bases de conhecimento** (próxima change depois da `knowledge-bases`): combinar a busca por palavra exata com a busca por significado, com RRF (Reciprocal Rank Fusion), para achar códigos de produto e nomes próprios. **Prioridade alta:** no recall@5 medido em 2026-12-28, a busca achou 100% das perguntas diretas, 89% das com sinônimos e nenhuma das 9 com código de produto.
 - **Streaming no `/v1`:** hoje só o `/chat` faz streaming (master-spec, fora do escopo). Os run steps já existem, pelo [log da run](025-log-da-run.md).
 - **Orçamento e alertas de custo:** limite por assistant ou por tenant, com aviso, e o custo do cache de prompt (fora do escopo da `ai-finops`).
 

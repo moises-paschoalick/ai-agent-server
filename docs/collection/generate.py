@@ -29,7 +29,7 @@ parts of this reference:
 * **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
   message, where the answer is either a message or a **client tool call** that you execute and send back
   with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
-  Telegram channels, tool flows and audit trail.
+  Telegram channels, tool flows, knowledge bases, MCP servers and audit trail.
 * **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
   format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
   `requires_action` until you call `submit_tool_outputs`.
@@ -190,6 +190,9 @@ DB_QUERY_EVENT = {"id": 141, "at": "2026-11-12T18:06:02.311Z", "type": "db_query
 
 # 1x1 PNG, the smallest valid image for the examples
 MEDIA_ID = "med_4fGh7KlPq2RtVwXy9ZaBc3De"
+BASE_ID = "vs_8Kd3LmQp5RtWxYz2BnVc7HjF"
+FILE_ID = "file-6Yh2JkMn9PqRsTv4WxZb8CdG"
+BATCH_ID = "vsfb_3Fg5HjKl7MnPqRt9VwXy2ZaB"
 TINY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
 
 # ---------------------------------------------------------------- schemas (OpenAPI components)
@@ -406,17 +409,33 @@ SCHEMAS = {
     "AssistantTool": obj({"type": {"type": "string", "enum": ["function"]},
                           "function": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA,
                                            "strict": {**BOOL, "nullable": True}}, ["name"])}, ["type", "function"]),
+    "FileSearchTool": obj({"type": {"type": "string", "enum": ["file_search"]},
+                           "file_search": obj({
+                               "max_num_results": {**INT, "description": "1 to 50; default 5."},
+                               "ranking_options": obj({
+                                   "score_threshold": {**NUM, "description": "0 to 1; default 0. Chunks below it are left out."},
+                                   "ranker": {**STR, "description": "Accepted, with no effect."}})})},
+                          ["type"], "Searches the knowledge bases linked in `tool_resources`. At most one per assistant."),
+    "McpItem": obj({"type": {"type": "string", "enum": ["mcp"]},
+                    "server_label": {**STR, "description": "1 to 24 of a-z, 0-9 and '-', unique in the assistant: the model sees the tool as `label__tool`."},
+                    "server_id": {**STR, "description": "A server of `/mcp-servers`."},
+                    "allowed_tools": {"type": "array", "items": STR, "description": "The tools the model may call. Absent or empty: none."}},
+                   ["type", "server_label", "server_id"], "Tools of an MCP server, run by this server. Not in the OpenAI Assistants API."),
+    "ToolResources": obj({"file_search": obj({"vector_store_ids": {
+        "type": "array", "items": STR, "description": "Up to 10 knowledge bases (vector stores) of this server, with the same embedding model. "
+                                                        "An empty list unlinks them."}})}),
     "AssistantRequest": obj({
         "model": {**STR, "description": "Required on create."}, "name": NSTR, "description": NSTR,
-        "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
+        "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool"), S("McpItem")]}},
+        "tool_resources": S("ToolResources"),
         "metadata": METADATA, "temperature": {**NUM, "nullable": True}, "top_p": {**NUM, "nullable": True},
         "response_format": {"description": "Kept as sent and ignored."},
         "parallel_tool_calls": {**BOOL, "nullable": True, "description": "Default true. The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object."},
     }),
     "Assistant": obj({
         "id": STR, "object": {"type": "string", "enum": ["assistant"]}, "created_at": INT, "name": NSTR,
-        "description": NSTR, "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
-        "tool_resources": {"type": "object"}, "metadata": METADATA, "temperature": {**NUM, "nullable": True},
+        "description": NSTR, "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool"), S("McpItem")]}},
+        "tool_resources": S("ToolResources"), "metadata": METADATA, "temperature": {**NUM, "nullable": True},
         "top_p": {**NUM, "nullable": True}, "response_format": {"nullable": True},
         "parallel_tool_calls": {**BOOL, "description": "The model may ask for several tools in one answer; default of the runs, `/chat` and channels of this assistant. Not in the OpenAI assistant object."},
     }),
@@ -453,7 +472,7 @@ SCHEMAS = {
         "instructions": {**STR, "description": "Replaces the assistant's instructions."},
         "additional_instructions": {**STR, "description": "Appended to the instructions."},
         "additional_messages": {"type": "array", "items": S("MessageInput")},
-        "tools": {"type": "array", "items": S("AssistantTool"), "description": "Replaces the assistant's tools."},
+        "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool"), S("McpItem")]}, "description": "Replaces the assistant's tools; without `file_search`, the run does not search its knowledge bases."},
         "tool_choice": {"description": "auto | none | required | {type:function,function:{name}}"},
         "parallel_tool_calls": {**BOOL, "description": "Default: the assistant's (on). Off asks for one tool per answer."}, "temperature": NUM, "top_p": NUM, "metadata": METADATA,
         "stream": {**BOOL, "description": "Not supported: true answers 400. Poll the run instead."},
@@ -472,7 +491,7 @@ SCHEMAS = {
         "expires_at": {**INT, "nullable": True}, "started_at": {**INT, "nullable": True},
         "cancelled_at": {**INT, "nullable": True}, "failed_at": {**INT, "nullable": True},
         "completed_at": {**INT, "nullable": True}, "incomplete_details": {"nullable": True, **obj({"reason": STR})},
-        "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": S("AssistantTool")},
+        "model": STR, "instructions": NSTR, "tools": {"type": "array", "items": {"oneOf": [S("AssistantTool"), S("FileSearchTool"), S("McpItem")]}},
         "metadata": METADATA,
         "usage": {"nullable": True, "description": "null until the run is terminal.",
                   **obj({"prompt_tokens": INT, "completion_tokens": INT, "total_tokens": INT})},
@@ -486,10 +505,88 @@ SCHEMAS = {
         {"tool_call_id": STR, "output": {**STR, "description": "The tool's result (objects are sent as JSON text)."}},
         ["tool_call_id", "output"])}}, ["tool_outputs"],
         "One output for every tool call listed in required_action."),
+    "McpServerRequest": obj({
+        "name": {**STR, "maxLength": 100, "description": "Unique."},
+        "url": {**STR, "description": "`https` address that speaks Streamable HTTP; `http` only for the hosts of `AGENT_MCP_ALLOWED_HOSTS`. A key in it is refused."},
+        "auth": obj({"type": {"type": "string", "enum": ["none", "bearer", "header"], "default": "none"},
+                     "header_name": {**STR, "description": "Only for `header`."},
+                     "secret": {**STR, "description": "Never returned. On PUT, absent keeps the stored one, unless the address goes to another host."}}),
+        "digest": {**STR, "description": "Only on PUT, after a 409 `mcp_tools_changed`: accepts those changes."}}, ["name", "url"]),
+    "McpTool": obj({"name": STR, "description": STR, "parameters": JSON_SCHEMA,
+                    "read_only": {**BOOL, "description": "What the service says; it is not a guarantee."},
+                    "available": {**BOOL, "description": "False when the models do not take its name or schema."}, "reason": STR}),
+    "McpServer": obj({"id": STR, "object": {"type": "string", "enum": ["mcp_server"]}, "name": STR, "url": STR,
+                      "auth": obj({"type": STR, "header_name": STR, "secret_set": BOOL}),
+                      "tools": {"type": "array", "items": S("McpTool"), "description": "The accepted list: the models get this one."},
+                      "tools_updated_at": INT, "assistants": {"type": "array", "items": obj({"id": STR, "name": NSTR})},
+                      "created_at": INT, "updated_at": INT}),
+    "McpChanges": obj({"digest": {**STR, "description": "Identifies the list of the service: send it to accept."},
+                       "added": {"type": "array", "items": S("McpTool")},
+                       "changed": {"type": "array", "items": obj({"name": STR, "before": S("McpTool"), "after": S("McpTool")})},
+                       "removed": {"type": "array", "items": S("McpTool")}}),
+    "KnowledgeBaseRequest": obj({
+        "name": {**STR, "description": "Required on create, up to 100 characters, unique."},
+        "description": {**STR, "description": "Up to 500 characters. The model reads it to know when to search. Empty removes it."},
+        "embedding_model": {**STR, "description": "`provider:model`, only on create: it never changes. Default: `AGENT_EMBEDDING_MODEL`, or the suggested model of the first of OpenAI and Gemini with a key."}}),
+    "KnowledgeBase": obj({
+        "id": STR, "name": STR, "description": NSTR, "embedding_model": STR, "created_at": INT,
+        "documents": obj({"total": INT, "completed": INT, "in_progress": INT, "failed": INT}),
+        "chunks": {**INT, "description": "Chunks of the completed documents."},
+        "assistants": {"type": "array", "description": "The assistants that use the base.", "items": obj({
+            "id": STR, "name": NSTR, "chunks": {**INT, "description": "Chunks of every base of the assistant."},
+            "over_limit": {**BOOL, "description": "Over `max_chunks_per_assistant`: everything is still searched, but it may be slow."}})}}),
+    "KnowledgeDocument": obj({
+        "id": {**STR, "description": "The id of the file, also in `/v1/files`."}, "name": STR, "mime_type": STR, "size": INT,
+        "status": {"type": "string", "enum": ["in_progress", "completed", "failed"]},
+        "error_code": {**NSTR, "description": "Such as `invalid_file`, `rate_limit_exceeded` or, in a video without captions, `transcript_unavailable`."},
+        "error": {**NSTR, "description": "Why it failed."},
+        "source_url": {**NSTR, "description": "The YouTube video it comes from. Its `size` is 0 until the captions come."},
+        "skipped_pages": {**INT, "description": "Pages of a PDF that are only images, left out of the index."},
+        "skipped_page_numbers": {"type": "array", "items": INT, "description": "Which ones, from 1. Empty in a document indexed before the server kept them."},
+        "chunks": INT, "tokens": INT, "created_at": INT}),
+    "File": obj({"id": STR, "object": {"type": "string", "enum": ["file"]}, "bytes": INT, "created_at": INT, "filename": STR,
+                 "purpose": {"type": "string", "enum": ["assistants"]}, "status": {"type": "string", "enum": ["uploaded", "processed"], "description": "`uploaded` while the captions of a video did not come."}}),
+    "ChunkingStrategy": obj({"type": {"type": "string", "enum": ["auto", "static"]},
+                             "static": obj({"max_chunk_size_tokens": {**INT, "description": "100 to 4096."},
+                                            "chunk_overlap_tokens": {**INT, "description": "Up to half of the size."}})},
+                            ["type"], "Default `auto`: 600 tokens, 100 of them repeated from the chunk before."),
+    "FileCounts": obj({"in_progress": INT, "completed": INT, "failed": INT, "cancelled": INT, "total": INT}),
+    "VectorStoreRequest": obj({
+        "name": {**STR, "description": "Default: the id. May be repeated."}, "metadata": METADATA,
+        "file_ids": {"type": "array", "items": STR, "description": "Only on create, up to 100."},
+        "chunking_strategy": S("ChunkingStrategy")}),
+    "VectorStore": obj({
+        "id": STR, "object": {"type": "string", "enum": ["vector_store"]}, "created_at": INT, "name": STR, "usage_bytes": INT,
+        "file_counts": S("FileCounts"), "status": {"type": "string", "enum": ["in_progress", "completed"]},
+        "expires_after": {**NSTR, "description": "Always null: vector stores do not expire."}, "expires_at": {"type": "integer", "nullable": True},
+        "last_active_at": INT, "metadata": METADATA}),
+    "VectorStoreFileRequest": obj({"file_id": STR, "chunking_strategy": S("ChunkingStrategy")}, ["file_id"]),
+    "VectorStoreFile": obj({
+        "id": STR, "object": {"type": "string", "enum": ["vector_store.file"]}, "usage_bytes": INT, "created_at": INT, "vector_store_id": STR,
+        "status": {"type": "string", "enum": ["in_progress", "completed", "failed"]},
+        "last_error": {"type": "object", "nullable": True, "properties": {
+            "code": {"type": "string", "enum": ["unsupported_file", "invalid_file", "server_error", "rate_limit_exceeded"]}, "message": STR}},
+        "chunking_strategy": S("ChunkingStrategy"), "attributes": {"type": "object"}}),
+    "FileBatchRequest": obj({"file_ids": {"type": "array", "items": STR, "description": "Up to 100."},
+                             "files": {"type": "array", "items": S("VectorStoreFileRequest"), "description": "Instead of `file_ids`, with a split for each file."},
+                             "chunking_strategy": S("ChunkingStrategy")}),
+    "FileBatch": obj({"id": STR, "object": {"type": "string", "enum": ["vector_store.file_batch"]}, "created_at": INT, "vector_store_id": STR,
+                      "status": {"type": "string", "enum": ["in_progress", "completed"]}, "file_counts": S("FileCounts")}),
+    "VectorStoreSearchRequest": obj({
+        "query": {"oneOf": [STR, {"type": "array", "items": STR}], "description": "A text or a list of texts."},
+        "max_num_results": {**INT, "description": "1 to 50; default 10."},
+        "ranking_options": obj({"score_threshold": {**NUM, "description": "0 to 1; default 0."}})}, ["query"]),
+    "VectorStoreSearchPage": obj({
+        "object": {"type": "string", "enum": ["vector_store.search_results.page"]}, "search_query": {"type": "array", "items": STR},
+        "data": {"type": "array", "items": obj({
+            "file_id": STR, "filename": STR, "score": {**NUM, "description": "0 to 1, best first."},
+            "attributes": {"type": "object", "description": "`page` in PDFs."},
+            "content": {"type": "array", "items": obj({"type": {"type": "string", "enum": ["text"]}, "text": STR})}})},
+        "has_more": BOOL, "next_page": NSTR}),
     "Deleted": obj({"id": STR, "object": {**STR, "example": "thread.deleted"}, "deleted": BOOL}),
     "AuditEvent": obj({
         "id": INT, "at": {"type": "string", "format": "date-time"},
-        "type": {**STR, "description": "e.g. llm_call, tool_call, media_call, run_status, api_call, thread_created, assistant_created..."},
+        "type": {**STR, "description": "e.g. llm_call, tool_call, media_call, embedding_call, run_status, api_call, thread_created, assistant_created..."},
         "thread_id": NSTR, "run_id": NSTR, "assistant_id": NSTR,
         "api_key_hash": {**STR, "description": "Hash of the caller's key (never the key)."},
         "model": NSTR, "latency_ms": {**INT, "nullable": True}, "ttft_ms": {**INT, "nullable": True},
@@ -516,9 +613,13 @@ SCHEMAS = {
         "by_model": {"type": "array", "items": S("CostGroup")},
         "by_thread": {"type": "array", "items": S("CostGroup")},
         "by_assistant": {"type": "array", "items": S("CostGroup")},
+        "embeddings": {**obj({"total": S("CostTotals"), "by_operation": {"type": "array", "items": S("CostGroup")}},
+                             ["total", "by_operation"]),
+                       "description": "Only the embedding calls of the knowledge bases, also in the sums above. The id of each "
+                                      "group is index (documents), search or check (the test of the model of a new base)."},
         "store": {**STR, "enum": ["memory", "postgres"],
                   "description": "memory: the totals cover only the last 1,000 audit events."},
-    }, ["total", "by_model", "by_thread", "by_assistant", "store"],
+    }, ["total", "by_model", "by_thread", "by_assistant", "embeddings", "store"],
         "Groups come most expensive first. Estimated at public prices; transcription, speech and images not counted."),
 }
 
@@ -539,6 +640,12 @@ CHANNEL = {"id": "chn_7Yd2KsWq9LmX4vBn8RtZ1cHj", "object": "channel", "type": "t
            "transcription_model": "openai:gpt-4o-mini-transcribe", "image_model": None, "audio_reply": "never", "speech_model": None,
            "speech_voice": None, "read_pdf": False, "keep_files": False, "active": False,
            "connection": {"status": "inactive", "error": None}}
+CHANNEL["whatsapp"] = None
+WHATSAPP_CHANNEL = {**CHANNEL, "id": "chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd", "type": "whatsapp", "name": "Store", "bot": None, "bot_token_set": False, "bot_token_hint": None,
+                    "whatsapp": {"phone_number_id": "106540352242922", "display_phone": "+55 11 90000-0000", "verified_name": "Example Store",
+                                 "access_token_hint": "EAAG…WXYZ", "app_secret_hint": "0a1b…e8f9", "allowed_numbers": [],
+                                 "webhook_path": "/public/whatsapp/chn_4Hj8TnPw2QxCv6Bm9LkRs3Zd/webhook",
+                                 "verify_token": "ExampleVerifyToken0000000000000A", "verified_at": None, "last_event_at": None}}
 CHANNEL_ON = {**CHANNEL, "active": True, "connection": {"status": "connected", "error": None}}
 CHANNEL_MSG = {"id": "chm_2Wn8PqLs5TzXv3KbRm9YcD7F", "object": "channel.message", "created_at": T0,
                "contact": {"id": "987654321", "name": "Ana Lima"}, "text": "How is the weather in Campinas?",
@@ -557,6 +664,11 @@ def e409(example):
 
 _step = lambda *values: obj({"status": {"type": "string", "enum": list(values)}, "error": NSTR})
 CHANNEL_FIELDS = {
+    "type": {"type": "string", "enum": ["telegram", "whatsapp"], "description": "Default telegram. Cannot be changed later."},
+    "phone_number_id": {"type": "string", "description": "WhatsApp only, required: id of the number in Meta's panel (not the phone number). One number belongs to one channel."},
+    "access_token": {"type": "string", "description": "WhatsApp only, required: Meta's access token. Write only; in an update, missing or empty keeps the current one."},
+    "app_secret": {"type": "string", "description": "WhatsApp only, required: secret of the Meta app, which signs the notifications. Write only; in an update, missing or empty keeps the current one."},
+    "allowed_numbers": {"type": "array", "items": STR, "description": "WhatsApp only: who is answered, as international numbers with only digits. Empty answers anyone."},
     "name": {"type": "string", "description": "Up to 100 characters."},
     "bot_token": {"type": "string", "description": "Token given by @BotFather. Write only: stored encrypted, never returned. "
                                                    "In an update, missing or empty keeps the current one."},
@@ -579,14 +691,19 @@ CHANNEL_FIELDS = {
 }
 SCHEMAS.update({
     "ChannelRequest": obj(CHANNEL_FIELDS),
-    "Channel": obj({"id": STR, "object": STR, "type": {"type": "string", "enum": ["telegram"]}, "created_at": {"type": "integer"},
-                    "name": STR, "bot": obj({"id": {"type": "integer"}, "username": STR}), "bot_token_set": BOOL,
+    "Channel": obj({"id": STR, "object": STR, "type": {"type": "string", "enum": ["telegram", "whatsapp"]}, "created_at": {"type": "integer"},
+                    "name": STR, "bot": {"anyOf": [obj({"id": {"type": "integer"}, "username": STR}), {"type": "null"}], "description": "null in WhatsApp channels."}, "bot_token_set": BOOL,
                     "bot_token_hint": {**NSTR, "description": "Start and last 4 characters of the token, to recognize it."},
                     "assistant_id": STR, "required_group_id": NSTR, "refusal_text": STR, "failure_text": STR, "send_failure_text": BOOL, "typing": BOOL,
                     **{f: CHANNEL_FIELDS[f] for f in ("transcription_model", "image_model", "audio_reply", "speech_model", "speech_voice", "read_pdf", "keep_files")},
                     "active": BOOL,
-                    "connection": _step("inactive", "connecting", "connected", "error")}),
-    "ChannelContact": obj({"id": {**STR, "description": "Telegram user id."}, "name": STR,
+                    "connection": _step("inactive", "connecting", "connected", "error"),
+                    "whatsapp": {"anyOf": [obj({"phone_number_id": STR, "display_phone": STR, "verified_name": STR, "access_token_hint": NSTR, "app_secret_hint": NSTR,
+                                                "allowed_numbers": {"type": "array", "items": STR},
+                                                "webhook_path": {**STR, "description": "Goes after the public address of the server, in Meta's panel."},
+                                                "verify_token": STR, "verified_at": {"type": ["integer", "null"]}, "last_event_at": {"type": ["integer", "null"]}}), {"type": "null"}],
+                                 "description": "null in Telegram channels. The times are null until Meta calls the webhook."}}),
+    "ChannelContact": obj({"id": {**STR, "description": "Telegram user id, WhatsApp number, or Meta's id of who hides the number."}, "name": STR,
                            "thread_id": {**NSTR, "description": "null: the next message starts a new thread."}}),
     "ChannelContactRequest": obj({"thread_id": {**NSTR, "description": "An existing thread, or null to start a new one."}}, ["thread_id"]),
     "ChannelMessage": obj({
@@ -735,8 +852,11 @@ SCHEMAS.update({
                             "function": obj({"name": STR, "arguments": STR,
                                              "output": {**STR, "description": "Absent while a client tool has no result. Cut at 16 000 characters."},
                                              "output_truncated": BOOL}),
-                            "kind": {**STR, "enum": ["flow", "client", "system", "internal", "unknown"], "description": "Server field: who ran the tool."},
+                            "kind": {**STR, "enum": ["flow", "client", "system", "internal", "mcp", "unknown"], "description": "Server field: who ran the tool."},
                             "duration_ms": {**INT, "description": "Server field."},
+                            "mcp": obj({"server_id": STR, "server_label": STR,
+                                        "error_code": {**STR, "description": "Only when the call failed: mcp_timeout, mcp_unavailable, mcp_unauthorized, mcp_tool_error..."}},
+                                       desc="Server field, for a tool of an MCP server."),
                             "flow_execution": obj({"flow_id": STR, "id": STR, "status": STR, "duration_ms": INT},
                                                   desc="Server field, for a flow tool: GET /flows/{flow_id}/executions/{id} has the node steps.")}),
     "RunStep": obj({"id": STR, "object": {**STR, "enum": ["thread.run.step"]}, "created_at": INT, "run_id": STR, "thread_id": STR,
@@ -759,6 +879,44 @@ E404_FCONN = {"status": "404", "desc": "Not found", "schema": {"$ref": "#/compon
               "example": {"error": {"message": "No flow connection found with id 'fconn_nope'.", "code": "not_found"}}}
 
 # Path parameters use {name} and map to Postman variables {{var}}.
+MCP_ID = "mcps_4Rt8WqLz2MnXk7PbYc5VdJ1s"
+MCP_TOOL = {"name": "web_search_exa", "description": "Search the web for any topic.", "read_only": True, "available": True,
+            "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}
+MCP_SERVER = {"id": MCP_ID, "object": "mcp_server", "name": "Exa", "url": "https://mcp.exa.ai/mcp", "auth": {"type": "none", "secret_set": False},
+              "tools": [MCP_TOOL], "tools_updated_at": T0, "assistants": [], "created_at": T0, "updated_at": T0}
+MCP_CHANGES = {"digest": "9f2c51d0", "added": [], "removed": [],
+               "changed": [{"name": "web_search_exa", "before": MCP_TOOL, "after": {**MCP_TOOL, "description": "Search the web and the news."}}]}
+MCP_CHANGED = {"error": {"message": "The tools of this MCP server changed. Review the changes and send their digest to accept them.", "code": "mcp_tools_changed", "changes": MCP_CHANGES}}
+KNOWLEDGE_BASE = {"id": BASE_ID, "name": "Catalog", "description": "Prices and products", "embedding_model": "openai:text-embedding-3-small",
+                  "created_at": T0, "documents": {"total": 1, "completed": 1, "in_progress": 0, "failed": 0}, "chunks": 42,
+                  "assistants": [{"id": ASST_ID, "name": "Store", "chunks": 42, "over_limit": False}]}
+KNOWLEDGE_DOC = {"id": FILE_ID, "name": "catalog.pdf", "mime_type": "application/pdf", "size": 182034, "status": "completed", "error_code": None,
+                 "error": None, "source_url": None, "skipped_pages": 2, "skipped_page_numbers": [1, 24], "chunks": 42, "tokens": 21350, "created_at": T0}
+KNOWLEDGE_DOC_NEW = {**KNOWLEDGE_DOC, "status": "in_progress", "chunks": 0, "tokens": 0}
+V1_FILE = {"id": FILE_ID, "object": "file", "bytes": 182034, "created_at": T0, "filename": "catalog.pdf", "purpose": "assistants", "status": "processed"}
+VECTOR_STORE = {"id": BASE_ID, "object": "vector_store", "created_at": T0, "name": "Catalog", "usage_bytes": 182034,
+                "file_counts": {"in_progress": 0, "completed": 1, "failed": 0, "cancelled": 0, "total": 1}, "status": "completed",
+                "expires_after": None, "expires_at": None, "last_active_at": T0, "metadata": {}}
+VECTOR_STORE_FILE = {"id": FILE_ID, "object": "vector_store.file", "usage_bytes": 182034, "created_at": T0, "vector_store_id": BASE_ID,
+                     "status": "completed", "last_error": None,
+                     "chunking_strategy": {"type": "static", "static": {"max_chunk_size_tokens": 600, "chunk_overlap_tokens": 100}}, "attributes": {}}
+FILE_BATCH = {"id": BATCH_ID, "object": "vector_store.file_batch", "created_at": T0, "vector_store_id": BASE_ID, "status": "completed",
+              "file_counts": VECTOR_STORE["file_counts"]}
+UNAVAILABLE = "Knowledge bases need PostgreSQL with pgvector: set AGENT_STORE=postgres and DATABASE_URL."
+EMBEDDING_MODELS = [
+    {"id": "openai:text-embedding-3-small", "recommended": True, "price": 0.02, "note": "Low cost: the default choice."},
+    {"id": "openai:text-embedding-3-large", "recommended": False, "price": 0.13, "note": "Better results, costs more and takes twice the space."}]
+FILE_PART = {"type": "string", "format": "binary", "description": "PDF, TXT or Markdown (UTF-8), up to 20 MB."}
+LIST_QUERY = [("limit", "integer", "1 to 100; default 20.", None), ("order", "string", "`desc` (default) or `asc`, by creation.", None),
+              ("after", "string", "Items after this id.", None), ("before", "string", "Items before this id.", None)]
+FILTER_QUERY = [("filter", "string", "Only files with this status: in_progress, completed or failed.", None)]
+
+
+def e413(v1=False):
+    return {"status": "413", "desc": "File too large", "schema": S("V1Error" if v1 else "Error"),
+            "example": err("The file is larger than 20 MB, the limit.", "file_too_large", v1, "file")}
+
+
 PATH_VARS = {
     "conversationId": ("conversation_id", "Thread id of the sync API (POST /threads)."),
     "threadId": ("thread_id", "Thread id (thread_...)."),
@@ -774,6 +932,11 @@ PATH_VARS = {
     "connectionId": ("flow_connection_id", "Flow connection id (fconn_...)."),
     "schema": ("db_schema", "Schema name, as the catalog has it (e.g. public)."),
     "table": ("db_table", "Table or view name, as the catalog has it (case matters)."),
+    "baseId": ("knowledge_base_id", "Knowledge base or vector store id (vs_...)."),
+    "mcpServerId": ("mcp_server_id", "MCP server id (mcps_...)."),
+    "documentId": ("file_id", "Document id, the same as the id of its file (file-...)."),
+    "fileId": ("file_id", "File id (file-...)."),
+    "batchId": ("file_batch_id", "File batch id (vsfb_...)."),
     "providerId": ("provider_id", "LLM provider id: openai, anthropic, openrouter, gemini or xai."),
     "mediaId": ("media_id", "Media id (med_...), the last segment of a `/media/{id}` path of the history."),
 }
@@ -1271,14 +1434,15 @@ supported in `/v1`.""", [
                         e400(err("Cannot cancel run with status 'completed'.", "invalid_request", True), True)]),
     ]),
     ("Channels", """\
-A channel connects a Telegram bot to an assistant: the server receives each private message (text and,
+A channel connects a Telegram bot or a WhatsApp Business number to an assistant: the server receives each private message (text and,
 when turned on, audio, images and PDF), runs the assistant
 in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
 in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
 it generates in the data directory. Every message shows its three steps:
 `message`, `run` and `output`.""", [
         dict(id="createChannel", name="Create channel", method="POST", path="/channels",
-             desc="Checks the token with Telegram and creates the channel, inactive. One bot belongs to one channel.",
+             desc="Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs to one channel. "
+                  "A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead of `bot_token`.",
              body={"name": "Support", "bot_token": "{{bot_token}}", "assistant_id": "{{assistant_id}}"}, body_schema=S("ChannelRequest"),
              save={"channel_id": "id"},
              responses=[ok(S("Channel"), CHANNEL), e400(err("bot_token was refused by Telegram: Unauthorized", "invalid_request")),
@@ -1288,7 +1452,7 @@ it generates in the data directory. Every message shows its three steps:
         dict(id="getChannel", name="Get channel", method="GET", path="/channels/{channelId}",
              desc="One channel, with the state of its connection.", responses=[ok(S("Channel"), CHANNEL_ON), e404("channel")]),
         dict(id="updateChannel", name="Update channel", method="POST", path="/channels/{channelId}",
-             desc="Changes only the fields sent. The token can only be changed while the channel is inactive.",
+             desc="Changes only the fields sent. `bot_token` can only be changed while the channel is inactive.",
              body={"failure_text": "Sorry, I could not answer now. Please try again."}, body_schema=S("ChannelRequest"),
              responses=[ok(S("Channel"), CHANNEL_ON), e404("channel"),
                         e409(err("Deactivate the channel before changing bot_token.", "conflict"))]),
@@ -1299,6 +1463,9 @@ it generates in the data directory. Every message shows its three steps:
              responses=[ok(S("Channel"), {**CHANNEL_ON, "connection": {"status": "connecting", "error": None}}), e404("channel"),
                         e409(err("Another integration receives the messages of this bot through a webhook. "
                                  "Send replace_webhook: true to remove it and activate the channel.", "conflict"))]),
+        dict(id="newVerifyToken", name="New verify token", method="POST", path="/channels/{channelId}/verify-token",
+             desc="WhatsApp only: replaces the token Meta sends when it checks the webhook. A webhook already verified keeps working.",
+             responses=[ok(S("Channel"), WHATSAPP_CHANNEL), e400(err("Only WhatsApp channels have a verify token.", "invalid_request")), e404("channel")]),
         dict(id="listChannelContacts", name="List channel contacts", method="GET", path="/channels/{channelId}/contacts",
              desc="Who wrote to the channel, the latest first, with the thread of each one.",
              query=[q for q in PAGINATION if q[0] in ("limit", "after")],
@@ -1417,6 +1584,156 @@ to the server's own database is refused. The HTTP node only calls public address
              responses=[ok(S("Deleted"), {"id": FCONN_ID, "object": "flow_connection", "deleted": True}), E404_FCONN,
                         e409(err("The connection is used by the flow(s) Order lookup; change them before deleting it.", "conflict"))]),
     ]),
+    ("Knowledge bases", """\
+Documents of yours that an assistant searches by meaning before answering. A base holds PDF, TXT and Markdown files or
+pasted texts, is shared between assistants, and is searched by the model with the tool `search_knowledge`, in `/chat`, `/v1`
+and the channels. Link it to an assistant with `file_search` and `tool_resources` in `/v1/assistants`. The bases need
+`AGENT_STORE=postgres` with the `pgvector` extension; without them every route but the status answers 400 `knowledge_unavailable`.
+They are the same as the vector stores of `/v1`.""", [
+        dict(id="knowledgeStatus", name="Knowledge bases status", method="GET", path="/knowledge-bases/status",
+             desc="Whether the bases can be used, and the embedding models of the providers with a key.",
+             responses=[ok(obj({"available": BOOL, "reason": {**NSTR, "description": "Why not, when unavailable."}, "default_embedding_model": NSTR,
+                                "embedding_models": {"type": "array", "description": "The suggested ones, of the providers with a key.", "items": obj({
+                                    "id": STR, "recommended": BOOL, "price": {**NUM, "description": "US$ per 1M tokens."}, "note": STR})}, "max_chunks_per_assistant": INT,
+                                "youtube_available": {**BOOL, "description": "`APIFY_TOKEN` is set, so videos can be added."}}),
+                           {"available": True, "reason": None, "default_embedding_model": "openai:text-embedding-3-small",
+                            "embedding_models": EMBEDDING_MODELS, "max_chunks_per_assistant": 40000, "youtube_available": True})]),
+        dict(id="createKnowledgeBase", name="Create knowledge base", method="POST", path="/knowledge-bases",
+             desc="Creates an empty base. The embedding model is checked with a real call and never changes.",
+             body={"name": "Catalog", "description": "Prices and products"}, body_schema=S("KnowledgeBaseRequest"), save={"knowledge_base_id": "id"},
+             responses=[ok(S("KnowledgeBase"), {**KNOWLEDGE_BASE, "documents": {"total": 0, "completed": 0, "in_progress": 0, "failed": 0},
+                                                "chunks": 0, "assistants": []}, "201", "Created"),
+                        e400(err(UNAVAILABLE, "knowledge_unavailable")), e409(err("There is already a knowledge base named 'Catalog'.", "conflict"))]),
+        dict(id="listKnowledgeBases", name="List knowledge bases", method="GET", path="/knowledge-bases", desc="Every base, with its documents and assistants.",
+             responses=[ok(list_of("KnowledgeBase"), plain_list([KNOWLEDGE_BASE]))]),
+        dict(id="getKnowledgeBase", name="Get knowledge base", method="GET", path="/knowledge-bases/{baseId}", desc="One base.",
+             responses=[ok(S("KnowledgeBase"), KNOWLEDGE_BASE), e404("knowledge base")]),
+        dict(id="updateKnowledgeBase", name="Update knowledge base", method="PATCH", path="/knowledge-bases/{baseId}",
+             desc="Changes the name or the description. Another `embedding_model` answers 400: create another base.",
+             body={"description": "Prices, sizes and products"}, body_schema=S("KnowledgeBaseRequest"),
+             responses=[ok(S("KnowledgeBase"), {**KNOWLEDGE_BASE, "description": "Prices, sizes and products"}), e404("knowledge base")]),
+        dict(id="uploadDocument", name="Send document", method="POST", path="/knowledge-bases/{baseId}/documents",
+             desc="Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and "
+                  "20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text, or with "
+                  "`youtube_url` to index the captions of a video: Apify gets them, with the account of `APIFY_TOKEN`, which pays for each video.",
+             form={"file": "catalog.pdf"}, form_schema=obj({"file": FILE_PART}, ["file"]),
+             json_alternative=obj({
+                 "name": {**STR, "description": "With `text`."}, "text": STR,
+                 "youtube_url": {**STR, "description": "The link of one video, instead of `name` and `text`. The document gets the title of the video."},
+                 "language": {**STR, "description": "Of the captions, such as `pt-BR`. Without it, or when the video does not have it: the language of the video."}}), save={"file_id": "id"},
+             responses=[ok(S("KnowledgeDocument"), KNOWLEDGE_DOC_NEW, "202", "Accepted"),
+                        e400(err("'catalog.pdf' is not a PDF. Send a PDF, TXT or Markdown file.", "invalid_request")), e413(),
+                        e409(err("This video is already in the base, as the document '" + FILE_ID + "'.", "conflict")),
+                        {"status": "503", "desc": "Videos not available", "schema": S("Error"),
+                         "example": err("YouTube videos need an Apify account: set APIFY_TOKEN on the server.", "youtube_unavailable")}]),
+        dict(id="listDocuments", name="List documents", method="GET", path="/knowledge-bases/{baseId}/documents", desc="The documents of the base.",
+             responses=[ok(list_of("KnowledgeDocument"), plain_list([KNOWLEDGE_DOC])), e404("knowledge base")]),
+        dict(id="retryDocument", name="Try document again", method="POST", path="/knowledge-bases/{baseId}/documents/{documentId}/retry",
+             desc="Indexes a failed document again, with no new upload. The captions of a video already received are not paid for again.",
+             postman_test="pm.test('Tried again, or not failed', () => pm.expect(pm.response.code).to.be.oneOf([202, 409]));",
+             responses=[ok(S("KnowledgeDocument"), KNOWLEDGE_DOC_NEW, "202", "Accepted"),
+                        e409(err("Only a failed document can be tried again.", "conflict"))]),
+        dict(id="deleteDocument", name="Remove document", method="DELETE", path="/knowledge-bases/{baseId}/documents/{documentId}",
+             desc="Takes the document out of the base and of the searches. A file sent by these routes is deleted with the last base that has it.",
+             responses=[ok(S("Deleted"), {"id": FILE_ID, "object": "knowledge_document", "deleted": True}), e404("document")]),
+        dict(id="deleteKnowledgeBase", name="Delete knowledge base", method="DELETE", path="/knowledge-bases/{baseId}",
+             desc="Deletes the base and its index, and takes it out of the assistants. Files sent by `/v1/files` stay.",
+             responses=[ok(S("Deleted"), {"id": BASE_ID, "object": "knowledge_base", "deleted": True}), e404("knowledge base")]),
+    ]),
+    ("MCP servers", """\
+Services that publish tools by MCP (Streamable HTTP), such as a web search. Connect one here and choose its tools in each
+assistant, with an item of type `mcp` in the `tools` of `/v1/assistants`: this server makes the calls, in `/chat`, `/v1` and the
+channels. The models get the list of tools that was accepted, never a new one by itself. With `AGENT_MCP_ENABLED=false` these
+routes answer 404.""", [
+        dict(id="createMcpServer", name="Connect MCP server", method="POST", path="/mcp-servers",
+             desc="Connects, reads the tools and only then saves.",
+             body={"name": "Exa", "url": "https://mcp.exa.ai/mcp", "auth": {"type": "none"}}, body_schema=S("McpServerRequest"), save={"mcp_server_id": "id"},
+             responses=[ok(S("McpServer"), MCP_SERVER), e400(err("The address did not answer as an MCP server over Streamable HTTP.", "mcp_connection_failed")),
+                        e409(err("An MCP server named 'Exa' already exists.", "conflict"))]),
+        dict(id="listMcpServers", name="List MCP servers", method="GET", path="/mcp-servers", desc="Every server, with its tools and the assistants that use it.",
+             responses=[ok(list_of("McpServer"), plain_list([MCP_SERVER]))]),
+        dict(id="getMcpServer", name="Get MCP server", method="GET", path="/mcp-servers/{mcpServerId}", desc="One server, without its credential.",
+             responses=[ok(S("McpServer"), MCP_SERVER), e404("MCP server")]),
+        dict(id="updateMcpServer", name="Update MCP server", method="PUT", path="/mcp-servers/{mcpServerId}",
+             desc="Connects again when the address or the credential changes. Other tools at the new address answer 409 with the changes; send their `digest` to accept them.",
+             body={"name": "Exa search", "url": "https://mcp.exa.ai/mcp", "auth": {"type": "none"}}, body_schema=S("McpServerRequest"),
+             responses=[ok(S("McpServer"), {**MCP_SERVER, "name": "Exa search"}), e404("MCP server"), e409(MCP_CHANGED)]),
+        dict(id="checkMcpServer", name="Check for changes", method="POST", path="/mcp-servers/{mcpServerId}/check",
+             desc="Compares the accepted tools with the ones of the service. Saves nothing.",
+             responses=[ok(S("McpChanges"), MCP_CHANGES), e404("MCP server")]),
+        dict(id="refreshMcpServer", name="Accept changes", method="POST", path="/mcp-servers/{mcpServerId}/refresh",
+             desc="Saves the list identified by the `digest` of **Check for changes**. 409 when the service changed again since.",
+             body={"digest": "9f2c51d0"}, body_schema=obj({"digest": STR}, ["digest"]),
+             responses=[ok(S("McpServer"), MCP_SERVER), e404("MCP server"), e409(MCP_CHANGED)]),
+        dict(id="deleteMcpServer", name="Delete MCP server", method="DELETE", path="/mcp-servers/{mcpServerId}",
+             desc="Deletes the server and its credential. 409 while an assistant uses it.",
+             responses=[ok(S("Deleted"), {"id": MCP_ID, "object": "mcp_server", "deleted": True}), e404("MCP server"),
+                        e409(err("The MCP server is used by the assistant(s) Store (asst_...); remove it from them before deleting it.", "conflict"))]),
+    ]),
+    ("Files (/v1)", "OpenAI files, only with the purpose `assistants`. Also lists the files sent by `/knowledge-bases`.", [
+        dict(id="createFile", name="Send file", method="POST", path="/v1/files", desc="Sends a file to use in vector stores.",
+             form={"file": "catalog.pdf", "purpose": "assistants"},
+             form_schema=obj({"file": FILE_PART, "purpose": {"type": "string", "enum": ["assistants"]}}, ["file", "purpose"]), save={"file_id": "id"},
+             responses=[ok(S("File"), V1_FILE), e400(err("purpose must be 'assistants'", "invalid_request", True, "purpose"), True), e413(True)]),
+        dict(id="listFiles", name="List files", method="GET", path="/v1/files", desc="The files, newest first.",
+             query=[("purpose", "string", "Only `assistants` has files.", None), ("limit", "integer", "1 to 10,000 (the default).", None),
+                    LIST_QUERY[1], LIST_QUERY[2]],
+             responses=[ok(list_of("File"), v1_list([V1_FILE]))]),
+        dict(id="getFile", name="Get file", method="GET", path="/v1/files/{fileId}", desc="One file.", responses=[ok(S("File"), V1_FILE), e404("file", True)]),
+        dict(id="getFileContent", name="Download file", method="GET", path="/v1/files/{fileId}/content", desc="The file as it was sent, as a download.",
+             responses=[ok({"type": "string", "format": "binary"}, None, content_type="application/octet-stream"), e404("file", True)]),
+        dict(id="deleteFile", name="Delete file", method="DELETE", path="/v1/files/{fileId}", desc="Deletes the file, also from every vector store.",
+             responses=[ok(S("Deleted"), {"id": FILE_ID, "object": "file", "deleted": True}), e404("file", True)]),
+    ]),
+    ("Vector stores (/v1)", """\
+The knowledge bases in the format of the OpenAI vector stores: a base made here shows in the panel, and the reverse. Differences: they
+never expire, batches cannot be cancelled, `filters` and `attributes` are not supported, and a vector store is linked to the assistant,
+not to a thread.""", [
+        dict(id="createVectorStore", name="Create vector store", method="POST", path="/v1/vector_stores",
+             desc="Creates a vector store with the default embedding model, optionally with files.",
+             body={"name": "Catalog", "file_ids": ["{{file_id}}"]}, body_schema=S("VectorStoreRequest"), save={"knowledge_base_id": "id"},
+             responses=[ok(S("VectorStore"), {**VECTOR_STORE, "status": "in_progress",
+                                              "file_counts": {"in_progress": 1, "completed": 0, "failed": 0, "cancelled": 0, "total": 1}}),
+                        e400(err(UNAVAILABLE, "knowledge_unavailable", True), True)]),
+        dict(id="listVectorStores", name="List vector stores", method="GET", path="/v1/vector_stores", desc="The vector stores, newest first.", query=LIST_QUERY,
+             responses=[ok(list_of("VectorStore"), v1_list([VECTOR_STORE]))]),
+        dict(id="getVectorStore", name="Get vector store", method="GET", path="/v1/vector_stores/{baseId}", desc="One vector store.",
+             responses=[ok(S("VectorStore"), VECTOR_STORE), e404("knowledge base", True)]),
+        dict(id="updateVectorStore", name="Update vector store", method="POST", path="/v1/vector_stores/{baseId}", desc="Changes `name` and `metadata`.",
+             body={"metadata": {"team": "store"}}, body_schema=S("VectorStoreRequest"),
+             responses=[ok(S("VectorStore"), {**VECTOR_STORE, "metadata": {"team": "store"}}), e404("knowledge base", True)]),
+        dict(id="attachFile", name="Attach file", method="POST", path="/v1/vector_stores/{baseId}/files",
+             desc="Indexes a file in the vector store. A file already there comes back as it is.", body={"file_id": "{{file_id}}"},
+             body_schema=S("VectorStoreFileRequest"),
+             responses=[ok(S("VectorStoreFile"), {**VECTOR_STORE_FILE, "status": "in_progress"}),
+                        e400(err("chunk_overlap_tokens must be at most half of max_chunk_size_tokens", "invalid_request", True, "chunking_strategy"), True)]),
+        dict(id="listVectorStoreFiles", name="List vector store files", method="GET", path="/v1/vector_stores/{baseId}/files",
+             desc="The files of the vector store, newest first.", query=FILTER_QUERY + LIST_QUERY,
+             responses=[ok(list_of("VectorStoreFile"), v1_list([VECTOR_STORE_FILE]))]),
+        dict(id="getVectorStoreFile", name="Get vector store file", method="GET", path="/v1/vector_stores/{baseId}/files/{fileId}",
+             desc="One file, with its `status` and `last_error`.", responses=[ok(S("VectorStoreFile"), VECTOR_STORE_FILE), e404("document", True)]),
+        dict(id="createFileBatch", name="Create file batch", method="POST", path="/v1/vector_stores/{baseId}/file_batches",
+             desc="Attaches up to 100 files at once.", body={"file_ids": ["{{file_id}}"]}, body_schema=S("FileBatchRequest"), save={"file_batch_id": "id"},
+             responses=[ok(S("FileBatch"), {**FILE_BATCH, "status": "in_progress",
+                                            "file_counts": {"in_progress": 1, "completed": 0, "failed": 0, "cancelled": 0, "total": 1}})]),
+        dict(id="getFileBatch", name="Get file batch", method="GET", path="/v1/vector_stores/{baseId}/file_batches/{batchId}",
+             desc="One batch, to poll until `completed`.", responses=[ok(S("FileBatch"), FILE_BATCH), e404("file batch", True)]),
+        dict(id="listFileBatchFiles", name="List file batch files", method="GET", path="/v1/vector_stores/{baseId}/file_batches/{batchId}/files",
+             desc="The files of the batch.", query=FILTER_QUERY + LIST_QUERY, responses=[ok(list_of("VectorStoreFile"), v1_list([VECTOR_STORE_FILE]))]),
+        dict(id="searchVectorStore", name="Search vector store", method="POST", path="/v1/vector_stores/{baseId}/search",
+             desc="The chunks closest to the question, best first. `filters` answers 400.", body={"query": "blue shirt price", "max_num_results": 3},
+             body_schema=S("VectorStoreSearchRequest"),
+             responses=[ok(S("VectorStoreSearchPage"), {"object": "vector_store.search_results.page", "search_query": ["blue shirt price"], "data": [
+                 {"file_id": FILE_ID, "filename": "catalog.pdf", "score": 0.82, "attributes": {"page": 4},
+                  "content": [{"type": "text", "text": "Blue shirt, sizes S to XL: US$ 12."}]}], "has_more": False, "next_page": None}),
+                        e400(err("filters are not supported", "invalid_request", True, "filters"), True)]),
+        dict(id="detachFile", name="Detach file", method="DELETE", path="/v1/vector_stores/{baseId}/files/{fileId}",
+             desc="Takes the file out of the vector store; the file stays in `/v1/files`.",
+             responses=[ok(S("Deleted"), {"id": FILE_ID, "object": "vector_store.file.deleted", "deleted": True}), e404("document", True)]),
+        dict(id="deleteVectorStore", name="Delete vector store", method="DELETE", path="/v1/vector_stores/{baseId}",
+             desc="Deletes the vector store and takes it out of the assistants. The files stay.",
+             responses=[ok(S("Deleted"), {"id": BASE_ID, "object": "vector_store.deleted", "deleted": True}), e404("knowledge base", True)]),
+    ]),
     ("Table viewer", "Read-only view of the tables of a `postgres` flow connection: catalog, rows, count and one read "
                      "statement. Every query runs in a read-only transaction with the statement timeout, on a pool of its own; "
                      "names come from the catalog, filter values go as parameters, and the server's own database is refused. "
@@ -1505,6 +1822,12 @@ to the server's own database is refused. The HTTP node only calls public address
                  "by_assistant": [{"id": ASST_ID, "cost_usd": 0.0123, "input_cost_usd": 0.0081,
                                    "output_cost_usd": 0.0042, "prompt_tokens": 18240, "completion_tokens": 1650,
                                    "calls": 14, "unpriced_calls": 1, "cost_per_million_tokens": 0.65}],
+                 "embeddings": {
+                     "total": {"cost_usd": 0.0002, "input_cost_usd": 0.0002, "output_cost_usd": 0, "prompt_tokens": 10000,
+                               "completion_tokens": 0, "calls": 1, "unpriced_calls": 0, "cost_per_million_tokens": 0.02},
+                     "by_operation": [{"id": "index", "cost_usd": 0.0002, "input_cost_usd": 0.0002, "output_cost_usd": 0,
+                                       "prompt_tokens": 10000, "completion_tokens": 0, "calls": 1, "unpriced_calls": 0,
+                                       "cost_per_million_tokens": 0.02}]},
                  "store": "postgres"}),
                         e400(err("since must not be after until", "invalid_request"))]),
     ]),
@@ -1515,14 +1838,14 @@ to the server's own database is refused. The HTTP node only calls public address
 TAG_GROUPS = [
     ("Agent Server API",
      "Made for this server: the sync chat (one call, one answer), its settings and tools, the Telegram channels, "
-     "the tool flows and their connections, and the audit trail. The playground uses these routes.",
+     "the tool flows and their connections, the knowledge bases, the MCP servers, and the audit trail. The playground uses these routes.",
      ["Health and diagnostics", "Chat (sync API)", "Settings", "Tools catalog", "Channels", "Tool flows",
-      "Flow connections", "Table viewer", "Audit"]),
+      "Flow connections", "Table viewer", "Knowledge bases", "MCP servers", "Audit"]),
     ("OpenAI Assistants API (/v1, legacy)",
      "A copy of the OpenAI Assistants API, so that code and flows written for it (the OpenAI SDKs, n8n, Node-RED) "
-     "work by changing only the address and the key: assistants, threads, messages and runs with polling. "
+     "work by changing only the address and the key: assistants, threads, messages, runs with polling, files and vector stores. "
      "Kept for compatibility; for a new integration, the sync chat is simpler.",
-     ["Models (/v1)", "Assistants (/v1)", "Threads (/v1)", "Messages (/v1)", "Runs (/v1)"]),
+     ["Models (/v1)", "Assistants (/v1)", "Threads (/v1)", "Messages (/v1)", "Runs (/v1)", "Files (/v1)", "Vector stores (/v1)"]),
 ]
 _GROUP_ORDER = [t for _, _, tags in TAG_GROUPS for t in tags]
 assert sorted(_GROUP_ORDER) == sorted(f for f, _, _ in FOLDERS), "every folder belongs to one group"
@@ -1571,6 +1894,10 @@ def build_openapi():
             if "body" in ep:
                 op["requestBody"] = {"required": True, "content": {"application/json": {
                     "schema": ep["body_schema"], "example": openapi_value(ep["body"])}}}
+            if "form" in ep:
+                op["requestBody"] = {"required": True, "content": {"multipart/form-data": {"schema": ep["form_schema"]}}}
+                if "json_alternative" in ep:
+                    op["requestBody"]["content"]["application/json"] = {"schema": ep["json_alternative"]}
             op["responses"] = {}
             for r in ep.get("responses", []):
                 media = {"schema": r["schema"]} if r["example"] is None else {"schema": r["schema"], "example": r["example"]}
@@ -1616,13 +1943,13 @@ def example_id(var, ep):
         "assistant_id": ASST_ID, "tool_name": "get_weather", "media_id": MEDIA_ID, "channel_id": CHANNEL["id"],
         "channel_message_id": CHANNEL_MSG["id"], "contact_id": CHANNEL_CONTACT["id"],
         "flow_id": FLOW_ID, "execution_id": FEXEC_ID, "flow_connection_id": FCONN_ID, "db_schema": "public",
-        "db_table": "orders"}[var]
+        "db_table": "orders", "mcp_server_id": MCP_ID, "knowledge_base_id": BASE_ID, "file_id": FILE_ID, "file_batch_id": BATCH_ID}[var]
 
 
 def openapi_value(v):
     """Replaces Postman {{vars}} in examples with realistic ids."""
     s = json.dumps(v)
-    for var in ("conversation_id", "thread_id", "run_id", "message_id", "assistant_id", "tool_call_id"):
+    for var in ("conversation_id", "thread_id", "run_id", "message_id", "assistant_id", "tool_call_id", "file_id"):
         s = s.replace("{{%s}}" % var, {"tool_call_id": CALL_ID}.get(var) or example_id(var, {}))
     return json.loads(s.replace("{{bot_token}}", "<token from @BotFather>"))
 
@@ -1706,6 +2033,10 @@ def postman_request(ep, body=None):
         req["auth"] = {"type": "noauth"}
     for k, v in ep.get("headers", []):
         req["header"].append({"key": k, "value": v})
+    if "form" in ep:
+        req["body"] = {"mode": "formdata", "formdata": [
+            {"key": k, "type": "file", "src": []} if k == "file" else {"key": k, "type": "text", "value": v} for k, v in ep["form"].items()]}
+        return req
     b = ep.get("postman_body", ep.get("body")) if body is None else body
     if b is not None:
         req["header"].append({"key": "Content-Type", "value": "application/json"})
@@ -1752,13 +2083,22 @@ POSTMAN_ORDER = [
     ("Audit", ["auditEvents", "usageCosts"]),
     ("Cleanup", ["deleteThread", "deleteAssistant", "deleteTool"]),
     # After Cleanup: needs a real bot, so it is not part of the runnable flow
-    ("Channels", ["createChannel", "listChannels", "getChannel", "updateChannel", "activateChannel", "listChannelContacts", "updateChannelContact", "listChannelMessages",
+    ("Channels", ["createChannel", "listChannels", "getChannel", "updateChannel", "activateChannel", "newVerifyToken", "listChannelContacts", "updateChannelContact", "listChannelMessages",
                   "cancelChannelMessage", "retryChannelMessage", "deactivateChannel", "deleteChannel"]),
     # Needs a real API or database to test against
     ("Flow connections", ["createFlowConnection", "listFlowConnections", "getFlowConnection", "updateFlowConnection",
                           "testFlowConnection", "deleteFlowConnection"]),
     # Needs a Postgres connection with tables
     ("Table viewer", ["listDbSchemas", "listDbTables", "getDbTable", "listDbRows", "countDbRows", "runDbQuery"]),
+    # Need PostgreSQL, an embedding model and a file chosen by hand
+    ("Files (/v1)", ["createFile", "listFiles", "getFile", "getFileContent"]),
+    ("Vector stores (/v1)", ["createVectorStore", "listVectorStores", "getVectorStore", "updateVectorStore", "attachFile", "listVectorStoreFiles",
+                             "getVectorStoreFile", "createFileBatch", "getFileBatch", "listFileBatchFiles", "searchVectorStore", "detachFile",
+                             "deleteVectorStore", "deleteFile"]),
+    ("Knowledge bases", ["knowledgeStatus", "createKnowledgeBase", "listKnowledgeBases", "getKnowledgeBase", "updateKnowledgeBase",
+                         "uploadDocument", "listDocuments", "retryDocument", "deleteDocument", "deleteKnowledgeBase"]),
+    # Needs the service on the internet
+    ("MCP servers", ["createMcpServer", "listMcpServers", "getMcpServer", "updateMcpServer", "checkMcpServer", "refreshMcpServer", "deleteMcpServer"]),
 ]
 CLEANUP_DESC = "Deletes what the requests above created: the last `/v1` thread, the assistant and the dynamic tool."
 
@@ -1775,7 +2115,8 @@ def build_postman():
     variables = [("baseUrl", PROD_URL), ("nodeRedUrl", NODE_RED_URL), ("conversation_id", ""), ("thread_id", ""),
                  ("assistant_id", ""), ("run_id", ""), ("message_id", ""), ("tool_call_id", ""), ("tool_name", "get_weather"), ("run_status", ""),
                  ("media_id", ""), ("bot_token", ""), ("channel_id", ""), ("channel_message_id", ""), ("contact_id", ""),
-                 ("flow_id", ""), ("execution_id", ""), ("flow_connection_id", ""), ("db_schema", "public"), ("db_table", "orders")]
+                 ("flow_id", ""), ("execution_id", ""), ("flow_connection_id", ""), ("db_schema", "public"), ("db_table", "orders"),
+                 ("knowledge_base_id", ""), ("mcp_server_id", ""), ("file_id", ""), ("file_batch_id", "")]
     quick = """
 
 ## Quick start in Postman
@@ -1788,7 +2129,8 @@ def build_postman():
 
 Ids returned by the create calls are saved to collection variables automatically, so the whole collection
 also runs top to bottom in the Collection Runner; **Cleanup** deletes what it created.
-Uncheck **Channels** in the runner: it needs a real Telegram bot and an existing assistant.
+Uncheck **Channels** in the runner: it needs a real Telegram bot and an existing assistant. Uncheck **Files**,
+**Vector stores** and **Knowledge bases** too, unless the server has PostgreSQL and you chose the file of **Send file** and **Send document**.
 
 > ⚠️ **Set global model** and **Set system prompt** change the server for everyone. Skip them in the
 > runner when pointing at production."""
@@ -1832,6 +2174,9 @@ POSTMAN_VARS = [
     ("channel_id", "collection", "saved by **Create channel**"),
     ("contact_id", "collection", "copy it from **List channel contacts**"),
     ("channel_message_id", "collection", "copy it from **List channel messages**"),
+    ("knowledge_base_id", "collection", "saved by **Create knowledge base** and **Create vector store**"),
+    ("file_id", "collection", "saved by **Send file** and **Send document**"),
+    ("file_batch_id", "collection", "saved by **Create file batch**"),
     ("run_status", "collection", "last status seen by the polling scripts"),
 ]
 
@@ -1905,6 +2250,7 @@ def md_curl(ep):
     lines = [f"curl {'-N ' if stream else ''}-X {ep['method']} \"{url}\""]
     if ep.get("auth") is not False:
         lines.append('-H "Authorization: Bearer $API_KEY"')
+    lines += [f"-F {k}={'@' if k == 'file' else ''}{v}" for k, v in ep.get("form", {}).items()]
     if body is not None:
         lines.append('-H "Content-Type: application/json"')
         lines.append("-d '" + json.dumps(openapi_value(body), indent=2, ensure_ascii=False).replace("'", "'\\''") + "'")
@@ -1924,6 +2270,9 @@ def md_endpoint(ep, number):
     if "body_schema" in ep:
         out += ["**Request body** (`application/json`)", "", "| Field | Type | Required | Description |", "| --- | --- | --- | --- |"]
         out += [f"| `{n}` | {md_cell(t)} | {'yes' if r else ''} | {md_cell(d)} |" for n, t, r, d in md_fields(ep["body_schema"])] + [""]
+    if "form_schema" in ep:
+        out += ["**Request body** (`multipart/form-data`)", "", "| Field | Type | Required | Description |", "| --- | --- | --- | --- |"]
+        out += [f"| `{n}` | {md_cell(t)} | {'yes' if r else ''} | {md_cell(d)} |" for n, t, r, d in md_fields(ep["form_schema"])] + [""]
     out += ["**Example request**", "", "```bash", md_curl(ep), "```", ""]
     saves = list((ep.get("save") or {}).keys())
     if ep.get("save_tool_call") or ep.get("save_required_call"):
