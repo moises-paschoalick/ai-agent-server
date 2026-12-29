@@ -41,6 +41,8 @@ public class RunsController {
     @PostMapping("/runs")
     public RunView createThreadAndRun(@RequestBody(required = false) JsonNode body) {
         JsonNode thread = body == null ? null : body.get("thread");
+        ThreadsController.refuseVectorStores(thread);
+        ThreadsController.refuseVectorStores(body);
         List<MessageInput> messages = new ArrayList<>();
         JsonNode initial = thread == null ? null : thread.get("messages");
         if (initial != null && initial.isArray()) {

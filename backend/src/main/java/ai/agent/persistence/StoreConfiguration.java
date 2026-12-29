@@ -4,6 +4,8 @@ import ai.agent.flows.FlowConnectionStore;
 import ai.agent.flows.FlowExecutionStore;
 import ai.agent.flows.FlowStore;
 import ai.agent.flows.InMemoryFlowConnectionStore;
+import ai.agent.knowledge.KnowledgeAvailability;
+import ai.agent.knowledge.KnowledgeStore;
 import ai.agent.llm.keys.InMemoryProviderKeyStore;
 import ai.agent.llm.keys.ProviderKeyStore;
 import ai.agent.flows.InMemoryFlowExecutionStore;
@@ -65,6 +67,11 @@ public class StoreConfiguration {
         @Bean
         AuditLog auditLog() {
             return new InMemoryAuditLog();
+        }
+
+        @Bean
+        KnowledgeAvailability knowledgeAvailability() {
+            return KnowledgeAvailability.memoryStore();
         }
 
         @Bean
@@ -130,6 +137,17 @@ public class StoreConfiguration {
         @Bean(destroyMethod = "close")
         PostgresDatabase postgresDatabase(@Value("${" + DATABASE_URL + ":}") String databaseUrl) {
             return new PostgresDatabase(DatabaseUrl.parse(databaseUrl));
+        }
+
+        @Bean
+        KnowledgeAvailability knowledgeAvailability(PostgresDatabase database) {
+            return database.knowledge();
+        }
+
+        /** Used only while {@link KnowledgeAvailability} says so: without the extension its tables do not exist. */
+        @Bean
+        KnowledgeStore knowledgeStore(PostgresDatabase database) {
+            return new PostgresKnowledgeStore(database);
         }
 
         @Bean(destroyMethod = "close")

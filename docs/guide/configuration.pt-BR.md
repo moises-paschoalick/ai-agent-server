@@ -125,6 +125,8 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | `AGENT_LLM_DISCOVERY_TTL` | `1h` | por quanto tempo a lista de modelos de um provedor é guardada |
 | `AGENT_LLM_DISCOVERY_FAILURE_TTL` | `1m` | quanto tempo uma listagem que falhou espera para ser tentada de novo |
 | `AGENT_LLM_DISCOVERY_TIMEOUT` | `5s` | espera máxima pela listagem de um provedor |
+| `AGENT_EMBEDDING_MODEL` | (vazio) | `provedor:modelo` que as novas bases de conhecimento usam quando nenhum é escolhido. Vazia: `openai:text-embedding-3-small` com chave da OpenAI, senão `gemini:gemini-embedding-001` com chave do Gemini. Veja [modelos de embedding](providers.pt-BR.md#modelos-de-embedding) |
+| `AGENT_KNOWLEDGE_MAX_CHUNKS` | `40000` | trechos que um assistant pode pesquisar, somando as bases de conhecimento dele. Ligar uma base que passa disso devolve 400; quando uma base já ligada cresce além do limite, tudo continua sendo pesquisado e o painel avisa que a busca pode ficar lenta |
 | `AGENT_IMAGE_MODEL` | (vazio) | geração de imagens (tool `generate_image`), desligada quando vazia, por exemplo `openai:gpt-image-2`: cada imagem é uma chamada paga à OpenAI, com a chave da openai. Ligada, o `/chat` sem assistant pode gerar imagens, e um assistant do `/v1` só quando declara uma function chamada `generate_image` |
 | `AGENT_IMAGE_SIZE` | `1024x1024` | `1024x1024`, `1536x1024` ou `1024x1536` |
 | `AGENT_IMAGE_MAX_PER_MESSAGE` | `2` | imagens por mensagem do usuário |
@@ -157,7 +159,7 @@ Com o padrão `AGENT_STORE=memory`, conversas e runs ficam na memória (um resta
 - **Primeira subida em um banco vazio:** `assistants.json`, `tools.json`, os fluxos, as conexões deles e as chaves de provedor salvas no playground (`provider-keys.json`) de `AGENT_DATA_DIR` são importados com os mesmos ids, então o `assistant_id` dos flows existentes continua valendo. Sem `tools.json`, o catálogo começa com as tools de exemplo. Uma tabela que já tem linhas nunca recebe importação.
 - **Depois de um restart:** runs que estavam em `queued` ou `in_progress` viram `failed` com `server_error` ("The server restarted while the run was in progress."); `cancelling` vira `cancelled`; `requires_action` continua, e `submit_tool_outputs` a retoma.
 - **Banco fora do ar:** o servidor não sobe (a mensagem mostra a `DATABASE_URL` sem a senha); se ele já estiver rodando, as rotas que precisam do banco respondem 503 `service_unavailable`, e `GET /health` continua no ar.
-- **pgvector:** a imagem do compose (`pgvector/pgvector:pg17`) tem a extensão `vector` para RAG no futuro; o log de subida diz se ela está disponível. Nada a usa ainda.
+- **pgvector:** a imagem do compose (`pgvector/pgvector:pg17`) tem a extensão `vector`, de que as [bases de conhecimento](knowledge-bases.pt-BR.md) precisam. Sem ela, só elas ficam indisponíveis; o log de subida diz se ela existe.
 
 ```bash
 # .env: AGENT_STORE=postgres e DATABASE_URL=postgresql://agent:agent@postgres:5432/agent

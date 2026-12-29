@@ -49,6 +49,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | 027 | [Runs do playground](027-runs-do-playground.md) | `playground-runs` | 025 | — | 🚧 implementada, falta conferir no navegador |
 | 028 | [Várias tools numa resposta](028-tools-em-paralelo.md) | `parallel-tool-calls` | 008, 023 | — | 🚧 implementada, falta conferir no navegador |
 | 029 | [Onboarding de assistants](029-onboarding-de-assistants.md) | `assistant-onboarding` | 016, 026 | — | 🚧 implementada, falta conferir no navegador |
+| 030 | [Bases de conhecimento (RAG)](030-bases-de-conhecimento.md) | `knowledge-bases` | 007, 017, 021, 025 | — | 🚧 implementada, falta o teste num canal |
 
 Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes e archive).
 
@@ -100,6 +101,7 @@ Esforço em dias úteis de uma pessoa (estimativa; inclui propose, apply, testes
    025 --> 027 Runs do playground
    023 --> 028 Várias tools numa resposta
    026 --> 029 Onboarding de assistants
+   017 --> 030 Bases de conhecimento (RAG)
 ```
 
 A 010 é pequena e vem primeiro: vira o teste rápido de que o modelo responde durante a 002.
@@ -510,6 +512,7 @@ Atualizado em 2026-12-19, com tudo até o PR #52 na `main`. Os PRDs 12 a 16 est�
 | [31](../prds/31-mcp-flow-node.md) | Nó MCP no editor de fluxos | `mcp-flow-node` | 💡 ideia registrada |
 | [32](../prds/32-admin-keys.md) | Chaves de cliente e de administrador | `admin-keys` | 💡 ideia registrada |
 | [33](../prds/33-usage-limits.md) | Limites de uso por contato, canal e chave, e canais fechados por padrão | `usage-limits` | 💡 ideia registrada |
+| [34](../prds/34-knowledge-bases.md) | Bases de conhecimento (RAG) e `file_search` da OpenAI | `knowledge-bases` | 🚧 implementada (34/35 tarefas) |
 | [11](../prds/11-ai-finops.md) | Custos de IA (FinOps for AI): gasto por mensagem, por thread e total | `ai-finops` | ✅ arquivada em 2026-12-10 |
 
 ### Feito em 2026-12-10

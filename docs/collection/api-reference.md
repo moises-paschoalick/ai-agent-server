@@ -21,14 +21,17 @@ Everything about the API collections of this project in one file: what each file
   - [12. Tool flows](#12-tool-flows)
   - [13. Flow connections](#13-flow-connections)
   - [14. Table viewer](#14-table-viewer)
-  - [15. Audit](#15-audit)
+  - [15. Knowledge bases](#15-knowledge-bases)
+  - [16. Audit](#16-audit)
 - **[OpenAI Assistants API (/v1, legacy)](#openai-assistants-api-v1-legacy)**
-  - [16. Models (/v1)](#16-models-v1)
-  - [17. Assistants (/v1)](#17-assistants-v1)
-  - [18. Threads (/v1)](#18-threads-v1)
-  - [19. Messages (/v1)](#19-messages-v1)
-  - [20. Runs (/v1)](#20-runs-v1)
-- [21. Node-RED E2E flows (local)](#21-node-red-e2e-flows-local)
+  - [17. Models (/v1)](#17-models-v1)
+  - [18. Assistants (/v1)](#18-assistants-v1)
+  - [19. Threads (/v1)](#19-threads-v1)
+  - [20. Messages (/v1)](#20-messages-v1)
+  - [21. Runs (/v1)](#21-runs-v1)
+  - [22. Files (/v1)](#22-files-v1)
+  - [23. Vector stores (/v1)](#23-vector-stores-v1)
+- [24. Node-RED E2E flows (local)](#24-node-red-e2e-flows-local)
 
 ## 1. Files
 
@@ -74,6 +77,9 @@ Authentication is configured once on the collection (`Bearer {{apiKey}}`); every
 | `{{channel_id}}` | collection | saved by **Create channel** |
 | `{{contact_id}}` | collection | copy it from **List channel contacts** |
 | `{{channel_message_id}}` | collection | copy it from **List channel messages** |
+| `{{knowledge_base_id}}` | collection | saved by **Create knowledge base** and **Create vector store** |
+| `{{file_id}}` | collection | saved by **Send file** and **Send document** |
+| `{{file_batch_id}}` | collection | saved by **Create file batch** |
 | `{{run_status}}` | collection | last status seen by the polling scripts |
 
 The test script of each create request saves the returned id, so the next requests work without copying ids by hand.
@@ -97,7 +103,10 @@ The collection is ordered as a flow that runs top to bottom (the OpenAPI file ke
 13. **Channels**: Create channel → List channels → Get channel → Update channel → Activate channel → New verify token → List channel contacts → Choose contact thread → List channel messages → Cancel channel message → Try channel message again → Deactivate channel → Delete channel
 14. **Flow connections**: Create flow connection → List flow connections → Get flow connection → Update flow connection → Test flow connection → Delete flow connection
 15. **Table viewer**: List schemas → List tables → Get table structure → List rows → Count rows → Run a read statement
-16. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
+16. **Files (/v1)**: Send file → List files → Get file → Download file
+17. **Vector stores (/v1)**: Create vector store → List vector stores → Get vector store → Update vector store → Attach file → List vector store files → Get vector store file → Create file batch → Get file batch → List file batch files → Search vector store → Detach file → Delete vector store → Delete file
+18. **Knowledge bases**: Knowledge bases status → Create knowledge base → List knowledge bases → Get knowledge base → Update knowledge base → Send document → List documents → Try document again → Remove document → Delete knowledge base
+19. **Node-RED E2E flows (local)**: E2E orders flow → E2E weather flow → E2E retry flow
 
 ### 2.4 Typical flows by hand
 
@@ -168,7 +177,7 @@ parts of this reference:
 * **Agent Server API**, made for this server: the sync chat (`/threads`, `/chat`), one call per user
   message, where the answer is either a message or a **client tool call** that you execute and send back
   with `POST /tools/result`, with optional streaming (`"stream": true`); plus its settings, tools,
-  Telegram channels, tool flows and audit trail.
+  Telegram channels, tool flows, knowledge bases and audit trail.
 * **OpenAI Assistants API (`/v1`, legacy)**: assistants, threads, messages and runs with polling, in the
   format of the OpenAI Assistants API, for code and flows written for it. Function tools pause the run in
   `requires_action` until you call `submit_tool_outputs`.
@@ -291,6 +300,16 @@ models each active provider publishes, discovered from its own API and cached fo
 | Agent Server API | Table viewer | `POST` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/rows` | List rows |
 | Agent Server API | Table viewer | `POST` | `/flow-connections/{connectionId}/schemas/{schema}/tables/{table}/count` | Count rows |
 | Agent Server API | Table viewer | `POST` | `/flow-connections/{connectionId}/query` | Run a read statement |
+| Agent Server API | Knowledge bases | `GET` | `/knowledge-bases/status` | Knowledge bases status |
+| Agent Server API | Knowledge bases | `POST` | `/knowledge-bases` | Create knowledge base |
+| Agent Server API | Knowledge bases | `GET` | `/knowledge-bases` | List knowledge bases |
+| Agent Server API | Knowledge bases | `GET` | `/knowledge-bases/{baseId}` | Get knowledge base |
+| Agent Server API | Knowledge bases | `PATCH` | `/knowledge-bases/{baseId}` | Update knowledge base |
+| Agent Server API | Knowledge bases | `POST` | `/knowledge-bases/{baseId}/documents` | Send document |
+| Agent Server API | Knowledge bases | `GET` | `/knowledge-bases/{baseId}/documents` | List documents |
+| Agent Server API | Knowledge bases | `POST` | `/knowledge-bases/{baseId}/documents/{documentId}/retry` | Try document again |
+| Agent Server API | Knowledge bases | `DELETE` | `/knowledge-bases/{baseId}/documents/{documentId}` | Remove document |
+| Agent Server API | Knowledge bases | `DELETE` | `/knowledge-bases/{baseId}` | Delete knowledge base |
 | Agent Server API | Audit | `GET` | `/audit/events` | List audit events |
 | Agent Server API | Audit | `GET` | `/usage/costs` | Usage costs |
 | OpenAI Assistants API (/v1, legacy) | Models (/v1) | `GET` | `/v1/models` | List models (v1) |
@@ -313,13 +332,31 @@ models each active provider publishes, discovered from its own API and cached fo
 | OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/submit_tool_outputs` | Submit tool outputs |
 | OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `GET` | `/v1/threads/{threadId}/runs/{runId}/steps` | List run steps |
 | OpenAI Assistants API (/v1, legacy) | Runs (/v1) | `POST` | `/v1/threads/{threadId}/runs/{runId}/cancel` | Cancel run |
+| OpenAI Assistants API (/v1, legacy) | Files (/v1) | `POST` | `/v1/files` | Send file |
+| OpenAI Assistants API (/v1, legacy) | Files (/v1) | `GET` | `/v1/files` | List files |
+| OpenAI Assistants API (/v1, legacy) | Files (/v1) | `GET` | `/v1/files/{fileId}` | Get file |
+| OpenAI Assistants API (/v1, legacy) | Files (/v1) | `GET` | `/v1/files/{fileId}/content` | Download file |
+| OpenAI Assistants API (/v1, legacy) | Files (/v1) | `DELETE` | `/v1/files/{fileId}` | Delete file |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `POST` | `/v1/vector_stores` | Create vector store |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `GET` | `/v1/vector_stores` | List vector stores |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `GET` | `/v1/vector_stores/{baseId}` | Get vector store |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `POST` | `/v1/vector_stores/{baseId}` | Update vector store |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `POST` | `/v1/vector_stores/{baseId}/files` | Attach file |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `GET` | `/v1/vector_stores/{baseId}/files` | List vector store files |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `GET` | `/v1/vector_stores/{baseId}/files/{fileId}` | Get vector store file |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `POST` | `/v1/vector_stores/{baseId}/file_batches` | Create file batch |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `GET` | `/v1/vector_stores/{baseId}/file_batches/{batchId}` | Get file batch |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `GET` | `/v1/vector_stores/{baseId}/file_batches/{batchId}/files` | List file batch files |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `POST` | `/v1/vector_stores/{baseId}/search` | Search vector store |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `DELETE` | `/v1/vector_stores/{baseId}/files/{fileId}` | Detach file |
+| OpenAI Assistants API (/v1, legacy) | Vector stores (/v1) | `DELETE` | `/v1/vector_stores/{baseId}` | Delete vector store |
 | Tests | Node-RED E2E flows (local) | `POST` | `/e2e/orders` | E2E orders flow |
 | Tests | Node-RED E2E flows (local) | `POST` | `/e2e/weather` | E2E weather flow |
 | Tests | Node-RED E2E flows (local) | `POST` | `/e2e/retry` | E2E retry flow |
 
 ## Agent Server API
 
-Made for this server: the sync chat (one call, one answer), its settings and tools, the Telegram channels, the tool flows and their connections, and the audit trail. The playground uses these routes.
+Made for this server: the sync chat (one call, one answer), its settings and tools, the Telegram channels, the tool flows and their connections, the knowledge bases, and the audit trail. The playground uses these routes.
 
 ## 7. Health and diagnostics
 
@@ -5378,11 +5415,584 @@ curl -X POST "$BASE_URL/flow-connections/fconn_YZl7nd1EhfFu5PUNZjqHM1al/query" \
 }
 ```
 
-## 15. Audit
+## 15. Knowledge bases
+
+Documents of yours that an assistant searches by meaning before answering. A base holds PDF, TXT and Markdown files or
+pasted texts, is shared between assistants, and is searched by the model with the tool `search_knowledge`, in `/chat`, `/v1`
+and the channels. Link it to an assistant with `file_search` and `tool_resources` in `/v1/assistants`. The bases need
+`AGENT_STORE=postgres` with the `pgvector` extension; without them every route but the status answers 400 `knowledge_unavailable`.
+They are the same as the vector stores of `/v1`.
+
+### 15.1 Knowledge bases status
+
+`GET /knowledge-bases/status` · requires `Authorization: Bearer`
+
+Whether the bases can be used, and the embedding models of the providers with a key.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/knowledge-bases/status" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "available": true,
+  "reason": null,
+  "default_embedding_model": "openai:text-embedding-3-small",
+  "embedding_models": [
+    {
+      "id": "openai:text-embedding-3-small",
+      "recommended": true,
+      "price": 0.02,
+      "note": "Low cost: the default choice."
+    },
+    {
+      "id": "openai:text-embedding-3-large",
+      "recommended": false,
+      "price": 0.13,
+      "note": "Better results, costs more and takes twice the space."
+    }
+  ],
+  "max_chunks_per_assistant": 40000
+}
+```
+
+### 15.2 Create knowledge base
+
+`POST /knowledge-bases` · requires `Authorization: Bearer`
+
+Creates an empty base. The embedding model is checked with a real call and never changes.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string |  | Required on create, up to 100 characters, unique. |
+| `description` | string |  | Up to 500 characters. The model reads it to know when to search. Empty removes it. |
+| `embedding_model` | string |  | `provider:model`, only on create: it never changes. Default: `AGENT_EMBEDDING_MODEL`, or the suggested model of the first of OpenAI and Gemini with a key. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/knowledge-bases" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Catalog",
+  "description": "Prices and products"
+}'
+```
+
+In Postman this request saves `{{knowledge_base_id}}`.
+
+**Responses**
+
+`201` Created
+
+```json
+{
+  "id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "name": "Catalog",
+  "description": "Prices and products",
+  "embedding_model": "openai:text-embedding-3-small",
+  "created_at": 1794524506,
+  "documents": {
+    "total": 0,
+    "completed": 0,
+    "in_progress": 0,
+    "failed": 0
+  },
+  "chunks": 0,
+  "assistants": []
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Knowledge bases need PostgreSQL with pgvector: set AGENT_STORE=postgres and DATABASE_URL.",
+    "code": "knowledge_unavailable"
+  }
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "There is already a knowledge base named 'Catalog'.",
+    "code": "conflict"
+  }
+}
+```
+
+### 15.3 List knowledge bases
+
+`GET /knowledge-bases` · requires `Authorization: Bearer`
+
+Every base, with its documents and assistants.
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/knowledge-bases" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+      "name": "Catalog",
+      "description": "Prices and products",
+      "embedding_model": "openai:text-embedding-3-small",
+      "created_at": 1794524506,
+      "documents": {
+        "total": 1,
+        "completed": 1,
+        "in_progress": 0,
+        "failed": 0
+      },
+      "chunks": 42,
+      "assistants": [
+        {
+          "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+          "name": "Store",
+          "chunks": 42,
+          "over_limit": false
+        }
+      ]
+    }
+  ],
+  "first_id": null,
+  "last_id": null,
+  "has_more": false
+}
+```
+
+### 15.4 Get knowledge base
+
+`GET /knowledge-bases/{baseId}` · requires `Authorization: Bearer`
+
+One base.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "name": "Catalog",
+  "description": "Prices and products",
+  "embedding_model": "openai:text-embedding-3-small",
+  "created_at": 1794524506,
+  "documents": {
+    "total": 1,
+    "completed": 1,
+    "in_progress": 0,
+    "failed": 0
+  },
+  "chunks": 42,
+  "assistants": [
+    {
+      "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+      "name": "Store",
+      "chunks": 42,
+      "over_limit": false
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No knowledge base found with id 'knowledge base_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 15.5 Update knowledge base
+
+`PATCH /knowledge-bases/{baseId}` · requires `Authorization: Bearer`
+
+Changes the name or the description. Another `embedding_model` answers 400: create another base.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string |  | Required on create, up to 100 characters, unique. |
+| `description` | string |  | Up to 500 characters. The model reads it to know when to search. Empty removes it. |
+| `embedding_model` | string |  | `provider:model`, only on create: it never changes. Default: `AGENT_EMBEDDING_MODEL`, or the suggested model of the first of OpenAI and Gemini with a key. |
+
+**Example request**
+
+```bash
+curl -X PATCH "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "description": "Prices, sizes and products"
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "name": "Catalog",
+  "description": "Prices, sizes and products",
+  "embedding_model": "openai:text-embedding-3-small",
+  "created_at": 1794524506,
+  "documents": {
+    "total": 1,
+    "completed": 1,
+    "in_progress": 0,
+    "failed": 0
+  },
+  "chunks": 42,
+  "assistants": [
+    {
+      "id": "asst_3Hq9TzLw2XkP7mRc5Vn1YbGs",
+      "name": "Store",
+      "chunks": 42,
+      "over_limit": false
+    }
+  ]
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No knowledge base found with id 'knowledge base_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 15.6 Send document
+
+`POST /knowledge-bases/{baseId}/documents` · requires `Authorization: Bearer`
+
+Sends a file and answers at once; the indexing goes on in the background. Limits: 500 pages, 1,000,000 characters and 20,000 chunks per base. Send `application/json` with `name` and `text` instead to index a pasted text.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Request body** (`multipart/form-data`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file` | string | yes | PDF, TXT or Markdown (UTF-8), up to 20 MB. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/documents" \
+  -H "Authorization: Bearer $API_KEY" \
+  -F file=@catalog.pdf
+```
+
+In Postman this request saves `{{file_id}}`.
+
+**Responses**
+
+`202` Accepted
+
+```json
+{
+  "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "name": "catalog.pdf",
+  "mime_type": "application/pdf",
+  "size": 182034,
+  "status": "in_progress",
+  "error": null,
+  "skipped_pages": 2,
+  "skipped_page_numbers": [
+    1,
+    24
+  ],
+  "chunks": 0,
+  "tokens": 0,
+  "created_at": 1794524506
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "'catalog.pdf' is not a PDF. Send a PDF, TXT or Markdown file.",
+    "code": "invalid_request"
+  }
+}
+```
+
+`413` File too large
+
+```json
+{
+  "error": {
+    "message": "The file is larger than 20 MB, the limit.",
+    "code": "file_too_large"
+  }
+}
+```
+
+### 15.7 List documents
+
+`GET /knowledge-bases/{baseId}/documents` · requires `Authorization: Bearer`
+
+The documents of the base.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/documents" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+      "name": "catalog.pdf",
+      "mime_type": "application/pdf",
+      "size": 182034,
+      "status": "completed",
+      "error": null,
+      "skipped_pages": 2,
+      "skipped_page_numbers": [
+        1,
+        24
+      ],
+      "chunks": 42,
+      "tokens": 21350,
+      "created_at": 1794524506
+    }
+  ],
+  "first_id": null,
+  "last_id": null,
+  "has_more": false
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No knowledge base found with id 'knowledge base_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 15.8 Try document again
+
+`POST /knowledge-bases/{baseId}/documents/{documentId}/retry` · requires `Authorization: Bearer`
+
+Indexes a failed document again, with no new upload.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+| `documentId` | `{{file_id}}` | Document id, the same as the id of its file (file-...). |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/documents/file-6Yh2JkMn9PqRsTv4WxZb8CdG/retry" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`202` Accepted
+
+```json
+{
+  "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "name": "catalog.pdf",
+  "mime_type": "application/pdf",
+  "size": 182034,
+  "status": "in_progress",
+  "error": null,
+  "skipped_pages": 2,
+  "skipped_page_numbers": [
+    1,
+    24
+  ],
+  "chunks": 0,
+  "tokens": 0,
+  "created_at": 1794524506
+}
+```
+
+`409` Conflict
+
+```json
+{
+  "error": {
+    "message": "Only a failed document can be tried again.",
+    "code": "conflict"
+  }
+}
+```
+
+### 15.9 Remove document
+
+`DELETE /knowledge-bases/{baseId}/documents/{documentId}` · requires `Authorization: Bearer`
+
+Takes the document out of the base and of the searches. A file sent by these routes is deleted with the last base that has it.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+| `documentId` | `{{file_id}}` | Document id, the same as the id of its file (file-...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/documents/file-6Yh2JkMn9PqRsTv4WxZb8CdG" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "object": "knowledge_document",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No document found with id 'document_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+### 15.10 Delete knowledge base
+
+`DELETE /knowledge-bases/{baseId}` · requires `Authorization: Bearer`
+
+Deletes the base and its index, and takes it out of the assistants. Files sent by `/v1/files` stay.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/knowledge-bases/vs_8Kd3LmQp5RtWxYz2BnVc7HjF" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "object": "knowledge_base",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No knowledge base found with id 'knowledge base_nope'.",
+    "code": "not_found"
+  }
+}
+```
+
+## 16. Audit
 
 Audit trail of model and tool calls and of changes, newest first, and what the model calls cost.
 
-### 15.1 List audit events
+### 16.1 List audit events
 
 `GET /audit/events` · requires `Authorization: Bearer`
 
@@ -5476,7 +6086,7 @@ curl -X GET "$BASE_URL/audit/events?limit=50" \
 }
 ```
 
-### 15.2 Usage costs
+### 16.2 Usage costs
 
 `GET /usage/costs` · requires `Authorization: Bearer`
 
@@ -5552,6 +6162,31 @@ curl -X GET "$BASE_URL/usage/costs" \
       "cost_per_million_tokens": 0.65
     }
   ],
+  "embeddings": {
+    "total": {
+      "cost_usd": 0.0002,
+      "input_cost_usd": 0.0002,
+      "output_cost_usd": 0,
+      "prompt_tokens": 10000,
+      "completion_tokens": 0,
+      "calls": 1,
+      "unpriced_calls": 0,
+      "cost_per_million_tokens": 0.02
+    },
+    "by_operation": [
+      {
+        "id": "index",
+        "cost_usd": 0.0002,
+        "input_cost_usd": 0.0002,
+        "output_cost_usd": 0,
+        "prompt_tokens": 10000,
+        "completion_tokens": 0,
+        "calls": 1,
+        "unpriced_calls": 0,
+        "cost_per_million_tokens": 0.02
+      }
+    ]
+  },
   "store": "postgres"
 }
 ```
@@ -5569,13 +6204,13 @@ curl -X GET "$BASE_URL/usage/costs" \
 
 ## OpenAI Assistants API (/v1, legacy)
 
-A copy of the OpenAI Assistants API, so that code and flows written for it (the OpenAI SDKs, n8n, Node-RED) work by changing only the address and the key: assistants, threads, messages and runs with polling. Kept for compatibility; for a new integration, the sync chat is simpler.
+A copy of the OpenAI Assistants API, so that code and flows written for it (the OpenAI SDKs, n8n, Node-RED) work by changing only the address and the key: assistants, threads, messages, runs with polling, files and vector stores. Kept for compatibility; for a new integration, the sync chat is simpler.
 
-## 16. Models (/v1)
+## 17. Models (/v1)
 
 Models a client can use in `model`, in the OpenAI format.
 
-### 16.1 List models (v1)
+### 17.1 List models (v1)
 
 `GET /v1/models` · requires `Authorization: Bearer`
 
@@ -5687,11 +6322,11 @@ curl -X GET "$BASE_URL/v1/models" \
 }
 ```
 
-## 17. Assistants (/v1)
+## 18. Assistants (/v1)
 
 Reusable configuration (model, instructions, tools) for runs and for `/chat` with `assistant_id`. OpenAI-compatible.
 
-### 17.1 Create assistant
+### 18.1 Create assistant
 
 `POST /v1/assistants` · requires `Authorization: Bearer`
 
@@ -5705,13 +6340,10 @@ Creates an assistant. `model` is required; only `function` tools are kept. A `fu
 | `name` | string, nullable |  |  |
 | `description` | string, nullable |  |  |
 | `instructions` | string, nullable |  |  |
-| `tools` | array of AssistantTool |  |  |
-| `tools[].type` | string | yes | One of: `function`. |
-| `tools[].function` | object | yes |  |
-| `tools[].function.name` | string | yes |  |
-| `tools[].function.description` | string |  |  |
-| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
-| `tools[].function.strict` | boolean, nullable |  |  |
+| `tools` | array of any |  |  |
+| `tool_resources` | object |  |  |
+| `tool_resources.file_search` | object |  |  |
+| `tool_resources.file_search.vector_store_ids` | array of string |  | Up to 10 knowledge bases (vector stores) of this server, with the same embedding model. An empty list unlinks them. |
 | `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
 | `temperature` | number, nullable |  |  |
 | `top_p` | number, nullable |  |  |
@@ -5835,7 +6467,7 @@ In Postman this request saves `{{assistant_id}}`.
 }
 ```
 
-### 17.2 List assistants
+### 18.2 List assistants
 
 `GET /v1/assistants` · requires `Authorization: Bearer`
 
@@ -5919,7 +6551,7 @@ curl -X GET "$BASE_URL/v1/assistants?limit=20&order=desc" \
 }
 ```
 
-### 17.3 Get assistant
+### 18.3 Get assistant
 
 `GET /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
 
@@ -6005,7 +6637,7 @@ curl -X GET "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
 }
 ```
 
-### 17.4 Update assistant
+### 18.4 Update assistant
 
 `POST /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
 
@@ -6025,13 +6657,10 @@ Changes only the fields sent (OpenAI uses POST for updates). A `function` named 
 | `name` | string, nullable |  |  |
 | `description` | string, nullable |  |  |
 | `instructions` | string, nullable |  |  |
-| `tools` | array of AssistantTool |  |  |
-| `tools[].type` | string | yes | One of: `function`. |
-| `tools[].function` | object | yes |  |
-| `tools[].function.name` | string | yes |  |
-| `tools[].function.description` | string |  |  |
-| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
-| `tools[].function.strict` | boolean, nullable |  |  |
+| `tools` | array of any |  |  |
+| `tool_resources` | object |  |  |
+| `tool_resources.file_search` | object |  |  |
+| `tool_resources.file_search.vector_store_ids` | array of string |  | Up to 10 knowledge bases (vector stores) of this server, with the same embedding model. An empty list unlinks them. |
 | `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
 | `temperature` | number, nullable |  |  |
 | `top_p` | number, nullable |  |  |
@@ -6116,7 +6745,7 @@ curl -X POST "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
 }
 ```
 
-### 17.5 Delete assistant
+### 18.5 Delete assistant
 
 `DELETE /v1/assistants/{assistantId}` · requires `Authorization: Bearer`
 
@@ -6160,11 +6789,11 @@ curl -X DELETE "$BASE_URL/v1/assistants/asst_3Hq9TzLw2XkP7mRc5Vn1YbGs" \
 }
 ```
 
-## 18. Threads (/v1)
+## 19. Threads (/v1)
 
 Conversations in the OpenAI format; the same conversations as the sync API's `/threads`.
 
-### 18.1 Create thread
+### 19.1 Create thread
 
 `POST /v1/threads` · requires `Authorization: Bearer`
 
@@ -6230,7 +6859,7 @@ In Postman this request saves `{{thread_id}}`.
 }
 ```
 
-### 18.2 Get thread
+### 19.2 Get thread
 
 `GET /v1/threads/{threadId}` · requires `Authorization: Bearer`
 
@@ -6278,7 +6907,7 @@ curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
 }
 ```
 
-### 18.3 Update thread
+### 19.3 Update thread
 
 `POST /v1/threads/{threadId}` · requires `Authorization: Bearer`
 
@@ -6340,7 +6969,7 @@ curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
 }
 ```
 
-### 18.4 Delete thread
+### 19.4 Delete thread
 
 `DELETE /v1/threads/{threadId}` · requires `Authorization: Bearer`
 
@@ -6384,11 +7013,11 @@ curl -X DELETE "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E" \
 }
 ```
 
-## 19. Messages (/v1)
+## 20. Messages (/v1)
 
 Visible messages of a thread (user and assistant text). Adding a message while a run is active answers `400`.
 
-### 19.1 Add message
+### 20.1 Add message
 
 `POST /v1/threads/{threadId}/messages` · requires `Authorization: Bearer`
 
@@ -6479,7 +7108,7 @@ In Postman this request saves `{{message_id}}`.
 }
 ```
 
-### 19.2 List messages
+### 20.2 List messages
 
 `GET /v1/threads/{threadId}/messages` · requires `Authorization: Bearer`
 
@@ -6573,7 +7202,7 @@ In Postman this request saves `{{message_id}}`.
 }
 ```
 
-### 19.3 Get message
+### 20.3 Get message
 
 `GET /v1/threads/{threadId}/messages/{messageId}` · requires `Authorization: Bearer`
 
@@ -6637,7 +7266,7 @@ curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/messages/msg_5
 }
 ```
 
-## 20. Runs (/v1)
+## 21. Runs (/v1)
 
 A run makes the assistant answer the thread. It runs in the background: poll `GET .../runs/{run_id}`
 until a terminal status (`completed`, `failed`, `cancelled`, `incomplete`, `expired`).
@@ -6646,7 +7275,7 @@ When the model calls a function tool the run stops in `requires_action`; send on
 `submit_tool_outputs` before `expires_at` (10 minutes by default) and keep polling. Streaming is not
 supported in `/v1`.
 
-### 20.1 Create run
+### 21.1 Create run
 
 `POST /v1/threads/{threadId}/runs` · requires `Authorization: Bearer`
 
@@ -6670,13 +7299,7 @@ Starts a run on the thread. Answers right away with `status: queued`.
 | `additional_messages[].role` | string | yes | One of: `user`, `assistant`. |
 | `additional_messages[].content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
 | `additional_messages[].metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-| `tools` | array of AssistantTool |  | Replaces the assistant's tools. |
-| `tools[].type` | string | yes | One of: `function`. |
-| `tools[].function` | object | yes |  |
-| `tools[].function.name` | string | yes |  |
-| `tools[].function.description` | string |  |  |
-| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
-| `tools[].function.strict` | boolean, nullable |  |  |
+| `tools` | array of any |  | Replaces the assistant's tools; without `file_search`, the run does not search its knowledge bases. |
 | `tool_choice` | any |  | auto \| none \| required \| {type:function,function:{name}} |
 | `parallel_tool_calls` | boolean |  | Default: the assistant's (on). Off asks for one tool per answer. |
 | `temperature` | number |  |  |
@@ -6791,7 +7414,7 @@ In Postman this request saves `{{run_id}}`.
 }
 ```
 
-### 20.2 Create thread and run
+### 21.2 Create thread and run
 
 `POST /v1/threads/runs` · requires `Authorization: Bearer`
 
@@ -6809,13 +7432,7 @@ Creates a thread (messages, metadata) and starts a run in one call. Nothing is c
 | `additional_messages[].role` | string | yes | One of: `user`, `assistant`. |
 | `additional_messages[].content` | string \\| array | yes | A string, or a list of text parts `{"type":"text","text":"..."}` and, in user messages, image parts `{"type":"image_url","image_url":{"url":"data:image/png;base64,..."}}` (PNG, JPEG, WebP or GIF, up to 5 MB each and 4 per message; `detail` is accepted and ignored). |
 | `additional_messages[].metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
-| `tools` | array of AssistantTool |  | Replaces the assistant's tools. |
-| `tools[].type` | string | yes | One of: `function`. |
-| `tools[].function` | object | yes |  |
-| `tools[].function.name` | string | yes |  |
-| `tools[].function.description` | string |  |  |
-| `tools[].function.parameters` | object |  | JSON Schema of the arguments (type: object). |
-| `tools[].function.strict` | boolean, nullable |  |  |
+| `tools` | array of any |  | Replaces the assistant's tools; without `file_search`, the run does not search its knowledge bases. |
 | `tool_choice` | any |  | auto \| none \| required \| {type:function,function:{name}} |
 | `parallel_tool_calls` | boolean |  | Default: the assistant's (on). Off asks for one tool per answer. |
 | `temperature` | number |  |  |
@@ -6931,7 +7548,7 @@ In Postman this request saves `{{run_id}}`, `{{thread_id}}`.
 }
 ```
 
-### 20.3 List runs
+### 21.3 List runs
 
 `GET /v1/threads/{threadId}/runs` · requires `Authorization: Bearer`
 
@@ -7039,7 +7656,7 @@ curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs?limit=20&
 }
 ```
 
-### 20.4 Get run (poll)
+### 21.4 Get run (poll)
 
 `GET /v1/threads/{threadId}/runs/{runId}` · requires `Authorization: Bearer`
 
@@ -7228,7 +7845,7 @@ In Postman this request saves `{{tool_call_id}}`.
 }
 ```
 
-### 20.5 Submit tool outputs
+### 21.5 Submit tool outputs
 
 `POST /v1/threads/{threadId}/runs/{runId}/submit_tool_outputs` · requires `Authorization: Bearer`
 
@@ -7348,7 +7965,7 @@ In Postman, the test script polls the run every 2 s (up to ~40 s) until it leave
 }
 ```
 
-### 20.6 List run steps
+### 21.6 List run steps
 
 `GET /v1/threads/{threadId}/runs/{runId}/steps` · requires `Authorization: Bearer`
 
@@ -7445,7 +8062,7 @@ curl -X GET "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2cK
 }
 ```
 
-### 20.7 Cancel run
+### 21.7 Cancel run
 
 `POST /v1/threads/{threadId}/runs/{runId}/cancel` · requires `Authorization: Bearer`
 
@@ -7550,13 +8167,1067 @@ curl -X POST "$BASE_URL/v1/threads/thread_8fK2mQ1xZr7LpA3sVb9nCd4E/runs/run_Po2c
 }
 ```
 
-## 21. Node-RED E2E flows (local)
+## 22. Files (/v1)
+
+OpenAI files, only with the purpose `assistants`. Also lists the files sent by `/knowledge-bases`.
+
+### 22.1 Send file
+
+`POST /v1/files` · requires `Authorization: Bearer`
+
+Sends a file to use in vector stores.
+
+**Request body** (`multipart/form-data`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file` | string | yes | PDF, TXT or Markdown (UTF-8), up to 20 MB. |
+| `purpose` | string | yes | One of: `assistants`. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/files" \
+  -H "Authorization: Bearer $API_KEY" \
+  -F file=@catalog.pdf \
+  -F purpose=assistants
+```
+
+In Postman this request saves `{{file_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "object": "file",
+  "bytes": 182034,
+  "created_at": 1794524506,
+  "filename": "catalog.pdf",
+  "purpose": "assistants",
+  "status": "processed"
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "purpose must be 'assistants'",
+    "type": "invalid_request_error",
+    "param": "purpose",
+    "code": "invalid_request"
+  }
+}
+```
+
+`413` File too large
+
+```json
+{
+  "error": {
+    "message": "The file is larger than 20 MB, the limit.",
+    "type": "invalid_request_error",
+    "param": "file",
+    "code": "file_too_large"
+  }
+}
+```
+
+### 22.2 List files
+
+`GET /v1/files` · requires `Authorization: Bearer`
+
+The files, newest first.
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `purpose` | string | Only `assistants` has files. |
+| `limit` | integer | 1 to 10,000 (the default). |
+| `order` | string | `desc` (default) or `asc`, by creation. |
+| `after` | string | Items after this id. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/files" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+      "object": "file",
+      "bytes": 182034,
+      "created_at": 1794524506,
+      "filename": "catalog.pdf",
+      "purpose": "assistants",
+      "status": "processed"
+    }
+  ],
+  "first_id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "last_id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "has_more": false
+}
+```
+
+### 22.3 Get file
+
+`GET /v1/files/{fileId}` · requires `Authorization: Bearer`
+
+One file.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `fileId` | `{{file_id}}` | File id (file-...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/files/file-6Yh2JkMn9PqRsTv4WxZb8CdG" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "object": "file",
+  "bytes": 182034,
+  "created_at": 1794524506,
+  "filename": "catalog.pdf",
+  "purpose": "assistants",
+  "status": "processed"
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No file found with id 'file_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 22.4 Download file
+
+`GET /v1/files/{fileId}/content` · requires `Authorization: Bearer`
+
+The file as it was sent, as a download.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `fileId` | `{{file_id}}` | File id (file-...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/files/file-6Yh2JkMn9PqRsTv4WxZb8CdG/content" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+The file's bytes, with `Content-Type` `application/octet-stream` (or the type of the stored file).
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No file found with id 'file_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 22.5 Delete file
+
+`DELETE /v1/files/{fileId}` · requires `Authorization: Bearer`
+
+Deletes the file, also from every vector store.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `fileId` | `{{file_id}}` | File id (file-...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/v1/files/file-6Yh2JkMn9PqRsTv4WxZb8CdG" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "object": "file",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No file found with id 'file_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+## 23. Vector stores (/v1)
+
+The knowledge bases in the format of the OpenAI vector stores: a base made here shows in the panel, and the reverse. Differences: they
+never expire, batches cannot be cancelled, `filters` and `attributes` are not supported, and a vector store is linked to the assistant,
+not to a thread.
+
+### 23.1 Create vector store
+
+`POST /v1/vector_stores` · requires `Authorization: Bearer`
+
+Creates a vector store with the default embedding model, optionally with files.
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string |  | Default: the id. May be repeated. |
+| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+| `file_ids` | array of string |  | Only on create, up to 100. |
+| `chunking_strategy` | object |  | Default `auto`: 600 tokens, 100 of them repeated from the chunk before. |
+| `chunking_strategy.type` | string | yes | One of: `auto`, `static`. |
+| `chunking_strategy.static` | object |  |  |
+| `chunking_strategy.static.max_chunk_size_tokens` | integer |  | 100 to 4096. |
+| `chunking_strategy.static.chunk_overlap_tokens` | integer |  | Up to half of the size. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/vector_stores" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "name": "Catalog",
+  "file_ids": [
+    "file-6Yh2JkMn9PqRsTv4WxZb8CdG"
+  ]
+}'
+```
+
+In Postman this request saves `{{knowledge_base_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "object": "vector_store",
+  "created_at": 1794524506,
+  "name": "Catalog",
+  "usage_bytes": 182034,
+  "file_counts": {
+    "in_progress": 1,
+    "completed": 0,
+    "failed": 0,
+    "cancelled": 0,
+    "total": 1
+  },
+  "status": "in_progress",
+  "expires_after": null,
+  "expires_at": null,
+  "last_active_at": 1794524506,
+  "metadata": {}
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "Knowledge bases need PostgreSQL with pgvector: set AGENT_STORE=postgres and DATABASE_URL.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "knowledge_unavailable"
+  }
+}
+```
+
+### 23.2 List vector stores
+
+`GET /v1/vector_stores` · requires `Authorization: Bearer`
+
+The vector stores, newest first.
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `limit` | integer | 1 to 100; default 20. |
+| `order` | string | `desc` (default) or `asc`, by creation. |
+| `after` | string | Items after this id. |
+| `before` | string | Items before this id. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/vector_stores" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+      "object": "vector_store",
+      "created_at": 1794524506,
+      "name": "Catalog",
+      "usage_bytes": 182034,
+      "file_counts": {
+        "in_progress": 0,
+        "completed": 1,
+        "failed": 0,
+        "cancelled": 0,
+        "total": 1
+      },
+      "status": "completed",
+      "expires_after": null,
+      "expires_at": null,
+      "last_active_at": 1794524506,
+      "metadata": {}
+    }
+  ],
+  "first_id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "last_id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "has_more": false
+}
+```
+
+### 23.3 Get vector store
+
+`GET /v1/vector_stores/{baseId}` · requires `Authorization: Bearer`
+
+One vector store.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "object": "vector_store",
+  "created_at": 1794524506,
+  "name": "Catalog",
+  "usage_bytes": 182034,
+  "file_counts": {
+    "in_progress": 0,
+    "completed": 1,
+    "failed": 0,
+    "cancelled": 0,
+    "total": 1
+  },
+  "status": "completed",
+  "expires_after": null,
+  "expires_at": null,
+  "last_active_at": 1794524506,
+  "metadata": {}
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No knowledge base found with id 'knowledge base_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 23.4 Update vector store
+
+`POST /v1/vector_stores/{baseId}` · requires `Authorization: Bearer`
+
+Changes `name` and `metadata`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string |  | Default: the id. May be repeated. |
+| `metadata` | object |  | Up to 16 keys; keys up to 64 characters, values up to 512. |
+| `file_ids` | array of string |  | Only on create, up to 100. |
+| `chunking_strategy` | object |  | Default `auto`: 600 tokens, 100 of them repeated from the chunk before. |
+| `chunking_strategy.type` | string | yes | One of: `auto`, `static`. |
+| `chunking_strategy.static` | object |  |  |
+| `chunking_strategy.static.max_chunk_size_tokens` | integer |  | 100 to 4096. |
+| `chunking_strategy.static.chunk_overlap_tokens` | integer |  | Up to half of the size. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "metadata": {
+    "team": "store"
+  }
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "object": "vector_store",
+  "created_at": 1794524506,
+  "name": "Catalog",
+  "usage_bytes": 182034,
+  "file_counts": {
+    "in_progress": 0,
+    "completed": 1,
+    "failed": 0,
+    "cancelled": 0,
+    "total": 1
+  },
+  "status": "completed",
+  "expires_after": null,
+  "expires_at": null,
+  "last_active_at": 1794524506,
+  "metadata": {
+    "team": "store"
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No knowledge base found with id 'knowledge base_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 23.5 Attach file
+
+`POST /v1/vector_stores/{baseId}/files` · requires `Authorization: Bearer`
+
+Indexes a file in the vector store. A file already there comes back as it is.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file_id` | string | yes |  |
+| `chunking_strategy` | object |  | Default `auto`: 600 tokens, 100 of them repeated from the chunk before. |
+| `chunking_strategy.type` | string | yes | One of: `auto`, `static`. |
+| `chunking_strategy.static` | object |  |  |
+| `chunking_strategy.static.max_chunk_size_tokens` | integer |  | 100 to 4096. |
+| `chunking_strategy.static.chunk_overlap_tokens` | integer |  | Up to half of the size. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/files" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "file_id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG"
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "object": "vector_store.file",
+  "usage_bytes": 182034,
+  "created_at": 1794524506,
+  "vector_store_id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "status": "in_progress",
+  "last_error": null,
+  "chunking_strategy": {
+    "type": "static",
+    "static": {
+      "max_chunk_size_tokens": 600,
+      "chunk_overlap_tokens": 100
+    }
+  },
+  "attributes": {}
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "chunk_overlap_tokens must be at most half of max_chunk_size_tokens",
+    "type": "invalid_request_error",
+    "param": "chunking_strategy",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 23.6 List vector store files
+
+`GET /v1/vector_stores/{baseId}/files` · requires `Authorization: Bearer`
+
+The files of the vector store, newest first.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `filter` | string | Only files with this status: in_progress, completed or failed. |
+| `limit` | integer | 1 to 100; default 20. |
+| `order` | string | `desc` (default) or `asc`, by creation. |
+| `after` | string | Items after this id. |
+| `before` | string | Items before this id. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/files" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+      "object": "vector_store.file",
+      "usage_bytes": 182034,
+      "created_at": 1794524506,
+      "vector_store_id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+      "status": "completed",
+      "last_error": null,
+      "chunking_strategy": {
+        "type": "static",
+        "static": {
+          "max_chunk_size_tokens": 600,
+          "chunk_overlap_tokens": 100
+        }
+      },
+      "attributes": {}
+    }
+  ],
+  "first_id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "last_id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "has_more": false
+}
+```
+
+### 23.7 Get vector store file
+
+`GET /v1/vector_stores/{baseId}/files/{fileId}` · requires `Authorization: Bearer`
+
+One file, with its `status` and `last_error`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+| `fileId` | `{{file_id}}` | File id (file-...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/files/file-6Yh2JkMn9PqRsTv4WxZb8CdG" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "object": "vector_store.file",
+  "usage_bytes": 182034,
+  "created_at": 1794524506,
+  "vector_store_id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "status": "completed",
+  "last_error": null,
+  "chunking_strategy": {
+    "type": "static",
+    "static": {
+      "max_chunk_size_tokens": 600,
+      "chunk_overlap_tokens": 100
+    }
+  },
+  "attributes": {}
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No document found with id 'document_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 23.8 Create file batch
+
+`POST /v1/vector_stores/{baseId}/file_batches` · requires `Authorization: Bearer`
+
+Attaches up to 100 files at once.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file_ids` | array of string |  | Up to 100. |
+| `files` | array of VectorStoreFileRequest |  | Instead of `file_ids`, with a split for each file. |
+| `files[].file_id` | string | yes |  |
+| `files[].chunking_strategy` | object |  | Default `auto`: 600 tokens, 100 of them repeated from the chunk before. |
+| `files[].chunking_strategy.type` | string | yes | One of: `auto`, `static`. |
+| `files[].chunking_strategy.static` | object |  |  |
+| `chunking_strategy` | object |  | Default `auto`: 600 tokens, 100 of them repeated from the chunk before. |
+| `chunking_strategy.type` | string | yes | One of: `auto`, `static`. |
+| `chunking_strategy.static` | object |  |  |
+| `chunking_strategy.static.max_chunk_size_tokens` | integer |  | 100 to 4096. |
+| `chunking_strategy.static.chunk_overlap_tokens` | integer |  | Up to half of the size. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/file_batches" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "file_ids": [
+    "file-6Yh2JkMn9PqRsTv4WxZb8CdG"
+  ]
+}'
+```
+
+In Postman this request saves `{{file_batch_id}}`.
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "vsfb_3Fg5HjKl7MnPqRt9VwXy2ZaB",
+  "object": "vector_store.file_batch",
+  "created_at": 1794524506,
+  "vector_store_id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "status": "in_progress",
+  "file_counts": {
+    "in_progress": 1,
+    "completed": 0,
+    "failed": 0,
+    "cancelled": 0,
+    "total": 1
+  }
+}
+```
+
+### 23.9 Get file batch
+
+`GET /v1/vector_stores/{baseId}/file_batches/{batchId}` · requires `Authorization: Bearer`
+
+One batch, to poll until `completed`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+| `batchId` | `{{file_batch_id}}` | File batch id (vsfb_...). |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/file_batches/vsfb_3Fg5HjKl7MnPqRt9VwXy2ZaB" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "vsfb_3Fg5HjKl7MnPqRt9VwXy2ZaB",
+  "object": "vector_store.file_batch",
+  "created_at": 1794524506,
+  "vector_store_id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "status": "completed",
+  "file_counts": {
+    "in_progress": 0,
+    "completed": 1,
+    "failed": 0,
+    "cancelled": 0,
+    "total": 1
+  }
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No file batch found with id 'file batch_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 23.10 List file batch files
+
+`GET /v1/vector_stores/{baseId}/file_batches/{batchId}/files` · requires `Authorization: Bearer`
+
+The files of the batch.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+| `batchId` | `{{file_batch_id}}` | File batch id (vsfb_...). |
+
+**Query parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `filter` | string | Only files with this status: in_progress, completed or failed. |
+| `limit` | integer | 1 to 100; default 20. |
+| `order` | string | `desc` (default) or `asc`, by creation. |
+| `after` | string | Items after this id. |
+| `before` | string | Items before this id. |
+
+**Example request**
+
+```bash
+curl -X GET "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/file_batches/vsfb_3Fg5HjKl7MnPqRt9VwXy2ZaB/files" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+      "object": "vector_store.file",
+      "usage_bytes": 182034,
+      "created_at": 1794524506,
+      "vector_store_id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+      "status": "completed",
+      "last_error": null,
+      "chunking_strategy": {
+        "type": "static",
+        "static": {
+          "max_chunk_size_tokens": 600,
+          "chunk_overlap_tokens": 100
+        }
+      },
+      "attributes": {}
+    }
+  ],
+  "first_id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "last_id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "has_more": false
+}
+```
+
+### 23.11 Search vector store
+
+`POST /v1/vector_stores/{baseId}/search` · requires `Authorization: Bearer`
+
+The chunks closest to the question, best first. `filters` answers 400.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Request body** (`application/json`)
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `query` | string \\| array | yes | A text or a list of texts. |
+| `max_num_results` | integer |  | 1 to 50; default 10. |
+| `ranking_options` | object |  |  |
+| `ranking_options.score_threshold` | number |  | 0 to 1; default 0. |
+
+**Example request**
+
+```bash
+curl -X POST "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/search" \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "query": "blue shirt price",
+  "max_num_results": 3
+}'
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "object": "vector_store.search_results.page",
+  "search_query": [
+    "blue shirt price"
+  ],
+  "data": [
+    {
+      "file_id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+      "filename": "catalog.pdf",
+      "score": 0.82,
+      "attributes": {
+        "page": 4
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Blue shirt, sizes S to XL: US$ 12."
+        }
+      ]
+    }
+  ],
+  "has_more": false,
+  "next_page": null
+}
+```
+
+`400` Invalid request
+
+```json
+{
+  "error": {
+    "message": "filters are not supported",
+    "type": "invalid_request_error",
+    "param": "filters",
+    "code": "invalid_request"
+  }
+}
+```
+
+### 23.12 Detach file
+
+`DELETE /v1/vector_stores/{baseId}/files/{fileId}` · requires `Authorization: Bearer`
+
+Takes the file out of the vector store; the file stays in `/v1/files`.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+| `fileId` | `{{file_id}}` | File id (file-...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF/files/file-6Yh2JkMn9PqRsTv4WxZb8CdG" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "file-6Yh2JkMn9PqRsTv4WxZb8CdG",
+  "object": "vector_store.file.deleted",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No document found with id 'document_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+### 23.13 Delete vector store
+
+`DELETE /v1/vector_stores/{baseId}` · requires `Authorization: Bearer`
+
+Deletes the vector store and takes it out of the assistants. The files stay.
+
+**Path parameters**
+
+| Name | Postman variable | Description |
+| --- | --- | --- |
+| `baseId` | `{{knowledge_base_id}}` | Knowledge base or vector store id (vs_...). |
+
+**Example request**
+
+```bash
+curl -X DELETE "$BASE_URL/v1/vector_stores/vs_8Kd3LmQp5RtWxYz2BnVc7HjF" \
+  -H "Authorization: Bearer $API_KEY"
+```
+
+**Responses**
+
+`200` OK
+
+```json
+{
+  "id": "vs_8Kd3LmQp5RtWxYz2BnVc7HjF",
+  "object": "vector_store.deleted",
+  "deleted": true
+}
+```
+
+`404` Not found
+
+```json
+{
+  "error": {
+    "message": "No knowledge base found with id 'knowledge base_nope'.",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "not_found"
+  }
+}
+```
+
+## 24. Node-RED E2E flows (local)
 
 Flows of the end-to-end suite, reachable while the E2E stack runs
 (`docker compose -f docker-compose.e2e.yml up`, see `e2e/README.md`). Each flow drives the Agent Server
 with a mock model and answers PASS/FAIL details. They use `{{nodeRedUrl}}` and need no API key.
 
-### 21.1 E2E orders flow
+### 24.1 E2E orders flow
 
 `POST /e2e/orders` · no API key
 
@@ -7568,7 +9239,7 @@ Orders support: client tool cycle with `get_order_status`.
 curl -X POST "$NODE_RED_URL/e2e/orders"
 ```
 
-### 21.2 E2E weather flow
+### 24.2 E2E weather flow
 
 `POST /e2e/weather` · no API key
 
@@ -7580,7 +9251,7 @@ Weather assistant: `/v1` run with `requires_action` and `submit_tool_outputs`.
 curl -X POST "$NODE_RED_URL/e2e/weather"
 ```
 
-### 21.3 E2E retry flow
+### 24.3 E2E retry flow
 
 `POST /e2e/retry` · no API key
 

@@ -61,7 +61,8 @@ public class PdfReader implements DisposableBean {
         PdfInflationLimit.install();
     }
 
-    private record Page(String text, boolean scanned) {}
+    /** A scanned page has no text to use: what is there, if anything, is a page number or a stamp. */
+    public record Page(String text, boolean scanned) {}
 
     private final ExecutorService workers = Executors.newFixedThreadPool(WORKERS, Thread.ofPlatform().daemon().name("pdf-", 0).factory());
     private final Duration limit;
@@ -71,7 +72,8 @@ public class PdfReader implements DisposableBean {
         this(Duration.ofSeconds(30));
     }
 
-    PdfReader(Duration limit) {
+    /** With its own threads and time, apart from the reader of the chat. */
+    public PdfReader(Duration limit) {
         this.limit = limit;
     }
 
@@ -84,8 +86,18 @@ public class PdfReader implements DisposableBean {
     String read(byte[] bytes, Function<byte[], String> scannedPage) {
         Document document = new Document(bytes);
         try {
-            List<Page> pages = document.step(() -> document.open(scannedPage != null));
+            List<Page> pages = document.step(() -> document.open(scannedPage != null, MAX_PAGES, Integer.MAX_VALUE));
             return assemble(document, pages, scannedPage);
+        } finally {
+            document.close();
+        }
+    }
+
+    /** The text of every page, whole: a document over a limit is refused, never cut. Scanned pages are not read. */
+    public List<Page> readPages(byte[] bytes, int maxPages, int maxCharacters) {
+        Document document = new Document(bytes);
+        try {
+            return document.step(() -> document.open(false, maxPages, maxCharacters));
         } finally {
             document.close();
         }
@@ -198,19 +210,27 @@ public class PdfReader implements DisposableBean {
             });
         }
 
-        List<Page> open(boolean readsScanned) throws IOException {
+        List<Page> open(boolean readsScanned, int maxPages, int maxCharacters) throws IOException {
             pdf = Loader.loadPDF(bytes, "", null, null, () -> new ScratchFile(MemoryUsageSetting.setupTempFileOnly(MAX_SCRATCH_BYTES)));
-            if (pdf.getNumberOfPages() > MAX_PAGES) {
-                throw new MediaException("The PDF has " + pdf.getNumberOfPages() + " pages; the limit is " + MAX_PAGES + ".");
+            if (pdf.getNumberOfPages() > maxPages) {
+                throw new MediaException("The PDF has " + pdf.getNumberOfPages() + " pages; the limit is " + maxPages + ".");
             }
             BoundedStripper stripper = new BoundedStripper();
             List<Page> pages = new ArrayList<>();
             int scanned = 0;
+            long total = 0;
             for (int i = 0; i < pdf.getNumberOfPages() && !abandoned; i++) {
                 stripper.setStartPage(i + 1);
                 stripper.setEndPage(i + 1);
                 stripper.characters = 0;
                 String text = stripper.getText(pdf);
+                total += Math.max(stripper.characters, text.length());
+                if (total > maxCharacters) {
+                    throw new MediaException("The document has more than " + maxCharacters + " characters, the limit.");
+                }
+                if (maxCharacters != Integer.MAX_VALUE && stripper.characters > BoundedStripper.MAX) {
+                    throw new MediaException("Page " + (i + 1) + " has too much text to process.");
+                }
                 boolean isScanned = isScanned(i, text);
                 if (isScanned && readsScanned && ++scanned > MAX_SCANNED_PAGES) {
                     throw new MediaException("The PDF has more than " + MAX_SCANNED_PAGES + " scanned pages, the limit to read.");
@@ -247,11 +267,12 @@ public class PdfReader implements DisposableBean {
 
     /** Drops the characters of a page that would be cut anyway: each one takes much more memory than in the file. */
     private static final class BoundedStripper extends PDFTextStripper {
+        private static final int MAX = MAX_TEXT * 2;
         private int characters;
 
         @Override
         protected void processTextPosition(TextPosition text) {
-            if (characters++ <= MAX_TEXT * 2) {
+            if (characters++ <= MAX) {
                 super.processTextPosition(text);
             }
         }

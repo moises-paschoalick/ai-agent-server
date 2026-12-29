@@ -59,4 +59,9 @@ public record DiscoveredModel(String name, String displayName, Integer contextWi
     public DiscoveredModel(String name, String displayName, Integer contextWindow, long created, boolean chat) {
         this(name, displayName, contextWindow, created, chat, null, null, null);
     }
+
+    public DiscoveredModel withSupportsTools(Boolean value) {
+        return new DiscoveredModel(name, displayName, contextWindow, created, chat, inputModalities, outputModalities,
+                value, pricing, scores);
+    }
 }

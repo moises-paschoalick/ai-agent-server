@@ -2,6 +2,7 @@ package ai.agent.llm;
 
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.embedding.EmbeddingModel;
 
 import java.time.Duration;
 import java.util.Map;
@@ -17,6 +18,7 @@ public abstract class CachingLlmProvider implements LlmProvider {
     protected final ProviderSettings settings;
     private final Map<String, ChatModel> models = new ConcurrentHashMap<>();
     private final Map<String, StreamingChatModel> streamingModels = new ConcurrentHashMap<>();
+    private final Map<String, EmbeddingModel> embeddingModels = new ConcurrentHashMap<>();
 
     protected CachingLlmProvider(String id, String type, ProviderSettings settings) {
         this.id = id;
@@ -45,6 +47,11 @@ public abstract class CachingLlmProvider implements LlmProvider {
     }
 
     @Override
+    public EmbeddingModel embeddingModel(String modelName) {
+        return embeddingModels.computeIfAbsent(modelName, this::buildEmbeddingModel);
+    }
+
+    @Override
     public int maxRetries() {
         return settings.maxRetries() == null ? 0 : settings.maxRetries();
     }
@@ -55,6 +62,11 @@ public abstract class CachingLlmProvider implements LlmProvider {
     }
 
     protected abstract ChatModel buildModel(String modelName);
+
+    /** Null when the provider has no embeddings. */
+    protected EmbeddingModel buildEmbeddingModel(String modelName) {
+        return null;
+    }
 
     /** Streaming clients have no retries of their own: {@link LlmGateway} repeats a call that failed before its first piece. */
     protected abstract StreamingChatModel buildStreamingModel(String modelName);

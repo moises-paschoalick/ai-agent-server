@@ -4,9 +4,11 @@ import { FlowToolInfo, declaredNames, flowToolStates, withoutFunction } from '..
 import Modal from './Modal';
 import JsonEditor from './JsonEditor';
 import ToolGenerator from './ToolGenerator';
+import KnowledgeSection from './KnowledgeSection';
 import ModelSelect from './ModelSelect';
 import { AssistantForm, ModelInfo } from '../types';
-import { apiService } from '../services/api';
+import { ApiError, apiService } from '../services/api';
+import { knowledgeBody, withFileSearch } from '../services/knowledge';
 import {
   declaresClientTools,
   TEMPERATURE_VALUES,
@@ -81,7 +83,7 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
     }
   }, [isOpen, assistant]); // not on models: a reload of the list must not wipe what is being typed
 
-  const set = (field: keyof AssistantForm) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
+  const set = (field: Exclude<keyof AssistantForm, 'knowledge' | 'parallelToolCalls'>) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
 
   /** Adds the generated tool to the tools JSON of the form; the assistant changes only on Save. */
   const addGeneratedTool = () => {
@@ -105,12 +107,12 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
     setIsSaving(true);
     setError(null);
     try {
-      const saved = assistant
-        ? await apiService.updateAssistant(assistant.id, result.body)
-        : await apiService.createAssistant(result.body);
+      const body = { ...result.body, ...knowledgeBody(form.knowledge, assistant) };
+      const saved = assistant ? await apiService.updateAssistant(assistant.id, body) : await apiService.createAssistant(body);
       onSaved(saved);
     } catch (err) {
-      setError({ message: err instanceof Error && err.message ? err.message : 'Failed to save the assistant.' });
+      const inKnowledge = err instanceof ApiError && err.param?.startsWith('tool_resources');
+      setError({ field: inKnowledge ? 'knowledge' : undefined, message: err instanceof Error && err.message ? err.message : 'Failed to save the assistant.' });
     } finally {
       setIsSaving(false);
     }
@@ -241,6 +243,17 @@ const AssistantEditor: React.FC<AssistantEditorProps> = ({ isOpen, assistant, mo
             </span>
           </span>
         </label>
+
+        <div>
+          <Label>Knowledge</Label>
+          <KnowledgeSection
+            chosen={form.knowledge}
+            tools={form.tools}
+            onChange={(knowledge) => setForm((f) => ({ ...f, knowledge, tools: withFileSearch(f.tools, knowledge.length > 0) }))}
+            onTurnOn={() => setForm((f) => ({ ...f, tools: withFileSearch(f.tools, true) }))}
+          />
+          {fieldError('knowledge')}
+        </div>
 
         {systemTools.length > 0 && (
           <div>

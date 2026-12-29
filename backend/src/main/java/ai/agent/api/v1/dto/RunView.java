@@ -1,6 +1,5 @@
 package ai.agent.api.v1.dto;
 
-import ai.agent.assistants.AssistantTool;
 import ai.agent.memory.ToolCall;
 import ai.agent.runs.Run;
 import ai.agent.runs.RunStatus;
@@ -34,7 +33,7 @@ public record RunView(
         IncompleteDetails incompleteDetails,
         String model,
         String instructions,
-        List<AssistantTool> tools,
+        List<Object> tools,
         Map<String, String> metadata,
         Usage usage,
         Double temperature,
@@ -76,7 +75,7 @@ public record RunView(
         return new RunView(r.id(), "thread.run", r.createdAt(), r.threadId(), r.assistantId(), r.status(), action,
                 r.lastError(), r.expiresAt(), r.startedAt(), r.cancelledAt(), r.failedAt(), r.completedAt(),
                 r.incompleteReason() == null ? null : new IncompleteDetails(r.incompleteReason()),
-                r.model(), r.instructions(), r.tools(), r.metadata(),
+                r.model(), r.instructions(), AssistantView.tools(r.tools(), r.fileSearch()), r.metadata(),
                 r.status().isTerminal() ? new Usage(u.promptTokens(), u.completionTokens(), u.totalTokens()) : null,
                 r.temperature(), r.topP(), null, null, TruncationStrategy.AUTO, "auto", r.toolChoice(), r.parallelToolCalls());
     }

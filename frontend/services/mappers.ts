@@ -1,4 +1,5 @@
 import { AssistantDetail, AssistantForm, AssistantSummary, AssistantToolView, Message, MessageFile, MessageRole, ModelInfo, Thread, ThreadGroup, ToolDefinition } from '../types';
+import { linkedBases } from './knowledge';
 
 /** Short form of a thread id for labels: thread_abc...xyz → abc…xyz. */
 export function shortId(id: string): string {
@@ -361,6 +362,14 @@ export function formatCost(usd: number | null | undefined): string {
   return `$${usd.toFixed(decimals).replace(/0+$/, '')}`;
 }
 
+/** What an embedding call was for, as GET /usage/costs names it. */
+export function embeddingUse(operation: string | null): string {
+  if (operation === 'index') return 'Indexing documents';
+  if (operation === 'search') return 'Searches';
+  if (operation === 'check') return 'Model check, on creating a base';
+  return operation ?? 'Other';
+}
+
 /** Token count with thousands separators: 12,345. */
 export function formatTokens(tokens: number): string {
   return tokens.toLocaleString('en-US');
@@ -420,6 +429,7 @@ export function toAssistantForm(a: any | null, defaultModel = ''): AssistantForm
     parallelToolCalls: a?.parallel_tool_calls !== false,
     tools: JSON.stringify(a?.tools ?? [], null, 2),
     metadata: JSON.stringify(a?.metadata ?? {}, null, 2),
+    knowledge: linkedBases(a),
   };
 }
 
@@ -458,7 +468,7 @@ export type AssistantBodyResult =
 /**
  * Body of POST /v1/assistants (or /{id}) from the editor. Only the JSON shape is checked here;
  * the backend validates the rest. Empty text and numbers are sent as null. response_format is
- * never sent, so an update keeps it.
+ * never sent, so an update keeps it; the knowledge bases are added by knowledgeBody.
  */
 export function fromAssistantForm(form: AssistantForm): AssistantBodyResult {
   const text = (v: string) => (v.trim() === '' ? null : v);

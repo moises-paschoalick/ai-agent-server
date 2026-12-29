@@ -77,12 +77,14 @@ public class PostgresAuditLog implements AuditLog, AutoCloseable {
         return jdbc.sql(sql.toString()).params(params).query((rs, n) -> read(rs)).list();
     }
 
-    /** Summed in the database by model, thread and assistant; {@link CostReport} adds up the groups. */
+    /** Summed in the database by model, thread, assistant and use of the embeddings; {@link CostReport} adds up the groups. */
     @Override
     public CostReport costs(CostQuery query) {
         flush(Duration.ofSeconds(2));
         StringBuilder sql = new StringBuilder("""
-                SELECT model, thread_id, assistant_id, count(*) AS calls,
+                SELECT model, thread_id, assistant_id,
+                    CASE WHEN type = 'embedding_call' THEN coalesce(detail->>'operation', 'other') END AS operation,
+                    count(*) AS calls,
                     count(*) FILTER (WHERE cost_usd IS NULL) AS unpriced,
                     coalesce(sum(cost_usd), 0) AS cost, coalesce(sum(input_cost_usd), 0) AS input_cost,
                     coalesce(sum(output_cost_usd), 0) AS output_cost,
@@ -90,7 +92,8 @@ public class PostgresAuditLog implements AuditLog, AutoCloseable {
                     coalesce(sum(coalesce(prompt_tokens, 0) + coalesce(completion_tokens, 0))
                         FILTER (WHERE cost_usd IS NOT NULL), 0) AS priced_tokens
                 FROM audit_events
-                WHERE type = 'llm_call' AND outcome IN ('message', 'tool_call')""");
+                WHERE (type = 'llm_call' AND outcome IN ('message', 'tool_call')
+                    OR type = 'embedding_call' AND outcome = 'success')""");
         Map<String, Object> params = new LinkedHashMap<>();
         filter(sql, params, "thread_id", query.threadId());
         if (query.since() != null) {
@@ -101,9 +104,9 @@ public class PostgresAuditLog implements AuditLog, AutoCloseable {
             sql.append(" AND at < :until");
             params.put("until", Timestamp.from(query.until()));
         }
-        sql.append(" GROUP BY model, thread_id, assistant_id");
+        sql.append(" GROUP BY model, thread_id, assistant_id, operation");
         return CostReport.from(jdbc.sql(sql.toString()).params(params).query((rs, n) -> new CostRow(
-                rs.getString("model"), rs.getString("thread_id"), rs.getString("assistant_id"), rs.getLong("calls"),
+                rs.getString("model"), rs.getString("thread_id"), rs.getString("assistant_id"), rs.getString("operation"), rs.getLong("calls"),
                 rs.getLong("unpriced"), rs.getBigDecimal("cost"), rs.getBigDecimal("input_cost"),
                 rs.getBigDecimal("output_cost"), rs.getLong("prompt_tokens"), rs.getLong("completion_tokens"),
                 rs.getLong("priced_tokens"))).list());

@@ -1,5 +1,6 @@
 package ai.agent.persistence;
 
+import ai.agent.knowledge.KnowledgeAvailability;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +24,7 @@ public class PostgresDatabase implements AutoCloseable {
     private final HikariDataSource dataSource;
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
+    private final KnowledgeAvailability knowledge;
 
     public PostgresDatabase(DatabaseUrl url) {
         HikariConfig config = new HikariConfig();
@@ -46,7 +48,7 @@ public class PostgresDatabase implements AutoCloseable {
         Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate();
         this.jdbc = JdbcClient.create(dataSource);
         this.transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
-        logVectorExtension();
+        this.knowledge = KnowledgeMigration.run(dataSource, jdbc);
         log.info("Storage: PostgreSQL at {}", url.masked());
     }
 
@@ -56,6 +58,11 @@ public class PostgresDatabase implements AutoCloseable {
 
     public JdbcClient jdbc() {
         return jdbc;
+    }
+
+    /** Whether the extension "vector" and the tables of the knowledge bases are there. */
+    public KnowledgeAvailability knowledge() {
+        return knowledge;
     }
 
     public <T> T inTransaction(Supplier<T> work) {
@@ -69,17 +76,6 @@ public class PostgresDatabase implements AutoCloseable {
     @Override
     public void close() {
         dataSource.close();
-    }
-
-    /** pgvector (RAG, a later phase) is only checked here; no migration creates it yet. */
-    private void logVectorExtension() {
-        boolean available = jdbc.sql("SELECT count(*) FROM pg_available_extensions WHERE name = 'vector'")
-                .query(Long.class).single() > 0;
-        if (available) {
-            log.info("PostgreSQL extension 'vector' is available (pgvector)");
-        } else {
-            log.info("PostgreSQL extension 'vector' is not available; a pgvector image is needed for RAG");
-        }
     }
 
     /** The driver's reason, without anything that could carry the password. */

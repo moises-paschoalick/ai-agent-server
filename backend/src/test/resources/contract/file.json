@@ -1,0 +1,9 @@
+{
+  "id": "string",
+  "object": "const:file",
+  "bytes": "integer",
+  "created_at": "integer",
+  "filename": "string",
+  "purpose": "const:assistants",
+  "status": "const:processed"
+}

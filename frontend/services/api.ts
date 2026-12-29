@@ -5,7 +5,7 @@ import { readSse } from './sse';
 import type {
   AssistantProposal, AudioModels, UsageCosts, Channel, ChannelContact, ChannelContactPage, ChannelMessage, ChannelMessagePage, PlaygroundMessagePage, ApiRunPage, ApiCallList, ApiRunTimeline, FlowConnection, FlowConnectionTest,
   DbFilter, DbQueryResult, DbRows, DbStructure, DbTable, RunStep,
-  FlowDraft, FlowExecution, FlowView, MessageFile, ModelInfo,
+  FlowDraft, FlowExecution, FlowView, KnowledgeBase, KnowledgeDocument, KnowledgeMatch, KnowledgeStatus, MessageFile, ModelInfo,
 } from '../types';
 
 /** env: set by an environment variable (read only here); stored: saved from the settings; none: no key. */
@@ -28,7 +28,8 @@ const dbTablePath = (connectionId: string, schema: string) =>
 
 /** Error answered by the backend, with its `error.message` when the body has one. */
 export class ApiError extends Error {
-  constructor(public readonly status: number, message: string) {
+  /** `param`: the field refused, when the backend says it. */
+  constructor(public readonly status: number, message: string, public readonly param: string | null = null) {
     super(message);
     this.name = 'ApiError';
   }
@@ -36,11 +37,12 @@ export class ApiError extends Error {
 
 async function send(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal }): Promise<Response> {
   const hasBody = init.body !== undefined;
+  const isForm = init.body instanceof FormData; // the browser writes its Content-Type, with the boundary
   try {
     return await fetch(`${BASE_URL}${path}`, {
       method: init.method ?? 'GET',
-      headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
-      body: hasBody ? JSON.stringify(init.body) : undefined,
+      headers: hasBody && !isForm ? { 'Content-Type': 'application/json' } : undefined,
+      body: isForm ? (init.body as FormData) : hasBody ? JSON.stringify(init.body) : undefined,
       ...(init.signal ? { signal: init.signal } : {}),
     });
   } catch (e) {
@@ -81,7 +83,7 @@ async function readJson<T>(response: Response): Promise<T> {
   }
   if (!response.ok) {
     if (isLoginRequired(response.status, json)) window.location.assign('/login.html');
-    throw new ApiError(response.status, json?.error?.message ?? statusMessage(response.status));
+    throw new ApiError(response.status, json?.error?.message ?? statusMessage(response.status), json?.error?.param ?? null);
   }
   return json as T;
 }
@@ -397,6 +399,41 @@ export const apiService = {
   /** Tests the form's settings before saving; {@code id}: the connection being edited, whose saved secret is used when the form leaves it empty. */
   testFlowConnectionDraft: (body: Record<string, unknown>, id?: string) =>
     request<FlowConnectionTest>(`/flow-connections/test${id ? `?id=${encodeURIComponent(id)}` : ''}`, { method: 'POST', body }),
+
+  // Knowledge bases: every route but the status answers 400 when they are not available
+  getKnowledgeStatus: () => request<KnowledgeStatus>('/knowledge-bases/status'),
+
+  listKnowledgeBases: async () => (await request<{ data: KnowledgeBase[] }>('/knowledge-bases')).data ?? [],
+
+  createKnowledgeBase: (body: { name: string; description: string; embedding_model?: string }) =>
+    request<KnowledgeBase>('/knowledge-bases', { method: 'POST', body }),
+
+  updateKnowledgeBase: (id: string, body: { name: string; description: string }) =>
+    request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+
+  deleteKnowledgeBase: (id: string) => request<{ deleted: boolean }>(`/knowledge-bases/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  listDocuments: async (baseId: string) =>
+    (await request<{ data: KnowledgeDocument[] }>(`/knowledge-bases/${encodeURIComponent(baseId)}/documents`)).data ?? [],
+
+  uploadDocument: (baseId: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<KnowledgeDocument>(`/knowledge-bases/${encodeURIComponent(baseId)}/documents`, { method: 'POST', body: form });
+  },
+
+  pasteDocument: (baseId: string, name: string, text: string) =>
+    request<KnowledgeDocument>(`/knowledge-bases/${encodeURIComponent(baseId)}/documents`, { method: 'POST', body: { name, text } }),
+
+  retryDocument: (baseId: string, id: string) =>
+    request<KnowledgeDocument>(`/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/retry`, { method: 'POST' }),
+
+  deleteDocument: (baseId: string, id: string) =>
+    request<{ deleted: boolean }>(`/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  /** A base is a vector store of /v1, with the same id. */
+  searchKnowledge: async (baseId: string, query: string) =>
+    (await request<{ data: KnowledgeMatch[] }>(`/v1/vector_stores/${encodeURIComponent(baseId)}/search`, { method: 'POST', body: { query } })).data ?? [],
 
   // Table viewer: read-only, on a postgres connection
   listDbSchemas: async (connectionId: string) =>

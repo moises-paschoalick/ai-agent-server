@@ -58,8 +58,14 @@ final class OpenAiCompatibleModelLister implements ModelLister {
 
     @Override
     public List<DiscoveredModel> listModels() {
-        return list(ModelListHttp.modelsUrl(settings.baseUrl(), DEFAULT_BASE_URL),
+        List<DiscoveredModel> models = list(ModelListHttp.modelsUrl(settings.baseUrl(), DEFAULT_BASE_URL),
                 Map.of("Authorization", "Bearer " + settings.apiKey()), settings.timeout());
+        return OpenAiCompatibleProviderFactory.isOpenAi(settings.baseUrl()) ? withoutTools(models) : models;
+    }
+
+    /** OpenAI's list does not say which models take no tools here. */
+    static List<DiscoveredModel> withoutTools(List<DiscoveredModel> models) {
+        return models.stream().map(m -> OpenAiToolCalls.onlyInResponses(m.name()) ? m.withSupportsTools(false) : m).toList();
     }
 
     /** The models at {@code url} with their scores, and the weekly top when the list has benchmarks. */

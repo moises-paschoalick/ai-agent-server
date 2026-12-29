@@ -51,6 +51,9 @@ server {
         internal;
         set $backend ${BACKEND_URL};
         proxy_pass $backend/playground/session;
+        # The size of the original request is checked here too, even without passing its body: with the default of
+        # 1 MB, a larger file or image would fail with the login on. Same limit as /api/
+        client_max_body_size 30m;
         proxy_pass_request_body off;
         proxy_set_header Content-Length "";
         proxy_set_header Authorization "Bearer ${AGENT_PLAYGROUND_KEY}";

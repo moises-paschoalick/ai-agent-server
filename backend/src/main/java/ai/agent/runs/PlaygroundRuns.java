@@ -6,6 +6,7 @@ import ai.agent.security.ApiKeys;
 
 import ai.agent.common.Ids;
 import ai.agent.assistants.AssistantTool;
+import ai.agent.assistants.FileSearch;
 import ai.agent.engine.AgentRunner;
 import ai.agent.engine.RunOutcome;
 import ai.agent.llm.CancelSignal;
@@ -61,14 +62,14 @@ public class PlaygroundRuns {
     }
 
     /** A new run in progress for the message {@code userMessageId}. */
-    public Run start(String threadId, String assistantId, String model, String instructions, List<AssistantTool> tools,
+    public Run start(String threadId, String assistantId, String model, String instructions, List<AssistantTool> tools, FileSearch fileSearch,
                      Double temperature, Double topP, boolean parallelToolCalls, String userMessageId) {
         long now = now();
         String caller = AuditContext.caller();
         Run run = new Run(Ids.newId("run_"), threadId, assistantId, now, RunStatus.IN_PROGRESS, List.of(), null, null, now,
                 null, null, null, null, model, instructions, tools,
                 Map.of(SOURCE_KEY, SOURCE, USER_MESSAGE_KEY, userMessageId), null, temperature, topP,
-                StringNode.valueOf("auto"), parallelToolCalls, originOf(caller), Run.ENTRY_CHAT, caller, userMessageId);
+                StringNode.valueOf("auto"), parallelToolCalls, originOf(caller), Run.ENTRY_CHAT, caller, userMessageId, fileSearch);
         runs.save(run);
         ApiCallScope.run(threadId, run.id());
         return run;

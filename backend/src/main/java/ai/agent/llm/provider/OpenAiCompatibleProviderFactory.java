@@ -9,8 +9,10 @@ import ai.agent.llm.ProviderSettings;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
+import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
+import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import org.springframework.stereotype.Component;
 
@@ -37,10 +39,11 @@ public class OpenAiCompatibleProviderFactory implements LlmProviderFactory {
     }
 
     /**
-     * OpenAI and Azure want the limit in {@code max_completion_tokens} (their reasoning models refuse
-     * {@code max_tokens}); many compatible servers only know {@code max_tokens}.
+     * If it is OpenAI itself (or Azure), whose rules the compatible servers do not share. They want the limit
+     * in {@code max_completion_tokens} (their reasoning models refuse {@code max_tokens}); many compatible
+     * servers only know {@code max_tokens}.
      */
-    static boolean takesCompletionTokens(String baseUrl) {
+    static boolean isOpenAi(String baseUrl) {
         if (baseUrl == null) {
             return true;
         }
@@ -77,9 +80,20 @@ public class OpenAiCompatibleProviderFactory implements LlmProviderFactory {
             }
 
             @Override
+            protected EmbeddingModel buildEmbeddingModel(String modelName) {
+                return OpenAiEmbeddingModel.builder()
+                        .baseUrl(settings.baseUrl())
+                        .apiKey(settings.apiKey())
+                        .modelName(modelName)
+                        .timeout(settings.timeout())
+                        .maxRetries(settings.maxRetries())
+                        .build();
+            }
+
+            @Override
             public ChatRequestParameters parameters(CallOptions options) {
                 OpenAiChatRequestParameters.Builder parameters = OpenAiChatRequestParameters.builder();
-                if (takesCompletionTokens(settings.baseUrl())) {
+                if (isOpenAi(settings.baseUrl())) {
                     parameters.maxCompletionTokens(options.maxTokens());
                 } else {
                     parameters.maxOutputTokens(options.maxTokens());
@@ -89,6 +103,16 @@ public class OpenAiCompatibleProviderFactory implements LlmProviderFactory {
                         .topP(options.topP())
                         .parallelToolCalls(options.oneToolAtATime() ? Boolean.FALSE : null)
                         .build();
+            }
+
+            @Override
+            public ChatRequestParameters parameters(CallOptions options, String modelName, boolean withTools) {
+                ChatRequestParameters parameters = parameters(options);
+                if (!withTools || !isOpenAi(settings.baseUrl()) || !OpenAiToolCalls.onlyWithoutReasoning(modelName)) {
+                    return parameters;
+                }
+                return parameters.overrideWith(OpenAiChatRequestParameters.builder()
+                        .reasoningEffort(OpenAiToolCalls.NO_REASONING).build());
             }
         };
     }

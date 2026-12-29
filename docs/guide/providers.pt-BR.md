@@ -72,6 +72,19 @@ agent.llm.providers.local.api-key=qualquer-valor
 - **Streaming** precisa funcionar, também com tools: nas conversas, o servidor sempre recebe a resposta do modelo em streaming, inclusive no `/v1` e nos canais, para que ela possa ser parada.
 - Esses modelos não têm preço por token, então o custo aparece como "no price".
 
+## Modelos de embedding
+
+As bases de conhecimento precisam de um modelo que transforma texto em vetores. Os tipos `openai-compatible` e `gemini` têm esses modelos; o Anthropic não. Modelos sugeridos, com o preço de entrada por 1M de tokens em dezembro de 2026:
+
+| Modelo | Preço |
+| --- | --- |
+| `openai:text-embedding-3-small` | US$ 0,02 |
+| `openai:text-embedding-3-large` | US$ 0,13 |
+| `gemini:gemini-embedding-001` | US$ 0,15 |
+| `gemini:gemini-embedding-2` | US$ 0,20 |
+
+Outro modelo de embedding de um provedor ativo também funciona, escrito como `provedor:modelo`, mas o custo aparece como "sem preço". O padrão das novas bases é [`AGENT_EMBEDDING_MODEL`](configuration.pt-BR.md#outras-configurações).
+
 ## Escolhendo para uma empresa regulada
 
 - **Os dados ficam na empresa:** um modelo nos próprios servidores, ou Azure e Bedrock na conta e na região de nuvem da própria empresa.

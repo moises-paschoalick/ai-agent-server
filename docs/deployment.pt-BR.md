@@ -150,7 +150,7 @@ Depois, inicie o container com:
 ```
 
 - **Versão:** testado com o PostgreSQL 17. As tabelas usam SQL comum e `json`, então qualquer versão com suporte deve funcionar.
-- **pgvector:** não é necessário hoje. O log de subida diz se a extensão `vector` está disponível; o RAG vai usá-la no futuro.
+- **pgvector:** só as [bases de conhecimento](guide/knowledge-bases.pt-BR.md) precisam dele. O servidor cria a extensão `vector` quando pode; senão, um administrador executa `CREATE EXTENSION vector;` e reinicia o servidor.
 - **Rede:** o container precisa alcançar a porta do servidor. Mantenha o banco privado, porque ele guarda conversas e prompts.
 - **Permissões:** ser dono do banco basta, já que o Flyway cria e altera as tabelas na subida.
 - **Banco fora do ar:** o servidor não sobe; se ele já estiver rodando, as rotas que precisam do banco respondem 503, e `GET /health` continua no ar.

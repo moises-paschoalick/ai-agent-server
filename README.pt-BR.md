@@ -7,6 +7,7 @@ Rode agentes de IA na sua infraestrutura. Crie e teste assistentes no playground
 * Escolha modelos da OpenAI, Anthropic, Gemini, OpenRouter e de outros provedores compatíveis com a API da OpenAI.
 * Use a API síncrona `/chat` com streaming ou as rotas `/v1` para clientes da Assistants API. Veja o [guia de compatibilidade](docs/guide/assistants-api.pt-BR.md).
 * Execute tools na sua aplicação ou crie fluxos no servidor para consultar APIs HTTP e PostgreSQL.
+* Responda com os seus documentos: os assistants pesquisam em [bases de conhecimento](docs/guide/knowledge-bases.pt-BR.md) com arquivos PDF, TXT e Markdown. Precisa de PostgreSQL com pgvector.
 
 ![Demonstração com um PDF no playground, uma chamada de tool executada pelo cliente e a conversa continuando em uma simulação do Telegram](.github/assets/demo.gif)
 
@@ -50,6 +51,6 @@ Por padrão, as duas portas aceitam conexões apenas desta máquina. Consulte o 
 
 * [Configuração e provedores](docs/guide/configuration.pt-BR.md) · [Deploy](docs/deployment.pt-BR.md) · [Desenvolvimento](docs/guide/development.pt-BR.md)
 * [API síncrona](docs/guide/sync-api.pt-BR.md) · [Compatibilidade com a Assistants API](docs/guide/assistants-api.pt-BR.md) · [OpenAPI e Postman](docs/collection/)
-* [Telegram](docs/guide/telegram.pt-BR.md) · [WhatsApp](docs/guide/whatsapp.pt-BR.md) · [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) · [Exemplos de clientes](examples/README.pt-BR.md)
+* [Telegram](docs/guide/telegram.pt-BR.md) · [WhatsApp](docs/guide/whatsapp.pt-BR.md) · [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) · [Bases de conhecimento](docs/guide/knowledge-bases.pt-BR.md) · [Exemplos de clientes](examples/README.pt-BR.md)
 
 [Apache License 2.0](LICENSE)

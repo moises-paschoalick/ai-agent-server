@@ -8,7 +8,7 @@ Clients of the OpenAI Assistants API can point to this server by changing only t
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/v1/assistants` | create; accepts an OpenAI export as is (new `asst_` id; `code_interpreter`/`file_search` → 400, `retrieval` ignored) |
+| `POST` | `/v1/assistants` | create; accepts an OpenAI export as is (new `asst_` id; `code_interpreter` → 400, `retrieval` ignored) |
 | `GET` | `/v1/assistants` | list (`limit`, `order`, `after`, `before`) |
 | `GET` / `POST` / `DELETE` | `/v1/assistants/{id}` | read, partial update, delete (`assistant.deleted`) |
 | `POST` | `/v1/threads` | create, optionally with `messages` and `metadata` |
@@ -28,7 +28,7 @@ Clients of the OpenAI Assistants API can point to this server by changing only t
 
 A client written for the OpenAI Assistants API (an SDK, Node-RED, Postman...) moves over in four steps:
 
-1. **Register the assistant**: send its OpenAI export, or the same JSON used to create it, to `POST /v1/assistants`. The server creates it with a new `asst_` id; set `model` to a model of this server (e.g. `openai:gpt-5.4-mini`).
+1. **Register the assistant** (send its files first if it uses `file_search`: the vector store ids of OpenAI do not exist here): send its OpenAI export, or the same JSON used to create it, to `POST /v1/assistants`. The server creates it with a new `asst_` id; set `model` to a model of this server (e.g. `openai:gpt-5.4-mini`).
 2. **Change the base URL**: `https://api.openai.com/v1` → `https://<your-host>/v1`.
 3. **Change the key variable**: send a key from `AGENT_API_KEYS` instead of the OpenAI key (`Authorization: Bearer ...`).
 4. **Change the `assistant_id`**: use the id returned in step 1.
@@ -38,7 +38,7 @@ Nothing else changes: the same calls, polling and `submit_tool_outputs`. The [E2
 ## Known differences from OpenAI
 
 - No streaming on `/v1` runs (`stream: true` → 400); the sync `/chat` streams (see [Streaming](sync-api.md#streaming)).
-- Only `function` tools; `code_interpreter` and `file_search` → 400 (`retrieval` is ignored). `tool_resources` is always `{}`.
+- Tools are `function` and [`file_search`](#files-vector-stores-and-file_search); `code_interpreter` → 400 (`retrieval` is ignored). `tool_resources` has only `file_search`.
 - `tool_choice`, `max_prompt_tokens`, `max_completion_tokens`, `truncation_strategy` and `response_format` on runs are accepted but have no effect (returned as `auto`/`null`).
 - Messages are text only; `attachments` and `annotations` are always empty.
 - Single instance. With `AGENT_STORE=memory` (default), threads and runs are lost on restart and assistants and tools are saved to `data/`; with `postgres`, everything survives (see [Storage](configuration.md#storage)).
@@ -62,6 +62,43 @@ TID=$(curl -s -H "Authorization: Bearer $KEY" -X POST http://localhost:8947/v1/t
   | sed 's/.*"id":"\([^"]*\)".*/\1/')
 curl -s -H "Authorization: Bearer $KEY" "http://localhost:8947/v1/threads/$TID/messages?limit=2"
 ```
+
+## Files, vector stores and file_search
+
+An assistant can search your documents before answering. The vector stores of `/v1` are the knowledge bases of the panel, with the same ids. They need `AGENT_STORE=postgres` with `pgvector` and a provider with embeddings; otherwise these routes answer 400 `knowledge_unavailable`.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` / `GET` | `/v1/files` | send a file (multipart: `file`, `purpose=assistants`), list them |
+| `GET` / `DELETE` | `/v1/files/{id}` | read, delete (also from every vector store) |
+| `GET` | `/v1/files/{id}/content` | download |
+| `POST` / `GET` | `/v1/vector_stores` | create (`name`, `file_ids`, `chunking_strategy`, `metadata`), list |
+| `GET` / `POST` / `DELETE` | `/v1/vector_stores/{id}` | read, update `name` and `metadata`, delete (the files stay) |
+| `POST` / `GET` | `/v1/vector_stores/{id}/files` | attach a file (`file_id`), list them (`filter` by status) |
+| `GET` / `DELETE` | `/v1/vector_stores/{id}/files/{file_id}` | status and `last_error`; detach |
+| `POST` / `GET` | `/v1/vector_stores/{id}/file_batches`, `.../{batch_id}`, `.../{batch_id}/files` | attach up to 100 files at once, poll the batch, list its files |
+| `POST` | `/v1/vector_stores/{id}/search` | the chunks closest to a `query` |
+
+Files are PDF, TXT or Markdown (UTF-8), up to 20 MB, 500 pages and 1,000,000 characters. Scanned pages are left out. Files are split into chunks of 600 tokens with 100 repeated, unless `chunking_strategy` says otherwise.
+
+To let an assistant search, add the `file_search` tool and link up to 10 vector stores with the same embedding model. The model gets a tool named `search_knowledge` and decides when to use it, in `/v1`, `/chat` and the channels. `max_num_results` (default 5, up to 50) and `ranking_options.score_threshold` limit what it reads.
+
+```bash
+AUTH="Authorization: Bearer $KEY"; V1=http://localhost:8947/v1
+printf 'Exchanges: up to 30 days after the purchase, with the receipt.' > policies.txt
+FILE=$(curl -s -H "$AUTH" $V1/files -F purpose=assistants -F file=@policies.txt | jq -r .id)
+STORE=$(curl -s -H "$AUTH" -H "Content-Type: application/json" $V1/vector_stores \
+  -d "{\"name\":\"Policies\",\"file_ids\":[\"$FILE\"]}" | jq -r .id)
+until [ "$(curl -s -H "$AUTH" $V1/vector_stores/$STORE | jq -r .status)" = completed ]; do sleep 1; done
+curl -s -H "$AUTH" -H "Content-Type: application/json" $V1/vector_stores/$STORE/search -d '{"query":"how long to exchange?"}'
+curl -s -H "$AUTH" -H "Content-Type: application/json" $V1/assistants -d "{
+  \"model\": \"openai:gpt-5.4-mini\", \"name\": \"Store\", \"tools\": [{\"type\": \"file_search\"}],
+  \"tool_resources\": {\"file_search\": {\"vector_store_ids\": [\"$STORE\"]}}}"
+```
+
+[`docs/examples/file_search.py`](../examples/file_search.py) does the same with the official Python SDK, and has a conversation.
+
+Not supported: `annotations` (the answer has no citations), vector stores or `attachments` on threads and messages (400 on the thread, ignored on the message), `filters` and `attributes`, `expires_after` (ignored), and cancelling a batch.
 
 ## Runs
 

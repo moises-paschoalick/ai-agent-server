@@ -133,6 +133,55 @@ export interface AssistantForm {
   parallelToolCalls: boolean;
   tools: string; // JSON: list in the OpenAI format
   metadata: string; // JSON object
+  /** Ids of the linked knowledge bases. */
+  knowledge: string[];
+}
+
+/** GET /knowledge-bases/status: `reason` says what is missing when the bases are not available. */
+export interface KnowledgeStatus {
+  available: boolean;
+  reason: string | null;
+  default_embedding_model: string | null;
+  /** The suggested ones, of the providers that have a key; `price`: US$ per 1M tokens. */
+  embedding_models: { id: string; recommended: boolean; price: number | null; note: string | null }[];
+  max_chunks_per_assistant: number;
+}
+
+export interface KnowledgeBase {
+  id: string;
+  name: string;
+  description: string | null;
+  embedding_model: string;
+  created_at: number;
+  documents: { total: number; completed: number; in_progress: number; failed: number };
+  chunks: number;
+  /** `chunks`: of every base of the assistant. */
+  assistants: { id: string; name: string | null; chunks: number; over_limit: boolean }[];
+}
+
+export interface KnowledgeDocument {
+  id: string;
+  name: string;
+  mime_type: string;
+  size: number;
+  status: 'in_progress' | 'completed' | 'failed';
+  error: string | null;
+  /** Pages of a PDF that are images, left out. */
+  skipped_pages: number;
+  /** Which ones; empty in a document indexed before the server kept them. */
+  skipped_page_numbers?: number[];
+  chunks: number;
+  tokens: number;
+  created_at: number;
+}
+
+/** A result of POST /v1/vector_stores/{id}/search. */
+export interface KnowledgeMatch {
+  file_id: string;
+  filename: string;
+  score: number;
+  attributes: { page?: number };
+  content: { type: string; text: string }[];
 }
 
 /** Item of GET /v1/models: `id` is the value for `model`; favorites come first. */
@@ -375,6 +424,8 @@ export interface UsageCosts {
   by_model: CostGroup[];
   by_thread: CostGroup[];
   by_assistant: CostGroup[];
+  /** Only the embedding calls, also in the sums above; the ids are index, search and check. */
+  embeddings: { total: CostTotals; by_operation: CostGroup[] };
   /** "memory": the totals cover only the last events the server keeps. */
   store: 'memory' | 'postgres';
 }

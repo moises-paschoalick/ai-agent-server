@@ -17,6 +17,7 @@ import ai.agent.memory.StoredMessage;
 import ai.agent.memory.ToolCall;
 import ai.agent.llm.ToolSupport;
 import ai.agent.tools.SchemaConverter;
+import ai.agent.tools.ToolDefinition;
 import ai.agent.media.MediaItem;
 import ai.agent.media.MediaResolver;
 import ai.agent.media.MediaStore;
@@ -40,6 +41,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -71,12 +73,13 @@ public class AgentRunner {
     private final ToolSupport toolSupport;
     private final ModelPrices prices;
     private final FlowTools flowTools;
+    private final KnowledgeTools knowledge;
 
     @Autowired
     public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
                        @Value("${agent.engine.max-tool-rounds:10}") int maxToolRounds, AuditLog audit,
                        MediaResolver media, InternalToolExecutor internalTools, MediaStore mediaStore,
-                       ToolSupport toolSupport, ModelPrices prices, FlowTools flowTools) {
+                       ToolSupport toolSupport, ModelPrices prices, FlowTools flowTools, KnowledgeTools knowledge) {
         this.conversations = conversations;
         this.gateway = gateway;
         this.systemTools = systemTools;
@@ -88,6 +91,15 @@ public class AgentRunner {
         this.toolSupport = toolSupport;
         this.prices = prices;
         this.flowTools = flowTools;
+        this.knowledge = knowledge;
+    }
+
+    /** Without knowledge bases (tests). */
+    public AgentRunner(ConversationStore conversations, LlmGateway gateway, SystemToolExecutor systemTools,
+                       int maxToolRounds, AuditLog audit, MediaResolver media, InternalToolExecutor internalTools,
+                       MediaStore mediaStore, ToolSupport toolSupport, ModelPrices prices, FlowTools flowTools) {
+        this(conversations, gateway, systemTools, maxToolRounds, audit, media, internalTools, mediaStore, toolSupport, prices,
+                flowTools, KnowledgeTools.none());
     }
 
     /** Without flows (tests). */
@@ -121,7 +133,9 @@ public class AgentRunner {
     public RunOutcome run(String threadId, RunConfig config, RunContext ctx) {
         conversations.messages(threadId);
 
-        boolean declared = !config.tools().isEmpty();
+        // Without its bases the assistant would answer from nothing: the model has to take tools, as with declared ones
+        Optional<ToolDefinition> search = knowledge.definition(config.knowledge());
+        boolean declared = !config.tools().isEmpty() || search.isPresent();
         boolean refuses = toolSupport.refusesTools(config.model());
         if (declared && refuses) {
             return LlmFailures.toolsNotSupported(null);
@@ -135,6 +149,7 @@ public class AgentRunner {
                     .filter(t -> config.internalTools().allows(t.name()))
                     .forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
             flowTools.definitions(config.flowTools()).forEach(t -> tools.add(SchemaConverter.toSpecification(t)));
+            search.ifPresent(t -> tools.add(SchemaConverter.toSpecification(t)));
         }
         boolean retriedWithoutTools = false;
         Set<String> dynamicNames = config.tools().stream().map(ToolSpecification::name).collect(Collectors.toSet());
@@ -237,6 +252,12 @@ public class AgentRunner {
                     long toolStart = System.nanoTime();
                     String result = executeFlowTool(threadId, call, ctx);
                     auditTool(threadId, ctx, call.name(), "flow", millisSince(toolStart));
+                    record(threadId, call, result, turnId, ctx);
+                } else if (search.isPresent() && KnowledgeTools.NAME.equals(call.name())) {
+                    long toolStart = System.nanoTime();
+                    String result = knowledge.search(config.knowledge(), call.argumentsJson(),
+                            new KnowledgeTools.Call(threadId, ctx.runId(), ctx.assistantId()));
+                    auditTool(threadId, ctx, call.name(), "internal", millisSince(toolStart));
                     record(threadId, call, result, turnId, ctx);
                 } else if (dynamicNames.contains(call.name())) {
                     auditTool(threadId, ctx, call.name(), "client", null);

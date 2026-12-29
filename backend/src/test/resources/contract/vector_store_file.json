@@ -1,0 +1,14 @@
+{
+  "id": "string",
+  "object": "const:vector_store.file",
+  "usage_bytes": "integer",
+  "created_at": "integer",
+  "vector_store_id": "id:vs",
+  "status": "const:in_progress|const:completed|const:failed",
+  "last_error": "object|null",
+  "chunking_strategy": {
+    "type": "const:static",
+    "static": {"max_chunk_size_tokens": "integer", "chunk_overlap_tokens": "integer"}
+  },
+  "attributes": "object"
+}
