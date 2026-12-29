@@ -67,7 +67,7 @@ http {
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         }
 
-        # The login page, its script and the call that signs in stay open
+        # The login page and the call that signs in stay open
         location ~ ^/login\.(html|js)$ {
             auth_request off;
             include /etc/nginx/security-headers.conf;
