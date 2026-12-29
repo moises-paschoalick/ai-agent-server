@@ -79,7 +79,7 @@ const ChannelMessages: React.FC<ChannelMessagesProps> = ({
   };
 
   if (messages.length === 0) {
-    return <p className="p-6 text-sm text-gray-500">No messages yet. Activate the channel and write to {type === 'whatsapp' ? 'the number on WhatsApp' : 'the bot on Telegram'}.</p>;
+    return <p className="p-6 text-sm text-gray-500">No messages yet. Activate the channel and write to {type === 'web' ? 'it on its chat page' : type === 'whatsapp' ? 'the number on WhatsApp' : 'the bot on Telegram'}.</p>;
   }
   return (
     <div>

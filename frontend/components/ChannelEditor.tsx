@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileUp, KeyRound, Plus, Workflow } from 'lucide-react';
+import { Check, Copy, ExternalLink, FileUp, Globe, KeyRound, MessageCircle, Plus, Send, Workflow } from 'lucide-react';
 import Modal from './Modal';
 import ModelSelect from './ModelSelect';
 import { AssistantSummary, AudioReply, Channel, ChannelType, ModelInfo } from '../types';
 import { apiService } from '../services/api';
-import { ChannelForm, SPEECH_VOICES, Step, audioOptions, channelBody, parseNumbers, toChannelForm } from '../services/flow';
+import { ChannelForm, SPEECH_VOICES, Step, audioOptions, channelBody, embedSnippet, parseNumbers, starterPrompts, toChannelForm, webChatUrl } from '../services/flow';
 import { useAudioModels } from '../hooks/useAudioModels';
 import { inCategory } from '../services/mappers';
 
@@ -63,16 +63,51 @@ const AUDIO_REPLIES: { id: AudioReply; label: string }[] = [
   { id: 'always', label: 'Always' },
 ];
 
-const CHANNEL_TYPES: { id: ChannelType; label: string }[] = [
-  { id: 'telegram', label: 'Telegram' },
-  { id: 'whatsapp', label: 'WhatsApp' },
-];
-
 /** `saved`: undefined for a new channel, null when the server cannot read the secret. */
 const secretHint = (saved: string | null | undefined, whenNew: string) =>
   saved === undefined ? whenNew : saved === null ? 'The saved one cannot be read: set it again.' : `Saved as ${saved}. Leave empty to keep it.`;
 
 const COST = 'Each use is a paid call to the provider of the model';
+
+const TYPES: { id: ChannelType; label: string; hint: string; icon: React.FC<{ className?: string }> }[] = [
+  { id: 'telegram', label: 'Telegram', hint: 'A bot answered by the assistant', icon: Send },
+  { id: 'whatsapp', label: 'WhatsApp', hint: 'A WhatsApp Business number', icon: MessageCircle },
+  { id: 'web', label: 'Web chat', hint: 'A chat for your site, or a page of its own', icon: Globe },
+];
+
+/** The snippet and the page of a saved web channel, with a copy button. */
+const EmbedBox: React.FC<{ channel: Channel }> = ({ channel }) => {
+  const [copied, setCopied] = useState(false);
+  const origin = window.location.origin;
+  const snippet = embedSnippet(channel, origin);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(snippet);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // clipboard blocked: the text can still be selected by hand
+    }
+  };
+  return (
+    <div>
+      <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Embed in your site</span>
+      <div className="flex items-start gap-2 bg-[#212121] border border-[#2d2d2d] rounded-md p-2">
+        <code className="flex-1 min-w-0 text-xs font-mono text-gray-200 break-all select-all">{snippet}</code>
+        <button type="button" onClick={copy} title="Copy" aria-label="Copy the snippet" className="p-1.5 rounded border border-[#3d3d3d] text-gray-300 hover:text-white hover:border-emerald-500/50">
+          {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+        </button>
+      </div>
+      <span className="block text-xs text-gray-500 mt-1">
+        Paste it before <code>&lt;/body&gt;</code>. Options: <code>data-color</code>, <code>data-title</code>, <code>data-open="true"</code>.{' '}
+        <a href={webChatUrl(channel, origin)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-sky-400 hover:underline">
+          Chat page<ExternalLink className="w-3 h-3" />
+        </a>
+        {!channel.active && <span className="text-amber-400"> Activate the channel to answer visitors.</span>}
+      </span>
+    </div>
+  );
+};
 
 const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assistants, models, onClose, onSaved }) => {
   const [form, setForm] = useState<ChannelForm>(() => toChannelForm(channel, null));
@@ -99,7 +134,11 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form.imageModel === '') {
+    if (form.type === 'web' && starterPrompts(form.starterPrompts).length > 6) {
+      setError('Use at most 6 starter prompts.');
+      return;
+    }
+    if (form.type !== 'web' && form.imageModel === '') {
       setError('Choose the model that reads the images.');
       return;
     }
@@ -131,28 +170,92 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
       }
     >
       <form id="channel-form" onSubmit={save} className="space-y-4">
+        {section === 'all' && !channel && (
+          <div role="radiogroup" aria-label="Channel type" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {TYPES.map((t) => {
+              const Icon = t.icon;
+              const selected = form.type === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => set({ type: t.id, token: '' })}
+                  className={`flex items-start gap-2.5 p-3 rounded-lg border text-left transition ${selected ? 'border-emerald-500 bg-emerald-500/10' : 'border-[#2d2d2d] hover:border-[#3d3d3d]'}`}
+                >
+                  <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${selected ? 'text-emerald-400' : 'text-gray-400'}`} />
+                  <span>
+                    <span className="block text-sm text-gray-200">{t.label}</span>
+                    <span className="block text-xs text-gray-500">{t.hint}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {section === 'all' && (
           <Field label="Name">
             <input className={input} value={form.name} onChange={(e) => set({ name: e.target.value })} maxLength={100} required />
           </Field>
         )}
-        {!channel && (
-          <fieldset>
-            <legend className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Where people write from</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {CHANNEL_TYPES.map((t) => (
-                <label
-                  key={t.id}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-md border text-sm cursor-pointer ${form.type === t.id ? 'border-emerald-500/60 bg-emerald-500/10 text-white' : 'border-[#2d2d2d] text-gray-400 hover:text-white'}`}
-                >
-                  <input type="radio" name="channel-type" checked={form.type === t.id} onChange={() => set({ type: t.id, token: '' })} className="accent-emerald-500" />
-                  {t.label}
-                </label>
-              ))}
+        {shows('message') && form.type === 'web' && (
+          <>
+            <Field label="Welcome text (optional)" hint="First message the visitor sees, before writing. Markdown is shown formatted.">
+              <textarea className={input} rows={2} maxLength={1000} value={form.welcomeText} onChange={(e) => set({ welcomeText: e.target.value })}
+                placeholder="Olá! Como posso ajudar?" />
+            </Field>
+            <Field
+              label="Starter prompts"
+              hint={`One per line, up to 6 (${starterPrompts(form.starterPrompts).length}/6). Shown as buttons before the first message; a click sends the text.`}
+            >
+              <textarea className={input} rows={4} value={form.starterPrompts} onChange={(e) => set({ starterPrompts: e.target.value })}
+                placeholder={'Qual o prazo de entrega?\nComo faço uma troca?\nFalar com um atendente'} />
+            </Field>
+            <Toggle
+              label="Menu of options"
+              hint="The assistant may end an answer with clickable options (generative UI), such as the next steps of a question."
+              checked={form.quickReplies}
+              onChange={(quickReplies) => set({ quickReplies })}
+            />
+            <div className="pt-2 border-t border-[#2d2d2d] space-y-4">
+              <span className="block text-xs font-semibold text-gray-400 uppercase tracking-wider">Access and limits</span>
+              <Field
+                label="Allowed sites"
+                hint="One per line, scheme and host only: https://loja.com.br or https://*.loja.com.br. Every other site is refused. Empty: only the chat page of this server."
+              >
+                <textarea className={`${input} font-mono`} rows={2} value={form.allowedOrigins} onChange={(e) => set({ allowedOrigins: e.target.value })}
+                  placeholder="https://loja.com.br" spellCheck={false} />
+              </Field>
+              {form.allowedOrigins.trim() === '' && (
+                <p className="text-xs text-amber-400">Add the address of your site, or the chat embedded there will be refused.</p>
+              )}
+              <Toggle
+                label="Browsers only"
+                hint="Refuses requests from curl, scripts and crawlers, by the User-Agent. Stops casual abuse; a determined script can fake it."
+                checked={form.blockBots}
+                onChange={(blockBots) => set({ blockBots })}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Field label="Per IP / minute">
+                  <input className={input} type="number" min={1} step={1} value={form.perMinutePerIp} onChange={(e) => set({ perMinutePerIp: e.target.value })} placeholder="Default" />
+                </Field>
+                <Field label="Per visitor / hour">
+                  <input className={input} type="number" min={1} step={1} value={form.perHourPerVisitor} onChange={(e) => set({ perHourPerVisitor: e.target.value })} placeholder="Default" />
+                </Field>
+                <Field label="Chat / day">
+                  <input className={input} type="number" min={1} step={1} value={form.perDay} onChange={(e) => set({ perDay: e.target.value })} placeholder="Default" />
+                </Field>
+              </div>
+              <p className="text-xs text-gray-500">Empty uses the server's defaults (AGENT_WEB_CHAT_*). Over a limit, the visitor is told when to try again.</p>
             </div>
-          </fieldset>
+            {channel ? <EmbedBox channel={channel} /> : (
+              <p className="text-xs text-gray-500">After saving, the snippet to embed the chat in your site and the link of its page appear here.</p>
+            )}
+            <p className="text-xs text-amber-400">Every message uses the model: keep the limits low.</p>
+          </>
         )}
-        {shows('message') && (
+        {shows('message') && form.type !== 'web' && (
           <>
             {isWhatsApp ? (
               <>
@@ -301,6 +404,7 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
         )}
         {shows('output') && (
           <>
+            {form.type !== 'web' && (<>
             <Field label="Answer in audio" hint="The text is always sent; the voice message goes after it. Answers over 4096 characters go only as text.">
               <select className={input} value={form.audioReply} onChange={(e) => set({ audioReply: e.target.value as AudioReply })}>
                 {AUDIO_REPLIES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
@@ -322,8 +426,9 @@ const ChannelEditor: React.FC<ChannelEditorProps> = ({ section, channel, assista
               checked={form.sendFailureText}
               onChange={(sendFailureText) => set({ sendFailureText })}
             />
-            <Field label="Text when there is no answer" hint="Empty uses the default text.">
-              <textarea className={`${input} disabled:opacity-50`} disabled={!form.sendFailureText} rows={2} maxLength={4096} value={form.failureText} onChange={(e) => set({ failureText: e.target.value })} />
+            </>)}
+            <Field label="Text when there is no answer" hint={form.type === 'web' ? 'Shown to the visitor when the run fails, is stopped or expires. Empty uses the default text.' : 'Empty uses the default text.'}>
+              <textarea className={`${input} disabled:opacity-50`} disabled={form.type !== 'web' && !form.sendFailureText} rows={2} maxLength={4096} value={form.failureText} onChange={(e) => set({ failureText: e.target.value })} />
             </Field>
           </>
         )}

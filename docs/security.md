@@ -31,7 +31,7 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 
 ## Summary
 
-- Every backend route requires a key, except `GET /health`, `OPTIONS` and the webhook of the WhatsApp channels (`/public/whatsapp/`), protected by the signature of Meta.
+- Every backend route requires a key, except `GET /health`, `OPTIONS` the webhook of the WhatsApp channels (`/public/whatsapp/`), protected by the signature of Meta, and the [web chat](#web-chat) (`/public/channels/`).
 - **Whoever opens the playground has full access**, because its proxy adds the key. `docker compose` turns the login page on with **admin / admin** by default, a password anyone can guess; the single image and Railway have no default. Without `FRONTEND_USER` and `FRONTEND_PASSWORD`, reaching the port is enough.
 - There are no users or access levels: any key can do everything.
 - Telegram bots answer anyone, unless the channel requires a group; WhatsApp numbers, unless the channel has a list of allowed numbers.
@@ -184,11 +184,21 @@ The [MCP servers](guide/mcp.md) are services outside this one whose tools the as
 
 ### WhatsApp
 
-- **A public webhook**, the only part of the playground's address open without login besides the login page: `/public/whatsapp/{channel}/webhook`. Each body is checked with an HMAC of the channel's app secret, in constant time, before it is parsed or stored. Without a valid signature: 401, the same for a channel that does not exist.
+- **A public webhook**, open without login, like the login page and the [web chat](#web-chat): `/public/whatsapp/{channel}/webhook`. Each body is checked with an HMAC of the channel's app secret, in constant time, before it is parsed or stored. Without a valid signature: 401, the same for a channel that does not exist.
 - **Limits:** 1 MB per notification and 600 signed notifications a minute per channel. There is no limit for refused ones: use the proxy's.
 - **Secrets:** the access token and the app secret are encrypted like the bot tokens, and only their start and end are shown. The verify token is not a secret of the same kind: it only proves to Meta that the address is yours.
 - **Personal data:** the phone number of each contact is stored with the messages, for as long as they are kept, and is not written to the logs.
 - **On your machine:** open a tunnel only to that path, as in the [guide](guide/whatsapp.md#the-public-address).
+
+### Web chat
+
+The [web channels](guide/web-channel.md) are answered to anyone, without a key, at `/public/channels/{id}`.
+
+- **Sites:** only the ones listed in the channel, and none by default; the channel's own page always works. The browser sends the site and a page cannot change it, but **a script outside a browser can claim any site**.
+- **Limits**, for that reason: 10 messages a minute per IP, 30 an hour per visitor, 1,000 a day per channel and 20 new visitors an hour per IP, one message at a time. They are counted in memory, per instance, and start again with the server. Set a spending limit at the provider too.
+- **Visitor token:** encrypted with the secrets key and bound to the channel. It ends 24 hours after its last use and 7 days after it was created. It is in the site's `localStorage`: a script running on that site can read it and see that conversation.
+- **What the visitor sees:** the name and the texts of the channel, never the assistant, the model or the technical error. The answer is shown as text, without running its HTML.
+- **Files:** none, only text up to 4,000 characters.
 
 ### Telegram
 
@@ -311,7 +321,7 @@ Each risk says what it is, when it happens and what to do until it is fixed. The
 
 ### R6. No message or spending limit
 
-**What it is:** the server does not limit how many messages a person sends or how much a channel spends per day. It only forwards the 429 error when the provider refuses. The **Costs** page and `GET /usage/costs` show what was spent, but do not stop anything.
+**What it is:** except in the [web chat](#web-chat), the server does not limit how many messages a person sends or how much a channel spends per day. It only forwards the 429 error when the provider refuses. The **Costs** page and `GET /usage/costs` show what was spent, but do not stop anything.
 
 **Example:** a script sends a thousand messages per hour to an open bot. All of them are answered, until the provider's credit or quota runs out.
 

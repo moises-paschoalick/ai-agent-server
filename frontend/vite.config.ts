@@ -24,6 +24,8 @@ export default defineConfig(({ mode }) => {
       // Vite's default host, localhost: the playground has no password in development, so other machines on the
       // network must not reach it. To test from a phone, run `npm run dev -- --host` on a network you trust.
       proxy: {
+        // Web chat of the web channels (widget and visitors' API): no key, as for any site that embeds it
+        '/public/': { target: backendUrl, changeOrigin: true, xfwd: true },
         // http-proxy pipes the response as it comes, so streamed answers (text/event-stream) are not held
         '/api': {
           target: backendUrl,

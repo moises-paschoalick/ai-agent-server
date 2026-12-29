@@ -8,7 +8,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 
 import java.util.List;
 
-/** JSON of /channels. The secrets have no field here, only a hint to recognize them. */
+/** JSON of /channels. The secrets have no field here, only a hint to recognize them. {@code bot} only in Telegram channels. */
 final class ChannelViews {
 
     private ChannelViews() {
@@ -21,6 +21,9 @@ final class ChannelViews {
                        boolean sendFailureText, boolean typing,
                        String transcriptionModel, String imageModel, String audioReply, String speechModel, String speechVoice,
                        boolean readPdf, boolean keepFiles,
+                       String welcomeText, List<String> starterPrompts, boolean quickReplies,
+                       List<String> allowedOrigins, boolean blockBots,
+                       Integer messagesPerMinutePerIp, Integer messagesPerHourPerVisitor, Integer messagesPerDay,
                        boolean active, StepView connection, WhatsAppView whatsapp) {
 
         static ChannelView of(Channel c, String tokenHint, String appSecretHint, ChannelConnections.State state) {
@@ -29,9 +32,12 @@ final class ChannelViews {
                     telegram ? new BotView(c.botId(), c.botUsername()) : null, telegram, telegram ? tokenHint : null,
                     c.assistantId(), c.requiredGroupId(), c.refusalText(), c.failureText(), c.sendFailureText(), c.typing(),
                     c.media().transcriptionModel(), c.media().imageModel(), c.media().audioReply().json(), c.media().speechModel(),
-                    c.media().speechVoice(), c.media().readPdf(), c.media().keepFiles(), c.active(),
+                    c.media().speechVoice(), c.media().readPdf(), c.media().keepFiles(),
+                    c.web().welcomeText(), c.web().starterPrompts(), c.web().quickReplies(),
+                    c.web().allowedOrigins(), c.web().blockBots(),
+                    c.web().messagesPerMinutePerIp(), c.web().messagesPerHourPerVisitor(), c.web().messagesPerDay(), c.active(),
                     new StepView(state.status().json(), state.error()),
-                    telegram ? null : WhatsAppView.of(c, tokenHint, appSecretHint));
+                    c.type() == ChannelType.WHATSAPP ? WhatsAppView.of(c, tokenHint, appSecretHint) : null);
         }
     }
 

@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 
-/** Telegram and WhatsApp channels: configuration, activation and the messages received. */
+/** Telegram, WhatsApp and web channels: configuration, activation and the messages received. */
 @RestController
 @RequestMapping("/channels")
 public class ChannelController {

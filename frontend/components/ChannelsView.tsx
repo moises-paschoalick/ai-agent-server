@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useConfirm } from './ConfirmDialog';
-import { ArrowLeft, MessageCircle, MessageSquare, Pencil, Plug, Plus, Power, Send, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Globe, MessageCircle, MessageSquare, Pencil, Plug, Plus, Power, Send, Trash2 } from 'lucide-react';
 import { AssistantSummary, Channel, ChannelMessage, ModelInfo } from '../types';
 import { ApiError, apiService } from '../services/api';
-import { LoadedMessages, channelHandle, refreshMessages } from '../services/flow';
+import { LoadedMessages, channelHandle, refreshMessages, webChatUrl } from '../services/flow';
 import { useVisiblePolling } from '../hooks/useVisiblePolling';
 import ChannelEditor, { ChannelSection } from './ChannelEditor';
 import ChannelFlow from './ChannelFlow';
@@ -261,7 +261,7 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
             >
               <span className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 min-w-0">
-                  {c.whatsapp ? <MessageCircle className="w-3.5 h-3.5 shrink-0 text-emerald-400" aria-label="WhatsApp" /> : <Send className="w-3.5 h-3.5 shrink-0 text-sky-400" aria-label="Telegram" />}
+                  {c.type === 'web' ? <Globe className="w-3.5 h-3.5 shrink-0 text-violet-400" aria-label="Web chat" /> : c.whatsapp ? <MessageCircle className="w-3.5 h-3.5 shrink-0 text-emerald-400" aria-label="WhatsApp" /> : <Send className="w-3.5 h-3.5 shrink-0 text-sky-400" aria-label="Telegram" />}
                   <span className="text-sm font-medium truncate">{c.name}</span>
                 </span>
                 <StatusBadge status={c.connection.status} />
@@ -280,20 +280,28 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
         ) : channel ? (
           <>
             <header className="min-h-14 flex items-center gap-3 px-6 py-2 border-b border-[#2d2d2d] bg-[#111]">
-              {channel.whatsapp ? (
+              {channel.type === 'web' ? (
+                <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-violet-500/15"><Globe className="w-4 h-4 text-violet-400" aria-label="Web chat" /></span>
+              ) : channel.whatsapp ? (
                 <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-emerald-500/15"><MessageCircle className="w-4 h-4 text-emerald-400" aria-label="WhatsApp" /></span>
               ) : (
                 <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-sky-500/15"><Send className="w-4 h-4 text-sky-400" aria-label="Telegram" /></span>
               )}
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-white truncate">{channel.name}</h2>
-                <a
-                  href={channel.whatsapp ? `https://wa.me/${channel.whatsapp.display_phone.replace(/\D/g, '')}` : `https://t.me/${channel.bot?.username}`}
-                  target="_blank" rel="noreferrer" title={channel.whatsapp ? 'Write to the number on WhatsApp' : 'Open the bot on Telegram'}
-                  className={`block text-xs hover:underline truncate ${channel.whatsapp ? 'text-emerald-400' : 'text-sky-400'}`}
-                >
-                  {channelHandle(channel)}{channel.whatsapp?.verified_name ? ` · ${channel.whatsapp.verified_name}` : ''}
-                </a>
+                {channel.type === 'web' ? (
+                  <a href={webChatUrl(channel, window.location.origin)} target="_blank" rel="noreferrer" title="Open the public chat page" className="inline-flex items-center gap-1 text-xs text-violet-400 hover:underline truncate">
+                    Open chat page<ExternalLink className="w-3 h-3" />
+                  </a>
+                ) : (
+                  <a
+                    href={channel.whatsapp ? `https://wa.me/${channel.whatsapp.display_phone.replace(/\D/g, '')}` : `https://t.me/${channel.bot?.username}`}
+                    target="_blank" rel="noreferrer" title={channel.whatsapp ? 'Write to the number on WhatsApp' : 'Open the bot on Telegram'}
+                    className={`block text-xs hover:underline truncate ${channel.whatsapp ? 'text-emerald-400' : 'text-sky-400'}`}
+                  >
+                    {channelHandle(channel)}{channel.whatsapp?.verified_name ? ` · ${channel.whatsapp.verified_name}` : ''}
+                  </a>
+                )}
               </div>
               <StatusBadge status={channel.connection.status} />
               <span className="flex-1 min-w-0 text-xs text-red-300 truncate" title={channel.connection.error ?? undefined}>{channel.connection.error}</span>
@@ -337,10 +345,10 @@ const ChannelsView: React.FC<ChannelsViewProps> = ({ assistants, models, onReloa
           channels && (
             <div className="m-auto max-w-md text-center p-6">
               <span className="grid place-items-center w-14 h-14 mx-auto mb-4 rounded-full bg-sky-500/15"><Send className="w-6 h-6 text-sky-400" /></span>
-              <h2 className="text-lg font-semibold text-white">Answer on Telegram and WhatsApp</h2>
+              <h2 className="text-lg font-semibold text-white">Answer on Telegram, WhatsApp and your site</h2>
               <p className="mt-2 text-sm text-gray-400">
-                A channel connects a Telegram bot or a WhatsApp Business number to one of your assistants. Each person gets their own conversation, and you follow every
-                message here: received, run and answered.
+                A channel connects a Telegram bot, a WhatsApp Business number or a web chat for your site to one of your assistants. Each person gets
+                their own conversation, and you follow every message here: received, run and answered.
               </p>
               <button className={`${primary} mt-5`} onClick={() => setEditor({ section: 'all', channel: null })}><Plus className="w-4 h-4" />New channel</button>
             </div>

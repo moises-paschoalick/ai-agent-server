@@ -20,7 +20,7 @@ O que o Agent Server protege hoje, o que ainda não protege e o que está planej
 
 ## Resumo
 
-- Toda rota do backend exige uma chave, exceto `GET /health`, `OPTIONS` e o webhook dos canais do WhatsApp (`/public/whatsapp/`), protegido pela assinatura da Meta.
+- Toda rota do backend exige uma chave, exceto `GET /health`, `OPTIONS`, o webhook dos canais do WhatsApp (`/public/whatsapp/`), protegido pela assinatura da Meta, e o [chat web](#chat-web) (`/public/channels/`).
 - **Quem abre o playground tem acesso total**, porque o proxy dele acrescenta a chave. O `docker compose` liga a página de login com **admin / admin** por padrão, uma senha que qualquer um adivinha; a imagem única e a Railway não têm padrão. Sem `FRONTEND_USER` e `FRONTEND_PASSWORD`, basta alcançar a porta.
 - Não há usuários nem níveis de acesso: qualquer chave pode fazer tudo.
 - Os bots do Telegram respondem qualquer pessoa, a menos que o canal exija um grupo; os números do WhatsApp, a menos que o canal tenha uma lista de números permitidos.
@@ -173,11 +173,21 @@ Os [servidores MCP](guide/mcp.pt-BR.md) são serviços de fora cujas tools os as
 
 ### WhatsApp
 
-- **Um webhook público**, a única parte do endereço do playground aberta sem login além da página de login: `/public/whatsapp/{canal}/webhook`. Cada corpo é conferido com um HMAC do app secret do canal, em tempo constante, antes de ser lido ou gravado. Sem assinatura válida: 401, igual para um canal que não existe.
+- **Um webhook público**, aberto sem login, como a página de login e o [chat web](#chat-web): `/public/whatsapp/{canal}/webhook`. Cada corpo é conferido com um HMAC do app secret do canal, em tempo constante, antes de ser lido ou gravado. Sem assinatura válida: 401, igual para um canal que não existe.
 - **Limites:** 1 MB por notificação e 600 notificações assinadas por minuto em cada canal. Não há limite para as recusadas: use o do proxy.
 - **Segredos:** o access token e o app secret são cifrados como os tokens dos bots, e só o começo e o fim aparecem. O verify token não é um segredo do mesmo tipo: só prova à Meta que o endereço é seu.
 - **Dados pessoais:** o número de telefone de cada contato fica guardado com as mensagens, pelo mesmo prazo delas, e não vai para os logs.
 - **Na sua máquina:** abra um túnel só para esse caminho, como no [guia](guide/whatsapp.pt-BR.md#o-endereço-público).
+
+### Chat web
+
+Os [canais web](guide/web-channel.pt-BR.md) respondem qualquer pessoa, sem chave, em `/public/channels/{id}`.
+
+- **Sites:** só os listados no canal, e nenhum por padrão; a página do próprio canal sempre funciona. O navegador informa o site e uma página não consegue mudá-lo, mas **um script fora do navegador pode dizer que é qualquer site**.
+- **Limites**, por esse motivo: 10 mensagens por minuto por IP, 30 por hora por visitante, 1.000 por dia por canal e 20 visitantes novos por hora por IP, uma mensagem por vez. A contagem fica em memória, por instância, e recomeça com o servidor. Defina também um limite de gasto no provedor.
+- **Token do visitante:** cifrado com a chave de segredos e preso ao canal. Acaba 24 horas depois do último uso e 7 dias depois de criado. Fica no `localStorage` do site: um script que rode nesse site consegue lê-lo e ver aquela conversa.
+- **O que o visitante vê:** o nome e os textos do canal, nunca o assistant, o modelo ou o erro técnico. A resposta aparece como texto, sem executar o HTML dela.
+- **Arquivos:** nenhum, só texto de até 4.000 caracteres.
 
 ### Telegram
 
@@ -300,7 +310,7 @@ Cada risco diz o que é, quando acontece e o que fazer enquanto não há correç
 
 ### R6. Sem limite de mensagens nem de gasto
 
-**O que é:** o servidor não limita quantas mensagens uma pessoa envia nem quanto um canal gasta por dia. Ele só repassa o erro 429 quando o provedor recusa.
+**O que é:** fora do [chat web](#chat-web), o servidor não limita quantas mensagens uma pessoa envia nem quanto um canal gasta por dia. Ele só repassa o erro 429 quando o provedor recusa.
 
 **Exemplo:** um script envia mil mensagens por hora a um bot aberto. Todas são respondidas, até acabar o crédito ou a cota do provedor.
 

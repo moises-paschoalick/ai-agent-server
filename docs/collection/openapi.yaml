@@ -96,7 +96,7 @@ tags:
     > ⚠️ The catalog is global: create, update and delete affect every client.
 - name: Channels
   description: |-
-    A channel connects a Telegram bot or a WhatsApp Business number to an assistant: the server receives each private message (text and,
+    A channel connects a Telegram bot, a WhatsApp Business number or a web chat to an assistant: the server receives each private message (text and,
     when turned on, audio, images and PDF), runs the assistant
     in the contact's thread and sends the answer. Needs a bot created with @BotFather (in Postman, put its token
     in the `bot_token` variable). The server encrypts the token with `AGENT_SECRETS_KEY` or, without it, with a key
@@ -1917,7 +1917,7 @@ paths:
       summary: Create channel
       description: 'Checks the token with Telegram (or Meta) and creates the channel, inactive. One bot or number belongs
         to one channel. A WhatsApp channel takes `type: whatsapp`, `phone_number_id`, `access_token` and `app_secret` instead
-        of `bot_token`.'
+        of `bot_token`; a web chat takes `type: web` and no secret. The routes its visitors call, without a key, are in docs/guide/web-channel.md.'
       requestBody:
         required: true
         content:
@@ -1963,6 +1963,14 @@ paths:
                 connection:
                   status: inactive
                   error: null
+                welcome_text: null
+                starter_prompts: []
+                quick_replies: false
+                allowed_origins: []
+                block_bots: false
+                messages_per_minute_per_ip: null
+                messages_per_hour_per_visitor: null
+                messages_per_day: null
                 whatsapp: null
         '400':
           description: Invalid request
@@ -2029,6 +2037,14 @@ paths:
                 connection:
                   status: connected
                   error: null
+                welcome_text: null
+                starter_prompts: []
+                quick_replies: false
+                allowed_origins: []
+                block_bots: false
+                messages_per_minute_per_ip: null
+                messages_per_hour_per_visitor: null
+                messages_per_day: null
                 whatsapp: null
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -2082,6 +2098,14 @@ paths:
                 connection:
                   status: connected
                   error: null
+                welcome_text: null
+                starter_prompts: []
+                quick_replies: false
+                allowed_origins: []
+                block_bots: false
+                messages_per_minute_per_ip: null
+                messages_per_hour_per_visitor: null
+                messages_per_day: null
                 whatsapp: null
         '404':
           description: Not found
@@ -2152,6 +2176,14 @@ paths:
                 connection:
                   status: connected
                   error: null
+                welcome_text: null
+                starter_prompts: []
+                quick_replies: false
+                allowed_origins: []
+                block_bots: false
+                messages_per_minute_per_ip: null
+                messages_per_hour_per_visitor: null
+                messages_per_day: null
                 whatsapp: null
         '404':
           description: Not found
@@ -2274,6 +2306,14 @@ paths:
                 connection:
                   status: connecting
                   error: null
+                welcome_text: null
+                starter_prompts: []
+                quick_replies: false
+                allowed_origins: []
+                block_bots: false
+                messages_per_minute_per_ip: null
+                messages_per_hour_per_visitor: null
+                messages_per_day: null
                 whatsapp: null
         '404':
           description: Not found
@@ -2347,6 +2387,14 @@ paths:
                 connection:
                   status: inactive
                   error: null
+                welcome_text: null
+                starter_prompts: []
+                quick_replies: false
+                allowed_origins: []
+                block_bots: false
+                messages_per_minute_per_ip: null
+                messages_per_hour_per_visitor: null
+                messages_per_day: null
                 whatsapp:
                   phone_number_id: '106540352242922'
                   display_phone: +55 11 90000-0000
@@ -2804,6 +2852,14 @@ paths:
                 connection:
                   status: inactive
                   error: null
+                welcome_text: null
+                starter_prompts: []
+                quick_replies: false
+                allowed_origins: []
+                block_bots: false
+                messages_per_minute_per_ip: null
+                messages_per_hour_per_visitor: null
+                messages_per_day: null
                 whatsapp: null
         '404':
           description: Not found
@@ -10604,6 +10660,7 @@ components:
           enum:
           - telegram
           - whatsapp
+          - web
           description: Default telegram. Cannot be changed later.
         phone_number_id:
           type: string
@@ -10678,6 +10735,39 @@ components:
         keep_files:
           type: boolean
           description: Stores the files received until their message is deleted. Default false (only the text is kept).
+        welcome_text:
+          type: string
+          nullable: true
+          description: 'Web only: first message the visitor sees, up to 1,000 characters.'
+        starter_prompts:
+          type: array
+          items:
+            type: string
+          description: 'Web only: up to 6 buttons shown before the first message, 120 characters each.'
+        quick_replies:
+          type: boolean
+          description: 'Web only: the assistant may end an answer with a menu of options. Default false.'
+        allowed_origins:
+          type: array
+          items:
+            type: string
+          description: 'Web only: sites that may embed the chat, such as `https://shop.example.com` or `https://*.example.com`,
+            up to 20. Empty refuses every site; the chat page of the server always works.'
+        block_bots:
+          type: boolean
+          description: 'Web only: refuses requests without a browser User-Agent. Default false.'
+        messages_per_minute_per_ip:
+          type: integer
+          nullable: true
+          description: 'Web only: null uses the default of the server.'
+        messages_per_hour_per_visitor:
+          type: integer
+          nullable: true
+          description: 'Web only: null uses the default of the server.'
+        messages_per_day:
+          type: integer
+          nullable: true
+          description: 'Web only, for the whole channel: null uses the default of the server.'
     Channel:
       type: object
       properties:
@@ -10690,6 +10780,7 @@ components:
           enum:
           - telegram
           - whatsapp
+          - web
         created_at:
           type: integer
         name:
@@ -10703,7 +10794,7 @@ components:
               username:
                 type: string
           - type: 'null'
-          description: null in WhatsApp channels.
+          description: Only in Telegram channels.
         bot_token_set:
           type: boolean
         bot_token_hint:
@@ -10753,6 +10844,39 @@ components:
         keep_files:
           type: boolean
           description: Stores the files received until their message is deleted. Default false (only the text is kept).
+        welcome_text:
+          type: string
+          nullable: true
+          description: 'Web only: first message the visitor sees, up to 1,000 characters.'
+        starter_prompts:
+          type: array
+          items:
+            type: string
+          description: 'Web only: up to 6 buttons shown before the first message, 120 characters each.'
+        quick_replies:
+          type: boolean
+          description: 'Web only: the assistant may end an answer with a menu of options. Default false.'
+        allowed_origins:
+          type: array
+          items:
+            type: string
+          description: 'Web only: sites that may embed the chat, such as `https://shop.example.com` or `https://*.example.com`,
+            up to 20. Empty refuses every site; the chat page of the server always works.'
+        block_bots:
+          type: boolean
+          description: 'Web only: refuses requests without a browser User-Agent. Default false.'
+        messages_per_minute_per_ip:
+          type: integer
+          nullable: true
+          description: 'Web only: null uses the default of the server.'
+        messages_per_hour_per_visitor:
+          type: integer
+          nullable: true
+          description: 'Web only: null uses the default of the server.'
+        messages_per_day:
+          type: integer
+          nullable: true
+          description: 'Web only, for the whole channel: null uses the default of the server.'
         active:
           type: boolean
         connection:

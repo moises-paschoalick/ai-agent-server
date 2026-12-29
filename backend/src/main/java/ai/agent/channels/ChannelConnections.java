@@ -75,7 +75,7 @@ public class ChannelConnections implements DisposableBean {
     synchronized void start(Channel channel) {
         stop(channel.id());
         if (channel.type() != ChannelType.TELEGRAM) {
-            return; // Meta delivers the messages: there is nothing to keep running
+            return; // Meta and the visitors deliver the messages: there is nothing to keep running
         }
         Connection connection = new Connection();
         connections.put(channel.id(), connection);
@@ -96,6 +96,9 @@ public class ChannelConnections implements DisposableBean {
 
     /** A WhatsApp channel is "connecting" until Meta calls its webhook. */
     synchronized State state(Channel channel) {
+        if (channel.isWebChannel()) {
+            return channel.active() ? new State(Status.CONNECTED, null) : State.INACTIVE;
+        }
         if (channel.type() == ChannelType.WHATSAPP && channel.active()) {
             try {
                 cipher.decrypt(channel.id(), channel.encryptedToken());

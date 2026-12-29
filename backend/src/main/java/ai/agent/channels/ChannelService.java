@@ -20,6 +20,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
@@ -27,7 +28,8 @@ import java.util.regex.Pattern;
 
 /**
  * Channel rules: the token is checked with Telegram or Meta and stored encrypted, and one bot or number belongs to one
- * channel. What is particular to WhatsApp is in {@link WhatsAppChannels}.
+ * channel. What is particular to WhatsApp is in {@link WhatsAppChannels}. A web channel has no secret: it is answered
+ * through {@code /public/channels} and only has the settings of the chat.
  */
 @Service
 public class ChannelService {
@@ -75,11 +77,14 @@ public class ChannelService {
     public synchronized Channel create(JsonNode body) {
         JsonNode json = object(body);
         ChannelType type = type(json, ChannelType.TELEGRAM);
+        // The visitors' tokens of a web channel are encrypted with the secrets key too
         requireKey();
         Channel channel = withFields(new Channel(Ids.newId("chn_"), clock.instant().getEpochSecond(), null, 0, null, null, null, null,
-                DEFAULT_REFUSAL, DEFAULT_FAILURE, false, true, MediaSettings.NONE, true, type, null), json);
+                DEFAULT_REFUSAL, DEFAULT_FAILURE, false, type != ChannelType.WEB, MediaSettings.NONE, true, type, null, WebSettings.EMPTY), json);
         if (type == ChannelType.WHATSAPP) {
             channel = whatsapp.withFields(channel, json);
+        }
+        if (type != ChannelType.TELEGRAM) {
             store.saveChannel(channel);
             return channel;
         }
@@ -107,7 +112,7 @@ public class ChannelService {
                 requireKey();
             }
             channel = whatsapp.withFields(channel, json);
-        } else if (text(json, "bot_token") != null) {
+        } else if (current.type() == ChannelType.TELEGRAM && text(json, "bot_token") != null) {
             if (current.active()) {
                 throw new ConflictException("Deactivate the channel before changing bot_token.");
             }
@@ -129,8 +134,8 @@ public class ChannelService {
 
     public synchronized Channel activate(String id, boolean replaceWebhook) {
         Channel channel = get(id);
-        if (channel.type() == ChannelType.WHATSAPP) {
-            Channel active = whatsapp.checked(channel).withActive(true);
+        if (channel.type() != ChannelType.TELEGRAM) {
+            Channel active = (channel.isWebChannel() ? channel : whatsapp.checked(channel)).withActive(true);
             store.saveChannel(active);
             return active;
         }
@@ -267,6 +272,9 @@ public class ChannelService {
 
     /** Start (for Telegram, the bot id, which is public) and last 4 characters of the token, to recognize it; null when it cannot be read. */
     public String tokenHint(Channel channel) {
+        if (channel.isWebChannel()) {
+            return null;
+        }
         try {
             return hint(cipher.decrypt(channel.id(), channel.encryptedToken()), channel.type() == ChannelType.TELEGRAM ? 6 : 4);
         } catch (SecretCipher.UnreadableSecretException e) {
@@ -293,6 +301,10 @@ public class ChannelService {
                 throw new ValidationException("assistant_id: " + e.getMessage(), "assistant_id");
             }
         }
+        if (c.isWebChannel()) {
+            return webFields(c, json).withName(name).withAssistantId(assistantId)
+                    .withFailureText(notice(json, "failure_text", c.failureText(), DEFAULT_FAILURE));
+        }
         String group = json.has("required_group_id") ? text(json, "required_group_id") : c.requiredGroupId();
         if (group != null && !GROUP.matcher(group).matches()) {
             throw new ValidationException("required_group_id must be a Telegram group id (such as -1001234567890) or @name", "required_group_id");
@@ -301,6 +313,72 @@ public class ChannelService {
                 .withRefusalText(notice(json, "refusal_text", c.refusalText(), DEFAULT_REFUSAL))
                 .withFailureText(notice(json, "failure_text", c.failureText(), DEFAULT_FAILURE))
                 .withSendFailureText(flag(json, "send_failure_text", c.sendFailureText()));
+    }
+
+    /** Only the chat settings; a bot token or a group would be a mistake (a Telegram channel was meant), so they are refused. */
+    private Channel webFields(Channel c, JsonNode json) {
+        for (String field : List.of("bot_token", "required_group_id")) {
+            if (text(json, field) != null) {
+                throw new ValidationException(field + " is only for Telegram channels", field);
+            }
+        }
+        WebSettings web = c.web();
+        String welcome = json.has("welcome_text") ? text(json, "welcome_text") : web.welcomeText();
+        if (welcome != null && welcome.length() > WebSettings.MAX_WELCOME) {
+            throw new ValidationException("welcome_text must have at most " + WebSettings.MAX_WELCOME + " characters", "welcome_text");
+        }
+        List<String> prompts = json.has("starter_prompts") ? starterPrompts(json.get("starter_prompts")) : web.starterPrompts();
+        boolean quickReplies = flag(json, "quick_replies", web.quickReplies());
+        List<String> origins = json.has("allowed_origins") ? WebChatGuard.origins(json.get("allowed_origins")) : web.allowedOrigins();
+        boolean blockBots = flag(json, "block_bots", web.blockBots());
+        WebSettings settings = new WebSettings(welcome, prompts, quickReplies, origins, blockBots,
+                limit(json, "messages_per_minute_per_ip", web.messagesPerMinutePerIp()),
+                limit(json, "messages_per_hour_per_visitor", web.messagesPerHourPerVisitor()),
+                limit(json, "messages_per_day", web.messagesPerDay()));
+        return c.withTyping(false).withMedia(MediaSettings.NONE).withRequiredGroupId(null).withWeb(settings);
+    }
+
+    /** A positive whole number, or null to use the server's default. */
+    private static Integer limit(JsonNode json, String field, Integer current) {
+        if (!json.has(field)) {
+            return current;
+        }
+        JsonNode value = json.get(field);
+        if (value.isNull()) {
+            return null;
+        }
+        if (!value.isIntegralNumber() || value.asLong() < 1 || value.asLong() > 1_000_000) {
+            throw new ValidationException(field + " must be a whole number from 1 to 1000000, or null for the default", field);
+        }
+        return value.asInt();
+    }
+
+    private static List<String> starterPrompts(JsonNode value) {
+        if (value == null || value.isNull()) {
+            return List.of();
+        }
+        if (!value.isArray()) {
+            throw new ValidationException("starter_prompts must be a list of texts", "starter_prompts");
+        }
+        List<String> prompts = new ArrayList<>();
+        for (JsonNode item : value) {
+            if (!item.isString()) {
+                throw new ValidationException("starter_prompts must be a list of texts", "starter_prompts");
+            }
+            String prompt = item.asString().strip();
+            if (prompt.isEmpty()) {
+                continue;
+            }
+            if (prompt.length() > WebSettings.MAX_STARTER_PROMPT) {
+                throw new ValidationException("each starter prompt must have at most " + WebSettings.MAX_STARTER_PROMPT + " characters",
+                        "starter_prompts");
+            }
+            prompts.add(prompt);
+        }
+        if (prompts.size() > WebSettings.MAX_STARTER_PROMPTS) {
+            throw new ValidationException("starter_prompts must have at most " + WebSettings.MAX_STARTER_PROMPTS + " items", "starter_prompts");
+        }
+        return prompts;
     }
 
     private MediaSettings media(JsonNode json, MediaSettings current) {
@@ -382,7 +460,7 @@ public class ChannelService {
     private static ChannelType type(JsonNode json, ChannelType current) {
         String type = text(json, "type");
         return type == null ? current : ChannelType.of(type)
-                .orElseThrow(() -> new ValidationException("type must be telegram or whatsapp", "type"));
+                .orElseThrow(() -> new ValidationException("type must be telegram, whatsapp or web", "type"));
     }
 
     private static JsonNode object(JsonNode body) {

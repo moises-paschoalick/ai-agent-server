@@ -50,15 +50,18 @@ export function mediaLabel(m: ChannelMessage): string | null {
   return s === null ? 'Audio' : `Audio ${formatDuration(s)}`;
 }
 
-/** How people find the channel: the bot, or the phone number. */
+/** How people find the channel: the bot, the phone number or the web chat. */
 export const channelHandle = (c: Channel): string =>
-  c.whatsapp ? c.whatsapp.display_phone || c.whatsapp.phone_number_id : `@${c.bot?.username ?? ''}`;
+  c.type === 'web' ? 'Web chat' : c.whatsapp ? c.whatsapp.display_phone || c.whatsapp.phone_number_id : `@${c.bot?.username ?? ''}`;
 
 const accessLine = (c: Channel): string => {
   if (!c.whatsapp) return c.required_group_id ? `Only members of ${c.required_group_id}` : 'Anyone can write';
   const count = c.whatsapp.allowed_numbers.length;
   return count === 0 ? 'Anyone can write' : `Only ${count} allowed ${count === 1 ? 'number' : 'numbers'}`;
 };
+
+const sitesLine = (c: Channel): string =>
+  c.allowed_origins.length === 0 ? 'Only on its chat page' : `Chat page and ${c.allowed_origins.length === 1 ? c.allowed_origins[0].replace(/^https?:\/\//, '') : `${c.allowed_origins.length} sites`}`;
 
 const time = (seconds: number) => new Date(seconds * 1000).toLocaleString();
 
@@ -118,7 +121,12 @@ export function toFlow(channel: Channel, assistantName: string | null, message: 
   const reachedOutput = reachedRun && steps?.output.status !== 'pending';
   return {
     nodes: [
-      node('message', 0, '1. Message', [
+      node('message', 0, '1. Message', channel.type === 'web' ? [
+        'Web chat (widget or page)',
+        sitesLine(channel),
+        channel.starter_prompts.length ? `${channel.starter_prompts.length} starter prompt${channel.starter_prompts.length === 1 ? '' : 's'}` : 'No starter prompts',
+        'One message at a time per visitor',
+      ] : [
         channelHandle(channel),
         accessLine(channel),
         readsLine(channel),
@@ -130,7 +138,9 @@ export function toFlow(channel: Channel, assistantName: string | null, message: 
         'One thread per contact',
         ...(flowCount === null ? [] : [flowsLine(flowCount)]),
       ]), position: { x: 320, y: -14 } },
-      node('output', 2, '3. Output', [ANSWERS[channel.audio_reply], channel.send_failure_text ? `Without one: "${channel.failure_text}"` : 'Without one: sends nothing']),
+      node('output', 2, '3. Output', channel.type === 'web'
+        ? [channel.quick_replies ? 'Text, with a menu of options when useful' : 'Text (markdown)', `Without one: "${channel.failure_text}"`]
+        : [ANSWERS[channel.audio_reply], channel.send_failure_text ? `Without one: "${channel.failure_text}"` : 'Without one: sends nothing']),
     ],
     edges: [
       edge('message', 'run', reachedRun, reachedRun && toneOf(steps!.run.status) === 'active'),
@@ -151,8 +161,40 @@ export function refreshMessages(current: LoadedMessages, first: ChannelMessagePa
   return older.length ? { items: [...first.data, ...older], hasMore: current.hasMore } : { items: first.data, hasMore: first.has_more };
 }
 
+/** Up to 6 starter prompts, one per line; empty lines are dropped. */
+export function starterPrompts(text: string): string[] {
+  return lines(text);
+}
+
+/** Non-empty lines, trimmed. */
+export function lines(text: string): string[] {
+  return text.split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
+/** Empty: the server's default (null). The server refuses anything but a whole number from 1. */
+export function limitValue(text: string): number | null {
+  const trimmed = text.trim();
+  return trimmed === '' ? null : Number(trimmed);
+}
+
 /** Body of the channel form: an empty secret is not sent, so the current one is kept. */
 export function channelBody(form: ChannelForm): Record<string, unknown> {
+  if (form.type === 'web') {
+    return {
+      type: 'web',
+      name: form.name.trim(),
+      assistant_id: form.assistantId,
+      failure_text: form.failureText,
+      welcome_text: form.welcomeText.trim() || null,
+      starter_prompts: starterPrompts(form.starterPrompts),
+      quick_replies: form.quickReplies,
+      allowed_origins: lines(form.allowedOrigins),
+      block_bots: form.blockBots,
+      messages_per_minute_per_ip: limitValue(form.perMinutePerIp),
+      messages_per_hour_per_visitor: limitValue(form.perHourPerVisitor),
+      messages_per_day: limitValue(form.perDay),
+    };
+  }
   return {
     name: form.name.trim(),
     assistant_id: form.assistantId,
@@ -204,6 +246,18 @@ export interface ChannelForm {
   audioReply: AudioReply;
   speechModel: string;
   speechVoice: string;
+  /** Web chat only. */
+  welcomeText: string;
+  /** One per line. */
+  starterPrompts: string;
+  quickReplies: boolean;
+  /** One per line. */
+  allowedOrigins: string;
+  blockBots: boolean;
+  /** Empty: the server's default. */
+  perMinutePerIp: string;
+  perHourPerVisitor: string;
+  perDay: string;
 }
 
 /** Suggestions only: GET /v1/models does not list audio models, and any name can be typed. */
@@ -246,5 +300,23 @@ export function toChannelForm(channel: Channel | null, assistantId: string | nul
     audioReply: channel?.audio_reply ?? 'never',
     speechModel: channel?.speech_model ?? SPEECH_MODELS[0],
     speechVoice: channel?.speech_voice ?? SPEECH_VOICES[0],
+    welcomeText: channel?.welcome_text ?? '',
+    starterPrompts: (channel?.starter_prompts ?? []).join('\n'),
+    quickReplies: channel?.quick_replies ?? true,
+    allowedOrigins: (channel?.allowed_origins ?? []).join('\n'),
+    blockBots: channel?.block_bots ?? false,
+    perMinutePerIp: channel?.messages_per_minute_per_ip?.toString() ?? '',
+    perHourPerVisitor: channel?.messages_per_hour_per_visitor?.toString() ?? '',
+    perDay: channel?.messages_per_day?.toString() ?? '',
   };
+}
+
+/** Public page of a web channel's chat, on the origin that serves this playground (nginx sends /public to the backend). */
+export function webChatUrl(channel: Pick<Channel, 'id'>, origin: string): string {
+  return `${origin}/public/channels/${encodeURIComponent(channel.id)}/chat`;
+}
+
+/** What a site pastes before </body> to get the floating chat. */
+export function embedSnippet(channel: Pick<Channel, 'id'>, origin: string): string {
+  return `<script src="${origin}/public/web-chat.js" data-channel="${channel.id}" async></script>`;
 }

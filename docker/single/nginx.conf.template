@@ -67,6 +67,18 @@ http {
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         }
 
+        # Web chat of the web channels: open to any site, without the login and without the playground key
+        # (the visitors have their own token). Also serves the widget, /public/web-chat.js
+        location /public/ {
+            auth_request off;
+            client_max_body_size 64k;
+            proxy_pass http://backend;
+            proxy_set_header Connection "";
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            # The address the visitor used: the chat's own page always passes the allowed sites check
+            proxy_set_header X-Forwarded-Host $http_host;
+        }
+
         # The login page and the call that signs in stay open
         location ~ ^/login\.(html|js)$ {
             auth_request off;

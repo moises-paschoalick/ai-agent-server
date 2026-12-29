@@ -428,7 +428,7 @@ class WhatsAppChannelTest {
     @Test
     void aFailureDuringTheSendingIsKept() {
         ChannelMessage sending = ChannelMessage.received("chm_1", new Channel("chn_1", 0, "Loja", 0, null, null, null, null, null,
-                null, true, null, null, null, ChannelType.WHATSAPP, null),
+                null, true, null, null, null, ChannelType.WHATSAPP, null, null),
                 1, ANA, "Ana", "oi", null, 0).withOutput(Output.SENDING).withPartsSent(1);
         ChannelMessage noted = sending.undelivered(0, "erro");
         assertThat(noted.output()).isEqualTo(Output.SENDING);

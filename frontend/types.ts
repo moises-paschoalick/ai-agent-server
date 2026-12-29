@@ -254,7 +254,7 @@ export interface StepState {
 
 export type AudioReply = 'never' | 'on_audio' | 'always';
 
-export type ChannelType = 'telegram' | 'whatsapp';
+export type ChannelType = 'telegram' | 'whatsapp' | 'web';
 
 /** The number of a WhatsApp channel. The access token and the app secret are write-only; the hints are null when unreadable. */
 export interface WhatsAppChannel {
@@ -273,14 +273,14 @@ export interface WhatsAppChannel {
   last_event_at: number | null;
 }
 
-/** A Telegram bot or a WhatsApp number answered by an assistant: GET /channels. The token is write-only. */
+/** A Telegram bot, a WhatsApp number or a web chat answered by an assistant: GET /channels. The token is write-only. */
 export interface Channel {
   id: string;
   type: ChannelType;
   name: string;
-  /** null in WhatsApp channels. */
+  /** Only in Telegram channels. */
   bot: { id: number; username: string } | null;
-  /** null in Telegram channels. */
+  /** Only in WhatsApp channels. */
   whatsapp: WhatsAppChannel | null;
   /** Start and end of the token, such as 123456…WXYZ; null when the server cannot read it. */
   bot_token_hint: string | null;
@@ -303,6 +303,20 @@ export interface Channel {
   read_pdf: boolean;
   /** The files received are stored until their message is deleted. */
   keep_files: boolean;
+  /** Web chat: first message shown to the visitor. */
+  welcome_text: string | null;
+  /** Web chat: buttons shown before the first message (up to 6). */
+  starter_prompts: string[];
+  /** Web chat: the assistant may end an answer with a menu of options. */
+  quick_replies: boolean;
+  /** Web chat: sites that may use the chat, such as https://site.com or https://*.site.com; empty = only its chat page. */
+  allowed_origins: string[];
+  /** Web chat: refuses requests that do not come from a browser (curl, scripts, crawlers). */
+  block_bots: boolean;
+  /** Web chat limits; null uses the server's default (AGENT_WEB_CHAT_*). */
+  messages_per_minute_per_ip: number | null;
+  messages_per_hour_per_visitor: number | null;
+  messages_per_day: number | null;
   active: boolean;
   connection: StepState;
 }

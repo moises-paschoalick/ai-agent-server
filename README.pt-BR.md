@@ -2,7 +2,7 @@
 
 # Agent Server
 
-Rode agentes de IA na sua infraestrutura. Crie e teste assistentes no playground web e use seus assistentes pela aplicação, pelo Telegram ou pelo WhatsApp.
+Rode agentes de IA na sua infraestrutura. Crie e teste assistentes no playground web e use seus assistentes pela aplicação, pelo Telegram, pelo WhatsApp ou por um chat no seu site.
 
 * Escolha modelos da OpenAI, Anthropic, Gemini, OpenRouter e de outros provedores compatíveis com a API da OpenAI.
 * Use a API síncrona `/chat` com streaming ou as rotas `/v1` para clientes da Assistants API. Veja o [guia de compatibilidade](docs/guide/assistants-api.pt-BR.md).
@@ -52,6 +52,6 @@ Por padrão, as duas portas aceitam conexões apenas desta máquina. Consulte o 
 
 * [Configuração e provedores](docs/guide/configuration.pt-BR.md) · [Deploy](docs/deployment.pt-BR.md) · [Desenvolvimento](docs/guide/development.pt-BR.md)
 * [API síncrona](docs/guide/sync-api.pt-BR.md) · [Compatibilidade com a Assistants API](docs/guide/assistants-api.pt-BR.md) · [OpenAPI e Postman](docs/collection/)
-* [Telegram](docs/guide/telegram.pt-BR.md) · [WhatsApp](docs/guide/whatsapp.pt-BR.md) · [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) · [Bases de conhecimento](docs/guide/knowledge-bases.pt-BR.md) · [Servidores MCP](docs/guide/mcp.pt-BR.md) · [Exemplos de clientes](examples/README.pt-BR.md)
+* [Telegram](docs/guide/telegram.pt-BR.md) · [WhatsApp](docs/guide/whatsapp.pt-BR.md) · [Chat web](docs/guide/web-channel.pt-BR.md) · [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) · [Bases de conhecimento](docs/guide/knowledge-bases.pt-BR.md) · [Servidores MCP](docs/guide/mcp.pt-BR.md) · [Exemplos de clientes](examples/README.pt-BR.md)
 
 [Apache License 2.0](LICENSE)

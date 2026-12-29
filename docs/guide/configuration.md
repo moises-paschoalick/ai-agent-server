@@ -145,7 +145,11 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | `AGENT_TELEGRAM_API_URL` | `https://api.telegram.org` | Bot API address, only for a local Bot API server or a fake one in tests |
 | `AGENT_WHATSAPP_API_URL` | `https://graph.facebook.com` | Graph API address, only for the [local simulator](whatsapp.md#try-it-without-an-account-at-meta) |
 | `AGENT_WHATSAPP_GRAPH_VERSION` | `v27.0` | version of the Graph API used by the WhatsApp channels |
-| `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies whose `X-Forwarded-For` is believed when the login page limits wrong passwords (CIDR, comma-separated); add your company's reverse proxy, or every visitor counts as that proxy |
+| `AGENT_WEB_CHAT_MESSAGES_PER_MINUTE_PER_IP`, `AGENT_WEB_CHAT_MESSAGES_PER_HOUR_PER_VISITOR`, `AGENT_WEB_CHAT_MESSAGES_PER_DAY_PER_CHANNEL` | `10`, `30`, `1000` | default message limits of the [web chat](web-channel.md#security-and-limits); each channel may set its own |
+| `AGENT_WEB_CHAT_VISITORS_PER_HOUR_PER_IP` | `20` | new web chat visitors per IP per hour |
+| `AGENT_WEB_CHAT_TOKEN_TTL` | `24h` | how long a visitor token lasts without use; each answer renews it. After it, the widget starts a new conversation |
+| `AGENT_WEB_CHAT_TOKEN_MAX_AGE` | `7d` | how long the same visitor lasts, even in use |
+| `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies whose `X-Forwarded-For` is believed when the login page limits wrong passwords and the web chat limits messages per IP (CIDR, comma-separated); add your company's reverse proxy, or every visitor counts as that proxy |
 | `AGENT_PLAYGROUND_KEY_FILE` | `playground.key` in `AGENT_DATA_DIR` | file of the generated [playground key](#keys) |
 | `BACKEND_URL` | `http://localhost:8947` (`http://backend:8080` in the image) | backend address for the frontend's dev server (`npm run dev`) and its image; `docker compose` sets its own |
 | `FRONTEND_PORT`, `AGENT_PORT` | `3947`, `8947` | ports of the playground and the API on this machine, published by `docker compose` |

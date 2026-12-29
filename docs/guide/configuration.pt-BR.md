@@ -145,7 +145,11 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | `AGENT_TELEGRAM_API_URL` | `https://api.telegram.org` | endereço da Bot API, só para um servidor local da Bot API ou um falso em testes |
 | `AGENT_WHATSAPP_API_URL` | `https://graph.facebook.com` | endereço da Graph API, só para o [simulador local](whatsapp.pt-BR.md#testar-sem-conta-na-meta) |
 | `AGENT_WHATSAPP_GRAPH_VERSION` | `v27.0` | versão da Graph API usada pelos canais do WhatsApp |
-| `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies cujo `X-Forwarded-For` vale quando a tela de login limita as senhas erradas (CIDR, separados por vírgula); acrescente o proxy reverso da empresa, senão todo visitante conta como esse proxy |
+| `AGENT_WEB_CHAT_MESSAGES_PER_MINUTE_PER_IP`, `AGENT_WEB_CHAT_MESSAGES_PER_HOUR_PER_VISITOR`, `AGENT_WEB_CHAT_MESSAGES_PER_DAY_PER_CHANNEL` | `10`, `30`, `1000` | limites padrão de mensagens do [chat web](web-channel.pt-BR.md#segurança-e-limites); cada canal pode ter os seus |
+| `AGENT_WEB_CHAT_VISITORS_PER_HOUR_PER_IP` | `20` | visitantes novos do chat web por IP por hora |
+| `AGENT_WEB_CHAT_TOKEN_TTL` | `24h` | por quanto tempo o token do visitante vale sem uso; cada resposta o renova. Depois, o widget começa uma conversa nova |
+| `AGENT_WEB_CHAT_TOKEN_MAX_AGE` | `7d` | por quanto tempo o mesmo visitante vale, mesmo em uso |
+| `AGENT_TRUSTED_PROXIES` | `127.0.0.0/8,::1/128,100.64.0.0/10` | proxies cujo `X-Forwarded-For` vale quando a tela de login limita as senhas erradas e o chat web limita as mensagens por IP (CIDR, separados por vírgula); acrescente o proxy reverso da empresa, senão todo visitante conta como esse proxy |
 | `AGENT_PLAYGROUND_KEY_FILE` | `playground.key` em `AGENT_DATA_DIR` | arquivo da [chave do playground](#chaves) gerada |
 | `BACKEND_URL` | `http://localhost:8947` (`http://backend:8080` na imagem) | endereço do backend para o servidor de desenvolvimento do front (`npm run dev`) e a imagem dele; o `docker compose` define o seu |
 | `FRONTEND_PORT`, `AGENT_PORT` | `3947`, `8947` | portas do playground e da API nesta máquina, publicadas pelo `docker compose` |

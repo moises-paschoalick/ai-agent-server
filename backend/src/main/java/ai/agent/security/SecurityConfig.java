@@ -18,8 +18,9 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Every route needs {@code Authorization: Bearer <key>} except GET /health, CORS preflight and the
- * webhook of the WhatsApp channels, protected by the signature of Meta.
+ * Every route needs {@code Authorization: Bearer <key>} except GET /health, CORS preflight, the webhook of the WhatsApp
+ * channels, protected by the signature of Meta, and the web chat ({@code /public/channels}, whose visitors have their
+ * own token, and its widget).
  * Stateless: no session, no CSRF, no basic/form login, no generated password.
  * Browsers on the origins in {@code agent.cors.allowed-origins} may call the API (CORS); none by default.
  */
@@ -43,6 +44,9 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         // Called by Meta, without a key: each notification is checked by its signature
                         .requestMatchers("/public/whatsapp/**").permitAll()
+                        // The web chat: WebChatGuard checks the site and the visitor's token stands for the key
+                        .requestMatchers("/public/channels/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/public/web-chat.js").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new ApiKeyAuthenticationEntryPoint()))
                 .addFilterBefore(new ApiKeyAuthFilter(keys), AnonymousAuthenticationFilter.class);
@@ -50,11 +54,22 @@ public class SecurityConfig {
     }
 
     /**
-     * CORS for the origins listed (patterns such as {@code http://localhost:*} work too). The key still travels in
-     * {@code Authorization}: no cookies, so no credentials. Empty list: no CORS headers, browsers on other origins are refused.
+     * CORS. {@code /public/channels/**} (the web chat, embedded in other sites) accepts any origin, without credentials:
+     * the visitor token goes in a header and WebChatGuard refuses the sites that the channel does not allow. The rest accepts the origins listed (patterns such as {@code http://localhost:*}
+     * work too); the key still travels in {@code Authorization}, so no credentials either. Empty list: no CORS headers
+     * outside the web chat, and browsers on other origins are refused.
      */
     static UrlBasedCorsConfigurationSource corsSource(List<String> origins) {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        // Registered first: the first pattern that matches wins
+        CorsConfiguration chat = new CorsConfiguration();
+        chat.addAllowedOrigin("*");
+        chat.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        chat.setAllowedHeaders(List.of("Content-Type", "X-Visitor-Token"));
+        chat.setExposedHeaders(List.of("Retry-After", "X-Visitor-Token"));
+        chat.setAllowCredentials(false);
+        chat.setMaxAge(Duration.ofHours(1));
+        source.registerCorsConfiguration("/public/channels/**", chat);
         List<String> allowed = origins.stream().map(String::strip).filter(o -> !o.isEmpty()).toList();
         if (allowed.isEmpty()) {
             return source;
