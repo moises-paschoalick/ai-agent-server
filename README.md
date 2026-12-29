@@ -4,9 +4,9 @@
 
 Run AI agents on your own infrastructure. Build and test assistants in the web playground, call them from your application, or connect them to Telegram and WhatsApp.
 
-- Choose models from OpenAI, Anthropic, Gemini, xAI, OpenRouter, and other OpenAI-compatible providers.
-- Use the synchronous `/chat` API with streaming or the `/v1` endpoints for Assistants API clients. See the [compatibility guide](docs/guide/assistants-api.md).
-- Run tools in your application or build server-side flows that connect to HTTP APIs and PostgreSQL.
+* Choose models from OpenAI, Anthropic, Gemini, xAI, OpenRouter, and other providers that support the OpenAI API.
+* Use the synchronous `/chat` API with streaming or the `/v1` endpoints for Assistants API clients. See the [compatibility guide](docs/guide/assistants-api.md).
+* Run tools in your application or build flows that run on the server that connect to HTTP APIs and PostgreSQL.
 
 ![Demo showing a PDF in the playground, a tool call handled by the client, and the conversation continuing in a Telegram simulation](.github/assets/demo.gif)
 
@@ -47,8 +47,8 @@ Both ports bind to localhost by default. See the [running guide](docs/guide/runn
 
 ## Documentation
 
-- [Configuration and providers](docs/guide/configuration.md) · [Deployment](docs/deployment.md) · [Development](docs/guide/development.md)
-- [Synchronous API](docs/guide/sync-api.md) · [Assistants API compatibility](docs/guide/assistants-api.md) · [OpenAPI and Postman](docs/collection/)
-- [Telegram](docs/guide/telegram.md) · [WhatsApp](docs/guide/whatsapp.md) · [Tool flows](docs/guide/tool-flows.md) · [Client examples](examples/)
+* [Configuration and providers](docs/guide/configuration.md) · [Deployment](docs/deployment.md) · [Development](docs/guide/development.md)
+* [Synchronous API](docs/guide/sync-api.md) · [Assistants API compatibility](docs/guide/assistants-api.md) · [OpenAPI and Postman](docs/collection/)
+* [Telegram](docs/guide/telegram.md) · [WhatsApp](docs/guide/whatsapp.md) · [Tool flows](docs/guide/tool-flows.md) · [Client examples](examples/)
 
 [Apache License 2.0](LICENSE)

@@ -2,11 +2,11 @@
 
 # Agent Server
 
-Rode agentes de IA na sua infraestrutura. Crie e teste assistentes no playground web, chame-os pela sua aplicação ou conecte-os ao Telegram e ao WhatsApp.
+Rode agentes de IA na sua infraestrutura. Crie e teste assistentes no playground web e use seus assistentes pela aplicação, pelo Telegram ou pelo WhatsApp.
 
-- Escolha modelos da OpenAI, Anthropic, Gemini, xAI, OpenRouter e de outros provedores compatíveis com a API da OpenAI.
-- Use a API síncrona `/chat` com streaming ou as rotas `/v1` para clientes da Assistants API. Veja o [guia de compatibilidade](docs/guide/assistants-api.pt-BR.md).
-- Execute tools na sua aplicação ou crie fluxos no servidor para consultar APIs HTTP e PostgreSQL.
+* Escolha modelos da OpenAI, Anthropic, Gemini, xAI, OpenRouter e de outros provedores compatíveis com a API da OpenAI.
+* Use a API síncrona `/chat` com streaming ou as rotas `/v1` para clientes da Assistants API. Veja o [guia de compatibilidade](docs/guide/assistants-api.pt-BR.md).
+* Execute tools na sua aplicação ou crie fluxos no servidor para consultar APIs HTTP e PostgreSQL.
 
 ![Demonstração com um PDF no playground, uma chamada de tool executada pelo cliente e a conversa continuando em uma simulação do Telegram](.github/assets/demo.gif)
 
@@ -21,7 +21,7 @@ https://github.com/moises-paschoalick/ai-agent-server. Caso contrário, clone
 esse repositório em um novo diretório.
 
 Confira se Git, Docker e Compose v2 estão disponíveis e se o Docker está
-rodando. Se faltar algum pré-requisito, diga o que instalar ou iniciar. Leia
+rodando. Se algo estiver faltando, diga o que instalar ou iniciar. Leia
 docker-compose.yml e .env.example para identificar as opções deste checkout.
 Preserve o .env existente, as alterações locais e os volumes do Docker. Publique
 as portas apenas em 127.0.0.1 usando a configuração local ou um arquivo de
@@ -48,8 +48,8 @@ Por padrão, as duas portas aceitam conexões apenas desta máquina. Consulte o 
 
 ## Documentação
 
-- [Configuração e provedores](docs/guide/configuration.pt-BR.md) · [Deploy](docs/deployment.pt-BR.md) · [Desenvolvimento](docs/guide/development.pt-BR.md)
-- [API síncrona](docs/guide/sync-api.pt-BR.md) · [Compatibilidade com a Assistants API](docs/guide/assistants-api.pt-BR.md) · [OpenAPI e Postman](docs/collection/)
-- [Telegram](docs/guide/telegram.pt-BR.md) · [WhatsApp](docs/guide/whatsapp.pt-BR.md) · [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) · [Exemplos de clientes](examples/README.pt-BR.md)
+* [Configuração e provedores](docs/guide/configuration.pt-BR.md) · [Deploy](docs/deployment.pt-BR.md) · [Desenvolvimento](docs/guide/development.pt-BR.md)
+* [API síncrona](docs/guide/sync-api.pt-BR.md) · [Compatibilidade com a Assistants API](docs/guide/assistants-api.pt-BR.md) · [OpenAPI e Postman](docs/collection/)
+* [Telegram](docs/guide/telegram.pt-BR.md) · [WhatsApp](docs/guide/whatsapp.pt-BR.md) · [Fluxos de tools](docs/guide/tool-flows.pt-BR.md) · [Exemplos de clientes](examples/README.pt-BR.md)
 
 [Apache License 2.0](LICENSE)
