@@ -3,24 +3,24 @@
 ## 1. Supply chain do CI
 
 - [x] 1.1 Fixar todas as `uses:` de `ci.yml` e `pages.yml` pelo SHA completo, com `# vX.Y.Z` em comentário. Conferir com `grep -nE 'uses: [^@]+@[0-9a-f]{40}' .github/workflows/*.yml`: todas as linhas `uses:` precisam aparecer
-- [ ] 1.2 Revisar as permissões de `ci.yml` e `pages.yml`: `contents: read` no topo e escrita só no job que publica o Pages. Conferir lendo os arquivos e com o CI verde na PR
+- [x] 1.2 Revisar as permissões de `ci.yml` e `pages.yml`: `contents: read` no topo e escrita só no job que publica o Pages. Conferir lendo os arquivos e com o CI verde na PR
 - [x] 1.3 Fixar por digest os `FROM` de `backend/Dockerfile`, `frontend/Dockerfile` e `Dockerfile`, e a imagem do Postgres nos arquivos compose, mantendo a tag para leitura. Conferir com `docker build` das três imagens e `docker compose config`
 
 ## 2. Workflow de segurança
 
-- [ ] 2.1 Criar `.github/workflows/security.yml` com os gatilhos push, PR contra `main`, `schedule` semanal e `workflow_dispatch`, `contents: read` no topo e actions fixadas por SHA. Conferir com `actionlint` (ou com o workflow rodando na PR)
-- [ ] 2.2 Job CodeQL em matriz `java-kotlin` (`build-mode: none`) e `javascript-typescript`, consultas `security-extended`, com `security-events: write` só nele. Conferir os resultados das duas linguagens na aba Security da PR
+- [x] 2.1 Criar `.github/workflows/security.yml` com os gatilhos push, PR contra `main`, `schedule` semanal e `workflow_dispatch`, `contents: read` no topo e actions fixadas por SHA. Conferir com `actionlint` (ou com o workflow rodando na PR)
+- [x] 2.2 Job CodeQL em matriz `java-kotlin` (`build-mode: none`) e `javascript-typescript`, consultas `security-extended`, com `security-events: write` só nele. Conferir os resultados das duas linguagens na aba Security da PR
 - [ ] 2.3 Job de dependency submission do Gradle (`backend/` e `examples/java`), só em push na `main`, com `contents: write` só nele. Conferir depois do merge em Insights → Dependency graph: as bibliotecas Java transitivas aparecem
-- [ ] 2.4 Job Trivy: instalar uma versão fixa com checksum conferido, construir as três imagens sem push e rodar `image` (cada imagem), `fs frontend/`, `config .` e `fs --scanners secret .`, enviando SARIF por categoria. Conferir os quatro resultados na aba Security
-- [ ] 2.5 Criar `.trivyignore.yaml` (vazio, com um comentário explicando `id`, `statement` e `expired_at`) e apontar o Trivy para ele. Conferir com uma exceção de teste local já vencida: o Trivy volta a reportar o CVE
-- [ ] 2.6 Job DAST: subir o compose com `--wait`, `AGENT_API_KEYS` aleatória gerada no job e login desligado, rodar a baseline do ZAP no playground (3947) e o API scan no backend (8947) com `docs/collection/openapi.yaml` e o header de autenticação, subir os relatórios como artefato, `fail_action: false` e `timeout-minutes`. Conferir no relatório que endpoints protegidos responderam 2xx, e não só 401
+- [x] 2.4 Job Trivy: instalar uma versão fixa com checksum conferido, construir as três imagens sem push e rodar `image` (cada imagem), `fs frontend/`, `config .` e `fs --scanners secret .`, enviando SARIF por categoria. Conferir os quatro resultados na aba Security
+- [x] 2.5 Criar `.trivyignore.yaml` (vazio, com um comentário explicando `id`, `statement` e `expired_at`) e apontar o Trivy para ele. Conferir com uma exceção de teste local já vencida: o Trivy volta a reportar o CVE
+- [x] 2.6 Job DAST: subir o compose com `--wait`, `AGENT_API_KEYS` aleatória gerada no job e login desligado, rodar a baseline do ZAP no playground (3947) e o API scan no backend (8947) com `docs/collection/openapi.yaml` e o header de autenticação, subir os relatórios como artefato, `fail_action: false` e `timeout-minutes`. Conferir no relatório que endpoints protegidos responderam 2xx, e não só 401
 - [ ] 2.7 Criar `.zap/rules.tsv` com os falsos positivos da primeira rodada, cada um com comentário. Conferir que o relatório seguinte não os traz mais
 
 ## 3. Triagem da primeira rodada
 
-- [ ] 3.1 Rodar o workflow na PR e listar os achados de CodeQL, Trivy (imagens, front, config, segredos) e ZAP. Conferir com a lista registrada na descrição da PR
-- [ ] 3.2 Corrigir o que tem correção simples (atualizar dependência ou imagem, ajustar Dockerfile) ou registrar em `.trivyignore.yaml` com motivo e validade de até 90 dias. Os achados de aplicação do ZAP viram itens no check-list para a change de correções. Conferir que o Trivy fica sem achados bloqueantes
-- [ ] 3.3 Ligar o bloqueio: `--exit-code 1` nas verificações do Trivy. Conferir com um commit de teste numa branch descartável, com uma dependência vulnerável conhecida: a verificação falha. Depois remover o commit
+- [x] 3.1 Rodar o workflow na PR e listar os achados de CodeQL, Trivy (imagens, front, config, segredos) e ZAP. Conferir com a lista registrada na descrição da PR
+- [x] 3.2 Corrigir o que tem correção simples (atualizar dependência ou imagem, ajustar Dockerfile) ou registrar em `.trivyignore.yaml` com motivo e validade de até 90 dias. Os achados de aplicação do ZAP viram itens no check-list para a change de correções. Conferir que o Trivy fica sem achados bloqueantes
+- [x] 3.3 Ligar o bloqueio: `--exit-code 1` nas verificações do Trivy. Conferir com um commit de teste numa branch descartável, com uma dependência vulnerável conhecida: a verificação falha. Depois remover o commit. Conferido em 2026-12-29 rodando `trivy-scan.sh` localmente, sem branch: lodash 4.17.4, um token falso e uma exceção vencida saem com 1; o repositório sai com 0
 
 ## 4. Política e documentação
 

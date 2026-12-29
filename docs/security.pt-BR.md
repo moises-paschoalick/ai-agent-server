@@ -209,7 +209,7 @@ O workflow **Security** (`.github/workflows/security.yml`) roda nas pull request
 | ZAP | o app rodando: o playground, e a API com uma chave de teste | `zap-reports` na execução; só relatório |
 | Grafo de dependências | as bibliotecas Java da `main`, para o GitHub avisar de um CVE publicado depois | **Insights → Dependency graph** |
 
-**O que bloqueia:** por enquanto, nada; os primeiros achados estão em triagem. Depois, o Trivy vai falhar em CVE HIGH ou CRITICAL que já tem correção, em configuração HIGH ou CRITICAL e em qualquer segredo.
+**O que bloqueia:** o Trivy falha em CVE HIGH ou CRITICAL que já tem correção, em configuração HIGH ou CRITICAL e em qualquer segredo.
 
 **Aceitar um achado:** adicione-o ao `.trivyignore.yaml` com o motivo (`statement`) e uma validade de até 90 dias (`expired_at`). Depois dessa data, a verificação volta a falhar. Um alerta do CodeQL é dispensado na aba **Security**, com um motivo.
 

@@ -220,7 +220,7 @@ The **Security** workflow (`.github/workflows/security.yml`) runs on pull reques
 | ZAP | the running app: the playground, and the API with a test key | `zap-reports` in the run; report only |
 | Dependency graph | the Java libraries of `main`, so GitHub can warn about a CVE published later | **Insights → Dependency graph** |
 
-**What blocks:** for now nothing does; the first findings are being sorted out. Then Trivy will fail on a HIGH or CRITICAL CVE that has a fix, on a HIGH or CRITICAL setting and on any secret.
+**What blocks:** Trivy fails on a HIGH or CRITICAL CVE that has a fix, on a HIGH or CRITICAL setting and on any secret.
 
 **Accepting a finding:** add it to `.trivyignore.yaml` with the reason (`statement`) and an expiry date of at most 90 days (`expired_at`). After that date the check fails again. A CodeQL alert is dismissed in the **Security** tab, with a reason.
 

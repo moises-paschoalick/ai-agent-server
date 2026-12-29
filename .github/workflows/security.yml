@@ -18,8 +18,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # "1" makes the Trivy checks fail; "0" only reports, while the first findings are sorted out
-  TRIVY_BLOCK: "0"
+  # "1" makes the Trivy checks fail; "0" only reports
+  TRIVY_BLOCK: "1"
 
 jobs:
   # Fast, so it runs on every push of every branch
