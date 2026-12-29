@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect your tools | Agent Server</title>
+<meta name="description" content="Connect an assistant to your APIs and PostgreSQL data with tool flows, or run tools in your own application.">
+<link rel="icon" href="../assets/agent-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap site-bar">
+    <a class="brand" href="../"><img src="../assets/agent-server.svg" width="187" height="32" alt="Agent Server"></a>
+    <nav aria-label="Documentation">
+      <a href="quickstart.html">Quickstart</a>
+      <a href="models.html">Models</a>
+      <a href="tools.html" aria-current="page">Tools</a>
+      <a href="./">API reference</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap guide">
+  <h1>Connect your tools</h1>
+  <p>Give an assistant access to the systems it needs. For example, it can look up an order in your store’s API or check stock in PostgreSQL before it replies.</p>
+
+  <section aria-labelledby="server-tools">
+    <h2 id="server-tools">Run a tool on the server</h2>
+    <p>Use a tool flow when Agent Server should handle the call and return the result to the model.</p>
+    <ol>
+      <li>Open <strong>Channels → 2. Run → Flows</strong> and add a flow.</li>
+      <li>Define the input, add an <strong>HTTP request</strong> or <strong>Postgres</strong> node, and connect it to <strong>Tool (output)</strong>.</li>
+      <li>Test and publish the flow, then ask the assistant a question that uses it.</li>
+    </ol>
+    <p><a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/tool-flows.md#example-looking-up-an-order-in-an-api">Follow the order lookup example</a>.</p>
+  </section>
+
+  <section aria-labelledby="application-tools">
+    <h2 id="application-tools">Run a tool in your application</h2>
+    <p>If a <a href="./#chat"><code>POST /chat</code></a> response contains a <code>tool_call</code>, run the requested function in your application and send its output to <a href="./#toolResult"><code>POST /tools/result</code></a>. Agent Server resumes the conversation with that result.</p>
+  </section>
+</main>
+</body>
+</html>
