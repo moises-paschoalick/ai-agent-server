@@ -107,6 +107,7 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | `AGENT_FLOWS_ENV` | (empty) | environment variables flows may read as `{{env.NAME}}`, comma-separated |
 | `AGENT_FLOWS_EXECUTION_RETENTION` | `30d` | flow executions older than this are deleted once a day; other flow limits in [Tool flows](tool-flows.md#limits) |
 | `AGENT_CHANNELS_MAX_AUDIO` | `10m` | longer audios sent to a channel are refused without calling the model |
+| `AGENT_CHANNELS_CLIENT_TOOL_WAIT` | `30s` | how long a client tool called in a channel waits for its result before the model goes on without it; `0s` never waits |
 | `AGENT_TIMEZONE` | `America/Sao_Paulo` | time zone of the date and time system tools |
 | `AGENT_SYSTEM_TOOLS_MODE` | `all` | system tools in executions with an assistant: `all` = every one; `declared` = only those the assistant declares (see [System tools](sync-api.md#system-tools)) |
 | `AGENT_ASSISTANTS_PERSIST` | `true` | `/v1` assistants saved in `data/assistants.json`; `false` keeps them in memory only (use for real/sensitive data) |

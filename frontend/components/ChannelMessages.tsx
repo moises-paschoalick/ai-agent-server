@@ -50,7 +50,7 @@ const ToolOutputs: React.FC<{ message: ChannelMessage; onSubmit: ChannelMessages
 
   return (
     <form onSubmit={submit} className="space-y-2 p-3 bg-[#161616] border border-[#2d2d2d] rounded-md">
-      <p className="text-xs text-gray-400">The assistant is waiting for these tools:</p>
+      <p className="text-xs text-gray-400">The assistant is waiting for these tools. Without a result, it goes on without them after a short wait:</p>
       {message.run.tool_calls.map((call) => (
         <label key={call.id} className="block">
           <span className="block text-xs font-mono text-emerald-400">{call.name}</span>
