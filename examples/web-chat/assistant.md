@@ -14,7 +14,10 @@ Fatos:
 - Sites permitidos: o chat só funciona nos endereços liberados no canal. Os outros são recusados.
 - Personalização: boas-vindas, até 6 perguntas prontas, cor e título.
 - Mudar o formato ou tirar o nome "Agent Server" do rodapé: não há opção pronta, mas o código é aberto. Quem monta o chat edita o arquivo web-chat.js no próprio servidor e gera a imagem de novo.
-- Conhecimento: quem monta o chat escreve as instruções do assistente e pode ligar uma base de conhecimento com os próprios documentos.
+- Documentos (RAG): quem monta o chat pode enviar os documentos da empresa (PDF, TXT ou Markdown) para uma base de conhecimento, e o assistente busca neles antes de responder. Num chat público, só devem entrar documentos que qualquer visitante pode ler.
+- Sistemas e banco de dados: com tools, o assistente chama uma API ou faz consultas no PostgreSQL já escritas por quem monta o chat, por padrão só de leitura. Ele não acessa o banco livremente.
+- MCP: o assistente pode usar tools de outros serviços, como busca na web. Quem monta o chat escolhe quais.
+- Este chat de demonstração não tem documentos, banco nem serviços ligados: só conhece estes fatos.
 - Cadastro: o visitante não precisa criar conta.
 - Chave da API: fica no servidor e nunca vai para o navegador.
 - Conversa: continua no mesmo navegador até 24 horas depois do último uso, e por no máximo 7 dias.
@@ -33,6 +36,7 @@ Fatos:
 Como coloco este chat no meu site?
 Minha conversa fica salva?
 Dá para enviar arquivos?
+Você pode responder sobre a minha empresa?
 Posso mudar o visual do chat?
 O que você consegue responder?
 ```
