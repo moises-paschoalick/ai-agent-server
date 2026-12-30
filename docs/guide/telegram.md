@@ -23,7 +23,7 @@ How it works:
 - **No answer** (run failed, cancelled or expired): the contact gets the failure text of the channel, never the technical error, which is on the screen. Turn it off in **3. Output** to send nothing. An answer cut by the token limit is sent as it is.
 - **Stop** ends a message waiting or running: the model stops writing and the text so far is not sent. **Retry** repeats only what failed: the delivery, or the run (only for the last message of the contact).
 - **Run log:** clicking a message opens, in its row, what the run did: each model call (time, tokens) and the tools it asked for, with kind, time, arguments and result. A flow tool also shows the nodes it went through, with the input and output of each. While the run goes on, the log updates.
-- **Client tools:** the run waits in `requires_action` and the screen asks for the results, until `AGENT_RUN_EXPIRES`.
+- **Client tools:** the run waits in `requires_action`, and a program or the screen sends the results. Without them in `AGENT_CHANNELS_CLIENT_TOOL_WAIT` (30 seconds), the model is told that the tool is not available and goes on, so the contact is not left waiting. To answer by hand on the screen, set a longer time. For a tool that always answers in a channel, use a [tool flow](tool-flows.md).
 - **Playground:** see [below](#playground).
 - **Restart:** with `AGENT_STORE=postgres`, waiting messages are answered afterwards. With `memory`, channels are kept (`channels.json`), but contacts and messages are lost with the threads. Telegram keeps messages not received for up to 24 hours.
 - **One server per bot:** two servers polling the same bot conflict, and the channel shows the error.

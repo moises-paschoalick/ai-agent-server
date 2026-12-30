@@ -7,6 +7,7 @@ import ai.agent.channels.ChannelTransport.Busy;
 import ai.agent.common.Ids;
 import ai.agent.errors.ActiveRunException;
 import ai.agent.errors.ApiException;
+import ai.agent.errors.NotFoundException;
 import ai.agent.errors.ValidationException;
 import ai.agent.llm.AudioGateway;
 import ai.agent.media.MediaException;
@@ -14,6 +15,7 @@ import ai.agent.media.MediaKind;
 import ai.agent.media.MediaStore;
 import ai.agent.memory.ConversationStore;
 import ai.agent.memory.StoredMessage;
+import ai.agent.memory.ToolCall;
 import ai.agent.runs.Run;
 import ai.agent.runs.RunRequest;
 import ai.agent.runs.RunService;
@@ -53,6 +55,10 @@ public class ChannelProcessor implements DisposableBean {
     static final String RUN_ATTEMPT = "channel_attempt";
     static final String INTERRUPTED = "The server restarted while the answer was being sent. It may have arrived.";
 
+    /** Result of a client tool that nobody answered, for the model. */
+    static final String TOOL_UNAVAILABLE = "This tool is not available in this conversation: no program answered the call. "
+            + "Do not call it again. Use another tool, or say that you could not get this information.";
+
     static final String AUDIO_INTERRUPTED = "The server stopped before the audio was confirmed. It may have arrived.";
 
     private static final Duration STORAGE_RETRY = Duration.ofSeconds(5);
@@ -77,6 +83,7 @@ public class ChannelProcessor implements DisposableBean {
     private final Clock clock;
     private final Duration runPoll;
     private final Duration busyLimit;
+    private final Duration clientToolWait;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     /** Contacts with a worker; true when a message arrived since the worker last looked. */
     private final Map<Contact, Boolean> workers = new HashMap<>();
@@ -85,7 +92,8 @@ public class ChannelProcessor implements DisposableBean {
                      ChannelTransports transports, ChannelMedia media, MediaStore files,
                      SecretCipher cipher, Clock clock,
                      @Value("${agent.channels.run-poll:1s}") Duration runPoll,
-                     @Value("${agent.channels.busy-limit:10m}") Duration busyLimit) {
+                     @Value("${agent.channels.busy-limit:10m}") Duration busyLimit,
+                     @Value("${agent.channels.client-tool-wait:30s}") Duration clientToolWait) {
         this.store = store;
         this.conversations = conversations;
         this.runs = runs;
@@ -97,6 +105,7 @@ public class ChannelProcessor implements DisposableBean {
         this.clock = clock;
         this.runPoll = runPoll;
         this.busyLimit = busyLimit;
+        this.clientToolWait = clientToolWait;
     }
 
     /** Continues what the previous process left. An interrupted delivery is not repeated: it may have arrived. */
@@ -333,6 +342,9 @@ public class ChannelProcessor implements DisposableBean {
             }
         }
         long nextTyping = System.nanoTime();
+        List<String> waitingFor = List.of();
+        long waitingSince = 0;
+        boolean unanswered = false;
         while (true) {
             Run run = runStore.find(current.runId()).orElse(null);
             if (run == null) {
@@ -340,6 +352,20 @@ public class ChannelProcessor implements DisposableBean {
             }
             if (run.status().isTerminal()) {
                 return update(current, m -> m.withRunStatus(run.status()).withRunError(describe(run)));
+            }
+            if (run.status() == RunStatus.REQUIRES_ACTION) {
+                List<String> calls = run.requiredToolCalls().stream().map(ToolCall::id).toList();
+                if (!calls.equals(waitingFor)) {
+                    waitingFor = calls;
+                    waitingSince = System.nanoTime();
+                }
+                // Once nobody answered in this run, the next calls do not wait again
+                if (unanswered || System.nanoTime() - waitingSince >= clientToolWait.toNanos()) {
+                    unanswered = true;
+                    toolsUnavailable(current, calls);
+                }
+            } else {
+                waitingFor = List.of();
             }
             if (channel.typing() && run.status() != RunStatus.REQUIRES_ACTION && System.nanoTime() >= nextTyping) {
                 nextTyping = System.nanoTime() + transports.of(channel).busyEvery().toNanos();
@@ -362,6 +388,17 @@ public class ChannelProcessor implements DisposableBean {
         String additional = channel.isWebChannel() && channel.web().quickReplies() ? WebReply.INSTRUCTIONS : null;
         return runs.createForChannel(m.threadId(), new RunRequest(channel.assistantId(), null, null, additional, null, null, null, null, null,
                 Map.of(RUN_MESSAGE, m.id(), RUN_ATTEMPT, String.valueOf(m.attempt())), text, false));
+    }
+
+    /** Nobody sent the results of the client tools: the model goes on without them, so the contact is not left waiting. */
+    private void toolsUnavailable(ChannelMessage m, List<String> calls) {
+        try {
+            runs.submitToolOutputs(m.threadId(), m.runId(), calls.stream().map(id -> new RunService.ToolOutput(id, TOOL_UNAVAILABLE)).toList());
+            log.info("Run {} of channel {} went on without {} client tool result(s): none arrived in {}s",
+                    m.runId(), m.channelId(), calls.size(), clientToolWait.toSeconds());
+        } catch (ValidationException | NotFoundException e) {
+            log.debug("Run {} changed before its tools were answered: {}", m.runId(), e.getMessage());
+        }
     }
 
     private void cancelRun(ChannelMessage m) {

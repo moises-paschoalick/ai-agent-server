@@ -23,7 +23,7 @@ Como funciona:
 - **Sem resposta** (run com falha, cancelada ou expirada): o contato recebe o texto de falha do canal, nunca o erro técnico, que fica na tela. Desligue em **3. Output** para não enviar nada. Uma resposta cortada pelo limite de tokens é enviada como está.
 - **Stop** para uma mensagem em espera ou em execução: o modelo para de escrever e o texto já gerado não é enviado. **Retry** repete só o que falhou: a entrega ou a run (só na última mensagem do contato).
 - **Log da run:** clicar numa mensagem abre, na linha dela, o que a run fez: cada chamada ao modelo (tempo, tokens) e as tools que ela pediu, com tipo, tempo, argumentos e resultado. Uma tool de fluxo mostra também os nós por onde passou, com a entrada e a saída de cada um. Enquanto a run anda, o log se atualiza.
-- **Tools do cliente:** a run espera em `requires_action`, e a tela pede os resultados, até `AGENT_RUN_EXPIRES`.
+- **Tools do cliente:** a run espera em `requires_action`, e um programa ou a tela envia os resultados. Sem eles em `AGENT_CHANNELS_CLIENT_TOOL_WAIT` (30 segundos), o modelo é avisado de que a tool não está disponível e continua, para o contato não ficar esperando. Para responder à mão pela tela, use um tempo maior. Para uma tool que sempre responde num canal, use um [fluxo de tool](tool-flows.pt-BR.md).
 - **Playground:** veja [abaixo](#playground).
 - **Restart:** com `AGENT_STORE=postgres`, as mensagens em espera são respondidas depois. Com `memory`, os canais são mantidos (`channels.json`), mas contatos e mensagens se perdem junto com as threads. O Telegram guarda as mensagens não recebidas por até 24 horas.
 - **Um servidor por bot:** dois servidores consultando o mesmo bot entram em conflito, e o canal mostra o erro.

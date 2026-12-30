@@ -35,6 +35,7 @@ where the technical detail and the test plan are.
 
 ### Fixed
 
+- A channel stopped answering a contact for up to 10 minutes when the assistant called a client tool and no program sent its result. After `AGENT_CHANNELS_CLIENT_TOOL_WAIT` (30 seconds), the model is now told that the tool is not available and goes on. Results typed on the screen have that time too.
 - A parameter of the wrong type in the address, such as `?limit=abc`, answered 500; it now answers 400 with the name of the parameter.
 - Assistants with tools failed on OpenAI's GPT-5.6, GPT-6 Luna, GPT-6 Sol and GPT-6.1 Terra: those models refuse tools in Chat Completions while they reason, so calls with tools now go with the reasoning off. The models that take tools only in the Responses API (GPT-6 Astra and GPT-6.1 Sol or later) are listed with `supports_tools: false`, and a run with tools ends with `tools_not_supported` instead of a general error.
 - With the login on, the frontend image refused every request above 1 MB, such as a chat message with larger images, with an HTTP 500: the check of the session kept nginx's default limit. It now has the 30 MB of `/api`.

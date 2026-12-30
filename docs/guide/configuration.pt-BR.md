@@ -107,6 +107,7 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | `AGENT_FLOWS_ENV` | (vazio) | variáveis de ambiente que os fluxos podem ler como `{{env.NOME}}`, separadas por vírgula |
 | `AGENT_FLOWS_EXECUTION_RETENTION` | `30d` | execuções de fluxo mais antigas que isso são apagadas uma vez por dia; os outros limites em [Fluxos de tools](tool-flows.pt-BR.md#limites) |
 | `AGENT_CHANNELS_MAX_AUDIO` | `10m` | áudios mais longos enviados a um canal são recusados sem chamar o modelo |
+| `AGENT_CHANNELS_CLIENT_TOOL_WAIT` | `30s` | quanto tempo uma tool do cliente chamada num canal espera o resultado antes de o modelo continuar sem ele; `0s` nunca espera |
 | `AGENT_TIMEZONE` | `America/Sao_Paulo` | fuso horário das tools de sistema de data e hora |
 | `AGENT_SYSTEM_TOOLS_MODE` | `all` | tools de sistema nas execuções com assistant: `all` = todas; `declared` = só as que o assistant declara (veja [Tools de sistema](sync-api.pt-BR.md#tools-de-sistema)) |
 | `AGENT_ASSISTANTS_PERSIST` | `true` | assistants do `/v1` salvos em `data/assistants.json`; `false` os mantém só na memória (use com dados reais ou sensíveis) |

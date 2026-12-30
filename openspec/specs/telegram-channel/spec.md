@@ -170,6 +170,10 @@ Cada mensagem aceita SHALL gerar uma run do assistant do canal na thread do cont
 - **WHEN** a run fica em `requires_action` e o resultado é enviado por `submit_tool_outputs`
 - **THEN** a run continua e a resposta final é enviada ao contato
 
+#### Scenario: Tool do cliente sem resultado
+- **WHEN** nenhum programa envia o resultado em `AGENT_CHANNELS_CLIENT_TOOL_WAIT` (padrão 30 segundos)
+- **THEN** o modelo recebe que a tool não está disponível, a run continua sem esperar de novo por outra tool do cliente, e as próximas mensagens do contato são atendidas
+
 ### Requirement: Envio da resposta
 Quando a run termina `completed`, o canal SHALL enviar ao contato o texto da resposta daquela run, em partes de até 4096 caracteres, na ordem. Negrito, itálico, código, títulos, listas, citações e links em Markdown aparecem com a formatação do Telegram; se ele recusar a formatação, o texto vai sem ela. Quando o Telegram pede espera, o canal aguarda o tempo indicado e tenta de novo, até 3 vezes.
 
