@@ -107,6 +107,7 @@ def write_episode(path, video, key, chapters, transcript, duration):
     <track kind="captions" src="../videos/{key}.vtt" srclang="en" label="English" default>
   </video>
   <p>{description}</p>
+  <p><a href="https://github.com/moises-paschoalick/ai-agent-server">View Agent Server on GitHub</a></p>
   <section aria-labelledby="chapters">
     <h2 id="chapters">Chapters</h2>
     <ol class="watch-chapters">
