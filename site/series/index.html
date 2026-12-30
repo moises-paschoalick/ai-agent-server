@@ -317,7 +317,7 @@ svg { width:100%; height:auto; display:block; }
 .box text.s { fill:var(--dim); font:13px ui-monospace,monospace; } .box text.b { font-size:30px; font-weight:800; } .box text.b2 { font-size:24px; font-weight:800; }
 .box.core rect { stroke:var(--green); fill:rgba(16,185,129,.08); } .box.in rect { stroke:var(--sky); } .box.m rect { stroke:var(--amber); } .box.t rect { stroke:var(--green2); } .box.c rect { stroke:var(--violet); }
 .ln path { stroke:var(--green2); stroke-width:2.2; fill:none; marker-end:url(#ah); } .ln.y path { stroke:var(--amber); marker-end:url(#ay); }
-#run-diagram .ln path { marker-end:none; }
+#architecture-diagram .branch, #run-diagram .ln path { marker-end:none; }
 .features { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:18px; }
 .feature { display:block; text-decoration:none; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:18px; overflow:hidden; transition:border-color .2s, transform .2s; }
 .feature:hover { border-color:var(--green); transform:translateY(-3px); }
@@ -372,24 +372,87 @@ footer { border-top:1px solid var(--line); padding:30px 24px; text-align:center;
 
   <section id="what">
     <h2>What you can build</h2>
-    <div class="diagram"><svg viewBox="0 0 1000 470" role="img" aria-labelledby="arch-t">
-  <title id="arch-t">Channels and apps talk to the AI Agent Server, which calls any model and uses your tools</title>
-  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#34d399"/></marker>
-  <marker id="ay" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#fcd34d"/></marker></defs>
-  <g class="box in"><rect x="10" y="40" width="190" height="62" rx="12"/><text x="105" y="68">Telegram</text><text class="s" x="105" y="88">channel</text></g>
-  <g class="box in"><rect x="10" y="122" width="190" height="62" rx="12"/><text x="105" y="150">Your app</text><text class="s" x="105" y="170">/chat · streaming</text></g>
-  <g class="box in"><rect x="10" y="204" width="190" height="62" rx="12"/><text x="105" y="232">OpenAI SDK</text><text class="s" x="105" y="252">/v1 assistants · runs</text></g>
-  <g class="box in"><rect x="10" y="286" width="190" height="62" rx="12"/><text x="105" y="314">Playground</text><text class="s" x="105" y="334">localhost:3000</text></g>
-  <g class="box core"><rect x="340" y="110" width="320" height="170" rx="22"/><text class="b" x="500" y="185">AI Agent Server</text><text class="s" x="500" y="215">assistants · threads · runs · steps</text><text class="s" x="500" y="240">audit · costs · Postgres or memory</text></g>
-  <g class="box m"><rect x="800" y="60" width="190" height="62" rx="12"/><text x="895" y="88">OpenAI</text><text class="s" x="895" y="108">GPT models</text></g>
-  <g class="box m"><rect x="800" y="164" width="190" height="62" rx="12"/><text x="895" y="192">Anthropic</text><text class="s" x="895" y="212">Claude</text></g>
-  <g class="box m"><rect x="800" y="268" width="190" height="62" rx="12"/><text x="895" y="296">OpenRouter</text><text class="s" x="895" y="316">400+ models</text></g>
-  <g class="box t"><rect x="300" y="380" width="190" height="62" rx="12"/><text x="395" y="408">Tool flows</text><text class="s" x="395" y="428">Postgres · HTTP</text></g>
-  <g class="box c"><rect x="510" y="380" width="190" height="62" rx="12"/><text x="605" y="408">Your system</text><text class="s" x="605" y="428">client tools</text></g>
-  <g class="ln"><path d="M200 71L338 160"/><path d="M200 153L338 180"/><path d="M200 235L338 210"/><path d="M200 317L338 235"/>
-  <path d="M440 282L400 378"/><path d="M560 282L600 378"/></g>
-  <g class="ln y"><path d="M662 170L798 91"/><path d="M662 195L798 195"/><path d="M662 220L798 299"/></g>
-</svg></div>
+    <div class="diagram" id="architecture-diagram" tabindex="0" aria-label="Agent Server architecture diagram">
+      <svg viewBox="0 0 1000 488" role="img" aria-labelledby="arch-t arch-desc">
+        <title id="arch-t">How Agent Server connects channels, models, and tools</title>
+        <desc id="arch-desc">Telegram, WhatsApp, WebChat, apps, and the playground connect to Agent Server. Agent Server calls OpenAI, Anthropic, Gemini, or OpenRouter. Assistants can search a knowledge base with RAG, call external tools over MCP, run tool flows that make HTTP requests or query PostgreSQL, or hand tool calls back to the client.</desc>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#34d399"/></marker>
+          <marker id="ay" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#fcd34d"/></marker>
+        </defs>
+
+        <g class="ln">
+          <path d="M232 62L343 145"/><path d="M232 149L343 176"/>
+          <path d="M232 231L343 209"/><path d="M232 313L343 241"/>
+          <path class="branch" d="M500 276V378M128 378H872"/>
+          <path d="M128 378V404"/><path d="M376 378V404"/>
+          <path d="M624 378V404"/><path d="M872 378V404"/>
+        </g>
+        <g class="ln y">
+          <path d="M657 145L782 62"/><path d="M657 176L782 149"/>
+          <path d="M657 209L782 231"/><path d="M657 241L782 313"/>
+        </g>
+
+        <g class="box in">
+          <rect x="16" y="24" width="216" height="76" rx="12"/>
+          <text x="124" y="48">Channels</text>
+          <text class="s" x="124" y="69">Telegram · WhatsApp</text><text class="s" x="124" y="87">WebChat</text>
+        </g>
+        <g class="box in">
+          <rect x="16" y="118" width="216" height="62" rx="12"/>
+          <text x="124" y="145">Your app</text><text class="s" x="124" y="165">/chat · streaming</text>
+        </g>
+        <g class="box in">
+          <rect x="16" y="200" width="216" height="62" rx="12"/>
+          <text x="124" y="227">OpenAI SDK</text><text class="s" x="124" y="247">/v1 · assistants · runs</text>
+        </g>
+        <g class="box in">
+          <rect x="16" y="282" width="216" height="62" rx="12"/>
+          <text x="124" y="309">Playground</text><text class="s" x="124" y="329">localhost:3947</text>
+        </g>
+
+        <g class="box core">
+          <rect x="345" y="112" width="310" height="164" rx="22"/>
+          <text class="b" x="500" y="178">Agent Server</text>
+          <text class="s" x="500" y="209">assistants · threads · runs · steps</text>
+          <text class="s" x="500" y="234">audit · costs · Postgres or memory</text>
+        </g>
+
+        <g class="box m">
+          <rect x="784" y="31" width="200" height="62" rx="12"/>
+          <text x="884" y="58">OpenAI</text><text class="s" x="884" y="78">GPT models</text>
+        </g>
+        <g class="box m">
+          <rect x="784" y="118" width="200" height="62" rx="12"/>
+          <text x="884" y="145">Anthropic</text><text class="s" x="884" y="165">Claude</text>
+        </g>
+        <g class="box m">
+          <rect x="784" y="200" width="200" height="62" rx="12"/>
+          <text x="884" y="227">Google</text><text class="s" x="884" y="247">Gemini</text>
+        </g>
+        <g class="box m">
+          <rect x="784" y="282" width="200" height="62" rx="12"/>
+          <text x="884" y="309">OpenRouter</text><text class="s" x="884" y="329">Models across providers</text>
+        </g>
+
+        <g class="box t">
+          <rect x="16" y="406" width="224" height="62" rx="12"/>
+          <text x="128" y="433">Knowledge bases</text><text class="s" x="128" y="453">RAG · pgvector</text>
+        </g>
+        <g class="box t">
+          <rect x="264" y="406" width="224" height="62" rx="12"/>
+          <text x="376" y="433">MCP servers</text><text class="s" x="376" y="453">Streamable HTTP tools</text>
+        </g>
+        <g class="box t">
+          <rect x="512" y="406" width="224" height="62" rx="12"/>
+          <text x="624" y="433">Tool flows</text><text class="s" x="624" y="453">HTTP requests · PostgreSQL</text>
+        </g>
+        <g class="box c">
+          <rect x="760" y="406" width="224" height="62" rx="12"/>
+          <text x="872" y="433">Your system</text><text class="s" x="872" y="453">Client tools</text>
+        </g>
+      </svg>
+    </div>
     <div class="features" style="margin-top:18px">
         <a class="feature" href="#assistants"><img src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/shot-v1.jpg" alt="Any model" loading="lazy"><h3>Any model</h3><p>OpenAI, Anthropic Claude, Gemini and hundreds more through OpenRouter, chosen as provider:model, with price and quality side by side.</p></a>
         <a class="feature" href="#assistants"><img src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/shot-v2.jpg" alt="Assistants in plain words" loading="lazy"><h3>Assistants in plain words</h3><p>Describe the assistant and the model writes the instructions and suggests function tools with a JSON Schema.</p></a>
