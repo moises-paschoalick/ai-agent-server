@@ -13,6 +13,7 @@ Agent Server client examples, one per language or tool. They use the server's tw
 | [`node-red/`](node-red/) | Node-RED flows |
 | [`js/`](js/) | JavaScript clients (browser and Node) |
 | [`java/`](java/) | Java clients |
+| [`web-chat/`](web-chat/) | landing page with the chat of a Web channel |
 
 **Rules for the examples:**
 - No example carries a key, token, phone number or any other real data.

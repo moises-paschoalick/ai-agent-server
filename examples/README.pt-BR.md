@@ -13,6 +13,7 @@ Exemplos de clientes do Agent Server, um por linguagem ou ferramenta. Eles usam 
 | [`node-red/`](node-red/) | flows do Node-RED |
 | [`js/`](js/) | clientes em JavaScript (navegador e Node) |
 | [`java/`](java/) | clientes em Java |
+| [`web-chat/`](web-chat/) | landing page com o chat de um canal Web |
 
 **Regras para os exemplos:**
 - Nenhum exemplo traz chave, token, telefone ou outro dado real.

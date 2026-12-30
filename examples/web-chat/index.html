@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Converse com o assistente</title>
+  <style>
+    body { margin: 0; background: #eef1f0; color: #17241e; font: 1.1rem/1.6 system-ui, sans-serif; }
+    main { max-width: 620px; padding: 12vh 1.5rem 7rem clamp(1.5rem, 8vw, 8rem); }
+    h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.08; letter-spacing: -.03em; margin: 0 0 1rem; }
+    h2 { font-size: 1.3rem; margin: 3.5rem 0 .75rem; }
+    button { font: inherit; font-weight: 600; padding: .7rem 1.4rem; border: 0; border-radius: 99px; background: #2456e6; color: #fff; cursor: pointer; }
+    pre { background: #17241e; color: #e8eeea; padding: 1.2rem; border-radius: 12px; overflow-x: auto; font-size: .92rem; }
+    details { border-top: 1px solid #c9d1cd; padding: .85rem 0; }
+    details:last-child { border-bottom: 1px solid #c9d1cd; }
+    summary { cursor: pointer; font-weight: 600; }
+    details p { margin: .4rem 0 0; color: #55625b; }
+    mark { background: #ffe08a; color: #17241e; border-radius: 4px; padding: .1em .3em; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Pergunte ao chat como ele funciona</h1>
+    <p>Ele responde sobre ele mesmo: como entra num site, o que sabe fazer e quais são os limites.</p>
+    <button type="button" onclick="AgentServerChat.open()">Abrir o chat</button>
+
+    <h2>Para ter este chat no seu site</h2>
+    <p>Cole este código antes de <code>&lt;/body&gt;</code> e troque os dois trechos marcados:</p>
+<pre><code>&lt;script
+  src="<mark>https://SEU-SERVIDOR</mark>/public/web-chat.js"
+  data-channel="<mark>chn_...</mark>"
+  async&gt;&lt;/script&gt;</code></pre>
+    <p>O ID do canal está no painel, em <strong>Channels</strong>. Lá, inclua também o endereço do seu site em <strong>Allowed sites</strong>.</p>
+
+    <h2>Perguntas e respostas</h2>
+    <details open><summary>Preciso criar uma conta para conversar?</summary><p>Não. É só abrir o chat e escrever.</p></details>
+    <details><summary>Minha conversa fica salva?</summary><p>Sim. No mesmo navegador, ela continua até 24 horas depois do último uso, por no máximo 7 dias.</p></details>
+    <details><summary>Dá para enviar arquivos?</summary><p>Ainda não. O chat aceita apenas texto.</p></details>
+    <details><summary>O assistente pode responder sobre o meu negócio?</summary><p>Sim. Você escreve as instruções dele e pode ligar uma base de conhecimento com os seus documentos.</p></details>
+    <details><summary>Posso mudar o visual e tirar o nome "Agent Server"?</summary><p>Sim. Cor, título e tela cheia mudam direto no código que você cola. Para mudar o formato ou tirar o nome do rodapé, edite o arquivo <code>web-chat.js</code> no seu servidor: o código é aberto e você tem o controle dele.</p></details>
+    <details><summary>Qualquer site pode usar o meu chat?</summary><p>Não. Só os endereços que você liberar no canal, e há limites de mensagens para controlar o gasto.</p></details>
+  </main>
+
+
+  <!-- ============ ADICIONE ISTO NO SEU SITE ============
+       <BASE_URL>    endereço do seu servidor, ex.: https://chat.seusite.com
+       <CHANNEL_ID>  ID do canal Web, ex.: chn_...
+       Opcionais: data-title, data-color e data-open="true" (já começa aberto) -->
+  <script
+    src="<BASE_URL>/public/web-chat.js"
+    data-channel="<CHANNEL_ID>"
+    data-title="Assistente"
+    data-color="#2456e6"
+    data-open="true"
+    async></script>
+  <!-- =================================================== -->
+
+</body>
+</html>
