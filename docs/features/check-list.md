@@ -9,6 +9,7 @@ Atualize as caixas conforme as changes do OpenSpec forem aplicadas e arquivadas.
 | --- | --- |
 | Plano completo (requisitos, contratos, decisões) | [`docs/prds/master-spec.md`](../prds/master-spec.md) |
 | Detalhe de cada feature | `docs/features/00X-*.md` (links abaixo) |
+| Correções e próximos episódios da série | [Backlog da série de vídeos](video-series-backlog.md) |
 | Comportamento já implementado | [`openspec/specs/`](../../openspec/specs/) |
 | Changes em andamento / arquivadas | [`openspec/changes/`](../../openspec/changes/) · [`archive/`](../../openspec/changes/archive/) |
 
