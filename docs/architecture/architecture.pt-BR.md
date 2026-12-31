@@ -1,8 +1,16 @@
-<p align="right"><a href="ARCHITECTURE.md">ENG</a> | <strong>PT</strong></p>
+<p align="right"><a href="architecture.md">ENG</a> | <strong>PT</strong></p>
 
 # Arquitetura e decisões de design
 
-Este documento explica como o Agent Server executa um agente e por que ele foi construído assim. Para instalar e usar, veja o [README](README.pt-BR.md).
+## TL;DR
+
+- **Um motor, três entradas:** `/chat`, `/v1` e os canais usam o mesmo loop do agente.
+- **A run é uma máquina de estados:** o lock da thread cobre só as mudanças de estado, nunca a chamada ao modelo.
+- **Só uma instância:** os locks e a fila ficam na memória.
+
+---
+
+Este documento explica como o Agent Server executa um agente e por que ele foi construído assim. Para instalar e usar, veja o [README](../../README.pt-BR.md).
 
 ## Visão geral
 
@@ -24,7 +32,7 @@ Três portas de entrada usam o mesmo motor:
 | --- | --- | --- |
 | API síncrona | `/chat`, `/tools/result` | A requisição espera (ou recebe por SSE) |
 | `/v1` (Assistants API da OpenAI) | `/v1/threads/{id}/runs` | O cliente consulta a run (polling) |
-| Canais (Telegram) | — | O servidor faz long polling no Telegram e responde |
+| Canais (Telegram, WhatsApp, chat web) | `/public/whatsapp/`, `/public/channels/` | Telegram: o servidor faz long polling e responde. WhatsApp: a Meta chama o webhook e o servidor responde. Chat web: o widget consulta a mensagem |
 
 ## Ciclo de vida de uma run
 
@@ -76,15 +84,17 @@ O loop devolve um `RunOutcome` selado: `MessageOutcome`, `ToolCallsOutcome`, `In
 
 **Por quê:** o compilador obriga a tratar todas as formas como uma run pode terminar.
 
-### 5. Três tipos de tools
+### 5. Onde roda cada tipo de tool
 
 | Tipo | Onde roda | Exemplo | O que o loop faz |
 | --- | --- | --- | --- |
 | System | No servidor | data, fuso horário, calculadora | Executa e continua |
 | Internal | No servidor, gera mídia | geração de imagem | Guarda a mídia; o histórico fica só com o id |
+| Fluxo | No servidor | consulta de pedido por HTTP ou SQL | Executa os nós do fluxo e continua |
+| MCP | Em outro serviço, chamado pelo servidor | busca na web | Chama e continua |
 | Client (dinâmica) | No sistema de quem chama | `get_order_status` | Para e devolve `requires_action` |
 
-**Por quê:** as credenciais e os dados de quem chama nunca chegam ao servidor. Uma tool desconhecida vira um resultado de erro para o modelo, em vez de derrubar a run.
+**Por quê:** numa client tool, as credenciais e os dados de quem chama nunca chegam ao servidor; fluxos e MCP trocam isso por uma resposta sem ida e volta, e as credenciais deles ficam cifradas. Uma tool desconhecida vira um resultado de erro para o modelo, em vez de derrubar a run.
 
 ### 6. O cancelamento é cooperativo
 
@@ -99,7 +109,7 @@ As runs rodam em `Executors.newVirtualThreadPerTaskExecutor()`. Uma run passa a 
 - **Chaves de API comparadas em tempo constante** (`MessageDigest.isEqual`), contra todas as chaves configuradas, sem parar na primeira que bate.
 - **Fechado por padrão:** com `AGENT_API_KEYS` vazio, toda rota protegida responde 401.
 - **Várias chaves ao mesmo tempo**, para trocar uma chave sem derrubar os clientes.
-- **Tokens do Telegram criptografados com AES-256-GCM** (`AGENT_SECRETS_KEY`), com nonce aleatório e o id do canal como dado associado, então um token criptografado copiado para outro canal não descriptografa.
+- **Tokens dos canais e outros segredos guardados, criptografados com AES-256-GCM** (`AGENT_SECRETS_KEY`), com nonce aleatório e o id do dono (como o canal) como dado associado, então um token criptografado copiado para outro canal não descriptografa.
 - **O playground nunca vê a chave da API:** o nginx acrescenta o header `Authorization` do lado do servidor. O servidor aceita as `AGENT_API_KEYS` e, local e no Compose, uma chave do playground que ele gera num arquivo que o proxy lê. Um playground em outro serviço envia uma das `AGENT_API_KEYS`, definida como `AGENT_PLAYGROUND_KEY` nos dois (veja [Chaves](../guide/configuration.pt-BR.md#chaves)).
 - **PDFs enviados são tratados como hostis:** no máximo 100 páginas, 10 páginas escaneadas, threads próprias e limite de 30 s.
 - **Erros:** falhas inesperadas chegam ao cliente como um `server_error` genérico; o stack trace fica no log.
@@ -111,5 +121,5 @@ As runs rodam em `Executors.newVirtualThreadPerTaskExecutor()`. Uma run passa a 
 | Os locks ficam em memória | Só uma instância pode rodar | Advisory locks do Postgres ou `SELECT ... FOR UPDATE` |
 | O histórico inteiro vai para o modelo | O custo cresce por conversa; threads longas podem estourar o contexto | Janela das últimas N mensagens, sem separar chamada e resultado de tool |
 | Um só escopo de chave | Uma chave de cliente também administra assistants, canais e auditoria | Separar chaves de cliente e de admin |
-| Sem rate limit nem teto de tokens | Um canal aberto pode ser usado para gastar créditos do modelo | Limite por contato e teto diário de tokens por canal |
-| `tool_choice`, `truncation_strategy` e `parallel_tool_calls` aceitos, mas não aplicados | Documentado nas [diferenças do `/v1`](docs/guide/assistants-api.pt-BR.md) | — |
+| Sem teto de tokens; só o chat web limita as mensagens | Um canal aberto do Telegram ou do WhatsApp pode ser usado para gastar créditos do modelo | Limite por contato e teto diário de tokens por canal |
+| `tool_choice` e `truncation_strategy` aceitos, mas não aplicados | Documentado nas [diferenças do `/v1`](../guide/assistants-api.pt-BR.md) | — |

@@ -4,7 +4,15 @@
 
 [← Back to the README](../../README.md)
 
-Clients of the OpenAI Assistants API can point to this server by changing only the base URL, the key and the `assistant_id`. Assistants, threads, messages and runs (with polling) are implemented; streaming and run steps are not. Extra headers such as `OpenAI-Beta: assistants=v2` are accepted and ignored.
+## TL;DR
+
+- **What it is:** the OpenAI Assistants API on your server. Change the base URL, the key and the `assistant_id`, and the client keeps working.
+- **Works:** assistants, threads, messages, runs with polling, run steps, files, vector stores and `file_search`.
+- **Does not:** streaming on `/v1`, `code_interpreter`, `tool_choice` and `response_format`.
+
+---
+
+Clients of the OpenAI Assistants API can point to this server by changing only the base URL, the key and the `assistant_id`. Assistants, threads, messages, runs (with polling) and run steps are implemented; streaming is not. Extra headers such as `OpenAI-Beta: assistants=v2` are accepted and ignored.
 
 | Method | Path | Description |
 | --- | --- | --- |

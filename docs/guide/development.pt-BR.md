@@ -4,16 +4,22 @@
 
 [← Voltar ao README](../../README.pt-BR.md)
 
+## TL;DR
+
+- **Tecnologias:** Java 21, Spring Boot e LangChain4j em `backend/`; React, Vite e TypeScript em `frontend/`.
+- **Testes:** `./gradlew test` no backend e `npm run typecheck && npm test && npm run build` no frontend, sem chave de provedor.
+- **Provedores reais:** o smoke test e o teste das bases de conhecimento são manuais e custam alguns tokens.
+
 ## Tecnologias
 
 | Camada | Escolha | Versão |
 | --- | --- | --- |
 | Linguagem | Java (toolchain do Gradle) | 21 |
-| Framework | Spring Boot (webmvc) | 4.1.2 |
-| LLM | LangChain4j (via BOM): `open-ai`, `anthropic`, `google-ai-gemini` | 1.21.0 |
+| Framework | Spring Boot (webmvc) | 4.2.1 |
+| LLM | LangChain4j (via BOM): `open-ai`, `anthropic`, `google-ai-gemini` | 1.25.0 |
 | Concorrência | Virtual threads | Java 21 |
 | Build | Gradle wrapper | — |
-| Frontend | React, Vite, TypeScript, Tailwind CSS (Vitest nos testes; nginx no container) | 19, 6, 5.8, 4 |
+| Frontend | React, Vite, TypeScript, Tailwind CSS (Vitest nos testes; nginx no container) | 19, 8, 7, 4 |
 
 ## Testes
 
@@ -61,18 +67,24 @@ backend/src/main/java/ai/agent/
 ├── api/v1/           controllers do /v1 (assistants, threads, messages, runs) e DTOs
 ├── assistants/        modelo e regras do assistant; AssistantRepository (implementação em arquivo: data/assistants.json)
 ├── audit/             auditoria: AuditLog (memória), decorators dos stores, GET /audit/events, rotina de retenção
-├── channels/          canais do Telegram: ChannelConnections (polling), ChannelProcessor (um executor por contato), cliente em telegram/
+├── channels/          Telegram, WhatsApp e chat web: ChannelTransport, ChannelProcessor (um executor por contato), WebChatService, clientes em telegram/ e whatsapp/
 ├── common/            Ids, paginação (ListQuery/Page), regras de metadata, AtomicJsonFile
 ├── configuration/     AgentLlmProperties (agent.llm.*), bean Clock, executor de runs e agendamento
-├── controller/        controllers de Chat e Thread
+├── controller/        controllers de chat, threads, modelos, playground e runs da API
+├── costs/             preço de cada chamada, GET /usage/costs
 ├── dto/               DTOs de pedido e resposta
 ├── errors/            hierarquia de ApiException + ApiErrorAdvice (formato escolhido pelo caminho)
+├── flows/             fluxos de tools: grafo, nós (HTTP, Postgres, Switch, Set), conexões, execuções
+├── knowledge/         bases de conhecimento: leitura de documentos, trechos, embeddings, search_knowledge
 ├── llm/               ModelRouter, ProviderRegistry, LlmGateway
 │   └── provider/      adaptadores compatível com OpenAI, Anthropic e Gemini (único lugar com classes de fornecedores)
 ├── engine/            AgentRunner (ciclo do agente), RunOutcome, MessageMapper, LlmFailures
+├── mcp/               servidores MCP: conexão, tools aceitas, chamadas
+├── media/             imagens, áudio e PDF das mensagens
 ├── memory/            ConversationStore (implementação em memória), StoredMessage (modelo próprio do histórico)
 ├── persistence/       StoreConfiguration (AGENT_STORE), stores do PostgreSQL, Flyway, importação de arquivos, recuperação de runs
 ├── runs/              máquina de estados da run: RunService, RunWorker (virtual threads), ThreadLocks, RunExpirationJob
+├── security/          chaves da API, login do playground, cifra dos segredos, proxies confiáveis
 ├── services/          ChatService, JokeDictionary
 └── tools/             catálogo de tools: CRUD, validação e conversão de schema, persistência, tools de sistema
 ```
@@ -98,4 +110,4 @@ Entregue em changes do OpenSpec, nesta ordem: correções da base → LLM com v�
 
 O playground (frontend) entrou no repositório na feature 011, que também o transformou em monorepo.
 
-Desde então: assistants no frontend, chat por assistant, tools de sistema, gerador de tools, armazenamento no PostgreSQL com auditoria (017), streaming das respostas do `/chat` (018), canais do Telegram (019), áudio e imagens nos canais (020), áudio e PDF no chat (021) e a escolha da thread de cada contato (022). As bases de conhecimento com pgvector e o `file_search` (030) vieram depois. Próximos: busca híbrida nelas, OpenTelemetry, streaming e run steps nas runs do `/v1` e a suíte E2E no CI.
+Desde então: assistants no frontend, chat por assistant, tools de sistema, gerador de tools, armazenamento no PostgreSQL com auditoria (017), streaming das respostas do `/chat` (018), canais do Telegram (019), áudio e imagens nos canais (020), áudio e PDF no chat (021) e a escolha da thread de cada contato (022). As bases de conhecimento com pgvector e o `file_search` (030), os canais do WhatsApp e do chat web e os servidores MCP vieram depois. Próximos: busca híbrida nas bases de conhecimento, OpenTelemetry, streaming nas runs do `/v1` e a suíte E2E no CI.

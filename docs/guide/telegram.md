@@ -4,6 +4,14 @@
 
 [← Back to the README](../../README.md)
 
+## TL;DR
+
+- **How:** create a bot in **@BotFather**, paste the token in **Channels**, choose the assistant and click **Activate**. No public address needed.
+- **Careful:** without a **required group**, anyone who finds the bot is answered, and every message uses the model.
+- **Also here:** the **Playground** and **API** lists, which show what each run did.
+
+---
+
 A channel connects a Telegram bot to an assistant, without Node-RED or any other tool in between. Open **Channels** in the chat header: each channel is a flow of three steps (**1. Message**, **2. Run**, **3. Output**), and every message received is listed with the state of each step.
 
 1. On Telegram, talk to **@BotFather**, send `/newbot` and copy the token.

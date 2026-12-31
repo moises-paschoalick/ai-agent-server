@@ -4,6 +4,15 @@
 
 [← Voltar ao README](../../README.pt-BR.md)
 
+## TL;DR
+
+- **O que é:** um número do WhatsApp Business respondido por um assistant, pela API oficial da Meta.
+- **Como:** crie o app na Meta, crie o canal com o Phone number ID, o token e o App secret, depois configure o webhook e ligue a conta ao app.
+- **Precisa de:** um endereço público `https`. Para testar sem a Meta, use o simulador.
+- **Cuidado:** a Meta cobra pelas respostas e só as aceita até 24 horas depois da última mensagem do contato.
+
+---
+
 Um canal do WhatsApp liga um número do WhatsApp Business a um assistant, pela Cloud API, a API oficial da Meta, sem integrador no meio. As etapas, as mensagens, os fluxos e as threads são os dos [canais do Telegram](telegram.pt-BR.md); aqui está só o que é diferente.
 
 - [Testar sem conta na Meta](#testar-sem-conta-na-meta)

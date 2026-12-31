@@ -4,6 +4,15 @@
 
 [← Voltar ao README](../../README.pt-BR.md)
 
+## TL;DR
+
+- **O que é:** tools de outros serviços (busca na web, documentação) que este servidor chama para o assistant.
+- **Como:** **MCP** → **Connect server** → marque as tools em cada assistant. Todas começam desmarcadas.
+- **Funciona com:** servidores Streamable HTTP, sem autenticação, com token ou com chave. Sem OAuth e sem stdio.
+- **Cuidado:** todos que conversam com o assistant usam a conta de quem conectou o servidor.
+
+---
+
 Um servidor MCP oferece tools de outro serviço, como uma busca na web. Conecte-o a este servidor e escolha, em cada assistant, quais tools o modelo pode chamar. Quem faz as chamadas é este servidor, então elas funcionam no chat, no `/chat`, no `/v1` e nos canais, sem `requires_action`.
 
 ```text
@@ -121,7 +130,7 @@ Endereços privados e de loopback são bloqueados. Para usar um servidor MCP da 
 ## Segurança
 
 - **Todos que conversam com o assistant usam a conta de quem conectou o servidor.** Use uma credencial com o menor acesso possível, só de leitura quando der.
-- **Num canal aberto**, não marque tools que mudam dados ou leem dados privados: ainda não há limite por contato.
+- **Num canal aberto**, não marque tools que mudam dados ou leem dados privados: só o [chat web](web-channel.pt-BR.md) limita as mensagens por visitante; no Telegram e no WhatsApp ainda não há limite por contato.
 - **O resultado é conteúdo externo.** Ele vai ao modelo marcado como referência, o que reduz o risco de [prompt injection](../security.pt-BR.md#r8-prompt-injection), mas não o elimina. Evite juntar, no mesmo assistant, uma tool que lê a web e uma que muda dados.
 - **O serviço recebe o que o modelo escreve** nos argumentos, o que pode incluir partes da conversa.
 - A credencial fica cifrada e nunca mais aparece. Mudar o endereço para outro host pede a credencial de novo.

@@ -4,6 +4,15 @@
 
 [← Voltar ao README](../README.pt-BR.md)
 
+## TL;DR
+
+- **Mais barato:** a imagem única, um container com um volume em `/data`.
+- **Para manter as conversas:** acrescente o PostgreSQL (`AGENT_STORE=postgres` e `DATABASE_URL`).
+- **Para as bases de conhecimento:** o banco precisa do pgvector, que o PostgreSQL padrão da Railway não tem.
+- **Sempre:** defina `FRONTEND_USER` e `FRONTEND_PASSWORD` e rode uma instância.
+
+---
+
 Três formas de rodar o Agent Server, da mais barata à mais flexível. Todas rodam **uma instância** (veja [Escala](#escala)).
 
 | Configuração | Containers | Dados | Quando usar |
@@ -62,7 +71,7 @@ Todas as variáveis do backend que estão no [guia de configuração](guide/conf
 | chave do playground | gerada na memória a cada subida | chave que o proxy do playground usa; é acrescentada às chaves aceitas e marcada como a do playground (`AGENT_PLAYGROUND_KEY`) automaticamente, nunca é gravada em `/data` e nunca sai do container. O `AGENT_API_KEY` de instalações antigas é ignorado com aviso |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | (vazio) | página de login do playground. **Defina as duas antes de expor o container**: quem abre o playground pode ler, alterar e apagar todos os assistants |
 | `AGENT_DATA_DIR` | `/data` | onde `assistants.json`, `tools.json`, `channels.json` e a `secrets.key` gerada são salvos. Faça backup da pasta inteira: a chave vai junto dos tokens cifrados dos bots |
-| `AGENT_SECRETS_KEY` | gerada em `/data/secrets.key` com o primeiro canal | chave dos tokens dos bots do Telegram. Defina-a (com o conteúdo de `secrets.key`) quando `/data` não persiste, ou para mantê-la fora dos backups |
+| `AGENT_SECRETS_KEY` | gerada em `/data/secrets.key` com o primeiro segredo | chave dos tokens dos canais e dos outros [segredos guardados](guide/configuration.pt-BR.md#chaves). Defina-a (com o conteúdo de `secrets.key`) quando `/data` não persiste, ou para mantê-la fora dos backups |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=60` | opções da JVM; o resto da memória fica para o nginx e o sistema operacional |
 
 A imagem roda com um usuário que não é root (uid `10001`) e não leva nenhum `.env`: as configurações vêm só de variáveis de ambiente.
@@ -71,7 +80,7 @@ A imagem roda com um usuário que não é root (uid `10001`) e não leva nenhum 
 
 Com o padrão `AGENT_STORE=memory`:
 
-- **fica** em `/data`: assistants (`assistants.json`), tools (`tools.json`) e canais do Telegram (`channels.json`, com os tokens dos bots cifrados com `AGENT_SECRETS_KEY` ou, sem ela, com a chave gerada em `secrets.key`);
+- **fica** em `/data`: assistants (`assistants.json`), tools (`tools.json`), fluxos e as conexões deles (`flows.json`, `flow-connections.json`), servidores MCP (`mcp-servers.json`), chaves de provedor salvas no playground (`provider-keys.json`) e canais (`channels.json`), com os tokens e segredos cifrados com `AGENT_SECRETS_KEY` ou, sem ela, com a chave gerada em `secrets.key`;
 - **se perde a cada restart ou novo deploy**: threads, mensagens, runs e auditoria (os últimos 1.000 eventos ficam na memória). Os clientes recebem 404 em uma thread antiga e começam uma nova.
 
 Se as conversas precisam sobreviver a restarts, use o [PostgreSQL](#com-postgresql).
@@ -176,7 +185,7 @@ Depois, aponte o `DATABASE_URL` para o schema com `currentSchema`:
 - **Sem `currentSchema`** o servidor não sobe: o Flyway encontra as tabelas da empresa no `public` e para com `Found non-empty schema(s) "public" but no schema history table`, antes de criar qualquer coisa.
 - **Um schema que não existe** também impede a subida, com `permission denied for database`: o Flyway tenta criá-lo e o usuário não pode.
 - **O `agent_user` não precisa de permissão no `public`** nem em outro schema.
-- **`AGENT_SECRETS_KEY`:** os dados ficam no banco, mas a chave que cifra os tokens dos bots, os segredos das conexões dos fluxos e as chaves de provedor salvas no playground é um arquivo do container (`secrets.key`). Defina-a, para que um container novo continue lendo esses dados. Quando o playground roda como outro serviço, ele também precisa de uma chave própria em `AGENT_API_KEYS` e em `AGENT_PLAYGROUND_KEY` ([Dois serviços](#dois-serviços-só-a-api-ou-com-o-playground)).
+- **`AGENT_SECRETS_KEY`:** os dados ficam no banco, mas a chave que cifra os tokens dos canais, os segredos das conexões dos fluxos, as credenciais MCP e as chaves de provedor salvas no playground é um arquivo do container (`secrets.key`). Defina-a, para que um container novo continue lendo esses dados. Quando o playground roda como outro serviço, ele também precisa de uma chave própria em `AGENT_API_KEYS` e em `AGENT_PLAYGROUND_KEY` ([Dois serviços](#dois-serviços-só-a-api-ou-com-o-playground)).
 
 Testado com o PostgreSQL 16: uma tabela da empresa `public.messages` ficou intacta enquanto as 15 tabelas do Agent Server foram criadas em `agent`.
 
@@ -192,9 +201,20 @@ As portas locais (`3947` e `8947`) não valem aqui: a Railway define `PORT`, e a
 - Acrescente um **volume** montado em `/data`. A Railway monta os volumes como root, então defina também `RAILWAY_RUN_UID=0`: o container começa como root, entrega `/data` ao usuário dele e roda o backend e o nginx com esse usuário.
 - Caminho do health check: `/health`.
 
-**Com PostgreSQL:** acrescente um serviço PostgreSQL e defina `AGENT_STORE=postgres` e `DATABASE_URL=${{Postgres.DATABASE_URL}}` no serviço do Agent Server; nesse caso, o volume é opcional (só para a primeira importação de `/data`). Sem volume, defina `AGENT_SECRETS_KEY` (32 bytes aleatórios em base64, sempre a mesma) para os canais do Telegram: uma chave gerada no container se perde a cada deploy, e todos os tokens de bot teriam de ser digitados de novo.
+**Com PostgreSQL:** acrescente um serviço PostgreSQL e defina `AGENT_STORE=postgres` e `DATABASE_URL=${{Postgres.DATABASE_URL}}` no serviço do Agent Server; nesse caso, o volume é opcional (só para a primeira importação de `/data`). Sem volume, defina `AGENT_SECRETS_KEY` (32 bytes aleatórios em base64, sempre a mesma): uma chave gerada no container se perde a cada deploy, e todos os tokens dos canais, segredos de conexões, credenciais MCP e chaves de provedor salvas teriam de ser digitados de novo.
 
 Mantenha uma réplica (veja abaixo).
+
+### PostgreSQL com pgvector na Railway
+
+O PostgreSQL padrão da Railway não tem o `pgvector`. Todo o resto funciona nele, mas **Knowledge** fica indisponível. Para usar as [bases de conhecimento](guide/knowledge-bases.pt-BR.md), rode o banco com a imagem do pgvector:
+
+1. Acrescente um serviço a partir da imagem Docker `pgvector/pgvector:pg18`, com o nome `pgvector`, por exemplo, e sem domínio público.
+2. Monte um volume em `/var/lib/postgresql` (o caminho da versão 18; até a 17, é `/var/lib/postgresql/data`).
+3. Defina nele `POSTGRES_USER`, `POSTGRES_PASSWORD` (longa e aleatória) e `POSTGRES_DB`.
+4. No serviço do Agent Server, defina `DATABASE_URL=postgresql://<usuário>:<senha>@pgvector.railway.internal:5432/<banco>`.
+
+O servidor cria a extensão ao subir, e a tela **Knowledge** diz se falta algo. Para sair de um banco existente, faça um backup e copie os dados com `pg_dump` e `psql` antes de trocar o `DATABASE_URL`. Estes passos ainda não foram testados na Railway: os testes do projeto usam a versão 17 da imagem.
 
 ### Dois serviços: só a API, ou com o playground
 
@@ -216,7 +236,7 @@ A imagem do backend (`backend/Dockerfile`, root directory `backend`) aceita só 
 
 ### Template (MVP)
 
-Um template da Railway com dois serviços dá uma instalação funcionando em um clique: **Agent Server** (este repositório, raiz `/`) e **Postgres** (o PostgreSQL da Railway). As conversas sobrevivem aos redeploys, e o volume guarda a chave dos tokens de bot cifrados.
+Um template da Railway com dois serviços dá uma instalação funcionando em um clique: **Agent Server** (este repositório, raiz `/`) e **Postgres** (o PostgreSQL da Railway, sem [pgvector](#postgresql-com-pgvector-na-railway): as bases de conhecimento ficam indisponíveis). As conversas sobrevivem aos redeploys, e o volume guarda a chave dos tokens de bot cifrados.
 
 | Variável | Valor no template | Nota |
 | --- | --- | --- |

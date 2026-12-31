@@ -4,6 +4,15 @@
 
 [← Voltar ao README](../../README.pt-BR.md)
 
+## TL;DR
+
+- **O que é:** uma tool que o próprio servidor executa (chama uma API, consulta o PostgreSQL), sem `requires_action`.
+- **Como:** **Channels** → **2. Run** → **New flow** → ligue os nós → **Test** → **Publish**.
+- **Seguro por padrão:** SQL com parâmetros e só leitura, endereços internos bloqueados, segredos cifrados.
+- **O modelo usa a versão publicada**, não o rascunho.
+
+---
+
 Um fluxo de tool é uma tool que o próprio servidor executa. Quando o modelo a chama, o servidor roda os nós do fluxo (chamar uma API, consultar um banco, escolher um caminho, montar a resposta) e devolve o resultado ao modelo na mesma run. Ninguém preenche resultados: não há `requires_action`, nem no canal, nem no chat, nem no `/v1`.
 
 Os fluxos são montados na tela do canal: abra **Channels**, clique em **2. Run** no diagrama e use a lista **Flows**. Eles também são JSON puro na API (`/flows` e `/flow-connections`), e os dois caminhos editam a mesma coisa.
@@ -27,7 +36,7 @@ Os fluxos são montados na tela do canal: abra **Channels**, clique em **2. Run*
 
 O assistente responde "cadê meu pedido?" chamando a API da loja.
 
-1. **Conexão.** Em **2. Run**, clique em **Add flow**, adicione um nó **HTTP request** e, em **Connection**, clique em **+**. Nome `API da loja`, base URL `https://api.exemplo.com`, autenticação **Bearer** com o token. **Test** chama um caminho com `GET` e mostra o status. O token fica cifrado no servidor e nunca mais aparece, nem no fluxo, nem nas execuções.
+1. **Conexão.** Em **2. Run**, clique em **New flow**, adicione um nó **HTTP request** e, em **Connection**, clique em **+**. Nome `API da loja`, base URL `https://api.exemplo.com`, autenticação **Bearer** com o token. **Test** chama um caminho com `GET` e mostra o status. O token fica cifrado no servidor e nunca mais aparece, nem no fluxo, nem nas execuções.
 2. **Gatilho.** Clique em **Tool (input)**: nome `consultar_pedido`, descrição "Consulta um pedido pelo código e devolve status, total e data. Use quando o cliente perguntar sobre um pedido.", um argumento `pedido_id`, tipo `string`, obrigatório.
 3. **HTTP request:** método `GET`, conexão `API da loja`, caminho `/pedidos/{{msg.payload.pedido_id}}`. Ligue **Error output**.
 4. **Switch:** propriedade `msg.statusCode`, regras `between 200 299` e `else`.
@@ -161,7 +170,7 @@ Passar de um limite encerra a execução com um erro que o modelo recebe (status
 - **Endereços bloqueados (SSRF):** o nó HTTP resolve o host, recusa loopback, redes privadas, link-local (inclusive `169.254.169.254`, os metadados da nuvem) e outros endereços não roteáveis, e conecta no endereço que conferiu. Os redirecionamentos (até 5, só em `GET` e `HEAD`) passam pela mesma checagem. Para chamar uma API da sua rede, liste o host em `AGENT_FLOWS_ALLOWED_HOSTS` (nomes ou IPs exatos).
 - **O banco do servidor:** uma conexão Postgres com o mesmo host, porta e banco do `DATABASE_URL` do servidor é recusada. Outro banco no mesmo servidor é permitido.
 - **Segredos:** tokens e senhas são cifrados com a mesma chave dos tokens dos bots (`AGENT_SECRETS_KEY` ou `secrets.key`). A API só responde `secret_set: true`.
-- **Quem cria fluxos:** qualquer chave da API. Um fluxo alcança o que o servidor alcança, então deixe a rede do servidor limitada ao que os fluxos devem chamar, ou desligue os fluxos com `AGENT_FLOWS_ENABLED=false` (as rotas respondem 404 e nenhum fluxo é oferecido ao modelo). Mais em [Segurança](../security.md).
+- **Quem cria fluxos:** qualquer chave da API. Um fluxo alcança o que o servidor alcança, então deixe a rede do servidor limitada ao que os fluxos devem chamar, ou desligue os fluxos com `AGENT_FLOWS_ENABLED=false` (as rotas respondem 404 e nenhum fluxo é oferecido ao modelo). Mais em [Segurança](../security.pt-BR.md).
 - **`POST` repetido:** um fluxo roda uma vez por tool call, mas um **Retry** do canal ou uma run nova é outra chamada. Um fluxo que cria algo (um pedido, um pagamento) pode criar duas vezes: envie uma chave de idempotência que a API entenda, como o código do pedido.
 - **O que o modelo vê:** o que chega ao Tool output vai para o provedor do modelo. Monte o resultado com Set e devolva só os campos de que a resposta precisa.
 

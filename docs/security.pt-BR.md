@@ -4,7 +4,27 @@
 
 [← Voltar ao README](../README.pt-BR.md)
 
+## TL;DR
+
+- **Antes de expor:** defina uma `FRONTEND_PASSWORD` longa, use HTTPS e dê uma chave própria a cada programa.
+- **Quem abre o playground, ou tem uma chave, pode fazer tudo:** não há usuários nem níveis de acesso.
+- **Defina um limite de gasto no provedor:** só o chat web limita as mensagens.
+- **Achou uma falha?** Relate em particular, não em uma issue pública.
+
+---
+
 O que o Agent Server protege hoje, o que ainda não protege e o que está planejado.
+
+## Como relatar uma vulnerabilidade
+
+**Não abra uma issue pública com os detalhes.** Use **Report a vulnerability** na aba **Security** do repositório no GitHub (relato privado de vulnerabilidade). Informe a versão ou o commit, como o servidor roda (Compose, imagem única, Railway) e os passos para reproduzir. A primeira resposta vem em até 7 dias.
+
+| Versão | Correções de segurança |
+| --- | --- |
+| última versão e `main` | sim |
+| versões anteriores | não |
+
+---
 
 - [Resumo](#resumo)
 - [Antes de expor o servidor](#antes-de-expor-o-servidor)
@@ -294,9 +314,9 @@ Cada risco diz o que é, quando acontece e o que fazer enquanto não há correç
 
 ### R4. Senha do playground fraca diante de tentativas
 
-**O que é:** o nginx aceita tentativas de senha sem limite, e o arquivo de senha guarda o valor em texto puro dentro do container.
+**O que é:** depois de 10 senhas erradas em 15 minutos, um endereço precisa esperar, mas tentativas espalhadas por muitos endereços não são bloqueadas. A contagem fica na memória e recomeça com o servidor.
 
-**Por que importa:** a senha dá o mesmo acesso que a chave do playground. Com um playground público e uma senha curta, um programa pode testar senhas até acertar.
+**Por que importa:** a senha dá o mesmo acesso que a chave do playground. Com um playground público e uma senha curta, um programa com muitos endereços ainda pode acertar.
 
 **O que fazer hoje:** usar uma senha longa e aleatória, sempre com HTTPS.
 
@@ -342,7 +362,7 @@ Cada risco diz o que é, quando acontece e o que fazer enquanto não há correç
 
 ## Prioridades
 
-Ordem por risco e esforço. Nada desta seção está implementado. A origem de cada item na revisão do repositório público está em [`docs/prds/08-revision-adjusts-version-01.md`](prds/08-revision-adjusts-version-01.md#3-prioridades-de-segurança).
+Ordem por risco e esforço. Ainda não implementado, exceto o que está marcado como feito. A origem de cada item na revisão do repositório público está em [`docs/prds/08-revision-adjusts-version-01.md`](prds/08-revision-adjusts-version-01.md#3-prioridades-de-segurança).
 
 | Ordem | Mudança | Resolve | Esforço |
 | --- | --- | --- | --- |
@@ -372,7 +392,7 @@ Ordem por risco e esforço. Nada desta seção está implementado. A origem de c
 - **Como o playground sabe qual alerta mostrar:** o proxy informa o modo (`open`, `generated` ou `configured`) em um arquivo de configuração público, sem nenhum segredo. Nas imagens, o nginx o gera ao iniciar; no `npm run dev`, o Vite o responde.
 - **Portas só nesta máquina (feito na `default-ports`):** o Compose publica as portas em `127.0.0.1` (o `npm run dev` já escuta em `localhost`). `AGENT_BIND=0.0.0.0` abre para a rede quando for preciso, por exemplo para testar de um celular.
 - **Conferir de onde vem o pedido (R2 e R3):** o proxy só aceita pedidos com um `Host` conhecido, como `localhost` ou o domínio configurado, e recusa pedidos que alteram dados com `Origin` de outro site. Isso também protege quem tem a senha salva no navegador.
-- **Senha mais forte (R4):** o arquivo de senha guarda só o hash, e o nginx limita as tentativas por IP. Falta conferir se o nginx das duas imagens (Alpine e Ubuntu) aceita bcrypt; se não aceitar, usar outro formato de hash que ele aceite.
+- **Limite de senhas erradas (R4, feito):** 10 em 15 minutos por endereço, contadas pelo backend, que também trocou o arquivo de senha do nginx por uma página de login.
 
 **Efeito para quem usa:**
 
@@ -467,16 +487,10 @@ Sem senha, quem estiver na mesma rede e alcançar a porta usa o playground (R1).
 3. **Confira** o consumo no provedor e `GET /audit/events`. Com `memory`, consulte a auditoria antes de reiniciar, porque ela se perde.
 4. **Se o diretório de dados vazou com `AGENT_SECRETS_KEY` ou com `secrets.key`**, gere novos tokens para todos os bots.
 
-## Como relatar uma vulnerabilidade
-
-Não abra uma issue pública com os detalhes. Use **Report a vulnerability**, na aba **Security** do repositório no GitHub (relato privado de vulnerabilidades). Inclua a versão ou o commit, como o servidor roda (Compose, imagem única, Railway) e os passos para reproduzir. A resposta inicial vem em até 7 dias.
-
-Só a última versão e o `main` recebem correções de segurança.
-
 ## Mudanças relacionadas
 
 - **[`zero-config-secrets`](../openspec/changes/archive/2026-12-10-zero-config-secrets/proposal.md)** (implementada e arquivada): gera a chave do playground e a dos segredos quando não são definidas. As chaves geradas são aleatórias, gravadas com permissão `600`, ignoradas pelo Git e nunca aparecem em logs. O container do front recebe só a chave do playground. **Limite:** a chave dos segredos gerada fica junto dos dados, então quem copia o diretório inteiro decifra os tokens dos bots. Em produção, use `AGENT_SECRETS_KEY`.
-- **[`provider-keys-in-ui`](../openspec/changes/archive/2026-12-22-provider-keys-in-ui/proposal.md)** (só a proposta): chave do provedor definida pela tela, gravada cifrada e nunca devolvida inteira. Depende do P1, porque sem senha qualquer pessoa com acesso ao playground poderia trocá-la.
+- **[`provider-keys-in-ui`](../openspec/changes/archive/2026-12-22-provider-keys-in-ui/proposal.md)** (implementada e arquivada): chave do provedor definida pela tela, gravada cifrada e nunca devolvida inteira. O P1 continua importante para ela: sem senha, qualquer pessoa com acesso ao playground poderia trocá-la.
 
 ## Onde está no código
 

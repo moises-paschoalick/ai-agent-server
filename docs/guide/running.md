@@ -4,6 +4,13 @@
 
 [← Back to the README](../../README.md)
 
+## TL;DR
+
+- **Fastest:** `docker compose up -d` and open `http://localhost:3947` (admin / admin). The API is on port `8947`.
+- **Without Docker:** `./gradlew bootRun` in `backend/` and `npm run dev` in `frontend/`.
+- **Before opening it to the network:** change `FRONTEND_PASSWORD`. Whoever opens the playground controls everything.
+- **One instance only**, with either storage.
+
 ## Running
 
 ```bash
@@ -92,7 +99,7 @@ The flows of [`e2e/node-red/`](../../e2e/node-red/) and [`examples/node-red/`](.
 
 Or **two services** from this repository:
 
-1. **Backend**: root directory `backend`. Railway builds `backend/Dockerfile` and injects `PORT`, which the server uses. Set the variables from [`.env.example`](../../.env.example): at least the key of the default provider and, in `AGENT_API_KEYS`, a key only for the playground (`openssl rand -hex 24`), set also as `AGENT_PLAYGROUND_KEY`: the two services share no disk for a generated key (see [Two services](../deployment.md#two-services-the-api-alone-or-with-the-playground)). For data that survives redeploys, add a PostgreSQL service (the template with pgvector, which the [knowledge bases](knowledge-bases.md) need) and set `AGENT_STORE=postgres` and `DATABASE_URL=${{Postgres.DATABASE_URL}}` on the backend: everything, conversations included, goes there, and no volume is needed. Without a volume, also set `AGENT_SECRETS_KEY` (32 random bytes in base64) if you use Telegram channels, or their tokens must be typed again after each redeploy. Without PostgreSQL (`AGENT_STORE=memory`), add a volume at `/app/data`, or every redeploy erases tools and assistants; conversations are lost on every restart either way. Optional: the health check path `/health`.
+1. **Backend**: root directory `backend`. Railway builds `backend/Dockerfile` and injects `PORT`, which the server uses. Set the variables from [`.env.example`](../../.env.example): at least the key of the default provider and, in `AGENT_API_KEYS`, a key only for the playground (`openssl rand -hex 24`), set also as `AGENT_PLAYGROUND_KEY`: the two services share no disk for a generated key (see [Two services](../deployment.md#two-services-the-api-alone-or-with-the-playground)). For data that survives redeploys, add a PostgreSQL service (for the [knowledge bases](knowledge-bases.md), one [with pgvector](../deployment.md#postgresql-with-pgvector-on-railway): the default one does not have it) and set `AGENT_STORE=postgres` and `DATABASE_URL=${{Postgres.DATABASE_URL}}` on the backend: everything, conversations included, goes there, and no volume is needed. Without a volume, also set `AGENT_SECRETS_KEY` (32 random bytes in base64) if you use Telegram channels, or their tokens must be typed again after each redeploy. Without PostgreSQL (`AGENT_STORE=memory`), add a volume at `/app/data`, or every redeploy erases tools and assistants; conversations are lost on every restart either way. Optional: the health check path `/health`.
 2. **Frontend**: root directory `frontend`. Set `BACKEND_URL` to the backend's private address (e.g. `http://<backend-service>.railway.internal:<port>`), `AGENT_PLAYGROUND_KEY` to the backend's playground key and, before giving it a public domain, `FRONTEND_USER` and `FRONTEND_PASSWORD`: anyone who can open the frontend can use the API through its proxy and read, change or delete every assistant.
 
 Run a **single instance**, with either store: the lock per thread, the run worker and the cancel flags are local to the process (see [Scaling](../deployment.md#scaling)). With `memory`, a restart also loses threads and runs (clients get 404 and start a new thread). Keep the database private: it holds conversations and prompts; the audit trail holds neither text nor keys.

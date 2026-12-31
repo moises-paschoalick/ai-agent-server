@@ -4,16 +4,22 @@
 
 [← Back to the README](../../README.md)
 
+## TL;DR
+
+- **Stack:** Java 21, Spring Boot and LangChain4j in `backend/`; React, Vite and TypeScript in `frontend/`.
+- **Tests:** `./gradlew test` in the backend and `npm run typecheck && npm test && npm run build` in the frontend, with no provider key.
+- **Real providers:** the smoke test and the knowledge test are manual and cost a few tokens.
+
 ## Tech Stack
 
 | Layer | Choice | Version |
 | --- | --- | --- |
 | Language | Java (Gradle toolchain) | 21 |
-| Framework | Spring Boot (webmvc) | 4.1.2 |
-| LLM | LangChain4j (via BOM): `open-ai`, `anthropic`, `google-ai-gemini` | 1.21.0 |
+| Framework | Spring Boot (webmvc) | 4.2.1 |
+| LLM | LangChain4j (via BOM): `open-ai`, `anthropic`, `google-ai-gemini` | 1.25.0 |
 | Concurrency | Virtual threads | Java 21 |
 | Build | Gradle wrapper | — |
-| Frontend | React, Vite, TypeScript, Tailwind CSS (Vitest for tests; nginx in the container) | 19, 6, 5.8, 4 |
+| Frontend | React, Vite, TypeScript, Tailwind CSS (Vitest for tests; nginx in the container) | 19, 8, 7, 4 |
 
 ## Tests
 
@@ -61,18 +67,24 @@ backend/src/main/java/ai/agent/
 ├── api/v1/           /v1 controllers (assistants, threads, messages, runs) and DTOs
 ├── assistants/        Assistant model and rules; AssistantRepository (file implementation: data/assistants.json)
 ├── audit/             audit trail: AuditLog (memory), decorators of the stores, GET /audit/events, retention job
-├── channels/          Telegram channels: ChannelConnections (polling), ChannelProcessor (one worker per contact), telegram/ client
+├── channels/          Telegram, WhatsApp and web chat: ChannelTransport, ChannelProcessor (one worker per contact), WebChatService, telegram/ and whatsapp/ clients
 ├── common/            Ids, pagination (ListQuery/Page), metadata rules, AtomicJsonFile
 ├── configuration/     AgentLlmProperties (agent.llm.*), Clock bean, run executor and scheduling
-├── controller/        Chat, Thread controllers
+├── controller/        chat, threads, models, playground and API runs controllers
+├── costs/             price of each call, GET /usage/costs
 ├── dto/               request/response DTOs
 ├── errors/            ApiException hierarchy + ApiErrorAdvice (format chosen by path)
+├── flows/             tool flows: graph, nodes (HTTP, Postgres, Switch, Set), connections, executions
+├── knowledge/         knowledge bases: document reading, chunks, embeddings, search_knowledge
 ├── llm/               ModelRouter, ProviderRegistry, LlmGateway
 │   └── provider/      OpenAI-compatible, Anthropic and Gemini adapters (only place with vendor classes)
 ├── engine/            AgentRunner (agent loop), RunOutcome, MessageMapper, LlmFailures
+├── mcp/               MCP servers: connection, accepted tools, calls
+├── media/             images, audio and PDF of the messages
 ├── memory/            ConversationStore (in-memory implementation), StoredMessage (own history model)
 ├── persistence/       StoreConfiguration (AGENT_STORE), PostgreSQL stores, Flyway, file import, run recovery
 ├── runs/              Run state machine: RunService, RunWorker (virtual threads), ThreadLocks, RunExpirationJob
+├── security/          API keys, playground login, secret encryption, trusted proxies
 ├── services/          ChatService, JokeDictionary
 └── tools/             tool catalog: CRUD, schema validation/conversion, persistence, system tools
 ```
@@ -98,4 +110,4 @@ Delivered in OpenSpec changes, in order: foundation fixes → multi-provider LLM
 
 The playground (frontend) joined the repository in feature 011, which also made it a monorepo.
 
-Since then: assistants in the frontend, chat per assistant, system tools, the tool generator, PostgreSQL storage with an audit trail (017), streaming of `/chat` answers (018), Telegram channels (019), audio and images in the channels (020), audio and PDF in the chat (021) and the choice of the thread of each contact (022). Knowledge bases with pgvector and `file_search` (030) came later. Next: hybrid search in them, OpenTelemetry, streaming and run steps on `/v1` runs, and running the E2E suite in CI.
+Since then: assistants in the frontend, chat per assistant, system tools, the tool generator, PostgreSQL storage with an audit trail (017), streaming of `/chat` answers (018), Telegram channels (019), audio and images in the channels (020), audio and PDF in the chat (021) and the choice of the thread of each contact (022). Knowledge bases with pgvector and `file_search` (030), WhatsApp and web chat channels and MCP servers came later. Next: hybrid search in the knowledge bases, OpenTelemetry, streaming on `/v1` runs, and running the E2E suite in CI.

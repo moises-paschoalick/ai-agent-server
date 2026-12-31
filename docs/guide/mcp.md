@@ -4,6 +4,15 @@
 
 [← Back to the README](../../README.md)
 
+## TL;DR
+
+- **What it is:** tools of other services (web search, documentation) that this server calls for the assistant.
+- **How:** **MCP** → **Connect server** → tick the tools in each assistant. They all start unticked.
+- **Works with:** Streamable HTTP servers, with no authentication, a token or a key. No OAuth and no stdio.
+- **Careful:** everyone who talks to the assistant uses the account of who connected the server.
+
+---
+
 An MCP server gives tools of another service, such as a web search. Connect it to this server and choose, in each assistant, which of its tools the model may call. This server makes the calls, so they work in the chat, in `/chat`, in `/v1` and in the channels, with no `requires_action`.
 
 ```text
@@ -121,7 +130,7 @@ Private and loopback addresses are blocked. To use an MCP server of your own net
 ## Security
 
 - **Everyone who talks to the assistant uses the account of who connected the server.** Use a credential with as little access as possible, read only when you can.
-- **On an open channel**, do not tick tools that change data or read private data: there is no limit per contact yet.
+- **On an open channel**, do not tick tools that change data or read private data: only the [web chat](web-channel.md#security-and-limits) limits messages per visitor; Telegram and WhatsApp have no limit per contact yet.
 - **The result is external content.** It goes to the model marked as reference, which reduces the risk of [prompt injection](../security.md#r8-prompt-injection) but does not remove it. Avoid joining, in one assistant, a tool that reads the web and a tool that changes data.
 - **The service gets what the model writes** in the arguments, which may include parts of the conversation.
 - The credential is stored encrypted and never shown again. Changing the address to another host asks for it again.

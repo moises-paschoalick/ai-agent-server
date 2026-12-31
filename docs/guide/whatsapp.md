@@ -4,6 +4,15 @@
 
 [← Back to the README](../../README.md)
 
+## TL;DR
+
+- **What it is:** a WhatsApp Business number answered by an assistant, by Meta's official API.
+- **How:** create the app at Meta, create the channel with the Phone number ID, the token and the App secret, then set the webhook and link the account to the app.
+- **Needs:** a public `https` address. To try it without Meta, use the simulator.
+- **Careful:** Meta charges for answers, and only accepts them up to 24 hours after the contact's last message.
+
+---
+
 A WhatsApp channel connects a WhatsApp Business number to an assistant, by Meta's official Cloud API, with no integrator in between. The steps, the messages, the flows and the threads are the ones of the [Telegram channels](telegram.md); this page has only what is different.
 
 - [Try it without an account at Meta](#try-it-without-an-account-at-meta)

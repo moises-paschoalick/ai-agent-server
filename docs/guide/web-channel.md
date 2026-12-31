@@ -2,6 +2,17 @@
 
 # Web channel
 
+[← Back to the README](../../README.md)
+
+## TL;DR
+
+- **What it is:** a chat for your site, with one line of HTML and no API key in the browser.
+- **How:** **Channels** → **New channel** → **Web chat** → add your site in **Allowed sites** → **Activate** → paste the `<script>`.
+- **Limits:** per IP, per visitor and per day, set in the channel. The daily one protects your budget.
+- **Text only**, and a conversation ends after 24 hours without use.
+
+---
+
 A chat for your site (or a page of its own) answered by an assistant, with no backend in between and without exposing the API key.
 
 ## Create

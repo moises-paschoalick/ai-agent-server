@@ -1,5 +1,13 @@
 # Como usar a API com streaming (SSE)
 
+## TL;DR
+
+- **Como:** acrescente `"stream": true` ao `POST /chat` ou ao `POST /tools/result`.
+- **O que chega:** vários `delta` com pedaços do texto e, no fim, um `message`, `tool_call` ou `error`.
+- **O `/v1` não faz streaming.**
+
+---
+
 Com streaming, o texto da resposta chega em pedaços enquanto o modelo escreve, em vez de chegar inteiro no fim. O tempo total é o mesmo, mas as primeiras palavras aparecem em poucas centenas de milissegundos.
 
 Vale para o contrato síncrono: `POST /chat` e `POST /tools/result`. O `/v1` (compatível com a OpenAI) não faz streaming: `stream: true` numa run responde 400.
