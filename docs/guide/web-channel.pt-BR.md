@@ -2,6 +2,17 @@
 
 # Canal Web
 
+[← Voltar ao README](../../README.pt-BR.md)
+
+## TL;DR
+
+- **O que é:** um chat para o seu site, com uma linha de HTML e sem chave da API no navegador.
+- **Como:** **Channels** → **New channel** → **Web chat** → inclua o seu site em **Allowed sites** → **Activate** → cole o `<script>`.
+- **Limites:** por IP, por visitante e por dia, definidos no canal. O diário protege o seu orçamento.
+- **Só texto**, e a conversa termina depois de 24 horas sem uso.
+
+---
+
 Um chat para o seu site (ou uma página própria) respondido por um assistant, sem backend intermediário e sem expor a API key.
 
 ## Criar

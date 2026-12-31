@@ -4,6 +4,15 @@
 
 [← Back to the README](../../README.md)
 
+## TL;DR
+
+- **What it is:** how to use Azure OpenAI, AWS Bedrock or models on your own servers (Ollama, vLLM, LM Studio).
+- **How:** a few lines with `type=openai-compatible`, a base URL and a key.
+- **Does not work yet:** Claude, Nova and Llama by Bedrock's Converse API, Entra ID and IAM roles.
+- **Not tested here with real accounts:** run the smoke test first.
+
+---
+
 Besides the built-in providers ([configuration](configuration.md#providers)), the `openai-compatible` type works with any API that speaks the OpenAI Chat Completions format: it needs only a base URL and a key. That covers Azure OpenAI, part of AWS Bedrock and models running on your own servers. A new provider is a few lines of configuration, in `backend/src/main/resources/application.properties` or in an external file passed with `SPRING_CONFIG_ADDITIONAL_LOCATION`.
 
 | Where | Works today | How |

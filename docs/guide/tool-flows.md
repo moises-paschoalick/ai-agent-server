@@ -4,6 +4,15 @@
 
 [← Back to the README](../../README.md)
 
+## TL;DR
+
+- **What it is:** a tool the server runs itself (call an API, query PostgreSQL), with no `requires_action`.
+- **How:** **Channels** → **2. Run** → **New flow** → connect the nodes → **Test** → **Publish**.
+- **Safe by default:** SQL with parameters and read only, internal addresses blocked, secrets encrypted.
+- **The model runs the published version**, not the draft.
+
+---
+
 A tool flow is a tool the server runs itself. When the model calls it, the server runs the flow's nodes (call an API, query a database, choose a path, shape the answer) and hands the result back to the model in the same run. Nobody fills in tool outputs: there is no `requires_action`, on the channel, in the chat or on `/v1`.
 
 Flows are built on the channel screen: open **Channels**, click **2. Run** in the diagram and use the **Flows** list. They are also plain JSON on the API (`/flows` and `/flow-connections`), and both ways edit the same thing.
@@ -27,7 +36,7 @@ Flows are built on the channel screen: open **Channels**, click **2. Run** in th
 
 The assistant answers "where is my order?" by calling the shop's API.
 
-1. **Connection.** In **2. Run**, click **Add flow**, add an **HTTP request** node and, in **Connection**, click **+**. Name it `Shop API`, base URL `https://api.example.com`, authentication **Bearer** with the token. **Test** calls a path with `GET` and shows the status. The token is encrypted on the server and never shows up again, not in the flow, not in the executions.
+1. **Connection.** In **2. Run**, click **New flow**, add an **HTTP request** node and, in **Connection**, click **+**. Name it `Shop API`, base URL `https://api.example.com`, authentication **Bearer** with the token. **Test** calls a path with `GET` and shows the status. The token is encrypted on the server and never shows up again, not in the flow, not in the executions.
 2. **Trigger.** Click **Tool (input)**: name `get_order`, description "Looks up an order by its code and returns status, total and date. Use it when the customer asks about an order.", one argument `order_id`, type `string`, required.
 3. **HTTP request:** method `GET`, connection `Shop API`, path `/orders/{{msg.payload.order_id}}`. Turn on **Error output**.
 4. **Switch:** property `msg.statusCode`, rules `between 200 299` and `else`.

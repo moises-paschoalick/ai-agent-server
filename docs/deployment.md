@@ -2,6 +2,17 @@
 
 # Deployment
 
+[← Back to the README](../README.md)
+
+## TL;DR
+
+- **Cheapest:** the single image, one container with a volume at `/data`.
+- **To keep conversations:** add PostgreSQL (`AGENT_STORE=postgres` and `DATABASE_URL`).
+- **For the knowledge bases:** the database needs pgvector, which Railway's default PostgreSQL does not have.
+- **Always:** set `FRONTEND_USER` and `FRONTEND_PASSWORD`, and run one instance.
+
+---
+
 Three ways to run Agent Server, from the cheapest to the most flexible. All of them run **one instance** (see [Scaling](#scaling)).
 
 | Setup | Containers | Data | When |
@@ -60,7 +71,7 @@ Every backend variable from the [configuration guide](guide/configuration.md#gen
 | playground key | generated in memory at each start | key the playground's proxy uses; it is added to the accepted keys and marked as the playground's (`AGENT_PLAYGROUND_KEY`) automatically, is never written to `/data` and never leaves the container. `AGENT_API_KEY` from older setups is ignored with a warning |
 | `FRONTEND_USER` / `FRONTEND_PASSWORD` | (empty) | login page of the playground. **Set both before exposing the container**: anyone who opens the playground can read, change and delete every assistant |
 | `AGENT_DATA_DIR` | `/data` | where `assistants.json`, `tools.json`, `channels.json` and the generated `secrets.key` are saved. Back up the whole directory: the key goes with the encrypted bot tokens |
-| `AGENT_SECRETS_KEY` | generated in `/data/secrets.key` with the first channel | key of the Telegram bot tokens. Set it (with the content of `secrets.key`) when `/data` does not persist, or to keep it out of the backups |
+| `AGENT_SECRETS_KEY` | generated in `/data/secrets.key` with the first secret | key of the channel tokens and of the other [stored secrets](guide/configuration.md#keys). Set it (with the content of `secrets.key`) when `/data` does not persist, or to keep it out of the backups |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=60` | JVM options; the rest of the memory is left to nginx and the OS |
 
 The image runs as a non-root user (uid `10001`) and ships no `.env`: settings come from environment variables only.
@@ -69,7 +80,7 @@ The image runs as a non-root user (uid `10001`) and ships no `.env`: settings co
 
 With the default `AGENT_STORE=memory`:
 
-- **kept** in `/data`: assistants (`assistants.json`), tools (`tools.json`) and Telegram channels (`channels.json`, bot tokens encrypted with `AGENT_SECRETS_KEY` or, without it, with the key generated in `secrets.key`);
+- **kept** in `/data`: assistants (`assistants.json`), tools (`tools.json`), flows and their connections (`flows.json`, `flow-connections.json`), MCP servers (`mcp-servers.json`), provider keys saved in the playground (`provider-keys.json`) and channels (`channels.json`), with the tokens and secrets encrypted with `AGENT_SECRETS_KEY` or, without it, with the key generated in `secrets.key`;
 - **lost on every restart or redeploy**: threads, messages, runs and the audit trail (the last 1,000 events are kept in memory). Clients get 404 for an old thread and start a new one.
 
 If conversations must survive restarts, use [PostgreSQL](#with-postgresql).
@@ -174,7 +185,7 @@ Then point `DATABASE_URL` at the schema with `currentSchema`:
 - **Without `currentSchema`** the server does not start: Flyway finds the company's tables in `public` and stops with `Found non-empty schema(s) "public" but no schema history table`, before creating anything.
 - **A schema that does not exist** also stops the start, with `permission denied for database`: Flyway tries to create it and the user may not.
 - **`agent_user` needs no rights on `public`** nor on any other schema.
-- **`AGENT_SECRETS_KEY`:** the data is in the database, but the key that encrypts the bot tokens, the flow connection secrets and the provider keys saved in the playground is a file in the container (`secrets.key`). Set it, so a new container still reads them. When the playground runs as another service, it also needs a key of its own in `AGENT_API_KEYS` and `AGENT_PLAYGROUND_KEY` ([Two services](#two-services-the-api-alone-or-with-the-playground)).
+- **`AGENT_SECRETS_KEY`:** the data is in the database, but the key that encrypts the channel tokens, the flow connection secrets, the MCP credentials and the provider keys saved in the playground is a file in the container (`secrets.key`). Set it, so a new container still reads them. When the playground runs as another service, it also needs a key of its own in `AGENT_API_KEYS` and `AGENT_PLAYGROUND_KEY` ([Two services](#two-services-the-api-alone-or-with-the-playground)).
 
 Tested with PostgreSQL 16: a company table `public.messages` stayed untouched while the 15 tables of Agent Server were created in `agent`.
 
@@ -190,9 +201,20 @@ The local ports (`3947` and `8947`) do not apply here: Railway sets `PORT`, and 
 - Add a **volume** mounted at `/data`. Railway mounts volumes as root, so also set `RAILWAY_RUN_UID=0`: the container then starts as root, hands `/data` to its own user and runs the backend and nginx as that user.
 - Health check path: `/health`.
 
-**With PostgreSQL:** add a PostgreSQL service and set `AGENT_STORE=postgres` and `DATABASE_URL=${{Postgres.DATABASE_URL}}` on the Agent Server service; then the volume is optional (only for the first import from `/data`). Without a volume, set `AGENT_SECRETS_KEY` (32 random bytes in base64, always the same) for Telegram channels: a key generated in the container is lost at each deploy, and every bot token would have to be typed again.
+**With PostgreSQL:** add a PostgreSQL service and set `AGENT_STORE=postgres` and `DATABASE_URL=${{Postgres.DATABASE_URL}}` on the Agent Server service; then the volume is optional (only for the first import from `/data`). Without a volume, set `AGENT_SECRETS_KEY` (32 random bytes in base64, always the same): a key generated in the container is lost at each deploy, and every channel token, connection secret, MCP credential and saved provider key would have to be typed again.
 
 Keep one replica (see below).
+
+### PostgreSQL with pgvector on Railway
+
+Railway's default PostgreSQL has no `pgvector`. Everything else works on it, but **Knowledge** stays unavailable. To use the [knowledge bases](guide/knowledge-bases.md), run the database from the pgvector image:
+
+1. Add a service from the Docker image `pgvector/pgvector:pg18`, named for example `pgvector`, with no public domain.
+2. Mount a volume at `/var/lib/postgresql` (the path of version 18; up to 17 it is `/var/lib/postgresql/data`).
+3. Set `POSTGRES_USER`, `POSTGRES_PASSWORD` (long and random) and `POSTGRES_DB` on it.
+4. On the Agent Server service, set `DATABASE_URL=postgresql://<user>:<password>@pgvector.railway.internal:5432/<database>`.
+
+The server creates the extension when it starts, and **Knowledge** says whether something is missing. To move from an existing database, make a backup and copy the data with `pg_dump` and `psql` before changing `DATABASE_URL`. These steps were not tested on Railway yet: the project's tests use version 17 of the image.
 
 ### Two services: the API alone, or with the playground
 
@@ -214,7 +236,7 @@ The backend image (`backend/Dockerfile`, root directory `backend`) accepts only 
 
 ### Template (MVP)
 
-A Railway template with two services gives a working install in one click: **Agent Server** (this repository, root `/`) and **Postgres** (Railway's PostgreSQL). Conversations survive redeploys, and the volume keeps the key of the encrypted bot tokens.
+A Railway template with two services gives a working install in one click: **Agent Server** (this repository, root `/`) and **Postgres** (Railway's PostgreSQL, without [pgvector](#postgresql-with-pgvector-on-railway): the knowledge bases stay unavailable). Conversations survive redeploys, and the volume keeps the key of the encrypted bot tokens.
 
 | Variable | Value in the template | Note |
 | --- | --- | --- |

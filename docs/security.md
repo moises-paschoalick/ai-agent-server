@@ -4,6 +4,15 @@
 
 [← Back to the README](../README.md)
 
+## TL;DR
+
+- **Before exposing it:** set a long `FRONTEND_PASSWORD`, use HTTPS and give each program its own key.
+- **Whoever opens the playground, or has a key, can do everything:** there are no users or access levels.
+- **Set a spending limit at the provider:** only the web chat limits messages.
+- **Found a flaw?** Report it privately, not in a public issue.
+
+---
+
 What Agent Server protects today, what it does not protect yet, and what is planned.
 
 ## Reporting a vulnerability
@@ -31,7 +40,7 @@ Last review: 2026-12-11, by reading the code and testing in a local container. T
 
 ## Summary
 
-- Every backend route requires a key, except `GET /health`, `OPTIONS` the webhook of the WhatsApp channels (`/public/whatsapp/`), protected by the signature of Meta, and the [web chat](#web-chat) (`/public/channels/`).
+- Every backend route requires a key, except `GET /health`, `OPTIONS`, the webhook of the WhatsApp channels (`/public/whatsapp/`), protected by the signature of Meta, and the [web chat](#web-chat) (`/public/channels/`).
 - **Whoever opens the playground has full access**, because its proxy adds the key. `docker compose` turns the login page on with **admin / admin** by default, a password anyone can guess; the single image and Railway have no default. Without `FRONTEND_USER` and `FRONTEND_PASSWORD`, reaching the port is enough.
 - There are no users or access levels: any key can do everything.
 - Telegram bots answer anyone, unless the channel requires a group; WhatsApp numbers, unless the channel has a list of allowed numbers.
@@ -305,9 +314,9 @@ Each risk says what it is, when it happens and what to do until it is fixed. The
 
 ### R4. Weak playground password against guessing
 
-**What it is:** nginx accepts password attempts without limit, and the password file keeps the value in plain text inside the container.
+**What it is:** after 10 wrong passwords in 15 minutes, an address has to wait, but attempts spread over many addresses are not blocked. The count is in memory and starts again with the server.
 
-**Why it matters:** the password gives the same access as the playground key. With a public playground and a short password, a program can try passwords until it gets it right.
+**Why it matters:** the password gives the same access as the playground key. With a public playground and a short password, a program with many addresses can still get it right.
 
 **What to do today:** use a long random password, always with HTTPS.
 
@@ -351,7 +360,7 @@ Each risk says what it is, when it happens and what to do until it is fixed. The
 
 ## Priorities
 
-Ordered by risk and effort. Nothing in this section is implemented. The origin of each item in the review of the public repository is in [`docs/prds/08-revision-adjusts-version-01.md`](prds/08-revision-adjusts-version-01.md#3-prioridades-de-segurança) (Portuguese).
+Ordered by risk and effort. Not implemented yet, except what is marked as done. The origin of each item in the review of the public repository is in [`docs/prds/08-revision-adjusts-version-01.md`](prds/08-revision-adjusts-version-01.md#3-prioridades-de-segurança) (Portuguese).
 
 | Order | Change | Fixes | Effort |
 | --- | --- | --- | --- |
@@ -381,7 +390,7 @@ Ordered by risk and effort. Nothing in this section is implemented. The origin o
 - **How the playground knows which banner to show:** the proxy reports the mode (`open`, `generated` or `configured`) in a public configuration file with no secret in it. In the images, nginx writes it at startup; in `npm run dev`, Vite serves it.
 - **Ports on this machine only (done in `default-ports`):** Compose publishes the ports on `127.0.0.1` (`npm run dev` already listens on `localhost`). `AGENT_BIND=0.0.0.0` opens them to the network when needed, for example to test from a phone.
 - **Checking where the request comes from (R2 and R3):** the proxy accepts only requests with a known `Host`, like `localhost` or the configured domain, and refuses data-changing requests with another site's `Origin`. This also protects people who have the password saved in the browser.
-- **Stronger password (R4):** the password file keeps only the hash, and nginx limits attempts per IP. Still to check: whether nginx in both images (Alpine and Ubuntu) supports bcrypt; if not, use another hash format it accepts.
+- **Limit of wrong passwords (R4, done):** 10 in 15 minutes per address, counted by the backend, which also replaced the password file of nginx with a login page.
 
 **Effect for users:**
 
@@ -479,7 +488,7 @@ Without a password, anyone on the same network who reaches the port can use the 
 ## Related changes
 
 - **[`zero-config-secrets`](../openspec/changes/archive/2026-12-10-zero-config-secrets/proposal.md)** (implemented and archived): generates the playground key and the secrets key when they are not set. Generated keys are random, written with `600` permissions, ignored by Git and never appear in logs. The frontend container gets only the playground key. **Limit:** the generated secrets key sits next to the data, so whoever copies the whole directory decrypts the bot tokens. In production, use `AGENT_SECRETS_KEY`.
-- **[`provider-keys-in-ui`](../openspec/changes/archive/2026-12-22-provider-keys-in-ui/proposal.md)** (proposal only): provider key set from the UI, stored encrypted and never returned in full. Depends on P1, because without a password anyone with access to the playground could change it.
+- **[`provider-keys-in-ui`](../openspec/changes/archive/2026-12-22-provider-keys-in-ui/proposal.md)** (implemented and archived): provider key set from the UI, stored encrypted and never returned in full. P1 still matters for it: without a password anyone with access to the playground could change it.
 
 ## Where it is in the code
 

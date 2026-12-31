@@ -4,6 +4,13 @@
 
 [← Voltar ao README](../../README.pt-BR.md)
 
+## TL;DR
+
+- **O que é:** um `POST /chat`, e a resposta vem no retorno, ou em pedaços com `"stream": true`.
+- **Como:** `POST /threads` cria a conversa; `POST /chat` envia `conversation_id`, `prompt` e, se quiser, `assistant_id`.
+- **Client tools:** quando a resposta é um `tool_call`, envie o resultado para `POST /tools/result`.
+- **Use o `/v1`** para reaproveitar código escrito para a OpenAI.
+
 ## Por que uma API síncrona
 
 A Assistants API da OpenAI não tem `/chat`: essa é uma API deste servidor. As rotas `/v1` copiam a OpenAI para que um código escrito para ela funcione trocando só o endereço e a chave; o `/chat` existe para todo o resto, que quer uma resposta e não um protocolo.
@@ -29,7 +36,7 @@ Referência completa, com exemplos de pedidos e respostas (em inglês): [`docs/c
 | `GET` | `/health` | verificação aberta de que o servidor está no ar → `{"status":"UP"}` (sem chave) |
 | `POST` | `/threads` | cria uma conversa → `{"conversation_id":"thread_..."}` |
 | `GET` | `/threads` | lista os ids das conversas |
-| `GET` | `/threads/summaries` | todas as conversas, da atividade mais recente à mais antiga: `conversation_id`, `created_at`, `assistant_id` (o último assistant que respondeu), `title` (primeira mensagem do usuário, 80 caracteres), `message_count`, `last_activity_at`, `contact` (o contato do Telegram que a usa agora: `channel_id`, `id`, `name`; ou null) |
+| `GET` | `/threads/summaries` | todas as conversas, da atividade mais recente à mais antiga: `conversation_id`, `created_at`, `assistant_id` (o último assistant que respondeu), `title` (primeira mensagem do usuário, 80 caracteres), `message_count`, `last_activity_at`, `contact` (o contato do canal que a usa agora: `channel_id`, `id`, `name`; ou null) |
 | `GET` | `/threads/{id}/history` | mensagens de uma conversa (404 se não existir) |
 | `POST` | `/threads/{id}/stop` | para a resposta em andamento na conversa (veja [Parar uma resposta](#parar-uma-resposta)) |
 | `DELETE` | `/threads/{id}` | apaga → `{"message":"Thread deleted"}` (404 se não existir) |
@@ -46,9 +53,9 @@ Referência completa, com exemplos de pedidos e respostas (em inglês): [`docs/c
 | `PUT` | `/tools/{name}` | substitui uma tool dinâmica (o nome não pode mudar) |
 | `DELETE` | `/tools/{name}` | apaga uma tool dinâmica → `{"message":"Tool deleted"}` |
 | `POST` | `/tools/generate` | `{"description","model"?}` → uma tool sugerida pelo modelo, `{"name","description","parameters"}`; nada é salvo |
-| `GET` / `POST` | `/channels` | lista ou cria [canais do Telegram](telegram.pt-BR.md) (só o início e o fim do token são devolvidos) |
+| `GET` / `POST` | `/channels` | lista ou cria canais: [Telegram](telegram.pt-BR.md), [WhatsApp](whatsapp.pt-BR.md) ou [chat web](web-channel.pt-BR.md) (só o início e o fim dos tokens são devolvidos) |
 | `GET` / `POST` / `DELETE` | `/channels/{id}` | lê, altera (só os campos enviados) ou apaga um canal |
-| `POST` | `/channels/{id}/activate`, `/channels/{id}/deactivate` | começa ou para de receber; 409 se o bot tiver um webhook, a menos que se envie `{"replace_webhook":true}` |
+| `POST` | `/channels/{id}/activate`, `/channels/{id}/deactivate` | começa ou para de receber; no Telegram, 409 se o bot tiver um webhook, a menos que se envie `{"replace_webhook":true}` |
 | `GET` | `/channels/{id}/contacts` | quem escreveu para o canal, do mais recente ao mais antigo, com o `thread_id` de cada um; `limit` e `after` |
 | `POST` | `/channels/{id}/contacts/{id}` | `{"thread_id"}`: a thread das próximas mensagens do contato, ou null para começar uma nova; 409 se ela tiver a conversa de outro contato |
 | `GET` | `/channels/{id}/messages` | mensagens recebidas, da mais nova à mais antiga, com o estado de `message`, `run` e `output`; `limit` e `after` |

@@ -4,6 +4,15 @@
 
 [← Voltar ao README](../../README.pt-BR.md)
 
+## TL;DR
+
+- **O que é:** como usar Azure OpenAI, AWS Bedrock ou modelos nos seus servidores (Ollama, vLLM, LM Studio).
+- **Como:** poucas linhas com `type=openai-compatible`, uma URL base e uma chave.
+- **Ainda não funciona:** Claude, Nova e Llama pela Converse API do Bedrock, Entra ID e papéis do IAM.
+- **Não testado aqui com contas reais:** rode o smoke test antes.
+
+---
+
 Além dos provedores já declarados ([configuração](configuration.pt-BR.md#provedores)), o tipo `openai-compatible` funciona com qualquer API no formato Chat Completions da OpenAI: só precisa de uma URL base e de uma chave. Isso cobre o Azure OpenAI, parte do AWS Bedrock e modelos rodando nos seus próprios servidores. Um provedor novo são poucas linhas de configuração, em `backend/src/main/resources/application.properties` ou num arquivo externo passado com `SPRING_CONFIG_ADDITIONAL_LOCATION`.
 
 | Onde | Funciona hoje | Como |

@@ -4,6 +4,15 @@
 
 [← Back to the README](../../README.md)
 
+## TL;DR
+
+- **What it is:** your documents (PDF, TXT, Markdown, YouTube captions), searched by the assistant before it answers.
+- **Needs:** PostgreSQL with pgvector and a provider with embeddings (OpenAI or Gemini).
+- **How:** **Knowledge** → **New base** → send the files → **Test search** → tick the base in the assistant.
+- **Careful:** whoever talks to the assistant can get what is in its bases.
+
+---
+
 A knowledge base holds documents, such as a catalog or an exchange policy. Link it to an assistant, and the model searches it before answering, in the chat, in the API and in the channels.
 
 ```text

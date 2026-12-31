@@ -4,6 +4,12 @@
 
 [← Voltar ao README](../../README.pt-BR.md)
 
+## TL;DR
+
+- **Para começar:** copie `.env.example` para `.env` e defina a chave de um provedor. O resto tem valor padrão.
+- **Para manter as conversas:** `AGENT_STORE=postgres` e `DATABASE_URL`. O padrão, `memory`, as perde no restart.
+- **Em produção:** `FRONTEND_USER` e `FRONTEND_PASSWORD`, uma chave por programa em `AGENT_API_KEYS` e `AGENT_SECRETS_KEY` quando o disco não persiste.
+
 ## Pré-requisitos
 
 - Java 21 ou mais novo
@@ -100,7 +106,7 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 | `DATABASE_URL` | (vazio) | PostgreSQL para `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (como a Railway fornece) ou `jdbc:postgresql://...`; a senha nunca vai para o log |
 | `AGENT_AUDIT_RETENTION` | `90d` | eventos de auditoria mais antigos que isso são apagados uma vez por dia |
 | `AGENT_DATA_DIR` | `./data` | pasta de `tools.json`, `assistants.json` e `channels.json` e das chaves geradas `playground.key` e `secrets.key` (todos ignorados pelo git); com `postgres`, os arquivos JSON só são lidos na primeira importação. Um backup da pasta leva as chaves junto dos tokens cifrados |
-| `AGENT_SECRETS_KEY` | (vazio) | cifra os tokens dos bots do Telegram, os segredos das [conexões dos fluxos](tool-flows.pt-BR.md) e as chaves de provedor digitadas em **Settings** (veja [Chaves](#chaves)): 32 bytes em base64. Vazia = uma chave gerada com o primeiro [canal](telegram.pt-BR.md) em `secrets.key`, no diretório de dados |
+| `AGENT_SECRETS_KEY` | (vazio) | cifra todos os segredos que o servidor guarda: tokens dos canais, segredos das [conexões dos fluxos](tool-flows.pt-BR.md), credenciais [MCP](mcp.pt-BR.md) e chaves de provedor digitadas em **Settings** (veja [Chaves](#chaves)): 32 bytes em base64. Vazia = uma chave gerada com o primeiro segredo em `secrets.key`, no diretório de dados |
 | `AGENT_CHANNELS_RETENTION` | `30d` | mensagens de canal encerradas há mais tempo que isso são apagadas uma vez por dia; as threads ficam |
 | `AGENT_FLOWS_ENABLED` | `true` | [fluxos de tools](tool-flows.pt-BR.md); `false` = `/flows` e `/flow-connections` respondem 404 e nenhum fluxo é oferecido ao modelo |
 | `AGENT_FLOWS_ALLOWED_HOSTS` | (vazio) | hosts que o nó HTTP de um fluxo pode chamar mesmo em endereços privados ou de loopback, separados por vírgula (nomes ou IPs exatos) |
@@ -164,7 +170,7 @@ Com várias chaves, o primeiro nesta ordem é o provedor padrão. `AGENT_LLM_DEF
 Com o padrão `AGENT_STORE=memory`, conversas e runs ficam na memória (um restart as apaga), e assistants e tools são salvos em `AGENT_DATA_DIR`. Com `AGENT_STORE=postgres` e `DATABASE_URL`, **tudo** vai para o PostgreSQL: assistants, tools, threads, mensagens, runs e auditoria. Assim, um novo deploy mantém todas as conversas, e o backend não precisa de volume. As tabelas vão para o schema da conexão: `public`, ou o de `?currentSchema=` num banco dividido com outros sistemas ([deploy](../deployment.pt-BR.md#um-banco-compartilhado-um-schema-para-o-agent-server)).
 
 - **Tabelas:** são criadas pelas migrações do Flyway na subida (`backend/src/main/resources/db/migration`).
-- **Primeira subida em um banco vazio:** `assistants.json`, `tools.json`, os fluxos, as conexões deles e as chaves de provedor salvas no playground (`provider-keys.json`) de `AGENT_DATA_DIR` são importados com os mesmos ids, então o `assistant_id` dos flows existentes continua valendo. Sem `tools.json`, o catálogo começa com as tools de exemplo. Uma tabela que já tem linhas nunca recebe importação.
+- **Primeira subida em um banco vazio:** `assistants.json`, `tools.json`, os fluxos, as conexões deles, os servidores MCP (`mcp-servers.json`) e as chaves de provedor salvas no playground (`provider-keys.json`) de `AGENT_DATA_DIR` são importados com os mesmos ids, então o `assistant_id` dos flows existentes continua valendo. Sem `tools.json`, o catálogo começa com as tools de exemplo. Uma tabela que já tem linhas nunca recebe importação.
 - **Depois de um restart:** runs que estavam em `queued` ou `in_progress` viram `failed` com `server_error` ("The server restarted while the run was in progress."); `cancelling` vira `cancelled`; `requires_action` continua, e `submit_tool_outputs` a retoma.
 - **Banco fora do ar:** o servidor não sobe (a mensagem mostra a `DATABASE_URL` sem a senha); se ele já estiver rodando, as rotas que precisam do banco respondem 503 `service_unavailable`, e `GET /health` continua no ar.
 - **pgvector:** a imagem do compose (`pgvector/pgvector:pg17`) tem a extensão `vector`, de que as [bases de conhecimento](knowledge-bases.pt-BR.md) precisam. Sem ela, só elas ficam indisponíveis; o log de subida diz se ela existe.
@@ -193,14 +199,14 @@ curl -s -H "Authorization: Bearer $KEY" "http://localhost:8947/audit/events?thre
 | chave do playground | o proxy do playground, que a acrescenta a toda chamada de `/api`; nunca chega ao navegador | sim: `playground.key` no diretório de dados, com `AGENT_PLAYGROUND_KEY_GENERATE` ligada | nunca, local ou no `docker compose`. Front e backend em serviços separados: uma chave só para o playground, em `AGENT_API_KEYS` e em `AGENT_PLAYGROUND_KEY` |
 | `AGENT_PLAYGROUND_KEY` | o front (servidor de desenvolvimento e imagem): a chave que ele envia. No backend, só marca qual das `AGENT_API_KEYS` é a do playground, para as runs dele aparecerem em Channels › **Playground** e o **Settings** mostrá-la; fora da lista, é ignorada com aviso | não | só com front e backend em serviços separados, com o mesmo valor nos dois e presente em `AGENT_API_KEYS` |
 | `AGENT_PLAYGROUND_KEY_GENERATE` | o backend | — | `true` (padrão) fora de container e no `docker compose`; `false` na imagem do backend e na imagem única, onde só valem as `AGENT_API_KEYS`. Defina `true` na imagem do backend com um front que lê o arquivo da chave de um volume em comum, como faz o compose |
-| `AGENT_SECRETS_KEY` | o backend: a chave de todos os segredos que ele guarda. Hoje, os tokens dos bots do Telegram, os segredos das [conexões dos fluxos](tool-flows.pt-BR.md) e as chaves de provedor digitadas em **Settings**; depois, os tokens de outros canais | sim: `secrets.key` no diretório de dados, com o primeiro segredo | quando o diretório de dados não persiste (por exemplo `AGENT_STORE=postgres` sem volume): copie o conteúdo de `secrets.key`. Com outra chave, todos os tokens e segredos precisam ser digitados de novo |
+| `AGENT_SECRETS_KEY` | o backend: a chave de todos os segredos que ele guarda. Os tokens dos bots do Telegram, o token de acesso e o app secret dos canais do WhatsApp, os segredos das [conexões dos fluxos](tool-flows.pt-BR.md), as credenciais [MCP](mcp.pt-BR.md) e as chaves de provedor digitadas em **Settings**. Também cifra os tokens dos visitantes do [chat web](web-channel.pt-BR.md) | sim: `secrets.key` no diretório de dados, com o primeiro segredo | quando o diretório de dados não persiste (por exemplo `AGENT_STORE=postgres` sem volume): copie o conteúdo de `secrets.key`. Com outra chave, todos os tokens e segredos precisam ser digitados de novo, e os visitantes do chat web começam outra conversa |
 | `FRONTEND_USER`, `FRONTEND_PASSWORD` | a tela de login do playground; o backend confere | o `docker compose` usa `admin`/`admin` | antes de expor o playground; mesmos valores no front e no backend quando são serviços separados. Vazias as duas, o login fica desligado |
 
 Nos exemplos de cliente (curl, a [coleção da API](../collection/README.md), [`examples/`](../../examples/README.pt-BR.md)), `API_KEY` é a chave que o programa envia: uma das `AGENT_API_KEYS`. O `AGENT_API_KEY` de instalações antigas deixou de ser lido: o backend e a imagem do front avisam no log, sem mostrar o valor.
 
 ### Autenticação
 
-Todas as rotas exigem `Authorization: Bearer <chave>`, com uma chave listada em `AGENT_API_KEYS` (separadas por vírgula e independentes das chaves dos provedores de LLM) ou a chave do playground. Só `GET /health` e o preflight de CORS (`OPTIONS`) são abertos.
+Todas as rotas exigem `Authorization: Bearer <chave>`, com uma chave listada em `AGENT_API_KEYS` (separadas por vírgula e independentes das chaves dos provedores de LLM) ou a chave do playground. Ficam abertos, sem chave: `GET /health`, o preflight de CORS (`OPTIONS`), o webhook dos [canais do WhatsApp](whatsapp.pt-BR.md) (`/public/whatsapp/`, conferido pela assinatura da Meta) e o [chat web](web-channel.pt-BR.md) (`/public/channels/` e `/public/web-chat.js`, com token de visitante e limites próprios).
 
 - **`AGENT_CORS_ALLOWED_ORIGINS`:** páginas de outras origens que podem chamar a API pelo navegador, como uma referência da API com console **Try it** (separadas por vírgula; aceita padrões: `https://voce.github.io,http://localhost:*`). Só a origem, sem caminho: `https://moises-paschoalick.github.io`, não `.../ai-agent-server/`. Vazia por padrão: aí o navegador recusa outras origens, e o playground (mesma origem) e os programas fora do navegador continuam funcionando. O `docker compose` já traz por padrão a [documentação da API](https://moises-paschoalick.github.io/ai-agent-server/docs/) do projeto, para o **Try it** alcançar um servidor local; mude ou esvazie no `.env` e recrie o container (`docker compose up -d backend`). A chave continua indo em `Authorization`; o CORS só deixa o navegador enviá-la. Uma página da internet chamando `localhost` também pode precisar da permissão do navegador para acessar a rede local.
 

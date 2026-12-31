@@ -4,6 +4,15 @@
 
 [← Voltar ao README](../../README.pt-BR.md)
 
+## TL;DR
+
+- **O que é:** os seus documentos (PDF, TXT, Markdown, legendas do YouTube), pesquisados pelo assistant antes de responder.
+- **Precisa de:** PostgreSQL com pgvector e um provedor com embeddings (OpenAI ou Gemini).
+- **Como:** **Knowledge** → **New base** → envie os arquivos → **Test search** → marque a base no assistant.
+- **Cuidado:** quem conversa com o assistant pode obter o que está nas bases dele.
+
+---
+
 Uma base de conhecimento guarda documentos, como um catálogo ou uma política de trocas. Ligada a um assistant, o modelo pesquisa nela antes de responder, no chat, na API e nos canais.
 
 ```text

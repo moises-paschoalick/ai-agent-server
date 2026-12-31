@@ -4,6 +4,13 @@
 
 [← Back to the README](../../README.md)
 
+## TL;DR
+
+- **What it is:** one `POST /chat` and the answer comes in the response, or in pieces with `"stream": true`.
+- **How:** `POST /threads` creates the conversation; `POST /chat` sends `conversation_id`, `prompt` and, optionally, `assistant_id`.
+- **Client tools:** when the answer is a `tool_call`, send the result to `POST /tools/result`.
+- **Use `/v1` instead** to reuse code written for OpenAI.
+
 ## Why a sync API
 
 The OpenAI Assistants API has no `/chat`: it is an API of this server. The `/v1` routes copy OpenAI so that code written for it works by changing the address and the key; `/chat` exists for everyone else, who wants an answer and not a protocol.
@@ -29,7 +36,7 @@ Full reference with request and response examples: [`docs/collection/`](../colle
 | `GET` | `/health` | open liveness check → `{"status":"UP"}` (no key needed) |
 | `POST` | `/threads` | create a conversation → `{"conversation_id":"thread_..."}` |
 | `GET` | `/threads` | list conversation ids |
-| `GET` | `/threads/summaries` | every conversation, latest activity first: `conversation_id`, `created_at`, `assistant_id` (the last assistant that answered), `title` (first user message, 80 chars), `message_count`, `last_activity_at`, `contact` (the Telegram contact using it now: `channel_id`, `id`, `name`; or null) |
+| `GET` | `/threads/summaries` | every conversation, latest activity first: `conversation_id`, `created_at`, `assistant_id` (the last assistant that answered), `title` (first user message, 80 chars), `message_count`, `last_activity_at`, `contact` (the channel contact using it now: `channel_id`, `id`, `name`; or null) |
 | `GET` | `/threads/{id}/history` | messages of a conversation (404 if unknown) |
 | `POST` | `/threads/{id}/stop` | stop the answer being given in the conversation (see [Stopping an answer](#stopping-an-answer)) |
 | `DELETE` | `/threads/{id}` | delete → `{"message":"Thread deleted"}` (404 if unknown) |
@@ -46,9 +53,9 @@ Full reference with request and response examples: [`docs/collection/`](../colle
 | `PUT` | `/tools/{name}` | replace a dynamic tool (name cannot change) |
 | `DELETE` | `/tools/{name}` | delete a dynamic tool → `{"message":"Tool deleted"}` |
 | `POST` | `/tools/generate` | `{"description","model"?}` → a tool suggested by the model, `{"name","description","parameters"}`; nothing is saved |
-| `GET` / `POST` | `/channels` | list or create [Telegram channels](telegram.md) (only the start and end of the token are returned) |
+| `GET` / `POST` | `/channels` | list or create channels: [Telegram](telegram.md), [WhatsApp](whatsapp.md) or [web chat](web-channel.md) (only the start and end of the tokens are returned) |
 | `GET` / `POST` / `DELETE` | `/channels/{id}` | get, change (only the fields sent) or delete a channel |
-| `POST` | `/channels/{id}/activate`, `/channels/{id}/deactivate` | start or stop receiving; 409 if the bot has a webhook, unless `{"replace_webhook":true}` |
+| `POST` | `/channels/{id}/activate`, `/channels/{id}/deactivate` | start or stop receiving; on Telegram, 409 if the bot has a webhook, unless `{"replace_webhook":true}` |
 | `GET` | `/channels/{id}/contacts` | who wrote to the channel, the latest first, with the `thread_id` of each one; `limit` and `after` |
 | `POST` | `/channels/{id}/contacts/{id}` | `{"thread_id"}`: the thread of the contact's next messages, or null to start a new one; 409 if it has the conversation of another contact |
 | `GET` | `/channels/{id}/messages` | messages received, newest first, with the state of `message`, `run` and `output`; `limit` and `after` |

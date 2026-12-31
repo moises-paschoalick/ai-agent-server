@@ -4,6 +4,12 @@
 
 [← Back to the README](../../README.md)
 
+## TL;DR
+
+- **To start:** copy `.env.example` to `.env` and set the key of one provider. The rest has a default.
+- **To keep conversations:** `AGENT_STORE=postgres` and `DATABASE_URL`. The default, `memory`, loses them on restart.
+- **In production:** `FRONTEND_USER` and `FRONTEND_PASSWORD`, one key per program in `AGENT_API_KEYS`, and `AGENT_SECRETS_KEY` when the disk does not persist.
+
 ## Prerequisites
 
 - Java 21+
@@ -100,7 +106,7 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 | `DATABASE_URL` | (empty) | PostgreSQL for `AGENT_STORE=postgres`: `postgresql://user:password@host:port/db` (as Railway gives it) or `jdbc:postgresql://...`; the password is never logged |
 | `AGENT_AUDIT_RETENTION` | `90d` | audit events older than this are deleted once a day |
 | `AGENT_DATA_DIR` | `./data` | directory of `tools.json`, `assistants.json` and `channels.json`, and of the generated keys `playground.key` and `secrets.key` (all git-ignored); with `postgres`, the JSON files are only read for the first import. A backup of the directory takes the keys with the encrypted tokens |
-| `AGENT_SECRETS_KEY` | (empty) | encrypts the Telegram bot tokens, the [flow connection](tool-flows.md) secrets and the provider keys typed in **Settings** (see [Keys](#keys)): 32 bytes in base64. Empty = a key generated with the first [channel](telegram.md) in `secrets.key`, in the data directory |
+| `AGENT_SECRETS_KEY` | (empty) | encrypts every secret the server keeps: channel tokens, [flow connection](tool-flows.md) secrets, [MCP](mcp.md) credentials and the provider keys typed in **Settings** (see [Keys](#keys)): 32 bytes in base64. Empty = a key generated with the first secret in `secrets.key`, in the data directory |
 | `AGENT_CHANNELS_RETENTION` | `30d` | channel messages finished longer ago than this are deleted once a day; the threads stay |
 | `AGENT_FLOWS_ENABLED` | `true` | [tool flows](tool-flows.md); `false` = `/flows` and `/flow-connections` answer 404 and no flow is offered to the model |
 | `AGENT_FLOWS_ALLOWED_HOSTS` | (empty) | hosts the HTTP node of a flow may call even on private or loopback addresses, comma-separated (exact names or IPs) |
@@ -164,7 +170,7 @@ With several keys, the first in this order is the default provider. `AGENT_LLM_D
 With the default `AGENT_STORE=memory`, conversations and runs live in memory (a restart loses them) and assistants and tools are saved in `AGENT_DATA_DIR`. With `AGENT_STORE=postgres` and `DATABASE_URL`, **everything** goes to PostgreSQL: assistants, tools, threads, messages, runs and the audit trail. A redeploy then keeps every conversation, and no volume is needed on the backend. Tables go to the connection's schema: `public`, or the one in `?currentSchema=` for a database shared with other systems ([deployment](../deployment.md#a-shared-database-one-schema-for-agent-server)).
 
 - **Tables** are created by Flyway migrations at startup (`backend/src/main/resources/db/migration`).
-- **First start on an empty database:** `assistants.json`, `tools.json`, the flows, their connections and the provider keys saved in the playground (`provider-keys.json`) from `AGENT_DATA_DIR` are imported with the same ids, so the `assistant_id` of existing flows keeps working. Without `tools.json`, the catalog starts with the seed. A table that already has rows is never imported into.
+- **First start on an empty database:** `assistants.json`, `tools.json`, the flows, their connections, the MCP servers (`mcp-servers.json`) and the provider keys saved in the playground (`provider-keys.json`) from `AGENT_DATA_DIR` are imported with the same ids, so the `assistant_id` of existing flows keeps working. Without `tools.json`, the catalog starts with the seed. A table that already has rows is never imported into.
 - **After a restart:** runs that were `queued` or `in_progress` become `failed` with `server_error` ("The server restarted while the run was in progress."); `cancelling` becomes `cancelled`; `requires_action` stays, and `submit_tool_outputs` resumes it.
 - **Database down:** the server does not start (the message shows `DATABASE_URL` without the password); while running, routes that need it answer 503 `service_unavailable`, and `GET /health` stays up.
 - **pgvector:** the compose image (`pgvector/pgvector:pg17`) has the `vector` extension, which the [knowledge bases](knowledge-bases.md) need. Without it, only they are unavailable; the startup log says whether it is there.
@@ -193,14 +199,14 @@ curl -s -H "Authorization: Bearer $KEY" "http://localhost:8947/audit/events?thre
 | playground key | the playground's proxy, added to every `/api` call; never reaches the browser | yes: `playground.key` in the data directory, when `AGENT_PLAYGROUND_KEY_GENERATE` is on | never locally or with `docker compose`. Front and backend as separate services: a key only for the playground, in `AGENT_API_KEYS` and in `AGENT_PLAYGROUND_KEY` |
 | `AGENT_PLAYGROUND_KEY` | the frontend (dev server and image): the key it sends. On the backend it only marks which of `AGENT_API_KEYS` is the playground's, so its runs show under Channels › **Playground** and **Settings** can show it; outside the list it is ignored with a warning | no | only with front and backend as separate services, same value on both, and in `AGENT_API_KEYS` |
 | `AGENT_PLAYGROUND_KEY_GENERATE` | the backend | — | `true` (default) when run outside a container and in `docker compose`; `false` in the backend image and the single image, where only `AGENT_API_KEYS` are accepted. Set `true` for the backend image with a frontend that reads the key file from a shared volume, as the compose does |
-| `AGENT_SECRETS_KEY` | the backend: the key of every secret it keeps. Today the Telegram bot tokens, the [flow connection](tool-flows.md) secrets and the provider keys typed in **Settings**; later the tokens of other channels | yes: `secrets.key` in the data directory, with the first secret | when the data directory does not persist (e.g. `AGENT_STORE=postgres` without a volume): copy the content of `secrets.key`. With another key, every token and secret must be typed again |
+| `AGENT_SECRETS_KEY` | the backend: the key of every secret it keeps. The Telegram bot tokens, the access token and app secret of the WhatsApp channels, the [flow connection](tool-flows.md) secrets, the [MCP](mcp.md) credentials and the provider keys typed in **Settings**. It also encrypts the visitor tokens of the [web chat](web-channel.md) | yes: `secrets.key` in the data directory, with the first secret | when the data directory does not persist (e.g. `AGENT_STORE=postgres` without a volume): copy the content of `secrets.key`. With another key, every token and secret must be typed again, and web chat visitors start a new conversation |
 | `FRONTEND_USER`, `FRONTEND_PASSWORD` | the playground's login page; the backend checks them | `docker compose` uses `admin`/`admin` | before exposing the playground; same values on front and backend when they are separate services. Empty both to turn the login off |
 
 In client examples (curl, the [API collection](../collection/README.md), [`examples/`](../../examples/README.md)), `API_KEY` is the key the program sends: one of `AGENT_API_KEYS`. `AGENT_API_KEY` from older setups is no longer read: the backend and the frontend image log a warning, without the value.
 
 ### Authentication
 
-Every route requires `Authorization: Bearer <key>`, with a key listed in `AGENT_API_KEYS` (comma-separated; independent from the LLM provider keys) or the playground key. Only `GET /health` and CORS preflight (`OPTIONS`) are open.
+Every route requires `Authorization: Bearer <key>`, with a key listed in `AGENT_API_KEYS` (comma-separated; independent from the LLM provider keys) or the playground key. Open without a key: `GET /health`, CORS preflight (`OPTIONS`), the webhook of the [WhatsApp channels](whatsapp.md) (`/public/whatsapp/`, checked by the signature of Meta) and the [web chat](web-channel.md) (`/public/channels/` and `/public/web-chat.js`, with a visitor token and limits of their own).
 
 - **`AGENT_CORS_ALLOWED_ORIGINS`:** web pages on other origins that may call the API from the browser, such as an API reference with a **Try it** console (comma-separated; patterns work: `https://you.github.io,http://localhost:*`). Only the origin, without a path: `https://moises-paschoalick.github.io`, not `.../ai-agent-server/`. Empty by default: then browsers on other origins are refused, while the playground (same origin) and programs outside a browser work as before. `docker compose` sets it by default to the project's [API docs](https://moises-paschoalick.github.io/ai-agent-server/docs/), so **Try it** reaches a local server; change or empty it in `.env`, then recreate the container (`docker compose up -d backend`). The key still goes in `Authorization`; CORS only lets the browser send it. A page on the internet calling `localhost` may also need the browser's permission to reach the local network.
 

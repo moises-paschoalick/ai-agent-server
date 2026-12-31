@@ -4,7 +4,15 @@
 
 [← Voltar ao README](../../README.pt-BR.md)
 
-Clientes da Assistants API da OpenAI podem apontar para este servidor mudando só a URL base, a chave e o `assistant_id`. Assistants, threads, messages e runs (com polling) estão implementados; streaming e run steps, não. Cabeçalhos extras, como `OpenAI-Beta: assistants=v2`, são aceitos e ignorados.
+## TL;DR
+
+- **O que é:** a Assistants API da OpenAI no seu servidor. Troque a URL base, a chave e o `assistant_id`, e o cliente continua funcionando.
+- **Funciona:** assistants, threads, messages, runs com polling, run steps, arquivos, vector stores e `file_search`.
+- **Não funciona:** streaming no `/v1`, `code_interpreter`, `tool_choice` e `response_format`.
+
+---
+
+Clientes da Assistants API da OpenAI podem apontar para este servidor mudando só a URL base, a chave e o `assistant_id`. Assistants, threads, messages, runs (com polling) e run steps estão implementados; streaming, não. Cabeçalhos extras, como `OpenAI-Beta: assistants=v2`, são aceitos e ignorados.
 
 | Método | Caminho | Descrição |
 | --- | --- | --- |
