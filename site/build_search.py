@@ -13,6 +13,9 @@ VIDEO = "http://www.google.com/schemas/sitemap-video/1.1"
 PAGES = (
     "", "docs/", "docs/quickstart.html", "docs/models.html", "docs/tools.html",
     "architecture.html", "run-lifecycle.html", "series/",
+    "questions/", "questions/ai-tool-query-postgres/", "questions/ai-tool-wrong-data/",
+    "pt-br/", "pt-br/inicio-rapido/", "pt-br/perguntas/",
+    "pt-br/perguntas/tool-consulta-postgres/", "pt-br/perguntas/tool-retorna-dado-errado/",
 )
 
 

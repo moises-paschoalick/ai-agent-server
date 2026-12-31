@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questions and answers about AI tools and databases | Agent Server</title>
+<meta name="description" content="Answers to developers&#x27; questions about Agent Server: how AI tools query Postgres safely, and what to do when a tool returns strange or outdated data.">
+<link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/questions/">
+<link rel="alternate" hreflang="en" href="https://moises-paschoalick.github.io/ai-agent-server/questions/">
+<link rel="alternate" hreflang="pt-BR" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/">
+<link rel="alternate" hreflang="x-default" href="https://moises-paschoalick.github.io/ai-agent-server/questions/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Agent Server">
+<meta property="og:url" content="https://moises-paschoalick.github.io/ai-agent-server/questions/">
+<meta property="og:title" content="Questions and answers about AI tools and databases | Agent Server">
+<meta property="og:description" content="Answers to developers&#x27; questions about Agent Server: how AI tools query Postgres safely, and what to do when a tool returns strange or outdated data.">
+<meta property="og:image" content="https://moises-paschoalick.github.io/ai-agent-server/assets/postgres-node-query.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/agent-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/questions/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Agent Server",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Questions and answers",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/questions/"
+        }
+      ]
+    },
+    {
+      "@type": "CollectionPage",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/questions/#page",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/questions/",
+      "name": "Questions and answers",
+      "description": "Answers to developers' questions about Agent Server: how AI tools query Postgres safely, and what to do when a tool returns strange or outdated data.",
+      "image": "https://moises-paschoalick.github.io/ai-agent-server/assets/postgres-node-query.png",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#website"
+      },
+      "about": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#project"
+      },
+      "mainEntity": {
+        "@type": "ItemList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Does a tool query Postgres directly or call an API? How do you limit what the assistant can query?",
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "What if a tool returns something strange or outdated?",
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/"
+          }
+        ]
+      },
+      "breadcrumb": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/questions/#breadcrumb"
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap site-bar">
+    <a class="brand" href="../"><img src="../assets/agent-server.svg" width="187" height="32" alt="Agent Server"></a>
+    <nav aria-label="Main navigation">
+      <a href="../docs/quickstart.html">Quickstart</a>
+      <a href="../docs/">API reference</a>
+      <a href="../series/">Video series</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Language">
+      <a href="./" lang="en" hreflang="en" aria-label="English" aria-current="true">EN</a>
+      <a href="../pt-br/perguntas/" lang="pt-BR" hreflang="pt-BR" aria-label="Português">PT</a>
+    </div>
+  </div>
+</header>
+<main class="wrap guide">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="../">Agent Server</a></li>
+      <li aria-current="page">Questions and answers</li>
+    </ol>
+  </nav>
+  <h1>Questions and answers</h1>
+  <p>Questions developers asked about Agent Server, with answers and screenshots.</p>
+  <ul class="question-list">
+    <li><a href="ai-tool-query-postgres/">Does a tool query Postgres directly or call an API? How do you limit what the assistant can query?</a><p>An AI tool can query Postgres directly or call an API. See how fixed SQL, parameters, and read-only access limit what the assistant can query.</p></li>
+    <li><a href="ai-tool-wrong-data/">What if a tool returns something strange or outdated?</a><p>Check the run log, handle bad data in the flow, and make the assistant say it could not confirm the information instead of guessing.</p></li>
+  </ul>
+</main>
+<footer class="site-footer">
+  <div class="wrap site-bar">
+    <span>Agent Server · Apache 2.0</span>
+    <nav aria-label="Project resources">
+      <a href="../architecture.html">Architecture</a>
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

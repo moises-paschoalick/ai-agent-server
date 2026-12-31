@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Server | Assistentes de IA no seu próprio servidor</title>
+<meta name="description" content="Plataforma open source para rodar assistentes de IA na sua infraestrutura. Conecte modelos de vários provedores, guarde as conversas no PostgreSQL e use tools.">
+<link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/">
+<link rel="alternate" hreflang="en" href="https://moises-paschoalick.github.io/ai-agent-server/">
+<link rel="alternate" hreflang="pt-BR" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/">
+<link rel="alternate" hreflang="x-default" href="https://moises-paschoalick.github.io/ai-agent-server/">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Agent Server | Assistentes de IA no seu próprio servidor">
+<meta property="og:description" content="Plataforma open source para rodar assistentes de IA na sua infraestrutura. Conecte modelos de vários provedores, guarde as conversas no PostgreSQL e use tools.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Agent Server">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="https://moises-paschoalick.github.io/ai-agent-server/pt-br/">
+<meta property="og:image" content="https://moises-paschoalick.github.io/ai-agent-server/assets/agent-server-ui.png">
+<link rel="icon" href="../assets/agent-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/#website",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/",
+      "name": "Agent Server",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/#page",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/",
+      "name": "Agent Server",
+      "description": "Plataforma open source para rodar assistentes de IA na sua infraestrutura. Conecte modelos de vários provedores, guarde as conversas no PostgreSQL e use tools.",
+      "isPartOf": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#website"
+      },
+      "mainEntity": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#project"
+      },
+      "inLanguage": "pt-BR"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/#project",
+      "name": "Agent Server",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/",
+      "description": "Plataforma open source para rodar assistentes de IA na sua infraestrutura.",
+      "codeRepository": "https://github.com/moises-paschoalick/ai-agent-server",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "programmingLanguage": [
+        "Java",
+        "TypeScript"
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap site-bar">
+    <a class="brand" href="./"><img src="../assets/agent-server.svg" width="187" height="32" alt="Agent Server"></a>
+    <nav aria-label="Navegação principal">
+      <a href="inicio-rapido/">Início rápido</a>
+      <a href="../docs/" hreflang="en">API</a>
+      <a href="../series/" hreflang="en">Vídeos</a>
+      <a href="https://github.com/moises-paschoalick/ai-agent-server">GitHub</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Idioma">
+      <a href="../" lang="en" hreflang="en" aria-label="English">EN</a>
+      <a href="./" lang="pt-BR" hreflang="pt-BR" aria-label="Português" aria-current="true">PT</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <h1>Assistentes de IA<br><span>no seu próprio servidor.</span></h1>
+      <p>Guarde as conversas no seu PostgreSQL, escolha modelos de vários provedores e execute tools na sua aplicação ou no seu servidor.</p>
+      <div class="actions">
+        <a class="button primary" href="inicio-rapido/">Começar agora</a>
+        <a class="button" href="inicio-rapido/#coding-agent">Instalar com um agente de código</a>
+      </div>
+      <figure class="demo">
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="../assets/agent-server-ui.png">
+          <img src="../assets/demo.gif" width="960" height="585" alt="Playground do Agent Server com um PDF, uma chamada de tool executada pelo cliente e a conversa continuando no Telegram">
+        </picture>
+        <figcaption>Demonstração do playground com dados de exemplo e uma conversa simulada no Telegram.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="wrap showcase" aria-labelledby="showcase-heading">
+    <h2 id="showcase-heading">Veja o Agent Server em ação</h2>
+    <div class="resource-grid">
+      <a class="showcase-card" href="../series/watch/visual-tool-editor.html" hreflang="en">
+        <img src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/shot-v4.jpg" width="960" height="540" loading="lazy" decoding="async" alt="Editor visual de fluxos com nós conectados para uma consulta ao PostgreSQL e o resultado">
+        <div>
+          <h3>Tools com os seus dados</h3>
+          <p>Crie fluxos que consultam o PostgreSQL ou chamam as suas APIs. Teste cada nó antes de publicar a tool.</p>
+        </div>
+      </a>
+      <a class="showcase-card" href="../series/watch/create-an-assistant-with-tools.html" hreflang="en">
+        <img src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/shot-v2.jpg" width="960" height="540" loading="lazy" decoding="async" alt="Janela de criação de um assistente, com as instruções geradas e as tools sugeridas">
+        <div>
+          <h3>Assistentes a partir de uma descrição</h3>
+          <p>Descreva o que o assistente deve fazer. O Agent Server escreve as instruções e sugere tools com JSON Schema.</p>
+        </div>
+      </a>
+      <a class="showcase-card" href="../series/watch/threads-runs-and-steps.html" hreflang="en">
+        <img src="https://raw.githubusercontent.com/moises-paschoalick/assets/main/ai-agent-server/img/shot-v5.jpg" width="960" height="540" loading="lazy" decoding="async" alt="Registro da execução com a resposta do modelo e os argumentos e resultados das tools">
+        <div>
+          <h3>Cada passo visível</h3>
+          <p>Veja cada chamada ao modelo e a cada tool, com argumentos, resultados, tokens e latência.</p>
+        </div>
+      </a>
+    </div>
+    <p>Os vídeos estão em inglês.</p>
+  </section>
+
+  <section class="wrap resources" id="features">
+    <h2>Crie com o Agent Server</h2>
+    <p>O Agent Server é open source, com licença Apache 2.0. Teste os assistentes no playground e conecte-os ao Telegram, ao WhatsApp ou à sua aplicação.</p>
+    <div class="resource-grid">
+      <article>
+        <h3>Escolha o modelo</h3>
+        <p>Mais de 500 opções de modelos, de provedores como OpenAI, Anthropic e OpenRouter.</p>
+        <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/providers.pt-BR.md">Guia de provedores</a>
+      </article>
+      <article>
+        <h3>Conecte a sua aplicação</h3>
+        <p>Receba as respostas em streaming por <code>/chat</code> ou integre clientes da Assistants API por <code>/v1</code>.</p>
+        <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/sync-api.pt-BR.md">Guia da API <code>/chat</code></a>
+      </article>
+      <article>
+        <h3>Conecte as suas tools</h3>
+        <p>Execute as tools na sua aplicação ou crie fluxos que consultam APIs HTTP e o PostgreSQL.</p>
+        <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/tool-flows.pt-BR.md">Guia de fluxos</a>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap questions" aria-labelledby="questions-heading">
+    <h2 id="questions-heading">Perguntas e respostas</h2>
+    <ul>
+      <li><a href="perguntas/tool-consulta-postgres/">A tool consulta o Postgres direto ou chama uma API? Como limitar o que o assistente pode consultar?</a></li>
+      <li><a href="perguntas/tool-retorna-dado-errado/">E se a tool retornar algo estranho ou desatualizado?</a></li>
+    </ul>
+    <p><a href="perguntas/">Ver todas as perguntas</a></p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap site-bar">
+    <span>Agent Server · Apache 2.0</span>
+    <nav aria-label="Links do projeto">
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/architecture/architecture.pt-BR.md">Arquitetura</a>
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/deployment.pt-BR.md">Deploy</a>
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/security.pt-BR.md">Segurança</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

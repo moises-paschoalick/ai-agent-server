@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How AI tools query Postgres without SQL injection | Agent Server</title>
+<meta name="description" content="An AI tool can query Postgres directly or call an API. See how fixed SQL, parameters, and read-only access limit what the assistant can query.">
+<link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/">
+<link rel="alternate" hreflang="en" href="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/">
+<link rel="alternate" hreflang="pt-BR" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-consulta-postgres/">
+<link rel="alternate" hreflang="x-default" href="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Agent Server">
+<meta property="og:url" content="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/">
+<meta property="og:title" content="How AI tools query Postgres without SQL injection | Agent Server">
+<meta property="og:description" content="An AI tool can query Postgres directly or call an API. See how fixed SQL, parameters, and read-only access limit what the assistant can query.">
+<meta property="og:image" content="https://moises-paschoalick.github.io/ai-agent-server/assets/postgres-node-query.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/agent-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Agent Server",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Questions and answers",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/questions/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "How a tool queries Postgres",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/"
+        }
+      ]
+    },
+    {
+      "@type": "TechArticle",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/#page",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/",
+      "name": "Does a tool query Postgres directly or call an API? How do you limit what the assistant can query?",
+      "description": "An AI tool can query Postgres directly or call an API. See how fixed SQL, parameters, and read-only access limit what the assistant can query.",
+      "image": "https://moises-paschoalick.github.io/ai-agent-server/assets/postgres-node-query.png",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#website"
+      },
+      "about": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#project"
+      },
+      "headline": "Does a tool query Postgres directly or call an API? How do you limit what the assistant can query?",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap site-bar">
+    <a class="brand" href="../../"><img src="../../assets/agent-server.svg" width="187" height="32" alt="Agent Server"></a>
+    <nav aria-label="Main navigation">
+      <a href="../../docs/quickstart.html">Quickstart</a>
+      <a href="../../docs/">API reference</a>
+      <a href="../../series/">Video series</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Language">
+      <a href="./" lang="en" hreflang="en" aria-label="English" aria-current="true">EN</a>
+      <a href="../../pt-br/perguntas/tool-consulta-postgres/" lang="pt-BR" hreflang="pt-BR" aria-label="Português">PT</a>
+    </div>
+  </div>
+</header>
+<main class="wrap guide question">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="../../">Agent Server</a></li>
+      <li><a href="../../questions/">Questions and answers</a></li>
+      <li aria-current="page">How a tool queries Postgres</li>
+    </ol>
+  </nav>
+  <h1>Does a tool query Postgres directly or call an API? How do you limit what the assistant can query?</h1>
+    <p>Both work. A tool runs a flow, and the flow can query a PostgreSQL database, such as Supabase, or call your own API.</p>
+  <section>
+    <h2>Who writes the SQL</h2>
+    <p><strong>The model does not write the SQL.</strong> Whoever builds the flow writes the query. The model only decides when to call the tool and fills in the arguments defined in its schema, such as <code>order_id</code>:</p>
+    <pre><code>select code, status, total, created_at
+from orders
+where code = upper(:order_id)</code></pre>
+    <p>The value is sent as a parameter, separate from the SQL text, which prevents SQL injection. Queries are read-only by default, with time and row limits.</p>
+    <figure class="guide-figure">
+      <a href="../../assets/postgres-node-query.png"><img src="../../assets/postgres-node-query.png" width="1080" height="956" loading="lazy" decoding="async" alt="Flow editor with a Postgres node selected: a fixed SQL query, the pedido_id parameter, and the Read only option checked"></a>
+      <figcaption>In this demo flow, the query is fixed, <code>pedido_id</code> is the order code the model fills in, and <strong>Read only</strong> is on.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>What to do in production</h2>
+    <p>In production, two more steps are up to you:</p>
+    <ul>
+      <li>Connect with a database user that can only read the tables the flow needs.</li>
+      <li>Check that the record belongs to the person asking. A valid order number does not prove who the customer is.</li>
+    </ul>
+    <p>Need something different? The code is open. The <a href="https://github.com/moises-paschoalick/ai-agent-server/tree/main/openspec/specs">specs</a> and <a href="https://github.com/moises-paschoalick/ai-agent-server/tree/main/docs">documentation</a> are in the repository to guide you, or your coding agent, through a change.</p>
+    <p><a href="../../docs/tools.html">Read the tool flows guide</a></p>
+  </section>
+
+  <section>
+    <h2>Other question</h2>
+    <p><a href="../ai-tool-wrong-data/">What if a tool returns something strange or outdated?</a></p>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap site-bar">
+    <span>Agent Server · Apache 2.0</span>
+    <nav aria-label="Project resources">
+      <a href="../../architecture.html">Architecture</a>
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

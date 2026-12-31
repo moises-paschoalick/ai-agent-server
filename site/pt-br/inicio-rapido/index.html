@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Início rápido: instale o Agent Server com Docker</title>
+<link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/inicio-rapido/">
+<link rel="alternate" hreflang="en" href="https://moises-paschoalick.github.io/ai-agent-server/docs/quickstart.html">
+<link rel="alternate" hreflang="pt-BR" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/inicio-rapido/">
+<link rel="alternate" hreflang="x-default" href="https://moises-paschoalick.github.io/ai-agent-server/docs/quickstart.html">
+<meta name="description" content="Instale o Agent Server com Docker ou com um agente de código e envie a primeira mensagem para um assistente de IA no playground.">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Agent Server">
+<meta property="og:url" content="https://moises-paschoalick.github.io/ai-agent-server/pt-br/inicio-rapido/">
+<meta property="og:title" content="Início rápido: instale o Agent Server com Docker">
+<meta property="og:description" content="Instale o Agent Server com Docker ou com um agente de código e envie a primeira mensagem para um assistente de IA no playground.">
+<meta property="og:image" content="https://moises-paschoalick.github.io/ai-agent-server/assets/agent-server-ui.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/agent-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Agent Server",
+      "item": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Início rápido",
+      "item": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/inicio-rapido/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap site-bar">
+    <a class="brand" href="../"><img src="../../assets/agent-server.svg" width="187" height="32" alt="Agent Server"></a>
+    <nav aria-label="Documentação">
+      <a href="./" aria-current="page">Início rápido</a>
+      <a href="../../docs/" hreflang="en">API</a>
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/README.pt-BR.md#documentação">Guias</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Idioma">
+      <a href="../../docs/quickstart.html" lang="en" hreflang="en" aria-label="English">EN</a>
+      <a href="./" lang="pt-BR" hreflang="pt-BR" aria-label="Português" aria-current="true">PT</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap guide">
+  <nav class="breadcrumb" aria-label="Trilha de navegação">
+    <ol>
+      <li><a href="../">Agent Server</a></li>
+      <li aria-current="page">Início rápido</li>
+    </ol>
+  </nav>
+  <h1>Início rápido</h1>
+  <p>Rode o Agent Server na sua máquina e envie a primeira mensagem no playground. Você precisa do Git, do Docker com Compose v2 e da chave de um <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/providers.pt-BR.md">provedor de modelos compatível</a>.</p>
+  <div class="actions">
+    <a class="button primary" href="#coding-agent">Instalar com um agente de código</a>
+    <a class="button" href="#docker">Instalar com Docker</a>
+  </div>
+
+  <section id="coding-agent">
+    <h2>Instale com um agente de código</h2>
+    <p>Cole este prompt no Codex, no Claude Code ou em outro agente com acesso ao terminal da máquina que vai rodar o Agent Server.</p>
+    <div class="copy-row">
+      <button class="button" id="copy-prompt" type="button" hidden>Copiar prompt</button>
+      <span id="copy-status" role="status"></span>
+    </div>
+    <pre><code id="install-prompt">Instale e inicie o Agent Server localmente para mim. Reaproveite o checkout
+atual se ele já for um clone de
+https://github.com/moises-paschoalick/ai-agent-server. Caso contrário, clone
+esse repositório em um novo diretório.
+
+Confira se Git, Docker e Compose v2 estão disponíveis e se o Docker está
+rodando. Se algo estiver faltando, diga o que instalar ou iniciar. Leia
+docker-compose.yml e .env.example para identificar as opções deste checkout.
+Preserve o .env existente, as alterações locais e os volumes do Docker. Publique
+as portas apenas em 127.0.0.1 usando a configuração local ou um arquivo de
+sobrescrita do Compose. Confira a configuração efetiva antes de iniciar.
+
+Execute docker compose up -d --build com a configuração escolhida. Confira se
+o GET /health da API responde com sucesso e se o playground abre. Informe os
+dois endereços e explique como entrar se houver login. Peça que eu cadastre
+minha chave do provedor no playground, em Configuration → Settings. Mantenha
+as credenciais fora da conversa e informe se algo impedir a instalação.</code></pre>
+  </section>
+
+  <section id="docker">
+    <h2>Instale com Docker</h2>
+    <p>Clone o repositório e inicie os serviços.</p>
+    <pre><code>git clone https://github.com/moises-paschoalick/ai-agent-server.git
+cd ai-agent-server
+docker compose up -d --build</code></pre>
+    <p>O playground fica em <a href="http://localhost:3947">localhost:3947</a> e a API em <a href="http://localhost:8947/health">localhost:8947</a>, só nesta máquina. O health check da API responde <code>{"status":"UP"}</code>.</p>
+    <p>Se uma porta já estiver em uso, defina <code>FRONTEND_PORT</code> ou <code>AGENT_PORT</code> no <code>.env</code> e use o endereço correspondente.</p>
+  </section>
+
+  <section id="first-message">
+    <h2>Envie a primeira mensagem</h2>
+    <ol>
+      <li>Abra o playground e entre com <code>admin</code> / <code>admin</code>, ou com o usuário e a senha que você definiu no <code>.env</code>.</li>
+      <li>No menu <strong>Configuration</strong>, abra <strong>Settings</strong> e salve a chave do provedor.</li>
+      <li>Escolha um modelo desse provedor e envie uma mensagem no chat.</li>
+    </ol>
+    <p>Para chamar a API da sua aplicação, defina uma chave em <code>AGENT_API_KEYS</code> e siga o <a href="../../docs/#authentication" hreflang="en">guia de autenticação</a> (em inglês).</p>
+  </section>
+
+  <section aria-labelledby="next-heading">
+    <h2 id="next-heading">Próximos passos</h2>
+    <ul>
+      <li><a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/telegram.pt-BR.md">Conecte um bot do Telegram</a></li>
+      <li><a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/whatsapp.pt-BR.md">Conecte um canal do WhatsApp</a></li>
+      <li><a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/web-channel.pt-BR.md">Coloque um chat no seu site</a></li>
+      <li><a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/deployment.pt-BR.md">Faça o deploy do Agent Server</a></li>
+      <li><a href="../perguntas/">Veja as perguntas e respostas</a></li>
+    </ul>
+  </section>
+</main>
+<script>
+const copyButton = document.querySelector("#copy-prompt");
+const copyStatus = document.querySelector("#copy-status");
+const prompt = document.querySelector("#install-prompt");
+if (navigator.clipboard) {
+  copyButton.hidden = false;
+  copyButton.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(prompt.textContent);
+      copyStatus.textContent = "Prompt copiado.";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(prompt);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      copyStatus.textContent = "Prompt selecionado. Copie com o teclado ou pelo menu do navegador.";
+    }
+  });
+}
+</script>
+</body>
+</html>
