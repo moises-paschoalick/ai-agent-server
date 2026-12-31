@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E se a tool de IA retornar dado errado ou antigo? | Agent Server</title>
+<meta name="description" content="Confira o registro da execução, trate o dado ruim no fluxo e faça o assistente dizer que não conseguiu confirmar, em vez de chutar.">
+<link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-retorna-dado-errado/">
+<link rel="alternate" hreflang="en" href="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/">
+<link rel="alternate" hreflang="pt-BR" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-retorna-dado-errado/">
+<link rel="alternate" hreflang="x-default" href="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Agent Server">
+<meta property="og:url" content="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-retorna-dado-errado/">
+<meta property="og:title" content="E se a tool de IA retornar dado errado ou antigo? | Agent Server">
+<meta property="og:description" content="Confira o registro da execução, trate o dado ruim no fluxo e faça o assistente dizer que não conseguiu confirmar, em vez de chutar.">
+<meta property="og:image" content="https://moises-paschoalick.github.io/ai-agent-server/assets/run-log-expired-tool.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../assets/agent-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-retorna-dado-errado/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Agent Server",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Perguntas e respostas",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Quando a tool retorna dado errado",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-retorna-dado-errado/"
+        }
+      ]
+    },
+    {
+      "@type": "TechArticle",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-retorna-dado-errado/#page",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-retorna-dado-errado/",
+      "name": "E se a tool retornar algo estranho ou desatualizado?",
+      "description": "Confira o registro da execução, trate o dado ruim no fluxo e faça o assistente dizer que não conseguiu confirmar, em vez de chutar.",
+      "image": "https://moises-paschoalick.github.io/ai-agent-server/assets/run-log-expired-tool.png",
+      "inLanguage": "pt-BR",
+      "isPartOf": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#website"
+      },
+      "about": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#project"
+      },
+      "headline": "E se a tool retornar algo estranho ou desatualizado?",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-retorna-dado-errado/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap site-bar">
+    <a class="brand" href="../../"><img src="../../../assets/agent-server.svg" width="187" height="32" alt="Agent Server"></a>
+    <nav aria-label="Navegação principal">
+      <a href="../../inicio-rapido/">Início rápido</a>
+      <a href="../../../docs/" hreflang="en">API</a>
+      <a href="../../../series/" hreflang="en">Vídeos</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Idioma">
+      <a href="../../../questions/ai-tool-wrong-data/" lang="en" hreflang="en" aria-label="English">EN</a>
+      <a href="./" lang="pt-BR" hreflang="pt-BR" aria-label="Português" aria-current="true">PT</a>
+    </div>
+  </div>
+</header>
+<main class="wrap guide question">
+  <nav class="breadcrumb" aria-label="Trilha de navegação">
+    <ol>
+      <li><a href="../../">Agent Server</a></li>
+      <li><a href="../../../pt-br/perguntas/">Perguntas e respostas</a></li>
+      <li aria-current="page">Quando a tool retorna dado errado</li>
+    </ol>
+  </nav>
+  <h1>E se a tool retornar algo estranho ou desatualizado?</h1>
+  <section>
+    <h2>Confira o que aconteceu</h2>
+    <p>Comece conferindo o que aconteceu. O registro da execução mostra cada chamada de tool, com os argumentos, o resultado e a duração. Com os dados no PostgreSQL, esse histórico continua lá depois de um restart.</p>
+    <figure class="guide-figure">
+      <a href="../../../assets/run-log-expired-tool.png"><img src="../../../assets/run-log-expired-tool.png" width="1072" height="316" loading="lazy" decoding="async" alt="Registro da execução de uma mensagem de voz: o modelo chamou get_order_status com order_id 1001, e o resultado é Tool call expired"></a>
+      <figcaption>Aqui a tool não respondeu a tempo. A execução terminou como <strong>expired</strong>, e o contato recebeu um aviso em vez de uma resposta inventada. <a href="../../../series/watch/threads-runs-and-steps.html" hreflang="en">Veja o vídeo sobre threads, runs e steps</a> (em inglês).</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Trate o dado ruim no fluxo</h2>
+    <p>Depois, trate o dado ruim no fluxo, antes que ele chegue ao modelo:</p>
+    <ul>
+      <li><strong>Nada encontrado ou valor inesperado:</strong> um nó Switch confere o resultado e segue por outro caminho.</li>
+      <li><strong>Dado desatualizado:</strong> faça a consulta devolver a data da última atualização, ou um campo que diga se o registro está velho demais, e confira isso no Switch.</li>
+      <li><strong>Falha na consulta ou na API:</strong> a saída de erro do nó leva a uma mensagem clara, como “Não consegui confirmar esse pedido agora”.</li>
+    </ul>
+    <p>Nas instruções, peça também que o assistente diga que não conseguiu confirmar a informação, em vez de chutar.</p>
+  </section>
+
+  <section>
+    <h2>O que isso não resolve</h2>
+    <p>Isso cuida do dado, não do texto final: o modelo ainda pode interpretar mal um resultado correto. Uma ideia é conferir a resposta no fim com um modelo barato. O Agent Server não tem essa checagem hoje.</p>
+  </section>
+
+  <section>
+    <h2>Outra pergunta</h2>
+    <p><a href="../tool-consulta-postgres/">A tool consulta o Postgres direto ou chama uma API? Como limitar o que o assistente pode consultar?</a></p>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap site-bar">
+    <span>Agent Server · Apache 2.0</span>
+    <nav aria-label="Links do projeto">
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/README.pt-BR.md">Documentação</a>
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perguntas sobre tools de IA e banco de dados | Agent Server</title>
+<meta name="description" content="Respostas para dúvidas de desenvolvedores sobre o Agent Server: como uma tool de IA consulta o Postgres e o que fazer com dado estranho ou desatualizado.">
+<link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/">
+<link rel="alternate" hreflang="en" href="https://moises-paschoalick.github.io/ai-agent-server/questions/">
+<link rel="alternate" hreflang="pt-BR" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/">
+<link rel="alternate" hreflang="x-default" href="https://moises-paschoalick.github.io/ai-agent-server/questions/">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Agent Server">
+<meta property="og:url" content="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/">
+<meta property="og:title" content="Perguntas sobre tools de IA e banco de dados | Agent Server">
+<meta property="og:description" content="Respostas para dúvidas de desenvolvedores sobre o Agent Server: como uma tool de IA consulta o Postgres e o que fazer com dado estranho ou desatualizado.">
+<meta property="og:image" content="https://moises-paschoalick.github.io/ai-agent-server/assets/postgres-node-query.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/agent-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Agent Server",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Perguntas e respostas",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/"
+        }
+      ]
+    },
+    {
+      "@type": "CollectionPage",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/#page",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/",
+      "name": "Perguntas e respostas",
+      "description": "Respostas para dúvidas de desenvolvedores sobre o Agent Server: como uma tool de IA consulta o Postgres e o que fazer com dado estranho ou desatualizado.",
+      "image": "https://moises-paschoalick.github.io/ai-agent-server/assets/postgres-node-query.png",
+      "inLanguage": "pt-BR",
+      "isPartOf": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#website"
+      },
+      "about": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#project"
+      },
+      "mainEntity": {
+        "@type": "ItemList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "A tool consulta o Postgres direto ou chama uma API? Como limitar o que o assistente pode consultar?",
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-consulta-postgres/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "E se a tool retornar algo estranho ou desatualizado?",
+            "url": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-retorna-dado-errado/"
+          }
+        ]
+      },
+      "breadcrumb": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/#breadcrumb"
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap site-bar">
+    <a class="brand" href="../"><img src="../../assets/agent-server.svg" width="187" height="32" alt="Agent Server"></a>
+    <nav aria-label="Navegação principal">
+      <a href="../inicio-rapido/">Início rápido</a>
+      <a href="../../docs/" hreflang="en">API</a>
+      <a href="../../series/" hreflang="en">Vídeos</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Idioma">
+      <a href="../../questions/" lang="en" hreflang="en" aria-label="English">EN</a>
+      <a href="./" lang="pt-BR" hreflang="pt-BR" aria-label="Português" aria-current="true">PT</a>
+    </div>
+  </div>
+</header>
+<main class="wrap guide">
+  <nav class="breadcrumb" aria-label="Trilha de navegação">
+    <ol>
+      <li><a href="../">Agent Server</a></li>
+      <li aria-current="page">Perguntas e respostas</li>
+    </ol>
+  </nav>
+  <h1>Perguntas e respostas</h1>
+  <p>Perguntas que desenvolvedores fizeram sobre o Agent Server, com respostas e imagens.</p>
+  <ul class="question-list">
+    <li><a href="tool-consulta-postgres/">A tool consulta o Postgres direto ou chama uma API? Como limitar o que o assistente pode consultar?</a><p>A tool pode consultar o Postgres direto ou chamar uma API. Veja como SQL fixo, parâmetros e somente leitura limitam o que o assistente consulta.</p></li>
+    <li><a href="tool-retorna-dado-errado/">E se a tool retornar algo estranho ou desatualizado?</a><p>Confira o registro da execução, trate o dado ruim no fluxo e faça o assistente dizer que não conseguiu confirmar, em vez de chutar.</p></li>
+  </ul>
+</main>
+<footer class="site-footer">
+  <div class="wrap site-bar">
+    <span>Agent Server · Apache 2.0</span>
+    <nav aria-label="Links do projeto">
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/README.pt-BR.md">Documentação</a>
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

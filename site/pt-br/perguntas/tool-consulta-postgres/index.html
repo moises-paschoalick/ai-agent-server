@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como uma tool de IA consulta o Postgres sem SQL injection | Agent Server</title>
+<meta name="description" content="A tool pode consultar o Postgres direto ou chamar uma API. Veja como SQL fixo, parâmetros e somente leitura limitam o que o assistente consulta.">
+<link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-consulta-postgres/">
+<link rel="alternate" hreflang="en" href="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/">
+<link rel="alternate" hreflang="pt-BR" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-consulta-postgres/">
+<link rel="alternate" hreflang="x-default" href="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-query-postgres/">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Agent Server">
+<meta property="og:url" content="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-consulta-postgres/">
+<meta property="og:title" content="Como uma tool de IA consulta o Postgres sem SQL injection | Agent Server">
+<meta property="og:description" content="A tool pode consultar o Postgres direto ou chamar uma API. Veja como SQL fixo, parâmetros e somente leitura limitam o que o assistente consulta.">
+<meta property="og:image" content="https://moises-paschoalick.github.io/ai-agent-server/assets/postgres-node-query.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../../assets/agent-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-consulta-postgres/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Agent Server",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Perguntas e respostas",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Como a tool consulta o Postgres",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-consulta-postgres/"
+        }
+      ]
+    },
+    {
+      "@type": "TechArticle",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-consulta-postgres/#page",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-consulta-postgres/",
+      "name": "A tool consulta o Postgres direto ou chama uma API? Como limitar o que o assistente pode consultar?",
+      "description": "A tool pode consultar o Postgres direto ou chamar uma API. Veja como SQL fixo, parâmetros e somente leitura limitam o que o assistente consulta.",
+      "image": "https://moises-paschoalick.github.io/ai-agent-server/assets/postgres-node-query.png",
+      "inLanguage": "pt-BR",
+      "isPartOf": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#website"
+      },
+      "about": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#project"
+      },
+      "headline": "A tool consulta o Postgres direto ou chama uma API? Como limitar o que o assistente pode consultar?",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-consulta-postgres/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap site-bar">
+    <a class="brand" href="../../"><img src="../../../assets/agent-server.svg" width="187" height="32" alt="Agent Server"></a>
+    <nav aria-label="Navegação principal">
+      <a href="../../inicio-rapido/">Início rápido</a>
+      <a href="../../../docs/" hreflang="en">API</a>
+      <a href="../../../series/" hreflang="en">Vídeos</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Idioma">
+      <a href="../../../questions/ai-tool-query-postgres/" lang="en" hreflang="en" aria-label="English">EN</a>
+      <a href="./" lang="pt-BR" hreflang="pt-BR" aria-label="Português" aria-current="true">PT</a>
+    </div>
+  </div>
+</header>
+<main class="wrap guide question">
+  <nav class="breadcrumb" aria-label="Trilha de navegação">
+    <ol>
+      <li><a href="../../">Agent Server</a></li>
+      <li><a href="../../../pt-br/perguntas/">Perguntas e respostas</a></li>
+      <li aria-current="page">Como a tool consulta o Postgres</li>
+    </ol>
+  </nav>
+  <h1>A tool consulta o Postgres direto ou chama uma API? Como limitar o que o assistente pode consultar?</h1>
+    <p>Dá para fazer dos dois jeitos. A tool executa um fluxo, que pode consultar um banco PostgreSQL, como o Supabase, ou chamar uma API sua.</p>
+  <section>
+    <h2>Quem escreve o SQL</h2>
+    <p><strong>O modelo não escreve o SQL.</strong> Quem cria o fluxo escreve a consulta. O modelo só decide quando chamar a tool e preenche os argumentos definidos no schema dela, como o <code>pedido_id</code>:</p>
+    <pre><code>select codigo, status, total, criado_em
+from pedidos
+where codigo = upper(:pedido_id)</code></pre>
+    <p>O valor vai como parâmetro, separado do texto do SQL, o que evita SQL injection. A consulta é somente leitura por padrão, com limite de tempo e de linhas.</p>
+    <figure class="guide-figure">
+      <a href="../../../assets/postgres-node-query.png"><img src="../../../assets/postgres-node-query.png" width="1080" height="956" loading="lazy" decoding="async" alt="Editor de fluxos com um nó Postgres selecionado: a consulta SQL fixa, o parâmetro pedido_id e a opção Read only marcada"></a>
+      <figcaption>Neste fluxo de demonstração, a consulta é fixa, o modelo só preenche o <code>pedido_id</code>, e a opção <strong>Read only</strong> está ligada.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Cuidados em produção</h2>
+    <p>Em produção, dois cuidados ficam com você:</p>
+    <ul>
+      <li>Use na conexão um usuário do banco que só leia as tabelas necessárias.</li>
+      <li>Confira se o registro é de quem está perguntando. Um número de pedido válido não prova quem é o cliente.</li>
+    </ul>
+    <p>Precisa de algo diferente? O código é aberto. As <a href="https://github.com/moises-paschoalick/ai-agent-server/tree/main/openspec/specs">specs</a> e a <a href="https://github.com/moises-paschoalick/ai-agent-server/tree/main/docs">documentação</a> estão no repositório e servem de guia para você, ou para a sua IA, na hora de mudar o código.</p>
+    <p><a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/docs/guide/tool-flows.pt-BR.md">Leia o guia de fluxos</a></p>
+  </section>
+
+  <section>
+    <h2>Outra pergunta</h2>
+    <p><a href="../tool-retorna-dado-errado/">E se a tool retornar algo estranho ou desatualizado?</a></p>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap site-bar">
+    <span>Agent Server · Apache 2.0</span>
+    <nav aria-label="Links do projeto">
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/blob/main/README.pt-BR.md">Documentação</a>
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

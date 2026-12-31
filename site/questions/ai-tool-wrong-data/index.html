@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What if an AI tool returns wrong or outdated data? | Agent Server</title>
+<meta name="description" content="Check the run log, handle bad data in the flow, and make the assistant say it could not confirm the information instead of guessing.">
+<link rel="canonical" href="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/">
+<link rel="alternate" hreflang="en" href="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/">
+<link rel="alternate" hreflang="pt-BR" href="https://moises-paschoalick.github.io/ai-agent-server/pt-br/perguntas/tool-retorna-dado-errado/">
+<link rel="alternate" hreflang="x-default" href="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Agent Server">
+<meta property="og:url" content="https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/">
+<meta property="og:title" content="What if an AI tool returns wrong or outdated data? | Agent Server">
+<meta property="og:description" content="Check the run log, handle bad data in the flow, and make the assistant say it could not confirm the information instead of guessing.">
+<meta property="og:image" content="https://moises-paschoalick.github.io/ai-agent-server/assets/run-log-expired-tool.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/agent-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Agent Server",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Questions and answers",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/questions/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "When a tool returns wrong data",
+          "item": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/"
+        }
+      ]
+    },
+    {
+      "@type": "TechArticle",
+      "@id": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/#page",
+      "url": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/",
+      "name": "What if a tool returns something strange or outdated?",
+      "description": "Check the run log, handle bad data in the flow, and make the assistant say it could not confirm the information instead of guessing.",
+      "image": "https://moises-paschoalick.github.io/ai-agent-server/assets/run-log-expired-tool.png",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#website"
+      },
+      "about": {
+        "@id": "https://moises-paschoalick.github.io/ai-agent-server/#project"
+      },
+      "headline": "What if a tool returns something strange or outdated?",
+      "mainEntityOfPage": "https://moises-paschoalick.github.io/ai-agent-server/questions/ai-tool-wrong-data/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap site-bar">
+    <a class="brand" href="../../"><img src="../../assets/agent-server.svg" width="187" height="32" alt="Agent Server"></a>
+    <nav aria-label="Main navigation">
+      <a href="../../docs/quickstart.html">Quickstart</a>
+      <a href="../../docs/">API reference</a>
+      <a href="../../series/">Video series</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Language">
+      <a href="./" lang="en" hreflang="en" aria-label="English" aria-current="true">EN</a>
+      <a href="../../pt-br/perguntas/tool-retorna-dado-errado/" lang="pt-BR" hreflang="pt-BR" aria-label="Português">PT</a>
+    </div>
+  </div>
+</header>
+<main class="wrap guide question">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="../../">Agent Server</a></li>
+      <li><a href="../../questions/">Questions and answers</a></li>
+      <li aria-current="page">When a tool returns wrong data</li>
+    </ol>
+  </nav>
+  <h1>What if a tool returns something strange or outdated?</h1>
+  <section>
+    <h2>Check what happened</h2>
+    <p>Start by checking what happened. The run log shows each tool call with its arguments, result, and duration. With PostgreSQL storage, this history survives a restart.</p>
+    <figure class="guide-figure">
+      <a href="../../assets/run-log-expired-tool.png"><img src="../../assets/run-log-expired-tool.png" width="1072" height="316" loading="lazy" decoding="async" alt="Run log of a voice message: the model called get_order_status with order_id 1001, and the result is Tool call expired"></a>
+      <figcaption>Here the tool did not answer in time. The run ended as <strong>expired</strong>, and the contact received a notice instead of a made-up answer. <a href="../../series/watch/threads-runs-and-steps.html">Watch the video about threads, runs, and steps</a>.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Handle bad data in the flow</h2>
+    <p>Then handle bad data in the flow, before it reaches the model:</p>
+    <ul>
+      <li><strong>Nothing found or an unexpected value:</strong> a Switch node checks the result and sends it down another path.</li>
+      <li><strong>Outdated data:</strong> have the query return the date of the last update, or a field that says whether the record is too old, and check it in the Switch node.</li>
+      <li><strong>Query or API failure:</strong> the node's error output leads to a clear message, such as “I could not confirm this order now”.</li>
+    </ul>
+    <p>Also tell the assistant, in its instructions, to say that it could not confirm the information instead of guessing.</p>
+  </section>
+
+  <section>
+    <h2>What these checks do not cover</h2>
+    <p>These checks cover the data, not the final wording: the model can still misread a correct result. One idea is a last check of the answer by a low-cost model. Agent Server does not include that check today.</p>
+  </section>
+
+  <section>
+    <h2>Other question</h2>
+    <p><a href="../ai-tool-query-postgres/">Does a tool query Postgres directly or call an API? How do you limit what the assistant can query?</a></p>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap site-bar">
+    <span>Agent Server · Apache 2.0</span>
+    <nav aria-label="Project resources">
+      <a href="../../architecture.html">Architecture</a>
+      <a href="https://github.com/moises-paschoalick/ai-agent-server/">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
